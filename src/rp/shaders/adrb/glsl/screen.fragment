@@ -5,16 +5,22 @@ LAYOUT_BINDING(0) uniform sampler2D TEXTURE_0;
 varying vec4 fogColor;
 uniform vec4 EXTRA_ACTOR_UNIFORM1;
 uniform vec4 EXTRA_ACTOR_UNIFORM2;
+uniform vec4 EXTRA_ACTOR_UNIFORM3;
+uniform vec4 EXTRA_ACTOR_UNIFORM4;
 
-const vec3 INK = vec3(0.92, 0.96, 1.0);
-const vec3 MUTED = vec3(0.50, 0.60, 0.73);
-const vec3 RED = vec3(1.0, 0.33, 0.40);
-const vec3 BLUE = vec3(0.30, 0.72, 1.0);
-const vec4 START_BUTTON = vec4(0.16, 0.45, 0.84, 0.72);
+const vec3 INK = vec3(0.95, 0.95, 0.92);
+const vec3 MUTED = vec3(0.59, 0.66, 0.70);
+const vec3 RED = vec3(1.0, 0.23, 0.30);
+const vec3 BLUE = vec3(0.24, 0.68, 1.0);
+const vec3 COPPER = vec3(0.78, 0.48, 0.29);
+const vec3 TEAL = vec3(0.40, 0.86, 0.69);
+const vec4 BOARD = vec4(0.045, 0.22, 0.955, 0.81);
+const vec4 START_BUTTON = vec4(0.16, 0.45, 0.84, 0.69);
+const vec4 RESTART_BUTTON = vec4(0.27, 0.72, 0.73, 0.83);
 const vec4 EXIT_BUTTON = vec4(0.74, 0.83, 0.95, 0.95);
 
 bool contains(vec2 p, vec4 area) {
-    return p.x >= area.x && p.y >= area.y && p.x <= area.z && p.y <= area.w;
+    return all(greaterThanEqual(p, area.xy)) && all(lessThanEqual(p, area.zw));
 }
 
 vec3 label(vec3 base, vec2 p, vec4 area, float row, vec3 ink) {
@@ -22,57 +28,184 @@ vec3 label(vec3 base, vec2 p, vec4 area, float row, vec3 ink) {
         return base;
     }
     vec2 local = (p - area.xy) / (area.zw - area.xy);
-    vec2 atlas = vec2(local.x, (row + clamp(local.y, 0.02, 0.98)) / 16.0);
+    vec2 atlas = vec2(local.x, (row + clamp(local.y, 0.02, 0.98)) / 32.0);
     return mix(base, ink, texture2D(TEXTURE_0, atlas).a);
 }
 
-vec2 tilePosition(float stepIndex) {
-    vec2 cell;
-    if (stepIndex < 4.5) {
-        cell = vec2(stepIndex, 0.0);
-    } else if (stepIndex < 8.5) {
-        cell = vec2(9.0 - stepIndex, 1.0);
-    } else {
-        cell = vec2(stepIndex - 8.0, 2.0);
+vec3 scoreDigits(vec3 base, vec2 p, vec4 area, float score) {
+    if (!contains(p, area)) {
+        return base;
     }
-    return vec2(0.23, 0.30) + cell * vec2(0.135, 0.19);
+    vec2 local = (p - area.xy) / (area.zw - area.xy);
+    float place = min(2.0, floor(local.x * 3.0));
+    float divisor = place < 0.5 ? 100.0 : (place < 1.5 ? 10.0 : 1.0);
+    if (divisor > score && place < 1.5) {
+        return base;
+    }
+    float digit = mod(floor(score / divisor), 10.0);
+    vec2 atlas = vec2((digit + clamp(fract(local.x * 3.0), 0.02, 0.98)) / 10.0, (27.0 + clamp(local.y, 0.02, 0.98)) / 32.0);
+    return mix(base, INK, texture2D(TEXTURE_0, atlas).a);
 }
 
-float lineDistance(vec2 p, vec2 a, vec2 b) {
-    vec2 line = b - a;
-    return length(p - a - line * clamp(dot(p - a, line) / dot(line, line), 0.0, 1.0));
+vec3 button(vec3 color, vec2 p, vec4 area, float row, vec3 accent) {
+    if (!contains(p, area)) {
+        return color;
+    }
+    vec2 inner = min(p - area.xy, area.zw - p);
+    float rim = 1.0 - smoothstep(0.0, 0.004, min(inner.x * 1.5, inner.y));
+    vec3 fill = mix(vec3(0.09, 0.13, 0.16), accent * 0.64, rim);
+    return label(fill, p, area, row, INK);
 }
 
-vec3 drawTrack(vec3 color, vec2 p, float completed, float beat) {
-    for (int i = 0; i < 11; ++i) {
-        vec2 from = tilePosition(float(i));
-        vec2 to = tilePosition(float(i + 1));
-        if (lineDistance(p, from, to) < 0.011) {
-            color = vec3(0.20, 0.27, 0.37);
-        }
+float takeDirection(inout float encoded) {
+    float code = mod(encoded, 5.0);
+    encoded = floor(encoded / 5.0);
+    return code;
+}
+
+vec2 directionVector(float code) {
+    if (code < 0.5) return vec2(0.0);
+    if (code < 1.5) return vec2(1.0, 0.0);
+    if (code < 2.5) return vec2(0.0, 1.0);
+    if (code < 3.5) return vec2(-1.0, 0.0);
+    return vec2(0.0, -1.0);
+}
+
+float connector(vec2 p, vec2 direction) {
+    if (dot(direction, direction) < 0.5) {
+        return 2.0;
     }
-    float cue = 1.0 - min(1.0, abs(beat - completed) * 2.0);
-    for (int i = 0; i < 12; ++i) {
-        float tile = float(i);
-        vec2 delta = abs(p - tilePosition(tile));
-        vec3 accent = mod(tile, 2.0) < 1.0 ? RED : BLUE;
-        float active = 1.0 - step(0.5, abs(tile - completed));
-        float scored = 1.0 - step(completed, tile);
-        if (delta.x < 0.049 && delta.y < 0.071) {
-            color = mix(vec3(0.12, 0.17, 0.25), accent * 0.55, scored);
-            color = mix(color, accent * (0.50 + 0.50 * cue), active);
-            if (delta.x < 0.035 && delta.y < 0.052) {
-                color *= 0.67;
-            }
+    float along = dot(p, direction);
+    float side = abs(dot(p, vec2(-direction.y, direction.x)));
+    return max(max(-along, along - 0.484), side - 0.27);
+}
+
+vec3 drawTile(vec3 color, vec2 p, vec2 center, vec2 entry, vec2 exit, float index, float marker) {
+    vec2 q = p - center;
+    vec2 corner = abs(q);
+    float plate = max(max(corner.x, corner.y) - 0.36, corner.x + corner.y - 0.60);
+    float edge = min(plate, min(connector(q, entry), connector(q, exit)));
+    if (edge >= 0.042) {
+        return color;
+    }
+
+    float shadow = 1.0 - smoothstep(0.008, 0.044, edge);
+    float cover = 1.0 - smoothstep(-0.009, 0.009, edge);
+    float rim = smoothstep(-0.055, -0.019, edge);
+    color = mix(color, vec3(0.025, 0.031, 0.038), shadow * 0.72);
+
+    vec3 edgeColor = vec3(0.48, 0.37, 0.29);
+    vec3 face = vec3(0.19, 0.20, 0.22);
+    if (index < -0.5) {
+        edgeColor = vec3(0.23, 0.33, 0.36);
+        face = vec3(0.092, 0.16, 0.18);
+    } else if (index < 0.5) {
+        edgeColor = COPPER;
+        face = vec3(0.27, 0.19, 0.15);
+    } else if (index < 1.5) {
+        edgeColor = vec3(0.75, 0.64, 0.47);
+        face = vec3(0.21, 0.20, 0.17);
+    }
+
+    // 砖面带切角、铜边和压下去的中心凹槽。
+    float groove = 1.0 - smoothstep(0.20, 0.228, max(corner.x, corner.y));
+    face *= 1.0 - groove * 0.21;
+    float bevel = clamp(0.87 + 0.38 * q.y - 0.20 * q.x, 0.65, 1.12);
+    vec3 ink = mix(face, edgeColor * bevel, rim);
+
+    if (marker > 0.5) {
+        // 青色方钉为检查点，紫色菱形为转向，铜色双线为速度变化。
+        float stamp = 1.0 - smoothstep(0.12, 0.15, corner.x + corner.y);
+        vec3 stampColor = vec3(0.78, 0.60, 0.98);
+        if (marker > 2.5) {
+            stamp = (1.0 - smoothstep(0.13, 0.16, corner.y)) *
+                (1.0 - smoothstep(0.018, 0.035, abs(corner.x - 0.072)));
+            stampColor = COPPER;
+        } else if (marker > 1.5) {
+            stamp = 1.0 - smoothstep(0.085, 0.112, max(corner.x, corner.y));
+            stampColor = TEAL;
         }
-        if (active > 0.5) {
-            vec2 aspect = vec2(1.5, 1.0);
-            float radius = mix(0.079, 0.037, cue);
-            float ring = 1.0 - smoothstep(0.004, 0.008, abs(length(delta * aspect) - radius));
-            color = mix(color, accent, ring);
+        ink = mix(ink, stampColor, stamp * 0.9);
+    }
+    return mix(color, ink, cover);
+}
+
+vec3 drawTrack(vec3 color, vec2 p, vec4 track) {
+    float past = track.x;
+    float aheadCodes = track.y;
+    float farTrack = track.z;
+    float markers = track.w;
+    vec2 back = directionVector(takeDirection(past));
+    vec2 ahead = directionVector(takeDirection(aheadCodes));
+    color = drawTile(color, p, vec2(0.0), -back, ahead, 0.0, mod(markers, 4.0));
+
+    vec2 center = vec2(0.0);
+    for (int i = 0; i < 3; ++i) {
+        if (dot(back, back) < 0.5) break;
+        center -= back;
+        vec2 entry = directionVector(takeDirection(past));
+        color = drawTile(color, p, center, -entry, back, -1.0, 0.0);
+        back = entry;
+    }
+
+    center = vec2(0.0);
+    for (int i = 0; i < 8; ++i) {
+        if (dot(ahead, ahead) < 0.5) break;
+        center += ahead;
+        if (i == 3) {
+            aheadCodes = farTrack;
         }
+        vec2 exit = directionVector(takeDirection(aheadCodes));
+        markers = floor(markers / 4.0);
+        color = drawTile(color, p, center, -ahead, exit, float(i + 1), mod(markers, 4.0));
+        ahead = exit;
     }
     return color;
+}
+
+vec3 sphere(vec3 color, vec2 p, vec2 center, vec3 accent, float radius) {
+    vec2 q = (p - center) / radius;
+    float d = length(q);
+    float halo = 1.0 - smoothstep(1.0, 1.56, d);
+    float body = 1.0 - smoothstep(0.91, 1.07, d);
+    color = mix(color, accent, halo * 0.25);
+    float light = clamp(0.40 + 0.46 * sqrt(max(0.0, 1.0 - d * d)) + 0.18 * (q.y - q.x), 0.32, 1.0);
+    float glint = 1.0 - smoothstep(0.08, 0.37, length(q - vec2(-0.28, 0.31)));
+    vec3 pigment = mix(accent * light, vec3(1.0), glint * 0.58);
+    return mix(color, pigment, body);
+}
+
+vec3 drawBoard(vec3 color, vec2 p, vec4 session, vec4 orbit) {
+    if (!contains(p, BOARD)) {
+        return color;
+    }
+    vec2 gridPoint = (p - vec2(0.39, 0.51)) * vec2(1.5, -1.0) / 0.112 + orbit.zw;
+    float guide = 1.0 - smoothstep(0.013, 0.033, abs(length(gridPoint) - 1.0));
+    color = mix(color * 0.84, vec3(0.37, 0.41, 0.46), guide * 0.46);
+    color = drawTrack(color, gridPoint, EXTRA_ACTOR_UNIFORM3);
+
+    bool redAtCenter = session.w < 0.5;
+    vec3 anchor = redAtCenter ? RED : BLUE;
+    vec3 moving = redAtCenter ? BLUE : RED;
+    float ring = 1.0 - smoothstep(0.018, 0.050, abs(length(gridPoint) - 0.29));
+    color = mix(color, anchor, ring * 0.58);
+    color = sphere(color, gridPoint, vec2(0.0), anchor, 0.218);
+    return sphere(color, gridPoint, orbit.xy, moving, 0.189);
+}
+
+vec3 progressBar(vec3 color, vec2 p, float complete) {
+    vec4 bar = vec4(0.085, 0.878, 0.694, 0.907);
+    if (!contains(p, bar)) {
+        return color;
+    }
+    float fill = (p.x - bar.x) / (bar.z - bar.x);
+    return fill <= complete ? mix(COPPER, BLUE, fill) : vec3(0.15, 0.20, 0.23);
+}
+
+float gradeRow(float grade) {
+    if (grade > 10.5) return 8.0;
+    if (grade > 9.5) return 7.0;
+    return 12.0 + grade;
 }
 
 void main() {
@@ -82,54 +215,56 @@ void main() {
     }
 
     vec2 p = uv;
+    vec4 feedback = EXTRA_ACTOR_UNIFORM2;
     float mode = session.y;
-    vec3 color = mix(vec3(0.08, 0.10, 0.16), vec3(0.033, 0.049, 0.083), p.y);
-    float grid = step(0.98, fract(p.x * 48.0)) + step(0.98, fract(p.y * 32.0));
-    color += grid * vec3(0.018, 0.022, 0.035);
+    vec3 color = mix(vec3(0.076, 0.087, 0.10), vec3(0.028, 0.039, 0.049), p.y);
     if (!contains(p, vec4(0.023, 0.033, 0.977, 0.967))) {
-        color = vec3(0.021, 0.028, 0.048);
+        color = vec3(0.019, 0.024, 0.031);
     }
-    if (contains(p, vec4(0.055, 0.078, 0.945, 0.094))) {
-        color = mix(RED, BLUE, p.x);
+    if (contains(p, vec4(0.056, 0.064, 0.944, 0.078))) {
+        color = mix(COPPER, BLUE * 0.77, p.x);
     }
 
     if (mode < 1.5) {
-        color = label(color, p, vec4(0.04, 0.21, 0.96, 0.57), 0.0, INK);
-        color = label(color, p, vec4(0.20, 0.58, 0.80, 0.77), 1.0, MUTED);
+        color = label(color, p, vec4(0.04, 0.22, 0.96, 0.57), 0.0, INK);
+        color = label(color, p, vec4(0.20, 0.59, 0.80, 0.78), 1.0, MUTED);
     } else if (mode < 2.5) {
         color = label(color, p, vec4(0.12, 0.14, 0.88, 0.38), 0.0, INK);
-        if (contains(p, START_BUTTON)) {
-            color = vec3(0.12, 0.24, 0.39);
-        }
-        color = label(color, p, vec4(0.16, 0.45, 0.84, 0.62), 2.0, INK);
-        color = label(color, p, vec4(0.18, 0.60, 0.82, 0.71), 3.0, BLUE);
-    } else if (mode < 3.5) {
-        color = drawTrack(color, p, session.z, session.w);
-        float topLabel = session.w < 0.0 ? 9.0 : 4.0;
-        color = label(color, p, vec4(0.11, 0.11, 0.89, 0.22), topLabel, INK);
-        if (contains(p, vec4(0.095, 0.88, 0.68, 0.907))) {
-            color = vec3(0.15, 0.21, 0.29);
-            color = p.x < 0.095 + 0.585 * session.z / 12.0 ? BLUE : color;
-        }
+        color = button(color, p, START_BUTTON, 2.0, COPPER);
+        color = label(color, p, vec4(0.16, 0.70, 0.84, 0.82), 3.0, MUTED);
     } else {
-        bool cleared = mode < 4.5;
-        float status = cleared ? 6.0 : 7.0 + step(3.5, EXTRA_ACTOR_UNIFORM2.x);
-        if (!cleared && EXTRA_ACTOR_UNIFORM2.x > 4.5) {
-            status = 10.0;
+        color = drawBoard(color, p, session, EXTRA_ACTOR_UNIFORM4);
+        if (mode < 3.5) {
+            if (feedback.z > 0.5) {
+                color = label(color, p, vec4(0.06, 0.11, 0.53, 0.21), 9.0, COPPER);
+                color = label(color, p, vec4(0.38, 0.09, 0.72, 0.21), 26.0 - feedback.z, INK);
+            } else {
+                color = label(color, p, vec4(0.06, 0.11, 0.53, 0.21), 4.0, MUTED);
+            }
+            if (feedback.x > 0.5 && feedback.y > 0.0) {
+                vec3 tint = feedback.x > 4.5 && feedback.x < 5.5 ? TEAL : COPPER;
+                if (feedback.x < 1.5 || feedback.x > 8.5) {
+                    tint = RED;
+                }
+                color = label(color, p, vec4(0.48, 0.10, 0.94, 0.22), gradeRow(feedback.x), mix(MUTED, tint, feedback.y));
+            }
+        } else {
+            color = mix(color, vec3(0.027, 0.034, 0.045), 0.73);
+            bool clear = mode < 4.5;
+            bool can_resume = !clear && feedback.w > 0.5;
+            color = label(color, p, vec4(0.10, 0.13, 0.90, 0.31), clear ? 6.0 : gradeRow(feedback.x), clear ? TEAL : RED);
+            color = label(color, p, vec4(0.16, 0.31, 0.60, 0.42), 26.0, MUTED);
+            color = scoreDigits(color, p, vec4(0.50, 0.32, 0.66, 0.42), feedback.y);
+            color = button(color, p, START_BUTTON, can_resume ? 10.0 : 11.0, COPPER);
+            if (can_resume) {
+                color = button(color, p, RESTART_BUTTON, 12.0, MUTED);
+            }
         }
-        color = label(color, p, vec4(0.10, 0.13, 0.90, 0.39), status, cleared ? BLUE : RED);
-        if (contains(p, START_BUTTON)) {
-            color = vec3(0.12, 0.24, 0.39);
-        }
-        color = label(color, p, START_BUTTON, 11.0, INK);
+        color = progressBar(color, p, session.z);
     }
 
     if (mode > 1.5) {
-        if (contains(p, EXIT_BUTTON)) {
-            color = vec3(0.20, 0.11, 0.16);
-        }
-        vec4 exitLabel = vec4(EXIT_BUTTON.x - 0.06, EXIT_BUTTON.y, EXIT_BUTTON.z + 0.06, EXIT_BUTTON.w);
-        color = label(color, p, exitLabel, 5.0, INK);
+        color = button(color, p, EXIT_BUTTON, 5.0, MUTED);
     }
 
     vec4 outputColor = vec4(color, 1.0);

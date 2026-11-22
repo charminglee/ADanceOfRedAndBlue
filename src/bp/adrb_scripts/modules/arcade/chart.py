@@ -8,71 +8,95 @@
 # =================================================
 
 
-import math
-
-from ...nuoyanlib.common.enum import IntEnum, auto
+from .song import CHECKPOINT_TILES, SECTIONS, TWIRL_TILES
 
 
-# 原创测试曲《方块节拍》，四拍预备后进入十二格谱面。
-SONG_ID = "block_beat"
-BEAT_SECONDS = 0.6
 COUNT_IN = 4
-HIT_WINDOW = 0.14
 START_LEAD = 0.45
-CELLS = (
-    (0, 0), (1, 0), (2, 0), (3, 0), (4, 0),
-    (4, 1), (3, 1), (2, 1), (1, 1),
-    (1, 2), (2, 2), (3, 2),
-)
-BEAT_COUNT = len(CELLS)
-PREPARE_SOUND = "adrb.count"
-MUSIC_SOUNDS = (
-    "adrb.beat_c",
-    "adrb.beat_a",
-    "adrb.beat_f",
-    "adrb.beat_g",
-)
+COUNT_SOUND = "adrb.count"
+
+# 方向编码供谱面及方块着色器共用。零表示没有地砖。
+DIRECTIONS = {'E': 1, 'N': 2, 'W': 3, 'S': 4}
+VECTORS = ((0, 0), (1, 0), (0, 1), (-1, 0), (0, -1))
+TWIRL_MARK = 1
+CHECKPOINT_MARK = 2
+TEMPO_MARK = 3
+
+class Arc(object):
+    """
+    两次落脚之间的起始方向、带符号的旋转量及目标时刻。
+    """
+    __slots__ = ('heading', 'sweep', 'beat', 'target')
+
+    def __init__(self, heading, sweep, beat, target):
+        self.heading = heading
+        self.sweep = sweep
+        self.beat = beat
+        self.target = target
 
 
-class BeatGrade(IntEnum):
+class Chart(object):
     """
-    单拍输入或超时检查的结果。
+    将轨道走向及事件展开为共享的地砖坐标和绝对命中时间。
     """
-    NONE = auto()
-    HIT = auto()
-    EARLY = auto()
-    LATE = auto()
-    MISS = auto()
+    def __init__(self):
+        self.directions = []
+        self.tiles = [(0, 0)]
+        self.arcs = []
+        self.music = []
+        self.checkpoints = frozenset(CHECKPOINT_TILES)
+        self.marks = dict((tile, TWIRL_MARK) for tile in TWIRL_TILES)
+        self.marks.update((tile, CHECKPOINT_MARK) for tile in self.checkpoints)
+
+        previous = DIRECTIONS[SECTIONS[0][1][0]]
+        clockwise = 1
+        previous_bpm = SECTIONS[0][0]
+        self.base_beat = 60.0 / previous_bpm
+        target = -self.base_beat
+
+        for number, (bpm, phrase) in enumerate(SECTIONS, 1):
+            beat = 60.0 / bpm
+            if bpm != previous_bpm:
+                self.marks[len(self.arcs)] = TEMPO_MARK
+                previous_bpm = bpm
+
+            for index, symbol in enumerate(phrase):
+                tile = len(self.arcs)
+                if tile in TWIRL_TILES:
+                    clockwise = -clockwise
+                direction = DIRECTIONS[symbol]
+                # 行星从入段的反方向出发，沿当前旋转方向走到出段。
+                heading = ((previous - 1) * 90 + 180) % 360
+                sweep = (clockwise * (heading - (direction - 1) * 90)) % 360 or 360
+                target += sweep / 180.0 * beat
+                self.arcs.append(Arc(heading, clockwise * sweep, beat, target))
+                self.directions.append(direction)
+
+                x, y = self.tiles[-1]
+                dx, dy = VECTORS[direction]
+                self.tiles.append((x + dx, y + dy))
+                if index == 0:
+                    self.music.append((tile, target, "adrb.circuit_{:02d}".format(number)))
+                previous = direction
+
+        self.length = len(self.arcs)
+
+    def song_origin(self, first_step):
+        """
+        返回本次开场第一声预备拍在曲目时间轴上的位置。
+        """
+        arc = self.arcs[first_step]
+        return arc.target - COUNT_IN * arc.beat
+
+    def audio_cues(self, first_step):
+        """
+        相对本局开场编排预备音和乐段，检查点从对应乐段接入。
+        """
+        origin = self.song_origin(first_step)
+        beat = self.arcs[first_step].beat
+        cues = [(index * beat, COUNT_SOUND) for index in range(COUNT_IN)]
+        cues.extend((target - origin, sound) for tile, target, sound in self.music if tile >= first_step)
+        return tuple(cues)
 
 
-def judge_beat(step, elapsed, pressed):
-    """
-    根据本地曲目时钟判定一次按键或一次超时检查。
-    """
-    target = (COUNT_IN + step) * BEAT_SECONDS
-    error = elapsed - target
-    if not pressed:
-        return BeatGrade.MISS if error > HIT_WINDOW else BeatGrade.NONE
-    if step == 0 and elapsed < (COUNT_IN - 0.5) * BEAT_SECONDS:
-        return BeatGrade.NONE
-    if error < -HIT_WINDOW:
-        return BeatGrade.EARLY
-    if error > HIT_WINDOW:
-        return BeatGrade.LATE
-    return BeatGrade.HIT
-
-
-def sound_for_slot(slot):
-    """
-    预备音之后按小节循环播放原创打击与和弦。
-    """
-    if slot < COUNT_IN:
-        return PREPARE_SOUND
-    return MUSIC_SOUNDS[((slot - COUNT_IN) // 4) % len(MUSIC_SOUNDS)]
-
-
-def song_slot(elapsed):
-    """
-    返回当前乐拍下标，预备播放前保留负拍。
-    """
-    return int(math.floor(elapsed / BEAT_SECONDS))
+CHART = Chart()

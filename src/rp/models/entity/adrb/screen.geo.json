@@ -5,7 +5,7 @@
             "description": {
                 "identifier": "geometry.nuoyan.adrb.screen",
                 "texture_width": 512,
-                "texture_height": 1024,
+                "texture_height": 2048,
                 "visible_bounds_width": 4,
                 "visible_bounds_height": 3,
                 "visible_bounds_offset": [0, 1, 0]
@@ -21,7 +21,7 @@
                             "uv": {
                                 "north": {
                                     "uv": [0, 0],
-                                    "uv_size": [512, 1024]
+                                    "uv_size": [512, 2048]
                                 }
                             }
                         }

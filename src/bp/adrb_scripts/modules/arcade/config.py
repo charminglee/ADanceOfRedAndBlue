@@ -34,5 +34,6 @@ class ScreenMode(IntEnum):
     FAIL = auto()
 
 
-START_BUTTON = (0.16, 0.45, 0.84, 0.72)
+START_BUTTON = (0.16, 0.45, 0.84, 0.69)
+RESTART_BUTTON = (0.27, 0.72, 0.73, 0.83)
 EXIT_BUTTON = (0.74, 0.83, 0.95, 0.95)

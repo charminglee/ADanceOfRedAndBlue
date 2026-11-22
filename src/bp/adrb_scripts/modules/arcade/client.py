@@ -17,13 +17,14 @@ from ...common.constant import ClientEvent
 from ...nuoyanlib import client as nyl
 from ...nuoyanlib.client import LvComp, PlrComp, PLAYER_ID
 from .._base.client import BaseClient
-from .chart import BEAT_COUNT, SONG_ID, BeatGrade, judge_beat
 from .config import (
-    EXIT_BUTTON, PROGRESS_STORE, SERVER_SYSTEM,
-    START_BUTTON, ScreenMode,
+    EXIT_BUTTON, PROGRESS_STORE, RESTART_BUTTON,
+    SERVER_SYSTEM, START_BUTTON, ScreenMode,
 )
 from .display import ScreenView
 from .layout import ORIENTATIONS, block_hit_uv, inside_button, screen_blocks
+from .rhythm import BeatGrade, RhythmRun
+from .song import SONG_ID
 
 
 server_event = nyl.event(sys_name=SERVER_SYSTEM)
@@ -41,8 +42,7 @@ class ArcadeClient(BaseClient):
         self.screens = {}
         self.active = ""
         self.space_down = False
-        self.judging = False
-        self.step = 0
+        self.local_run = None
         self.controls = ()
         self.hud_hidden = False
 
@@ -99,7 +99,7 @@ class ArcadeClient(BaseClient):
         if not self.active:
             return
         self.active = ""
-        self.judging = False
+        self.local_run = None
         self.space_down = False
         LvComp.Camera.ResetCameraPos()
         LvComp.Camera.UnDepartCamera()
@@ -112,16 +112,11 @@ class ArcadeClient(BaseClient):
         """
         按本地时间判定节拍，向旁观客户端同步进度。
         """
-        if not self.judging:
+        if not self.local_run:
             return
-        grade = judge_beat(self.step, now - view.start, pressed)
-        if grade == BeatGrade.NONE:
-            return
-        if grade == BeatGrade.HIT:
-            self.step += 1
-            view.state['step'] = self.step
-        self.judging = grade == BeatGrade.HIT and self.step < BEAT_COUNT
-        self._send("judge", run=view.state['run'], step=self.step, grade=int(grade))
+        grade = self.local_run.update(now - view.start, pressed)
+        if grade != BeatGrade.NONE:
+            self._send("judge", run=view.state['run'], step=self.local_run.step, grade=int(grade))
 
     # region Engine Events ==================================================
 
@@ -153,13 +148,13 @@ class ArcadeClient(BaseClient):
             hit['hitPosZ'] - block_pos[2],
         )
         uv = block_hit_uv(view.anchor, view.orientation, block_pos, offset)
+        mode = view.state['mode']
         if inside_button(uv, EXIT_BUTTON):
             self._send("exit")
-        elif (
-            view.state['mode'] in (ScreenMode.SELECT, ScreenMode.CLEAR, ScreenMode.FAIL)
-            and inside_button(uv, START_BUTTON)
-        ):
+        elif mode in (ScreenMode.SELECT, ScreenMode.CLEAR, ScreenMode.FAIL) and inside_button(uv, START_BUTTON):
             self._send("start")
+        elif mode == ScreenMode.FAIL and view.state['checkpoint'] and inside_button(uv, RESTART_BUTTON):
+            self._send("restart")
 
     @nyl.event
     def OnKeyPressInGame(self, args):
@@ -175,7 +170,7 @@ class ArcadeClient(BaseClient):
             self._judge(self.screens[self.active], time.time(), True)
 
     @nyl.event
-    def OnScriptTickClient(self, args):
+    def GameRenderTickEvent(self, args):
         """
         检查漏拍并刷新附近屏幕。
         """
@@ -187,8 +182,9 @@ class ArcadeClient(BaseClient):
         pos = PlrComp.Pos.GetPos()
         if pos:
             dimension = LvComp.Game.GetCurrentDimension()
-            for view in self.screens.values():
-                view.tick(pos, dimension, now)
+            for screen_id, view in self.screens.items():
+                local_run = self.local_run if screen_id == self.active else None
+                view.tick(pos, dimension, now, local_run)
 
     # endregion
 
@@ -232,16 +228,17 @@ class ArcadeClient(BaseClient):
             return
         if not self.active:
             self._begin(screen_id, view)
-        if state['mode'] == ScreenMode.PLAY and state['run'] != prior_run:
-            self.step = state['step']
-            self.judging = True
-        if state['mode'] != ScreenMode.PLAY:
-            self.judging = False
-        elif self.active == screen_id:
-            state['step'] = max(state['step'], self.step)
+        if self.active != screen_id:
+            return
+        if state['mode'] == ScreenMode.PLAY:
+            if state['run'] != prior_run or not self.local_run:
+                self.local_run = RhythmRun(state['first_step'])
+        else:
+            self.local_run = None
         if state['mode'] == ScreenMode.CLEAR and prior_mode != ScreenMode.CLEAR:
             progress = LvComp.ConfigClient.GetConfigData(PROGRESS_STORE, True) or {}
-            progress[SONG_ID] = True
+            best = progress[SONG_ID]['x_score'] if SONG_ID in progress else 0
+            progress[SONG_ID] = {'cleared': True, 'x_score': max(best, state['x_score'])}
             LvComp.ConfigClient.SetConfigData(PROGRESS_STORE, progress, True)
 
     # endregion

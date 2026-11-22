@@ -1,0 +1,122 @@
+# -*- coding: utf-8 -*-
+# =================================================
+#  ⠀
+#   Author: Nuoyan <https://github.com/charminglee>
+#   Email : 1279735247@qq.com
+#   Date  : 2026-11-23
+#  ⠀
+# =================================================
+
+
+from ...nuoyanlib.common.enum import IntEnum
+
+from .chart import CHART
+
+
+class BeatGrade(IntEnum):
+    """
+    按下时的输入等级及连续失误导致的失败状态。编号同时用于屏幕标签。
+    """
+    NONE = 0
+    TOO_EARLY = 1
+    VERY_EARLY = 2
+    EARLY_PERFECT = 3
+    PERFECT_MINUS = 4
+    X_PERFECT = 5
+    PERFECT_PLUS = 6
+    LATE_PERFECT = 7
+    VERY_LATE = 8
+    TOO_LATE = 9
+    MISS = 10
+    OVERLOAD = 11
+
+
+FAILED_GRADES = (BeatGrade.MISS, BeatGrade.OVERLOAD)
+REJECTED_GRADES = (BeatGrade.TOO_EARLY, BeatGrade.TOO_LATE)
+
+
+def is_hit(grade):
+    """
+    有效输入消耗一块地砖。
+    """
+    return BeatGrade.VERY_EARLY <= grade <= BeatGrade.VERY_LATE
+
+
+def x_score(grade):
+    """
+    中央三档对 X-Score 的贡献。
+    """
+    if grade == BeatGrade.X_PERFECT:
+        return 2
+    return int(grade in (BeatGrade.PERFECT_MINUS, BeatGrade.PERFECT_PLUS))
+
+
+def _input_grade(error, counted, beat):
+    """
+    根据输入相对目标的秒差归类，负值表示按早。
+    """
+    perfect = max(0.030, beat * 0.25)
+    pure = max(0.025, beat / 6.0)
+    x_perfect = max(1.0 / 60.0, beat * 12.5 / 180.0)
+    if -x_perfect < error <= x_perfect:
+        return BeatGrade.X_PERFECT
+
+    # 保留左右窗口的边界归属。
+    for boundary, grade in (
+        (-counted, BeatGrade.TOO_EARLY),
+        (-perfect, BeatGrade.VERY_EARLY),
+        (-pure, BeatGrade.EARLY_PERFECT),
+        (0.0, BeatGrade.PERFECT_MINUS),
+        (pure, BeatGrade.PERFECT_PLUS),
+        (perfect, BeatGrade.LATE_PERFECT),
+        (counted, BeatGrade.VERY_LATE),
+    ):
+        if error <= boundary:
+            return grade
+    return BeatGrade.TOO_LATE
+
+
+class RhythmRun(object):
+    """
+    以谱面的绝对时刻判定单局，不累积实际按键带来的时钟偏移。
+    """
+    def __init__(self, first_step):
+        self.first_step = first_step
+        self.step = first_step
+        self.origin = CHART.song_origin(first_step)
+        self.last_grade = BeatGrade.NONE
+        self.last_feedback_at = 0.0
+        self.last_early_at = 0.0
+        self.overload = 0.0
+        self.finished = False
+
+    def update(self, elapsed, pressed):
+        """
+        执行一次输入判定或漏拍检查，并返回本次新增的结果。
+        """
+        if self.finished:
+            return BeatGrade.NONE
+        arc = CHART.arcs[self.step]
+        error = elapsed + self.origin - arc.target
+        counted = max(0.065, arc.beat / 3.0)
+        if error > max(arc.beat, 2.0 * counted):
+            grade = BeatGrade.MISS
+        elif not pressed or (self.step == self.first_step and error < -arc.beat * 0.5):
+            return BeatGrade.NONE
+        else:
+            grade = _input_grade(error, counted, arc.beat)
+
+        # 无效的过早输入累积过载，离开该次按键后按基础拍衰减。
+        if grade == BeatGrade.TOO_EARLY:
+            decayed = 0.4 * (elapsed - self.last_early_at) / CHART.base_beat
+            self.overload = max(0.0, self.overload - decayed) + 0.5
+            self.last_early_at = elapsed
+            if self.overload > 1.0:
+                grade = BeatGrade.OVERLOAD
+
+        if is_hit(grade):
+            self.step += 1
+        self.last_grade = grade
+        self.last_feedback_at = elapsed
+        self.finished = grade in FAILED_GRADES or self.step == CHART.length
+        return grade

@@ -12,46 +12,90 @@
                 }
             ]
         },
-        "adrb.beat_c": {
+        "adrb.circuit_01": {
             "category": "record",
             "min_distance": 1,
             "max_distance": 16,
             "sounds": [
                 {
-                    "name": "sounds/adrb/beat_c",
+                    "name": "sounds/adrb/circuit_01",
                     "stream": false
                 }
             ]
         },
-        "adrb.beat_a": {
+        "adrb.circuit_02": {
             "category": "record",
             "min_distance": 1,
             "max_distance": 16,
             "sounds": [
                 {
-                    "name": "sounds/adrb/beat_a",
+                    "name": "sounds/adrb/circuit_02",
                     "stream": false
                 }
             ]
         },
-        "adrb.beat_f": {
+        "adrb.circuit_03": {
             "category": "record",
             "min_distance": 1,
             "max_distance": 16,
             "sounds": [
                 {
-                    "name": "sounds/adrb/beat_f",
+                    "name": "sounds/adrb/circuit_03",
                     "stream": false
                 }
             ]
         },
-        "adrb.beat_g": {
+        "adrb.circuit_04": {
             "category": "record",
             "min_distance": 1,
             "max_distance": 16,
             "sounds": [
                 {
-                    "name": "sounds/adrb/beat_g",
+                    "name": "sounds/adrb/circuit_04",
+                    "stream": false
+                }
+            ]
+        },
+        "adrb.circuit_05": {
+            "category": "record",
+            "min_distance": 1,
+            "max_distance": 16,
+            "sounds": [
+                {
+                    "name": "sounds/adrb/circuit_05",
+                    "stream": false
+                }
+            ]
+        },
+        "adrb.circuit_06": {
+            "category": "record",
+            "min_distance": 1,
+            "max_distance": 16,
+            "sounds": [
+                {
+                    "name": "sounds/adrb/circuit_06",
+                    "stream": false
+                }
+            ]
+        },
+        "adrb.circuit_07": {
+            "category": "record",
+            "min_distance": 1,
+            "max_distance": 16,
+            "sounds": [
+                {
+                    "name": "sounds/adrb/circuit_07",
+                    "stream": false
+                }
+            ]
+        },
+        "adrb.circuit_08": {
+            "category": "record",
+            "min_distance": 1,
+            "max_distance": 16,
+            "sounds": [
+                {
+                    "name": "sounds/adrb/circuit_08",
                     "stream": false
                 }
             ]
