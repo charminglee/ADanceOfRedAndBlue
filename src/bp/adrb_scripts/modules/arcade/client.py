@@ -1,0 +1,256 @@
+# -*- coding: utf-8 -*-
+# =================================================
+#  ⠀
+#   Author: Nuoyan <https://github.com/charminglee>
+#   Email : 1279735247@qq.com
+#   Date  : 2026-11-23
+#  ⠀
+# =================================================
+
+
+import time
+
+import mod.client.extraClientApi as client_api
+from mod.common.minecraftEnum import KeyBoardType
+
+from ...common.constant import ClientEvent
+from ...nuoyanlib import client as nyl
+from ...nuoyanlib.client import LvComp, PlrComp, PLAYER_ID
+from .._base.client import BaseClient
+from .chart import BEAT_COUNT, SONG_ID, BeatGrade, judge_beat
+from .config import (
+    EXIT_BUTTON, PROGRESS_STORE, SERVER_SYSTEM,
+    START_BUTTON, ScreenMode,
+)
+from .display import ScreenView
+from .layout import ORIENTATIONS, block_hit_uv, inside_button, screen_blocks
+
+
+server_event = nyl.event(sys_name=SERVER_SYSTEM)
+
+
+# region Arcade Client ==================================================
+
+
+class ArcadeClient(BaseClient):
+    """
+    接管屏内输入，执行本地打拍并呈现共享的游戏状态。
+    """
+    def __init__(self, namespace, system_name):
+        super(ArcadeClient, self).__init__(namespace, system_name)
+        self.screens = {}
+        self.active = ""
+        self.space_down = False
+        self.judging = False
+        self.step = 0
+        self.controls = ()
+        self.hud_hidden = False
+
+    def _send(self, action, **data):
+        """
+        发送屏幕操作。
+        """
+        data.update({'action': action, 'screen': self.active, 'player': PLAYER_ID})
+        self.NotifyToServer(ClientEvent.AdrbArcadeAction.value, data)
+
+    def _begin(self, screen_id, view):
+        """
+        进入固定机位并暂时关闭 Minecraft 的操作和界面。
+        """
+        x, y, z = view.center
+        nx, nz, yaw = ORIENTATIONS[view.orientation]
+        camera_pos = (x + nx * 4.0, y, z + nz * 4.0)
+        camera = LvComp.Camera
+        camera.DepartCamera()
+        if not camera.SetCameraPos(camera_pos):
+            camera.UnDepartCamera()
+            self.active = screen_id
+            self._send("exit")
+            self.active = ""
+            return
+
+        # 独立相机的零偏航与世界玩家视角相差 180 度。
+        camera.SetCameraRotation((0.0, float(yaw + 180), 0.0))
+        self.active = screen_id
+        operation = LvComp.Operation
+        self.controls = (
+            (operation.SetCanMove, operation.IsCanMove()),
+            (operation.SetCanJump, operation.IsCanJump()),
+            (operation.SetCanAttack, operation.IsCanAttack()),
+            (operation.SetCanWalkMode, operation.IsCanWalkMode()),
+            (operation.SetCanPerspective, operation.IsCanPerspective()),
+            (operation.SetCanPause, operation.IsCanPause()),
+            (operation.SetCanPauseScreen, operation.IsCanPauseScreen()),
+            (operation.SetCanChat, operation.IsCanChat()),
+            (operation.SetCanScreenShot, operation.IsCanScreenShot()),
+            (operation.SetCanOpenInv, operation.IsCanOpenInv()),
+            (operation.SetCanDrag, operation.IsCanDrag()),
+            (operation.SetCanInair, operation.IsCanInair()),
+        )
+        self.hud_hidden = bool(PlrComp.PlayerView.GetToggleOption("HIDE_HUD"))
+        for set_allowed, _ in self.controls:
+            set_allowed(False)
+        client_api.HideHudGUI(True)
+
+    def _end(self):
+        """
+        恢复进入之前的视角、输入和界面状态。
+        """
+        if not self.active:
+            return
+        self.active = ""
+        self.judging = False
+        self.space_down = False
+        LvComp.Camera.ResetCameraPos()
+        LvComp.Camera.UnDepartCamera()
+        for set_allowed, allowed in self.controls:
+            set_allowed(allowed)
+        self.controls = ()
+        client_api.HideHudGUI(self.hud_hidden)
+
+    def _judge(self, view, now, pressed):
+        """
+        按本地时间判定节拍，向旁观客户端同步进度。
+        """
+        if not self.judging:
+            return
+        grade = judge_beat(self.step, now - view.start, pressed)
+        if grade == BeatGrade.NONE:
+            return
+        if grade == BeatGrade.HIT:
+            self.step += 1
+            view.state['step'] = self.step
+        self.judging = grade == BeatGrade.HIT and self.step < BEAT_COUNT
+        self._send("judge", run=view.state['run'], step=self.step, grade=int(grade))
+
+    # region Engine Events ==================================================
+
+    @nyl.event
+    def OnLocalPlayerStopLoading(self, args):
+        """
+        加载完毕后获取当前世界的屏幕列表。
+        """
+        self._send("sync")
+
+    @nyl.event
+    def RightClickBeforeClientEvent(self, args):
+        """
+        用原生准星命中的方块处理屏内按钮，并拦截默认右键。
+        """
+        if not self.active:
+            return
+        args.cancel = True
+        view = self.screens[self.active]
+        hit = LvComp.Camera.PickFacing()
+        if hit['type'] != "Block":
+            return
+        block_pos = (hit['x'], hit['y'], hit['z'])
+        if block_pos not in screen_blocks(view.anchor, view.orientation):
+            return
+        offset = (
+            hit['hitPosX'] - block_pos[0],
+            hit['hitPosY'] - block_pos[1],
+            hit['hitPosZ'] - block_pos[2],
+        )
+        uv = block_hit_uv(view.anchor, view.orientation, block_pos, offset)
+        if inside_button(uv, EXIT_BUTTON):
+            self._send("exit")
+        elif (
+            view.state['mode'] in (ScreenMode.SELECT, ScreenMode.CLEAR, ScreenMode.FAIL)
+            and inside_button(uv, START_BUTTON)
+        ):
+            self._send("start")
+
+    @nyl.event
+    def OnKeyPressInGame(self, args):
+        """
+        每次空格按下只触发一次打拍。
+        """
+        if not self.active or args.key != str(KeyBoardType.KEY_SPACE):
+            return
+        pressed = args.isDown == "1"
+        first_press = pressed and not self.space_down
+        self.space_down = pressed
+        if first_press:
+            self._judge(self.screens[self.active], time.time(), True)
+
+    @nyl.event
+    def OnScriptTickClient(self, args):
+        """
+        检查漏拍并刷新附近屏幕。
+        """
+        if not self.screens:
+            return
+        now = time.time()
+        if self.active:
+            self._judge(self.screens[self.active], now, False)
+        pos = PlrComp.Pos.GetPos()
+        if pos:
+            dimension = LvComp.Game.GetCurrentDimension()
+            for view in self.screens.values():
+                view.tick(pos, dimension, now)
+
+    # endregion
+
+    # region Custom Events ==================================================
+
+    @server_event
+    def AdrbScreenUpdate(self, args):
+        """
+        接收服务端的屏幕和占用状态。
+        """
+        if args.kind == "busy":
+            LvComp.Game.SetTipMessage("游玩中")
+            return
+        if args.kind == "space":
+            LvComp.Game.SetTipMessage("屏幕需要三格宽、两格高的空位")
+            return
+        if args.kind == "removed":
+            if self.active == args.id:
+                self._end()
+            if args.id in self.screens:
+                self.screens.pop(args.id).stop_sound()
+            return
+
+        state = args.screen
+        screen_id = state['id']
+        now = time.time()
+        if screen_id in self.screens:
+            view = self.screens[screen_id]
+            prior_mode = view.state['mode']
+            prior_run = view.state['run']
+            view.apply(state, now)
+        else:
+            view = ScreenView(state, now)
+            self.screens[screen_id] = view
+            prior_mode = ScreenMode.IDLE
+            prior_run = 0
+
+        if state['player'] != PLAYER_ID:
+            if self.active == screen_id:
+                self._end()
+            return
+        if not self.active:
+            self._begin(screen_id, view)
+        if state['mode'] == ScreenMode.PLAY and state['run'] != prior_run:
+            self.step = state['step']
+            self.judging = True
+        if state['mode'] != ScreenMode.PLAY:
+            self.judging = False
+        elif self.active == screen_id:
+            state['step'] = max(state['step'], self.step)
+        if state['mode'] == ScreenMode.CLEAR and prior_mode != ScreenMode.CLEAR:
+            progress = LvComp.ConfigClient.GetConfigData(PROGRESS_STORE, True) or {}
+            progress[SONG_ID] = True
+            LvComp.ConfigClient.SetConfigData(PROGRESS_STORE, progress, True)
+
+    # endregion
+
+    def Destroy(self):
+        self._end()
+        for view in self.screens.values():
+            view.stop_sound()
+        super(ArcadeClient, self).Destroy()
+
+
+# endregion

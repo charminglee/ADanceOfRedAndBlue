@@ -1,0 +1,20 @@
+{
+    "format_version": "1.10.0",
+    "minecraft:block": {
+        "description": {
+            "identifier": "nuoyan:adrb_screen_anchor"
+        },
+        "components": {
+            "minecraft:destroy_time": {
+                "value": 0.8
+            },
+            "minecraft:loot": {
+                "table": "loot_tables/adrb/empty.json"
+            },
+            "netease:block_entity": {
+                "tick": false,
+                "movable": false
+            }
+        }
+    }
+}

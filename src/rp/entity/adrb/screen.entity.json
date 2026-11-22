@@ -1,0 +1,20 @@
+{
+    "format_version": "1.10.0",
+    "minecraft:client_entity": {
+        "description": {
+            "identifier": "nuoyan:adrb_screen_anchor",
+            "materials": {
+                "default": "adrb_screen"
+            },
+            "textures": {
+                "default": "textures/entity/adrb/screen_labels"
+            },
+            "geometry": {
+                "default": "geometry.nuoyan.adrb.screen"
+            },
+            "render_controllers": [
+                "controller.render.nuoyan.adrb.screen"
+            ]
+        }
+    }
+}

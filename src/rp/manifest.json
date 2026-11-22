@@ -1,0 +1,18 @@
+{
+    "format_version": 2,
+    "modules": [
+        {
+            "description": "屏幕着色器与原创测试曲",
+            "type": "resources",
+            "uuid": "9a6ebfc7-0bca-4be1-8a61-d53e999562d6",
+            "version": [0, 1, 0]
+        }
+    ],
+    "header": {
+        "description": "屏幕着色器与原创测试曲",
+        "name": "红与蓝之舞 · 资源包",
+        "uuid": "c108416c-7530-49b8-b6c8-24dde9d2eeb3",
+        "version": [0, 1, 0],
+        "min_engine_version": [1, 18, 0]
+    }
+}

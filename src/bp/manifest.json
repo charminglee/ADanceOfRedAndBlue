@@ -1,0 +1,18 @@
+{
+    "format_version": 2,
+    "modules": [
+        {
+            "description": "三乘二屏幕与节奏玩法原型",
+            "type": "data",
+            "uuid": "cbbd78c8-03fa-484c-a3f9-30cb299e2d65",
+            "version": [0, 1, 0]
+        }
+    ],
+    "header": {
+        "description": "三乘二屏幕与节奏玩法原型",
+        "name": "红与蓝之舞 · 行为包",
+        "uuid": "ace49446-f1dd-4c83-8fe6-3b3f1ab4fc68",
+        "version": [0, 1, 0],
+        "min_engine_version": [1, 18, 0]
+    }
+}

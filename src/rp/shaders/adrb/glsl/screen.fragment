@@ -1,0 +1,138 @@
+// __multiversion__
+#include "entityFragmentUtil.h"
+
+LAYOUT_BINDING(0) uniform sampler2D TEXTURE_0;
+varying vec4 fogColor;
+uniform vec4 EXTRA_ACTOR_UNIFORM1;
+uniform vec4 EXTRA_ACTOR_UNIFORM2;
+
+const vec3 INK = vec3(0.92, 0.96, 1.0);
+const vec3 MUTED = vec3(0.50, 0.60, 0.73);
+const vec3 RED = vec3(1.0, 0.33, 0.40);
+const vec3 BLUE = vec3(0.30, 0.72, 1.0);
+const vec4 START_BUTTON = vec4(0.16, 0.45, 0.84, 0.72);
+const vec4 EXIT_BUTTON = vec4(0.74, 0.83, 0.95, 0.95);
+
+bool contains(vec2 p, vec4 area) {
+    return p.x >= area.x && p.y >= area.y && p.x <= area.z && p.y <= area.w;
+}
+
+vec3 label(vec3 base, vec2 p, vec4 area, float row, vec3 ink) {
+    if (!contains(p, area)) {
+        return base;
+    }
+    vec2 local = (p - area.xy) / (area.zw - area.xy);
+    vec2 atlas = vec2(local.x, (row + clamp(local.y, 0.02, 0.98)) / 16.0);
+    return mix(base, ink, texture2D(TEXTURE_0, atlas).a);
+}
+
+vec2 tilePosition(float stepIndex) {
+    vec2 cell;
+    if (stepIndex < 4.5) {
+        cell = vec2(stepIndex, 0.0);
+    } else if (stepIndex < 8.5) {
+        cell = vec2(9.0 - stepIndex, 1.0);
+    } else {
+        cell = vec2(stepIndex - 8.0, 2.0);
+    }
+    return vec2(0.23, 0.30) + cell * vec2(0.135, 0.19);
+}
+
+float lineDistance(vec2 p, vec2 a, vec2 b) {
+    vec2 line = b - a;
+    return length(p - a - line * clamp(dot(p - a, line) / dot(line, line), 0.0, 1.0));
+}
+
+vec3 drawTrack(vec3 color, vec2 p, float completed, float beat) {
+    for (int i = 0; i < 11; ++i) {
+        vec2 from = tilePosition(float(i));
+        vec2 to = tilePosition(float(i + 1));
+        if (lineDistance(p, from, to) < 0.011) {
+            color = vec3(0.20, 0.27, 0.37);
+        }
+    }
+    float cue = 1.0 - min(1.0, abs(beat - completed) * 2.0);
+    for (int i = 0; i < 12; ++i) {
+        float tile = float(i);
+        vec2 delta = abs(p - tilePosition(tile));
+        vec3 accent = mod(tile, 2.0) < 1.0 ? RED : BLUE;
+        float active = 1.0 - step(0.5, abs(tile - completed));
+        float scored = 1.0 - step(completed, tile);
+        if (delta.x < 0.049 && delta.y < 0.071) {
+            color = mix(vec3(0.12, 0.17, 0.25), accent * 0.55, scored);
+            color = mix(color, accent * (0.50 + 0.50 * cue), active);
+            if (delta.x < 0.035 && delta.y < 0.052) {
+                color *= 0.67;
+            }
+        }
+        if (active > 0.5) {
+            vec2 aspect = vec2(1.5, 1.0);
+            float radius = mix(0.079, 0.037, cue);
+            float ring = 1.0 - smoothstep(0.004, 0.008, abs(length(delta * aspect) - radius));
+            color = mix(color, accent, ring);
+        }
+    }
+    return color;
+}
+
+void main() {
+    vec4 session = EXTRA_ACTOR_UNIFORM1;
+    if (abs(session.x - 2.0) > 0.1) {
+        discard;
+    }
+
+    vec2 p = uv;
+    float mode = session.y;
+    vec3 color = mix(vec3(0.08, 0.10, 0.16), vec3(0.033, 0.049, 0.083), p.y);
+    float grid = step(0.98, fract(p.x * 48.0)) + step(0.98, fract(p.y * 32.0));
+    color += grid * vec3(0.018, 0.022, 0.035);
+    if (!contains(p, vec4(0.023, 0.033, 0.977, 0.967))) {
+        color = vec3(0.021, 0.028, 0.048);
+    }
+    if (contains(p, vec4(0.055, 0.078, 0.945, 0.094))) {
+        color = mix(RED, BLUE, p.x);
+    }
+
+    if (mode < 1.5) {
+        color = label(color, p, vec4(0.04, 0.21, 0.96, 0.57), 0.0, INK);
+        color = label(color, p, vec4(0.20, 0.58, 0.80, 0.77), 1.0, MUTED);
+    } else if (mode < 2.5) {
+        color = label(color, p, vec4(0.12, 0.14, 0.88, 0.38), 0.0, INK);
+        if (contains(p, START_BUTTON)) {
+            color = vec3(0.12, 0.24, 0.39);
+        }
+        color = label(color, p, vec4(0.16, 0.45, 0.84, 0.62), 2.0, INK);
+        color = label(color, p, vec4(0.18, 0.60, 0.82, 0.71), 3.0, BLUE);
+    } else if (mode < 3.5) {
+        color = drawTrack(color, p, session.z, session.w);
+        float topLabel = session.w < 0.0 ? 9.0 : 4.0;
+        color = label(color, p, vec4(0.11, 0.11, 0.89, 0.22), topLabel, INK);
+        if (contains(p, vec4(0.095, 0.88, 0.68, 0.907))) {
+            color = vec3(0.15, 0.21, 0.29);
+            color = p.x < 0.095 + 0.585 * session.z / 12.0 ? BLUE : color;
+        }
+    } else {
+        bool cleared = mode < 4.5;
+        float status = cleared ? 6.0 : 7.0 + step(3.5, EXTRA_ACTOR_UNIFORM2.x);
+        if (!cleared && EXTRA_ACTOR_UNIFORM2.x > 4.5) {
+            status = 10.0;
+        }
+        color = label(color, p, vec4(0.10, 0.13, 0.90, 0.39), status, cleared ? BLUE : RED);
+        if (contains(p, START_BUTTON)) {
+            color = vec3(0.12, 0.24, 0.39);
+        }
+        color = label(color, p, START_BUTTON, 11.0, INK);
+    }
+
+    if (mode > 1.5) {
+        if (contains(p, EXIT_BUTTON)) {
+            color = vec3(0.20, 0.11, 0.16);
+        }
+        vec4 exitLabel = vec4(EXIT_BUTTON.x - 0.06, EXIT_BUTTON.y, EXIT_BUTTON.z + 0.06, EXIT_BUTTON.w);
+        color = label(color, p, exitLabel, 5.0, INK);
+    }
+
+    vec4 outputColor = vec4(color, 1.0);
+    applyFog(outputColor, fogColor);
+    gl_FragColor = outputColor;
+}

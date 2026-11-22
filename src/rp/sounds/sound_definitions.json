@@ -1,0 +1,60 @@
+{
+    "format_version": "1.14.0",
+    "sound_definitions": {
+        "adrb.count": {
+            "category": "record",
+            "min_distance": 1,
+            "max_distance": 16,
+            "sounds": [
+                {
+                    "name": "sounds/adrb/count",
+                    "stream": false
+                }
+            ]
+        },
+        "adrb.beat_c": {
+            "category": "record",
+            "min_distance": 1,
+            "max_distance": 16,
+            "sounds": [
+                {
+                    "name": "sounds/adrb/beat_c",
+                    "stream": false
+                }
+            ]
+        },
+        "adrb.beat_a": {
+            "category": "record",
+            "min_distance": 1,
+            "max_distance": 16,
+            "sounds": [
+                {
+                    "name": "sounds/adrb/beat_a",
+                    "stream": false
+                }
+            ]
+        },
+        "adrb.beat_f": {
+            "category": "record",
+            "min_distance": 1,
+            "max_distance": 16,
+            "sounds": [
+                {
+                    "name": "sounds/adrb/beat_f",
+                    "stream": false
+                }
+            ]
+        },
+        "adrb.beat_g": {
+            "category": "record",
+            "min_distance": 1,
+            "max_distance": 16,
+            "sounds": [
+                {
+                    "name": "sounds/adrb/beat_g",
+                    "stream": false
+                }
+            ]
+        }
+    }
+}

@@ -1,0 +1,9 @@
+{
+    "materials": {
+        "version": "1.0.0",
+        "adrb_screen:entity_alphatest": {
+            "fragmentShader": "shaders/adrb/screen.fragment",
+            "msaaSupport": "Both"
+        }
+    }
+}
