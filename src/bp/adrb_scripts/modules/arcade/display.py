@@ -44,6 +44,8 @@ def _track_window(tile):
 
 
 TRACK_WINDOWS = tuple(_track_window(tile) for tile in range(CHART.length + 1))
+SMOKE_LIFETIME = 0.18
+SMOKE_ARC_LIMIT = 1.56
 
 
 class ScreenView(object):
@@ -65,6 +67,8 @@ class ScreenView(object):
         self.focus = ()
         self.drawn_at = now
         self.feedback_at = now
+        self.smoke = ()
+        self.departing_smoke = ()
 
     def apply(self, state, now):
         """
@@ -79,6 +83,9 @@ class ScreenView(object):
             self.focus = ()
         if state['grade'] != BeatGrade.NONE:
             self.feedback_at = now
+        if state['mode'] != ScreenMode.PLAY or state['run'] != self.state['run']:
+            self.smoke = ()
+            self.departing_smoke = ()
         if state['mode'] in (ScreenMode.IDLE, ScreenMode.SELECT, ScreenMode.FAIL):
             self.stop_sound()
         self.state = state
@@ -128,11 +135,16 @@ class ScreenView(object):
         # 命中后以谱面时刻交接绕行，提前落点时停在新砖的入段方向。
         if step < CHART.length:
             arc = CHART.arcs[step]
-            sweep = max(0.0, song_time - arc.target + abs(arc.sweep) / 180.0 * arc.beat)
-            turn = math.copysign(sweep / arc.beat * 180.0, arc.sweep)
+            moving_time = max(0.0, song_time - arc.target + abs(arc.sweep) / 180.0 * arc.beat)
+            turn = math.copysign(moving_time / arc.beat * 180.0, arc.sweep)
             angle = arc.heading - turn
         else:
             angle = (CHART.directions[-1] - 1) * 90 + 180
+
+        heading = math.radians(angle)
+        trail_span, old_heading, old_span, old_age = (0.0, 0.0, 0.0, 0.0)
+        if mode == ScreenMode.PLAY and step < CHART.length and not (local_run and local_run.finished):
+            trail_span, old_heading, old_span, old_age = self._smoke_frame(step, now, heading, moving_time, arc)
 
         x, y = CHART.tiles[step]
         next_x, next_y = CHART.tiles[min(step + 1, CHART.length)]
@@ -153,15 +165,41 @@ class ScreenView(object):
         glow = max(0.0, min(1.0, 1.0 - (now - feedback) / 0.42))
         has_checkpoint = bool(self.state['checkpoint'])
         feedback_value = round(glow, 3) if mode == ScreenMode.PLAY else float(self.state['x_score'])
+        # 游玩模式和球色各用不足半格的偏移传弧长，保持旧着色器的页面、球色和坐标读取。
         return (
-            (2.0, float(mode), float(step) / CHART.length, float(step % 2)),
-            (float(grade), feedback_value, float(countdown), float(has_checkpoint)),
+            (2.0, float(mode) + trail_span * 0.25, float(step) / CHART.length, step % 2 + old_span * 0.25),
+            (
+                float(grade), feedback_value, float(countdown or -old_age),
+                old_heading if mode == ScreenMode.PLAY else float(has_checkpoint),
+            ),
             TRACK_WINDOWS[step],
             tuple(round(value, 4) for value in (
-                math.cos(math.radians(angle)), math.sin(math.radians(angle)),
-                focus_x - x, focus_y - y,
+                math.cos(heading), math.sin(heading), focus_x - x, focus_y - y,
             )),
         )
+
+    def _smoke_frame(self, step, now, heading, moving_time, arc):
+        """
+        保留刚交接一侧的弧段，让已经留下的烟雾在原轨迹上散去。
+        """
+        if self.smoke and self.smoke[0] == step:
+            started_at = self.smoke[1]
+        else:
+            started_at = now
+            self.departing_smoke = self.smoke[2:] if self.smoke and self.smoke[0] == step - 1 else ()
+
+        # 提前落脚后球会先停在入段方向，只在实际绕行过的部分生成烟雾。
+        duration = min(SMOKE_LIFETIME, moving_time, now - started_at)
+        arc_length = min(SMOKE_ARC_LIMIT, duration * math.pi / arc.beat)
+        span = -math.copysign(arc_length, arc.sweep)
+        self.smoke = (step, started_at, now, heading, span)
+        if self.departing_smoke:
+            stopped_at, old_heading, old_span = self.departing_smoke
+            old_age = (now - stopped_at) / SMOKE_LIFETIME
+            if old_age < 1.0:
+                return span, old_heading, old_span, old_age
+            self.departing_smoke = ()
+        return span, 0.0, 0.0, 0.0
 
     def tick(self, player_pos, dimension, now, local_run):
         """
@@ -175,6 +213,8 @@ class ScreenView(object):
             self.frame = ()
             self.model_ready = False
             self.focus = ()
+            self.smoke = ()
+            self.departing_smoke = ()
             self.stop_sound()
             return
 
@@ -183,6 +223,8 @@ class ScreenView(object):
         if not block or block[0] != SCREEN_ANCHOR:
             self.frame = ()
             self.model_ready = False
+            self.smoke = ()
+            self.departing_smoke = ()
             self.stop_sound()
             return
         if not self.model_ready:
