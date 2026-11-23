@@ -329,14 +329,19 @@ vec3 gradeTint(float grade) {
     return vec3(96.0, 255.0, 78.0) / 255.0;
 }
 
-vec3 drawGrade(vec3 color, vec2 p, float grade, float opacity, bool opening) {
+vec4 openingLabelArea(float stage) {
+    return stage > 3.5 && stage < 4.5 ? OPENING_LABEL - vec4(0.0, 0.035, 0.0, 0.035) : OPENING_LABEL;
+}
+
+vec3 drawGrade(vec3 color, vec2 p, float grade, float opacity, float openingStage) {
     bool hit = (grade > 1.5 && grade < 8.5) || grade > 11.5;
     vec2 tile = hit ? vec2(0.0) : directionVector(mod(floor(EXTRA_ACTOR_UNIFORM3.y), 5.0));
     vec2 center = BOARD_ORIGIN + (tile - EXTRA_ACTOR_UNIFORM4.zw) * BOARD_GRID_SCALE - vec2(0.0, 0.074);
-    vec2 halfSize = vec2(0.24, 0.033);
-    if (opening && abs(center.x - 0.5) < 0.25
-        && center.y + halfSize.y > OPENING_LABEL.y && center.y - halfSize.y < OPENING_LABEL.w) {
-        center.y = OPENING_LABEL.y - halfSize.y - 0.008;
+    vec2 halfSize = vec2(0.21, 0.029);
+    vec4 openingArea = openingLabelArea(openingStage);
+    if (openingStage > 0.5 && abs(center.x - 0.5) < 0.25
+        && center.y + halfSize.y > openingArea.y && center.y - halfSize.y < openingArea.w) {
+        center.y = openingArea.y - halfSize.y - 0.008;
     }
     vec4 area = vec4(center - halfSize, center + halfSize);
     float row = gradeRow(grade);
@@ -373,7 +378,7 @@ void main() {
             if (openingStage > 0.5) {
                 bool start = openingStage > 4.5;
                 float row = start ? 28.0 : 26.0 - openingStage;
-                color = label(color, p, OPENING_LABEL, row, start ? TEAL : INK);
+                color = label(color, p, openingLabelArea(openingStage), row, start ? TEAL : INK);
             }
             gradeOpacity = feedback.y;
         } else {
@@ -398,7 +403,7 @@ void main() {
             color = drawWrongInput(color, boardPoint(p, EXTRA_ACTOR_UNIFORM4.zw), center, marker.z * 2.0);
         }
         if (feedback.x > 0.5 && gradeOpacity > 0.0) {
-            color = drawGrade(color, p, feedback.x, gradeOpacity, openingStage > 0.5);
+            color = drawGrade(color, p, feedback.x, gradeOpacity, openingStage);
         }
         color = progressBar(color, p, session.z);
     }
