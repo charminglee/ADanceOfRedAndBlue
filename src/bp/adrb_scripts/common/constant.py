@@ -25,6 +25,7 @@ class ClientModule(Enum):
     客户端功能模块注册表。
     """
     Arcade = ordered(("ArcadeClient", MODULES_PATH + ".arcade.client"))
+    Renderer = ordered(("RendererClient", MODULES_PATH + ".renderer.client"))
 
 
 class ServerModule(Enum):
@@ -46,3 +47,15 @@ class ServerEvent(StrEnum):
     服务端自定义事件名称集合。
     """
     AdrbScreenUpdate = auto()
+
+
+class RenderEvent(StrEnum):
+    """
+    ArcadeClient 与 RendererClient 的同端事件。
+    """
+    AdrbChartReady = auto()
+    AdrbRenderScreen = auto()
+    AdrbRenderScreenRemoved = auto()
+    AdrbLocalJudgment = auto()
+    AdrbRenderFrame = auto()
+    AdrbVisibleScreens = auto()

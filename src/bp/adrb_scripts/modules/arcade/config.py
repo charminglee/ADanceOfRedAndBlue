@@ -8,30 +8,17 @@
 # =================================================
 
 
-from ...nuoyanlib.common.enum import IntEnum, auto
+from ...common.screen import SCREEN_ANCHOR
 
 
 SCREEN_ITEM = "nuoyan:adrb_screen_placer"
-SCREEN_ANCHOR = "nuoyan:adrb_screen_anchor"
 SCREEN_PART = "nuoyan:adrb_screen_part"
 SCREEN_BLOCKS = (SCREEN_ANCHOR, SCREEN_PART)
-SCREEN_RANGE = 16.0
 SCREEN_STORE = "adrb_screens"
 PROGRESS_STORE = "adrb_progress"
 
 CLIENT_SYSTEM = "ArcadeClient"
 SERVER_SYSTEM = "ArcadeServer"
-
-
-class ScreenMode(IntEnum):
-    """
-    着色器与联机状态共用的屏幕页面编号。
-    """
-    IDLE = auto()
-    SELECT = auto()
-    PLAY = auto()
-    CLEAR = auto()
-    FAIL = auto()
 
 
 START_BUTTON = (0.16, 0.45, 0.84, 0.69)

@@ -13,12 +13,12 @@ import time
 from mod.common.minecraftEnum import Facing
 
 from ...common.constant import ServerEvent
+from ...common.screen import SCREEN_ANCHOR, ScreenMode
 from ...nuoyanlib import server as nyl
 from ...nuoyanlib.server import CF, LvComp
 from .._base.server import BaseServer
 from .config import (
-    CLIENT_SYSTEM, SCREEN_ANCHOR,
-    SCREEN_BLOCKS, SCREEN_ITEM, SCREEN_PART, SCREEN_STORE, ScreenMode,
+    CLIENT_SYSTEM, SCREEN_BLOCKS, SCREEN_ITEM, SCREEN_PART, SCREEN_STORE,
 )
 from .layout import facing_player, screen_blocks
 from .session import accept_judgment, initial_run, reset_run, start_run

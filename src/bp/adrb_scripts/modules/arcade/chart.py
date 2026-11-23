@@ -8,10 +8,10 @@
 # =================================================
 
 
+from ...common.screen import COUNT_IN
 from .song import CHECKPOINT_TILES, SECTIONS, TWIRL_TILES
 
 
-COUNT_IN = 4
 START_LEAD = 0.45
 COUNT_SOUND = "adrb.count"
 

@@ -14,21 +14,24 @@ import time
 import mod.client.extraClientApi as client_api
 from mod.common.minecraftEnum import InputMode, KeyBoardType, OptionId
 
-from ...common.constant import ClientEvent, MOD_NAME
+from ...common.constant import ClientEvent, ClientModule, MOD_NAME, RenderEvent
+from ...common.screen import ScreenMode
 from ...nuoyanlib import client as nyl
 from ...nuoyanlib.client import LvComp, PlrComp, PLAYER_ID
 from .._base.client import BaseClient
+from .chart import CHART
 from .config import (
     EXIT_BUTTON, PROGRESS_STORE, RESTART_BUTTON,
-    SERVER_SYSTEM, START_BUTTON, ScreenMode,
+    SERVER_SYSTEM, START_BUTTON,
 )
-from .display import ScreenView
 from .layout import ORIENTATIONS, block_hit_uv, inside_button, screen_blocks
-from .rhythm import BeatGrade, RhythmRun
+from .playback import ScreenPlayback
+from .rhythm import FAILED_GRADES, BeatGrade, RhythmRun
 from .song import SONG_ID
 
 
 server_event = nyl.event(sys_name=SERVER_SYSTEM)
+renderer_event = nyl.event(sys_name=ClientModule.Renderer.value[0])
 
 
 CROSSHAIR_UI = "adrb_crosshair"
@@ -46,6 +49,7 @@ class ArcadeClient(BaseClient):
     def __init__(self, namespace, system_name):
         super(ArcadeClient, self).__init__(namespace, system_name)
         self.screens = {}
+        self.audible_screens = set()
         self.active = ""
         self.keys_down = set()
         self.pending_presses = []
@@ -141,10 +145,26 @@ class ArcadeClient(BaseClient):
         elapsed = now - view.start
         grade = self.local_run.update(elapsed, pressed, remaining_presses, single_press, self.average_frame_time)
         if grade != BeatGrade.NONE:
+            run = self.local_run
+            if grade in FAILED_GRADES:
+                view.local_failed = True
+                view.stop_sound()
+            self._publish_local_judgment(view.state['run'])
             self._send(
-                "judge", run=view.state['run'], step=self.local_run.step, grade=int(grade),
-                elapsed=elapsed, pressed=pressed, feedback_grade=int(self.local_run.feedback_grade),
+                "judge", run=view.state['run'], step=run.step, grade=int(grade),
+                elapsed=elapsed, pressed=pressed, feedback_grade=int(run.feedback_grade),
             )
+
+    def _publish_local_judgment(self, run_id):
+        """
+        发布本地游玩的首帧与即时判定结果。
+        """
+        run = self.local_run
+        self.BroadcastEvent(RenderEvent.AdrbLocalJudgment.value, {
+            'id': self.active,
+            'run': run_id,
+            'result': (run.step, int(run.feedback_grade), run.wrong_input, run.last_feedback_at, run.finished),
+        })
 
     def _button_action(self, view, touch):
         """
@@ -212,6 +232,12 @@ class ArcadeClient(BaseClient):
         """
         加载完毕后获取当前世界的屏幕列表。
         """
+        self.BroadcastEvent(RenderEvent.AdrbChartReady.value, {'chart': {
+            'directions': tuple(CHART.directions),
+            'tiles': tuple(CHART.tiles),
+            'arcs': tuple((arc.heading, arc.sweep, arc.beat, arc.target) for arc in CHART.arcs),
+            'markers': tuple(CHART.marks.get(step, 0) for step in range(CHART.length + 1)),
+        }})
         self._send("sync")
 
     @nyl.event("LeftClickBeforeClientEvent")
@@ -267,7 +293,7 @@ class ArcadeClient(BaseClient):
 
     def GameRenderTickEvent(self, args):
         """
-        检查漏拍并刷新附近屏幕。
+        处理本帧按键和漏拍，再驱动画面与音频。
         """
         now = time.time()
         if self.active:
@@ -298,13 +324,25 @@ class ArcadeClient(BaseClient):
             reload_status, notice_until = self.shader_reload_notice
             if now >= notice_until:
                 reload_status = 0
-            for screen_id, view in self.screens.items():
-                is_active = screen_id == self.active
-                view.tick(pos, dimension, now, self.local_run if is_active else None, reload_status if is_active else 0)
+            self.BroadcastEvent(RenderEvent.AdrbRenderFrame.value, {
+                'pos': pos, 'dimension': dimension, 'now': now, 'active': self.active, 'reload_status': reload_status,
+            })
+            for screen_id in self.audible_screens:
+                self.screens[screen_id].play_audio(now)
 
     # endregion
 
     # region Custom Events ==================================================
+
+    @renderer_event
+    def AdrbVisibleScreens(self, args):
+        """
+        只在已载入且位于观察范围内的屏幕播放场景音乐。
+        """
+        visible = set(args.ids)
+        for screen_id in self.audible_screens - visible:
+            self.screens[screen_id].stop_sound()
+        self.audible_screens = visible
 
     @server_event
     def AdrbScreenUpdate(self, args):
@@ -322,6 +360,8 @@ class ArcadeClient(BaseClient):
                 self._end()
             if args.id in self.screens:
                 self.screens.pop(args.id).stop_sound()
+            self.audible_screens.discard(args.id)
+            self.BroadcastEvent(RenderEvent.AdrbRenderScreenRemoved.value, {'id': args.id})
             return
 
         state = args.screen
@@ -333,10 +373,15 @@ class ArcadeClient(BaseClient):
             prior_run = view.state['run']
             view.apply(state, now)
         else:
-            view = ScreenView(state, now)
+            view = ScreenPlayback(state, now)
             self.screens[screen_id] = view
             prior_mode = ScreenMode.IDLE
             prior_run = 0
+
+        self.BroadcastEvent(RenderEvent.AdrbRenderScreen.value, {
+            'state': state, 'now': now, 'start': view.start, 'origin': view.origin,
+            'center': view.center, 'yaw': view.yaw,
+        })
 
         if state['player'] != PLAYER_ID:
             if self.active == screen_id:
@@ -350,6 +395,7 @@ class ArcadeClient(BaseClient):
             if state['run'] != prior_run or not self.local_run:
                 del self.pending_presses[:]
                 self.local_run = RhythmRun(state['first_step'])
+                self._publish_local_judgment(state['run'])
         else:
             del self.pending_presses[:]
             self.local_run = None
