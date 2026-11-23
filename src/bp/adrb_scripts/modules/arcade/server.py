@@ -12,13 +12,11 @@ import time
 
 from mod.common.minecraftEnum import Facing
 
-from ...common.constant import SCREEN_ANCHOR, ScreenMode, ServerEvent
+from ...common.constant import BlockId, ItemId, ScreenMode, ServerEvent
 from ...nuoyanlib import server as nyl
 from ...nuoyanlib.server import CF, LvComp
 from .._base.server import BaseServer
-from .config import (
-    CLIENT_SYSTEM, SCREEN_BLOCKS, SCREEN_ITEM, SCREEN_PART, SCREEN_STORE,
-)
+from .config import CLIENT_SYSTEM, SCREEN_STORE
 from .layout import facing_player, screen_blocks
 from .session import accept_judgment, initial_run, reset_run, start_run
 
@@ -111,7 +109,7 @@ class ArcadeServer(BaseServer):
                 return False
 
         for index, pos in enumerate(parts):
-            name = SCREEN_ANCHOR if index == 0 else SCREEN_PART
+            name = BlockId.ADRB_SCREEN_ANCHOR.value if index == 0 else BlockId.ADRB_SCREEN_PART
             if not LvComp.BlockInfo.SetBlockNew(pos, {'name': name, 'aux': 0}, dimensionId=dimension):
                 # 引擎拒绝后续放置时撤销本次已经写入的格子。
                 for placed in parts[:index]:
@@ -155,7 +153,7 @@ class ArcadeServer(BaseServer):
         在点击地面的顶面时放出屏幕。
         """
         item = args.itemDict
-        if not item or item['newItemName'] != SCREEN_ITEM:
+        if not item or item['newItemName'] != ItemId.ADRB_SCREEN_PLACER:
             return
         if args.entityId in self.player_screens or args.face != Facing.Up:
             return
@@ -189,7 +187,7 @@ class ArcadeServer(BaseServer):
             del self.parts[(args.dimensionId, pos)]
             if pos != broken:
                 block = LvComp.BlockInfo.GetBlockNew(pos, args.dimensionId)
-                if block and block['name'] in SCREEN_BLOCKS:
+                if block and block['name'] in (BlockId.ADRB_SCREEN_ANCHOR, BlockId.ADRB_SCREEN_PART):
                     LvComp.BlockInfo.SetBlockNew(pos, AIR, dimensionId=args.dimensionId)
         self._save_screens()
         self.BroadcastToAllClient(ServerEvent.AdrbScreenUpdate.value, {'kind': "removed", 'id': screen['id']})

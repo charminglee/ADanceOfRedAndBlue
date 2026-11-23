@@ -8,7 +8,7 @@
 # =================================================
 
 
-from ...common.constant import SCREEN_ANCHOR, SCREEN_RANGE
+from ...common.constant import BlockId, SCREEN_RANGE
 from ...nuoyanlib.client import LvComp
 
 
@@ -39,7 +39,7 @@ class BackgroundLayer(object):
             return False
 
         block = block_info.GetBlock(self.anchor)
-        if not block or block[0] != SCREEN_ANCHOR:
+        if not block or block[0] != BlockId.ADRB_SCREEN_ANCHOR:
             self.uniforms = ()
             self.model_ready = False
             return False

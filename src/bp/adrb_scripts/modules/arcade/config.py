@@ -8,12 +8,6 @@
 # =================================================
 
 
-from ...common.constant import SCREEN_ANCHOR
-
-
-SCREEN_ITEM = "nuoyan:adrb_screen_placer"
-SCREEN_PART = "nuoyan:adrb_screen_part"
-SCREEN_BLOCKS = (SCREEN_ANCHOR, SCREEN_PART)
 SCREEN_STORE = "adrb_screens"
 PROGRESS_STORE = "adrb_progress"
 

@@ -20,20 +20,8 @@ MODULES_PATH = "adrb_scripts.modules"
 UI_CLS_PATH = "adrb_scripts.ui"
 
 
-SCREEN_ANCHOR = "nuoyan:adrb_screen_anchor"
 SCREEN_RANGE = 16.0
 COUNT_IN = 4
-
-
-class ScreenMode(IntEnum):
-    """
-    着色器与联机状态共用的屏幕页面编号。
-    """
-    IDLE = auto()
-    SELECT = auto()
-    PLAY = auto()
-    CLEAR = auto()
-    FAIL = auto()
 
 
 class ClientModule(Enum):
@@ -69,3 +57,64 @@ class ServerEvent(StrEnum):
     服务端自定义事件名称集合。
     """
     AdrbScreenUpdate = auto()
+
+
+class ItemId(StrEnum):
+    @staticmethod
+    def _generate_next_value_(name, count, last_values):
+        return "nuoyan:" + name.lower()
+
+    ADRB_SCREEN_PLACER = auto()
+
+
+class BlockId(StrEnum):
+    @staticmethod
+    def _generate_next_value_(name, count, last_values):
+        return "nuoyan:" + name.lower()
+
+    ADRB_SCREEN_ANCHOR = auto()
+    ADRB_SCREEN_PART = auto()
+
+
+class EntityId(StrEnum):
+    @staticmethod
+    def _generate_next_value_(name, count, last_values):
+        return "nuoyan:" + name.lower()
+
+
+class Data(StrEnum):
+    @staticmethod
+    def _generate_next_value_(name, count, last_values):
+        return "nuoyan:" + name.lower()
+
+    SCREEN_STORE = auto()
+    PROGRESS_STORE = auto()
+
+
+class ScreenMode(IntEnum):
+    """
+    着色器与联机状态共用的屏幕页面编号。
+    """
+    IDLE = auto()
+    SELECT = auto()
+    PLAY = auto()
+    CLEAR = auto()
+    FAIL = auto()
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
