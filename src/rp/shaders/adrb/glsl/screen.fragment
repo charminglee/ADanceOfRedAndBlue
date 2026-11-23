@@ -18,6 +18,7 @@ const vec3 PANEL_BACKGROUND = vec3(12.0, 14.0, 17.0) / 255.0;
 const float TILE_MARK_BASE = 6.0;
 const float TEMPO_FRAME_STRIDE = 96.0;
 const float ORBIT_DASH_COUNT = 20.0;
+const float BALL_SCALE = 1.2;
 const vec4 BOARD = vec4(0.045, 0.22, 0.955, 0.81);
 const vec2 BOARD_ORIGIN = vec2(0.39, 0.51);
 const vec2 BOARD_GRID_SCALE = vec2(0.112 / 1.5, -0.112);
@@ -214,9 +215,7 @@ vec3 sphere(vec3 color, vec2 p, vec2 center, vec3 accent, float radius) {
     float body = 1.0 - smoothstep(0.91, 1.07, d);
     color = mix(color, accent, halo * 0.25);
     float light = clamp(0.40 + 0.46 * sqrt(max(0.0, 1.0 - d * d)) + 0.18 * (q.y - q.x), 0.32, 1.0);
-    float glint = 1.0 - smoothstep(0.08, 0.37, length(q - vec2(-0.28, 0.31)));
-    vec3 pigment = mix(accent * light, vec3(1.0), glint * 0.58);
-    return mix(color, pigment, body);
+    return mix(color, accent * light, body);
 }
 
 vec3 smokeTrail(vec3 color, vec2 p, vec2 pivot, vec3 accent, float heading, float span, float elapsed) {
@@ -303,8 +302,8 @@ vec3 drawBoard(vec3 color, vec2 p, vec4 session, vec4 orbit, vec4 feedback, floa
         color = smokeTrail(color, gridPoint, previousPivot, anchor, feedback.w, oldSpan, max(0.0, -feedback.z));
         color = smokeTrail(color, gridPoint, vec2(0.0), moving, heading, span, 0.0);
     }
-    color = sphere(color, gridPoint, vec2(0.0), anchor, 0.218);
-    return sphere(color, gridPoint, movingCenter, moving, 0.189);
+    color = sphere(color, gridPoint, vec2(0.0), anchor, 0.218 * BALL_SCALE);
+    return sphere(color, gridPoint, movingCenter, moving, 0.189 * BALL_SCALE);
 }
 
 vec3 progressBar(vec3 color, vec2 p, float complete) {
