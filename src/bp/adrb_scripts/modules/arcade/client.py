@@ -8,10 +8,11 @@
 # =================================================
 
 
+import sys
 import time
 
 import mod.client.extraClientApi as client_api
-from mod.common.minecraftEnum import InputMode, OptionId
+from mod.common.minecraftEnum import InputMode, KeyBoardType, OptionId
 
 from ...common.constant import ClientEvent, MOD_NAME
 from ...nuoyanlib import client as nyl
@@ -31,6 +32,7 @@ server_event = nyl.event(sys_name=SERVER_SYSTEM)
 
 
 CROSSHAIR_UI = "adrb_crosshair"
+SHADER_RELOAD_KEY = str(KeyBoardType.KEY_F10)
 
 
 # region Arcade Client ==================================================
@@ -51,6 +53,7 @@ class ArcadeClient(BaseClient):
         self.local_run = None
         self.controls = ()
         self.hud_hidden = False
+        self.shader_reload_notice = (0, 0.0)
         self.hand_hidden = False
         self.crosshair = None
         self.crosshair_visible = False
@@ -125,6 +128,7 @@ class ArcadeClient(BaseClient):
             self.crosshair.SetRemove()
             self.crosshair = None
             self.crosshair_visible = False
+        self.shader_reload_notice = (0, 0.0)
         client_api.HideHudGUI(self.hud_hidden)
 
     def _judge(self, view, now, pressed, remaining_presses=0, single_press=True):
@@ -181,6 +185,14 @@ class ArcadeClient(BaseClient):
         elif view.state['mode'] == ScreenMode.PLAY:
             self.pending_presses.append(now)
 
+    def _reload_shaders(self):
+        """
+        重新加载街机屏幕着色器并显示本次热更结果。
+        """
+        updated = client_api.ReloadOneShader("adrb/glsl/screen.fragment")
+        if self.active:
+            self.shader_reload_notice = (1 if updated else 2, time.time() + 2.0)
+
     # region Engine Events ==================================================
 
     @nyl.event
@@ -215,9 +227,10 @@ class ArcadeClient(BaseClient):
     @nyl.event
     def OnKeyPressInGame(self, args):
         """
-        每个键从松开到按下时触发一次街机输入。
+        每次按下触发一次调试热更或街机输入。
         """
-        if not self.active:
+        reload_shaders = args.key == SHADER_RELOAD_KEY and "DEBUG_ENV_SCRIPT.Config" in sys.modules
+        if not self.active and not reload_shaders:
             return
         if args.isDown == "0":
             self.keys_down.discard(args.key)
@@ -225,6 +238,9 @@ class ArcadeClient(BaseClient):
         if args.key in self.keys_down:
             return
         self.keys_down.add(args.key)
+        if reload_shaders:
+            LvComp.Game.AddTimer(0.0, self._reload_shaders)
+            return
         self._press_screen()
 
     @nyl.event
@@ -258,9 +274,12 @@ class ArcadeClient(BaseClient):
         pos = PlrComp.Pos.GetPos()
         if pos:
             dimension = LvComp.Game.GetCurrentDimension()
+            reload_status, notice_until = self.shader_reload_notice
+            if now >= notice_until:
+                reload_status = 0
             for screen_id, view in self.screens.items():
-                local_run = self.local_run if screen_id == self.active else None
-                view.tick(pos, dimension, now, local_run)
+                is_active = screen_id == self.active
+                view.tick(pos, dimension, now, self.local_run if is_active else None, reload_status if is_active else 0)
 
     # endregion
 

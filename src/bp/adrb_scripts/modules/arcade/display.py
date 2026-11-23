@@ -281,7 +281,7 @@ class ScreenView(object):
             self.departing_smoke = ()
         return span, 0.0, 0.0, 0.0
 
-    def tick(self, player_pos, dimension, now, local_run):
+    def tick(self, player_pos, dimension, now, local_run, reload_status):
         """
         只在观察范围内刷新资源，等方块实体载入后再写参数。
         """
@@ -328,6 +328,10 @@ class ScreenView(object):
             frame = self._board_frame(now, local_run)
         else:
             frame = ((2.0, float(mode), 0.0, 0.0),)
+        # 进度只占 [0, 1]，每两格携带一种热更结果。
+        if reload_status:
+            signature, mode, progress, ball = frame[0]
+            frame = ((signature, mode, progress + 2.0 * reload_status, ball),) + frame[1:]
         accepted = True
         for index, values in enumerate(frame):
             if index < len(self.frame) and values == self.frame[index]:

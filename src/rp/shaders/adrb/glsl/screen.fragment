@@ -24,6 +24,9 @@ const vec2 BOARD_ORIGIN = vec2(0.39, 0.51);
 const vec2 BOARD_GRID_SCALE = vec2(0.112 / 1.5, -0.112);
 const vec4 START_PROMPT_LABEL = vec4(0.16, 0.335, 0.84, 0.455);
 const vec4 COUNTDOWN_LABEL = vec4(0.155, 0.217, 0.835, 0.337);
+const vec2 RELOAD_LABEL_CENTER = vec2(0.5, 0.0625);
+const vec2 RELOAD_LABEL_HALF_SIZE = vec2(128.0 / (24.0 * 1.5), 1.0) * 0.02;
+const vec4 RELOAD_LABEL = vec4(RELOAD_LABEL_CENTER - RELOAD_LABEL_HALF_SIZE, RELOAD_LABEL_CENTER + RELOAD_LABEL_HALF_SIZE);
 const float GRADE_SCALE = 0.8;
 const vec4 START_BUTTON = vec4(0.16, 0.45, 0.84, 0.69);
 const vec4 RESTART_BUTTON = vec4(0.27, 0.72, 0.73, 0.83);
@@ -404,11 +407,19 @@ void main() {
         if (feedback.x > 0.5 && gradeOpacity > 0.0) {
             color = drawGrade(color, p, feedback.x, gradeOpacity, openingStage);
         }
-        color = progressBar(color, p, session.z);
+        color = progressBar(color, p, mod(session.z, 2.0));
     }
 
     if (mode > 1.5) {
         color = button(color, p, EXIT_BUTTON, EXIT_LABEL, 5.0, MUTED);
+    }
+
+    float reloadStatus = floor(session.z / 2.0);
+    if (reloadStatus > 0.0 && contains(p, RELOAD_LABEL)) {
+        vec2 local = (p - RELOAD_LABEL.xy) / (RELOAD_LABEL.zw - RELOAD_LABEL.xy);
+        vec2 stamp = vec2(384.0, 1856.0 + (reloadStatus - 1.0) * 24.0);
+        vec2 atlas = (stamp + local * vec2(128.0, 24.0)) / vec2(512.0, 2048.0);
+        color = mix(color, INK, texture2D(TEXTURE_0, atlas).a);
     }
 
     vec4 outputColor = vec4(drawFrame(color, p), 1.0);
