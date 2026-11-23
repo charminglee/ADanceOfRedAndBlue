@@ -256,7 +256,10 @@ vec3 smokeTrail(vec3 color, vec2 p, vec2 pivot, vec3 accent, float heading, floa
         return color;
     }
     float u = clamp(angleDiff / spanAbs, 0.0, 1.0);
-    float age = mix(elapsed, 1.0, u);
+    float age = u + elapsed;
+    if (age >= 1.0) {
+        return color;
+    }
     // 模拟原版 Tail 高密度粒子叠加: 头部略宽于球体，中段保持饱满，尾部平滑收尖
     float taper = 1.0 - 0.90 * pow(age, 1.25);
     float halfWidth = 0.26 * taper;
