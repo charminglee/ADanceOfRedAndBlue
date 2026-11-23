@@ -2,6 +2,7 @@
 #include "entityFragmentUtil.h"
 
 LAYOUT_BINDING(0) uniform sampler2D TEXTURE_0;
+LAYOUT_BINDING(1) uniform sampler2D TEXTURE_1;
 varying vec4 fogColor;
 uniform vec4 EXTRA_ACTOR_UNIFORM1;
 uniform vec4 EXTRA_ACTOR_UNIFORM2;
@@ -19,6 +20,8 @@ const float TILE_MARK_BASE = 6.0;
 const float TEMPO_FRAME_STRIDE = 96.0;
 const float ORBIT_DASH_COUNT = 20.0;
 const float BALL_SCALE = 1.2;
+const float ANCHOR_BALL_RADIUS = 0.218 * BALL_SCALE;
+const float MOVING_BALL_RADIUS = 0.189 * BALL_SCALE;
 const vec4 BOARD = vec4(0.045, 0.22, 0.955, 0.81);
 const vec2 BOARD_ORIGIN = vec2(0.39, 0.51);
 const vec2 BOARD_GRID_SCALE = vec2(0.112 / 1.5, -0.112);
@@ -322,8 +325,8 @@ vec3 drawBoard(vec3 color, vec2 p, vec4 session, vec4 orbit, vec4 feedback, floa
         color = smokeTrail(color, gridPoint, previousPivot, anchor, feedback.w, oldSpan, max(0.0, -feedback.z));
         color = smokeTrail(color, gridPoint, vec2(0.0), moving, heading, span, 0.0);
     }
-    color = sphere(color, gridPoint, vec2(0.0), anchor, 0.218 * BALL_SCALE);
-    return sphere(color, gridPoint, movingCenter, moving, 0.189 * BALL_SCALE);
+    color = sphere(color, gridPoint, vec2(0.0), anchor, ANCHOR_BALL_RADIUS);
+    return sphere(color, gridPoint, movingCenter, moving, MOVING_BALL_RADIUS);
 }
 
 float gradeRow(float grade) {
@@ -361,6 +364,20 @@ vec3 drawGrade(vec3 color, vec2 p, float grade, float opacity, float openingStag
     return mix(color, label(shadow, p, area, row, gradeTint(grade)), opacity);
 }
 
+vec3 drawTitleScreen(vec2 p, vec4 session) {
+    vec3 color = texture2D(TEXTURE_1, p * vec2(0.75, 1.0)).rgb;
+    vec2 point = (p * vec2(768.0, 512.0) - vec2(384.0, 265.0)) / vec2(71.0, -71.0);
+    float heading = 0.52 - session.w * 6.2831853;
+    vec2 movingCenter = vec2(cos(heading), sin(heading));
+    float dashPhase = (session.x - 2.0) * 2.0;
+    float span = (session.y - 1.0) * 4.0;
+
+    color = mix(color, RED, orbitGuide(point, 1.0, dashPhase) * 0.58);
+    color = smokeTrail(color, point, vec2(0.0), BLUE, heading, span, 0.0);
+    color = sphere(color, point, vec2(0.0), RED, ANCHOR_BALL_RADIUS);
+    return sphere(color, point, movingCenter, BLUE, MOVING_BALL_RADIUS);
+}
+
 void main() {
     vec4 session = EXTRA_ACTOR_UNIFORM1;
     if (session.x < 2.0 || session.x > 2.5) {
@@ -377,8 +394,7 @@ void main() {
     vec3 color = PANEL_BACKGROUND;
 
     if (mode < 1.5) {
-        color = label(color, p, vec4(0.04, 0.22, 0.96, 0.57), 0.0, INK);
-        color = label(color, p, vec4(0.20, 0.59, 0.80, 0.78), 1.0, MUTED);
+        color = drawTitleScreen(p, session);
     } else if (mode < 2.5) {
         color = label(color, p, vec4(0.12, 0.09, 0.88, 0.32), 0.0, INK);
         color = button(color, p, START_BUTTON, START_BUTTON, 2.0, COPPER);

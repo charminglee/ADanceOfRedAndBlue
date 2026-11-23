@@ -9,7 +9,8 @@
                 }
             ],
             "textures": [
-                "Texture.default"
+                "Texture.default",
+                "Texture.title_screen"
             ]
         }
     }

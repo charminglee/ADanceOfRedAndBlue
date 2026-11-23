@@ -8,10 +8,19 @@
 # =================================================
 
 
+import math
+
 from ...common.constant import ScreenMode
 from ...common.config import COUNT_IN
 from .background import BackgroundLayer
-from .board import BoardLayer, TEMPO_ICON_FPS, TEMPO_ICON_LOOP_FRAMES
+from .board import (
+    BoardLayer,
+    ORBIT_DASHES_PER_SECOND,
+    SMOKE_ARC_LIMIT,
+    SMOKE_LIFETIME,
+    TEMPO_ICON_FPS,
+    TEMPO_ICON_LOOP_FRAMES,
+)
 from .ui import overlay_frame
 
 
@@ -55,7 +64,15 @@ class ScreenView(object):
         state = self.state
         mode = state['mode']
         progress_notice = 2.0 * reload_status
-        if mode in (ScreenMode.IDLE, ScreenMode.SELECT):
+        if mode == ScreenMode.IDLE:
+            # 按首拍时长公转，并沿用局内的虚线速度和尾迹寿命。
+            beat = self.board.chart.arcs[0].beat
+            orbit_period = 2.0 * beat
+            orbit_phase = (now % orbit_period) / orbit_period
+            dash_phase = (-now * ORBIT_DASHES_PER_SECOND) % 1.0
+            trail_span = -min(SMOKE_ARC_LIMIT, SMOKE_LIFETIME * math.pi / beat)
+            return ((2.0 + dash_phase * 0.5, float(mode) + trail_span * 0.25, progress_notice, orbit_phase),)
+        if mode == ScreenMode.SELECT:
             return ((2.0, float(mode), progress_notice, 0.0),)
 
         step = state['step']
