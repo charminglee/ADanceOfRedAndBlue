@@ -1,0 +1,45 @@
+{
+    "namespace": "adrb_crosshair",
+    "bar": {
+        "type": "image",
+        "texture": "textures/ui/white_background",
+        "fill": true,
+        "keep_ratio": false,
+        "anchor_from": "center",
+        "anchor_to": "center"
+    },
+    "main": {
+        "type": "panel",
+        "size": [
+            "100%",
+            "100%"
+        ],
+        "visible": false,
+        "controls": [
+            {
+                "horizontal_outline@adrb_crosshair.bar": {
+                    "size": [11, 3],
+                    "color": [0, 0, 0]
+                }
+            },
+            {
+                "vertical_outline@adrb_crosshair.bar": {
+                    "size": [3, 11],
+                    "color": [0, 0, 0]
+                }
+            },
+            {
+                "horizontal@adrb_crosshair.bar": {
+                    "size": [9, 1],
+                    "layer": 1
+                }
+            },
+            {
+                "vertical@adrb_crosshair.bar": {
+                    "size": [1, 9],
+                    "layer": 1
+                }
+            }
+        ]
+    }
+}

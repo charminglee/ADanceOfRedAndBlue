@@ -11,9 +11,9 @@
 import time
 
 import mod.client.extraClientApi as client_api
-from mod.common.minecraftEnum import KeyBoardType, OptionId
+from mod.common.minecraftEnum import InputMode, KeyBoardType, OptionId
 
-from ...common.constant import ClientEvent
+from ...common.constant import ClientEvent, MOD_NAME
 from ...nuoyanlib import client as nyl
 from ...nuoyanlib.client import LvComp, PlrComp, PLAYER_ID
 from .._base.client import BaseClient
@@ -28,6 +28,9 @@ from .song import SONG_ID
 
 
 server_event = nyl.event(sys_name=SERVER_SYSTEM)
+
+
+CROSSHAIR_UI = "adrb_crosshair"
 
 
 # region Arcade Client ==================================================
@@ -46,6 +49,9 @@ class ArcadeClient(BaseClient):
         self.controls = ()
         self.hud_hidden = False
         self.hand_hidden = False
+        self.crosshair = None
+        self.crosshair_visible = False
+        self.is_windows = client_api.GetPlatform() == 0
 
     def _send(self, action, **data):
         """
@@ -94,6 +100,7 @@ class ArcadeClient(BaseClient):
         for set_allowed, _ in self.controls:
             set_allowed(False)
         client_api.HideHudGUI(True)
+        self.crosshair = client_api.CreateUI(MOD_NAME, CROSSHAIR_UI, {'isHud': 1})
 
     def _end(self):
         """
@@ -110,6 +117,10 @@ class ArcadeClient(BaseClient):
             set_allowed(allowed)
         self.controls = ()
         PlrComp.PlayerView.SetToggleOption(OptionId.HIDE_HAND, self.hand_hidden)
+        if self.crosshair:
+            self.crosshair.SetRemove()
+            self.crosshair = None
+            self.crosshair_visible = False
         client_api.HideHudGUI(self.hud_hidden)
 
     def _judge(self, view, now, pressed):
@@ -123,6 +134,18 @@ class ArcadeClient(BaseClient):
             self._send("judge", run=view.state['run'], step=self.local_run.step, grade=int(grade))
 
     # region Engine Events ==================================================
+
+    @nyl.event
+    def UiInitFinished(self, args):
+        """
+        注册不接管游戏输入的准星界面。
+        """
+        client_api.RegisterUI(
+            MOD_NAME,
+            CROSSHAIR_UI,
+            "mod.client.ui.screenNode.ScreenNode",
+            "adrb_crosshair.main",
+        )
 
     @nyl.event
     def OnLocalPlayerStopLoading(self, args):
@@ -183,6 +206,15 @@ class ArcadeClient(BaseClient):
         now = time.time()
         if self.active:
             self._judge(self.screens[self.active], now, False)
+            if self.crosshair:
+                mode = PlrComp.PlayerView.GetToggleOption(OptionId.INPUT_MODE)
+                visible = (
+                    mode in (InputMode.Mouse, InputMode.GamePad)
+                    and not (self.is_windows and client_api.IsTouchWithMouse())
+                )
+                if visible != self.crosshair_visible:
+                    self.crosshair.SetScreenVisible(visible)
+                    self.crosshair_visible = visible
         pos = PlrComp.Pos.GetPos()
         if pos:
             dimension = LvComp.Game.GetCurrentDimension()
