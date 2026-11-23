@@ -286,7 +286,6 @@ vec3 drawBoard(vec3 color, vec2 p, vec4 session, vec4 orbit, vec4 feedback, floa
     vec3 moving = redAtCenter ? BLUE : RED;
     vec2 gridPoint = boardPoint(p, orbit.zw);
     vec4 track = floor(EXTRA_ACTOR_UNIFORM3);
-    float radius = length(gridPoint);
     float movingExtent = length(orbit.xy);
     vec2 movingCenter = orbit.xy / max(1.0, movingExtent);
     float departingRadius = clamp(movingExtent - 1.0, 0.0, 1.0);
@@ -304,8 +303,6 @@ vec3 drawBoard(vec3 color, vec2 p, vec4 session, vec4 orbit, vec4 feedback, floa
         color = smokeTrail(color, gridPoint, previousPivot, anchor, feedback.w, oldSpan, max(0.0, -feedback.z));
         color = smokeTrail(color, gridPoint, vec2(0.0), moving, heading, span, 0.0);
     }
-    float ring = 1.0 - smoothstep(0.018, 0.050, abs(radius - 0.29));
-    color = mix(color, anchor, ring * 0.58);
     color = sphere(color, gridPoint, vec2(0.0), anchor, 0.218);
     return sphere(color, gridPoint, movingCenter, moving, 0.189);
 }
