@@ -85,4 +85,4 @@ class RendererClient(BaseClient):
                 view.board.departing_smoke = ()
                 visibility_changed = True
         if visibility_changed:
-            self.BroadcastEvent(ClientEvent.AdrbVisibleScreens.value, {'ids': tuple(sorted(self.visible))})
+            self.BroadcastEvent(ClientEvent.AdrbVisibleScreens, {'ids': tuple(sorted(self.visible))})

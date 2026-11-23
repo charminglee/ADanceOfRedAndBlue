@@ -89,9 +89,9 @@ class ArcadeServer(BaseServer):
         if player_id:
             # 加入或重新同步屏幕时不重播之前的错误按键。
             data['wrong_input'] = ()
-            self.NotifyToClient(player_id, ServerEvent.AdrbScreenUpdate.value, message)
+            self.NotifyToClient(player_id, ServerEvent.AdrbScreenUpdate, message)
         else:
-            self.BroadcastToAllClient(ServerEvent.AdrbScreenUpdate.value, message)
+            self.BroadcastToAllClient(ServerEvent.AdrbScreenUpdate, message)
 
     def _place(self, player_id, dimension, ground):
         """
@@ -105,7 +105,7 @@ class ArcadeServer(BaseServer):
         for pos in parts:
             block = LvComp.BlockInfo.GetBlockNew(pos, dimension)
             if not block or block['name'] != AIR['name']:
-                self.NotifyToClient(player_id, ServerEvent.AdrbScreenUpdate.value, {'kind': "space"})
+                self.NotifyToClient(player_id, ServerEvent.AdrbScreenUpdate, {'kind': "space"})
                 return False
 
         for index, pos in enumerate(parts):
@@ -128,7 +128,7 @@ class ArcadeServer(BaseServer):
         if face != FRONT_FACES[screen['orientation']] or player in self.player_screens:
             return False
         if screen['player']:
-            self.NotifyToClient(player, ServerEvent.AdrbScreenUpdate.value, {'kind': "busy"})
+            self.NotifyToClient(player, ServerEvent.AdrbScreenUpdate, {'kind': "busy"})
             return False
         screen['player'] = player
         screen['mode'] = ScreenMode.SELECT
@@ -192,7 +192,7 @@ class ArcadeServer(BaseServer):
                 if block and block['name'] in (BlockId.ADRB_SCREEN_ANCHOR, BlockId.ADRB_SCREEN_PART):
                     LvComp.BlockInfo.SetBlockNew(pos, AIR, dimensionId=args.dimensionId)
         self._save_screens()
-        self.BroadcastToAllClient(ServerEvent.AdrbScreenUpdate.value, {'kind': "removed", 'id': screen['id']})
+        self.BroadcastToAllClient(ServerEvent.AdrbScreenUpdate, {'kind': "removed", 'id': screen['id']})
 
     def DelServerPlayerEvent(self, args):
         """
