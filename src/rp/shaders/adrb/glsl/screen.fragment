@@ -493,4 +493,8 @@ void main() {
     vec4 outputColor = vec4(drawFrame(color, p), 1.0);
     applyFog(outputColor, fogColor);
     gl_FragColor = outputColor;
+#if __VERSION__ >= 300
+    // 略微拉近屏幕的绘制深度，盖住原版单格选框。
+    gl_FragDepth = gl_FragCoord.z - 0.0002 * gl_FragCoord.w;
+#endif
 }
