@@ -14,6 +14,7 @@ const vec3 RED = vec3(1.0, 0.23, 0.30);
 const vec3 BLUE = vec3(0.24, 0.68, 1.0);
 const vec3 COPPER = vec3(0.78, 0.48, 0.29);
 const vec3 TEAL = vec3(0.40, 0.86, 0.69);
+const float TILE_MARK_BASE = 5.0;
 const float ORBIT_DASH_COUNT = 20.0;
 const vec4 BOARD = vec4(0.045, 0.22, 0.955, 0.81);
 const vec4 START_BUTTON = vec4(0.16, 0.45, 0.84, 0.69);
@@ -115,16 +116,21 @@ vec3 drawTile(vec3 color, vec2 p, vec2 center, vec2 entry, vec2 exit, float inde
     vec3 ink = mix(face, edgeColor * bevel, rim);
 
     if (marker > 0.5) {
-        // 青色方钉为检查点，紫色菱形为转向，铜色双线为速度变化。
-        float stamp = 1.0 - smoothstep(0.12, 0.15, corner.x + corner.y);
+        // 青色方钉为检查点，紫色螺旋为换向，铜色双线为速度变化。
+        float stamp = 0.0;
         vec3 stampColor = vec3(0.78, 0.60, 0.98);
-        if (marker > 2.5) {
+        if (marker == 3.0) {
             stamp = (1.0 - smoothstep(0.13, 0.16, corner.y)) *
                 (1.0 - smoothstep(0.018, 0.035, abs(corner.x - 0.072)));
             stampColor = COPPER;
-        } else if (marker > 1.5) {
+        } else if (marker == 2.0) {
             stamp = 1.0 - smoothstep(0.085, 0.112, max(corner.x, corner.y));
             stampColor = TEAL;
+        } else if (max(corner.x, corner.y) < 0.17) {
+            // 图集第 29、30 行中央存放逆时针图标，顺时针沿水平方向镜像。
+            vec2 local = q * vec2(marker == 4.0 ? -1.0 : 1.0, -1.0) / 0.34 + 0.5;
+            vec2 atlas = (vec2(192.0, 1856.0) + local * 128.0) / vec2(512.0, 2048.0);
+            stamp = texture2D(TEXTURE_0, atlas).a;
         }
         ink = mix(ink, stampColor, stamp * 0.9);
     }
@@ -138,7 +144,7 @@ vec3 drawTrack(vec3 color, vec2 p, vec4 track) {
     float markers = track.w;
     vec2 back = directionVector(takeDirection(past));
     vec2 ahead = directionVector(takeDirection(aheadCodes));
-    color = drawTile(color, p, vec2(0.0), -back, ahead, 0.0, mod(markers, 4.0));
+    color = drawTile(color, p, vec2(0.0), -back, ahead, 0.0, mod(markers, TILE_MARK_BASE));
 
     vec2 center = vec2(0.0);
     for (int i = 0; i < 3; ++i) {
@@ -157,8 +163,8 @@ vec3 drawTrack(vec3 color, vec2 p, vec4 track) {
             aheadCodes = farTrack;
         }
         vec2 exit = directionVector(takeDirection(aheadCodes));
-        markers = floor(markers / 4.0);
-        color = drawTile(color, p, center, -ahead, exit, float(i + 1), mod(markers, 4.0));
+        markers = floor(markers / TILE_MARK_BASE);
+        color = drawTile(color, p, center, -ahead, exit, float(i + 1), mod(markers, TILE_MARK_BASE));
         ahead = exit;
     }
     return color;

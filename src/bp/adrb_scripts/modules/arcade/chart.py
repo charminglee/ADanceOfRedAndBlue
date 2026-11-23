@@ -18,9 +18,11 @@ COUNT_SOUND = "adrb.count"
 # 方向编码供谱面及方块着色器共用。零表示没有地砖。
 DIRECTIONS = {'E': 1, 'N': 2, 'W': 3, 'S': 4}
 VECTORS = ((0, 0), (1, 0), (0, 1), (-1, 0), (0, -1))
-TWIRL_MARK = 1
+COUNTERCLOCKWISE_MARK = 1
 CHECKPOINT_MARK = 2
 TEMPO_MARK = 3
+CLOCKWISE_MARK = 4
+
 
 class Arc(object):
     """
@@ -45,8 +47,7 @@ class Chart(object):
         self.arcs = []
         self.music = []
         self.checkpoints = frozenset(CHECKPOINT_TILES)
-        self.marks = dict((tile, TWIRL_MARK) for tile in TWIRL_TILES)
-        self.marks.update((tile, CHECKPOINT_MARK) for tile in self.checkpoints)
+        self.marks = dict((tile, CHECKPOINT_MARK) for tile in self.checkpoints)
 
         previous = DIRECTIONS[SECTIONS[0][1][0]]
         clockwise = 1
@@ -64,6 +65,8 @@ class Chart(object):
                 tile = len(self.arcs)
                 if tile in TWIRL_TILES:
                     clockwise = -clockwise
+                    # 标记翻转后的旋向，保留同砖变速和检查点的优先级。
+                    self.marks.setdefault(tile, CLOCKWISE_MARK if clockwise > 0 else COUNTERCLOCKWISE_MARK)
                 direction = DIRECTIONS[symbol]
                 # 行星从入段的反方向出发，沿当前旋转方向走到出段。
                 heading = ((previous - 1) * 90 + 180) % 360

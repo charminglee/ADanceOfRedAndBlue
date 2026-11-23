@@ -39,7 +39,7 @@ def _track_window(tile):
         float(_pack(behind, 5)),
         float(_pack(directions[tile:tile + 4], 5)),
         float(_pack(directions[tile + 4:tile + 8], 5)),
-        float(_pack(marks, 4)),
+        float(_pack(marks, 5)),
     )
 
 
