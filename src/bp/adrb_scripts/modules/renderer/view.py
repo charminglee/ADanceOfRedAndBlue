@@ -71,7 +71,7 @@ class ScreenView(object):
             orbit_phase = (now % orbit_period) / orbit_period
             dash_phase = (-now * ORBIT_DASHES_PER_SECOND) % 1.0
             trail_span = -min(SMOKE_ARC_LIMIT, SMOKE_LIFETIME * math.pi / beat)
-            return ((2.0 + dash_phase * 0.5, float(mode) + trail_span * 0.25, progress_notice, orbit_phase),)
+            return ((2.0 + dash_phase * 0.5, float(mode) + trail_span * 0.125, progress_notice, orbit_phase),)
         if mode == ScreenMode.SELECT:
             return ((2.0, float(mode), progress_notice, 0.0),)
 
@@ -98,9 +98,9 @@ class ScreenView(object):
         return (
             (
                 2.0 + self.board.orbit_dash_phase * 0.5,
-                float(mode) + span * 0.25,
+                float(mode) + span * 0.125,
                 float(step) / self.board.chart.length + progress_notice,
-                color + old_span * 0.25,
+                color + old_span * 0.125,
             ),
             (
                 ui_grade + TEMPO_FRAME_STRIDE * tempo_frame, feedback, -old_age,

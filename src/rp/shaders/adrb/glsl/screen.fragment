@@ -242,36 +242,43 @@ vec3 sphere(vec3 color, vec2 p, vec2 center, vec3 accent, float radius) {
 }
 
 vec3 smokeTrail(vec3 color, vec2 p, vec2 pivot, vec3 accent, float heading, float span, float elapsed) {
+    float spanAbs = abs(span);
     vec2 local = p - pivot;
     float radiusSquared = dot(local, local);
-    if (abs(span) < 0.001 || radiusSquared < 0.36 || radiusSquared > 2.05) {
+    if (spanAbs < 0.001 || elapsed >= 1.0 || radiusSquared < 0.30 || radiusSquared > 2.20) {
         return color;
     }
-
-    const float spacing = 0.174533;
-    float direction = sign(span);
-    float angleIndex = floor(heading * direction / spacing);
-    float density = 0.0;
-    // 固定在弧线上的烟团独立散开，交接枢轴时保留原来的位置。
-    for (int i = 0; i < 10; ++i) {
-        float angle = (angleIndex - float(i)) * spacing * direction;
-        float distance = (heading - angle) * direction;
-        float age = distance / 1.56 + elapsed;
-        if (distance > abs(span) || age >= 1.0) break;
-
-        float seed = fract(mod(angleIndex - float(i), 36.0) * 0.618034);
-        vec2 radial = vec2(cos(angle), sin(angle));
-        vec2 tangent = vec2(-radial.y, radial.x);
-        vec2 center = radial * (1.0 + (seed - 0.35) * age * 0.20);
-        vec2 delta = local - center;
-        float size = mix(0.17, 0.32, age) * (0.82 + 0.36 * seed);
-        vec2 q = vec2(dot(delta, tangent), dot(delta, radial)) / size;
-        float core = 1.0 - smoothstep(0.15, 1.0, length(q * vec2(0.82, 1.0)));
-        float wisp = 1.0 - smoothstep(0.08, 0.67, length(q - vec2(seed - 0.5, 0.65)));
-        density += (core * 0.78 + wisp * 0.45) * (1.0 - age);
+    float radius = sqrt(radiusSquared);
+    float theta = local.x == 0.0 ? sign(local.y) * 1.570796 : atan(local.y, local.x);
+    float dir = sign(span);
+    float angleDiff = mod((heading - theta) * dir + 3.14159265, 6.2831853) - 3.14159265;
+    if (angleDiff < -0.30 || angleDiff > spanAbs) {
+        return color;
     }
-    vec3 smoke = mix(accent, vec3(0.68, 0.74, 0.79), 0.25);
-    return mix(color, smoke, min(0.72, density * 0.57));
+    float u = clamp(angleDiff / spanAbs, 0.0, 1.0);
+    float age = mix(elapsed, 1.0, u);
+    // 模拟原版 Tail 高密度粒子叠加: 头部略宽于球体，中段保持饱满，尾部平滑收尖
+    float taper = 1.0 - 0.90 * pow(age, 1.25);
+    float halfWidth = 0.26 * taper;
+    // 叠加多频柔和扰动，还原粒子圆盘发射带来的蓬松边缘质感
+    float puffA = sin(angleDiff * 19.0 + heading * 3.0);
+    float puffB = cos(angleDiff * 33.0 - heading * 5.0);
+    float radialShift = (puffA * 0.6 + puffB * 0.4) * 0.024 * (0.25 + 0.75 * age);
+    float radialDist = abs(radius - (1.0 + radialShift));
+    if (angleDiff < 0.0) {
+        radialDist = length(vec2(angleDiff, radialDist));
+    }
+    float puffWidth = halfWidth * (1.0 + 0.10 * puffB * age);
+    if (radialDist >= puffWidth) {
+        return color;
+    }
+    float normDist = radialDist / puffWidth;
+    float radialFalloff = smoothstep(1.0, 0.05, normDist);
+    float lifeAlpha = 1.0 - pow(age, 1.35);
+    float puffDensity = 0.93 + 0.07 * puffA;
+    vec3 trailColor = mix(accent, accent * 0.45, age);
+    float alpha = clamp(0.76 * radialFalloff * lifeAlpha * puffDensity, 0.0, 0.85);
+    return mix(color, trailColor, alpha);
 }
 
 float orbitGuide(vec2 offset, float radius, float phase) {
@@ -318,8 +325,8 @@ vec3 drawBoard(vec3 color, vec2 p, vec4 session, vec4 orbit, vec4 feedback, floa
 
     if (session.y < 3.5) {
         // 页面编号和球色的偏移分别编码当前拖尾及交接前的带方向弧长。
-        float span = (session.y - 3.0) * 4.0;
-        float oldSpan = (session.w - (redAtCenter ? 0.0 : 1.0)) * 4.0;
+        float span = (session.y - 3.0) * 8.0;
+        float oldSpan = (session.w - (redAtCenter ? 0.0 : 1.0)) * 8.0;
         float heading = orbit.x == 0.0 ? sign(orbit.y) * 1.570796 : atan(orbit.y, orbit.x);
         vec2 previousPivot = -directionVector(mod(track.x, 5.0));
         color = smokeTrail(color, gridPoint, previousPivot, anchor, feedback.w, oldSpan, max(0.0, -feedback.z));
@@ -370,7 +377,7 @@ vec3 drawTitleScreen(vec2 p, vec4 session) {
     float heading = 0.52 - session.w * 6.2831853;
     vec2 movingCenter = vec2(cos(heading), sin(heading));
     float dashPhase = (session.x - 2.0) * 2.0;
-    float span = (session.y - 1.0) * 4.0;
+    float span = (session.y - 1.0) * 8.0;
 
     color = mix(color, RED, orbitGuide(point, 1.0, dashPhase) * 0.58);
     color = smokeTrail(color, point, vec2(0.0), BLUE, heading, span, 0.0);
