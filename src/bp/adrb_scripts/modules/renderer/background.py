@@ -8,7 +8,8 @@
 # =================================================
 
 
-from ...common.constant import BlockId, SCREEN_RANGE
+from ...common.constant import BlockId
+from ...common.config import SCREEN_RANGE
 from ...nuoyanlib.client import LvComp
 
 

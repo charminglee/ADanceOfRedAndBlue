@@ -8,9 +8,9 @@
 # =================================================
 
 
-from ...common.constant import ScreenMode
+from ...common.constant import ScreenMode, FAILED_GRADES, REJECTED_GRADES, WRONG_INPUT_GRADES, BeatGrade
 from .chart import CHART, START_LEAD
-from .rhythm import FAILED_GRADES, REJECTED_GRADES, WRONG_INPUT_GRADES, BeatGrade, is_hit, x_score
+from .rhythm import is_hit, x_score
 
 
 def initial_run():

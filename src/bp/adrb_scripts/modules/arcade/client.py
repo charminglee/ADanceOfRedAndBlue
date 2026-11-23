@@ -14,7 +14,7 @@ import time
 import mod.client.extraClientApi as client_api
 from mod.common.minecraftEnum import InputMode, KeyBoardType, OptionId
 
-from ...common.constant import ClientEvent, ClientModule, Data, MOD_NAME, ScreenMode
+from ...common.constant import ClientEvent, ClientModule, Data, MOD_NAME, ScreenMode, FAILED_GRADES, BeatGrade
 from ...nuoyanlib import client as nyl
 from ...nuoyanlib.client import LvComp, PlrComp, PLAYER_ID
 from .._base.client import BaseClient
@@ -25,7 +25,7 @@ from .config import (
 )
 from .layout import ORIENTATIONS, block_hit_uv, inside_button, screen_blocks
 from .playback import ScreenPlayback
-from .rhythm import FAILED_GRADES, BeatGrade, RhythmRun
+from .rhythm import RhythmRun
 from .song import SONG_ID
 
 
@@ -250,7 +250,6 @@ class ArcadeClient(BaseClient):
         args.cancel = True
         self._press_screen()
 
-    @nyl.event
     def GetEntityByCoordEvent(self, args):
         """
         在触屏或 PC 模拟触屏按下时立即处理输入。

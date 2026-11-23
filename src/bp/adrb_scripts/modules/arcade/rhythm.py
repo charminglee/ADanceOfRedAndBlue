@@ -8,33 +8,8 @@
 # =================================================
 
 
-from ...nuoyanlib.common.enum import IntEnum
-
+from ...common.constant import BeatGrade, FAILED_GRADES, WRONG_INPUT_GRADES
 from .chart import CHART
-
-
-class BeatGrade(IntEnum):
-    """
-    按下时的输入等级及连续失误导致的失败状态。编号同时用于屏幕标签。
-    """
-    NONE = 0
-    TOO_EARLY = 1
-    VERY_EARLY = 2
-    EARLY_PERFECT = 3
-    PERFECT_MINUS = 4
-    X_PERFECT = 5
-    PERFECT_PLUS = 6
-    LATE_PERFECT = 7
-    VERY_LATE = 8
-    TOO_LATE = 9
-    MISS = 10
-    OVERLOAD = 11
-    MULTIPRESS = 12
-
-
-FAILED_GRADES = (BeatGrade.MISS, BeatGrade.OVERLOAD)
-REJECTED_GRADES = (BeatGrade.TOO_EARLY, BeatGrade.TOO_LATE)
-WRONG_INPUT_GRADES = REJECTED_GRADES + (BeatGrade.OVERLOAD,)
 
 
 def is_hit(grade):

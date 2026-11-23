@@ -8,24 +8,7 @@
 # =================================================
 
 
-from ...nuoyanlib.common.enum import IntEnum, auto
-
-
-class ScreenFacing(IntEnum):
-    """
-    六格布局使用的水平朝向。
-    """
-    @staticmethod
-    def _generate_next_value_(name, count, last_values):
-        """
-        朝向序号从零开始，与旋转表和存档中的朝向一致。
-        """
-        return count
-
-    NORTH = auto()
-    EAST = auto()
-    SOUTH = auto()
-    WEST = auto()
+from ...common.constant import ScreenFacing
 
 
 # 依次对应北、东、南、西。摄像机从正面朝向屏幕。

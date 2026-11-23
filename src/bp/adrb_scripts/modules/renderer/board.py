@@ -9,7 +9,7 @@
 
 
 import math
-from ...common.constant import COUNT_IN
+from ...common.config import COUNT_IN
 
 
 class Arc(object):

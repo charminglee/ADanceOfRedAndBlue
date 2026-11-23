@@ -20,16 +20,12 @@ MODULES_PATH = "adrb_scripts.modules"
 UI_CLS_PATH = "adrb_scripts.ui"
 
 
-SCREEN_RANGE = 16.0
-COUNT_IN = 4
-
-
 class ClientModule(Enum):
     """
     客户端功能模块注册表。
     """
-    Arcade = ordered(("ArcadeClient", MODULES_PATH + ".arcade.client"))
-    Renderer = ordered(("RendererClient", MODULES_PATH + ".renderer.client"))
+    Arcade      = ordered(("ArcadeClient", MODULES_PATH + ".arcade.client"))
+    Renderer    = ordered(("RendererClient", MODULES_PATH + ".renderer.client"))
 
 
 class ServerModule(Enum):
@@ -43,13 +39,13 @@ class ClientEvent(StrEnum):
     """
     客户端自定义事件名称集合。
     """
-    AdrbArcadeAction = auto()
-    AdrbChartReady = auto()
-    AdrbRenderScreen = auto()
+    AdrbArcadeAction        = auto()
+    AdrbChartReady          = auto()
+    AdrbRenderScreen        = auto()
     AdrbRenderScreenRemoved = auto()
-    AdrbLocalJudgment = auto()
-    AdrbRenderFrame = auto()
-    AdrbVisibleScreens = auto()
+    AdrbLocalJudgment       = auto()
+    AdrbRenderFrame         = auto()
+    AdrbVisibleScreens      = auto()
 
 
 class ServerEvent(StrEnum):
@@ -73,7 +69,7 @@ class BlockId(StrEnum):
         return "nuoyan:" + name.lower()
 
     ADRB_SCREEN_ANCHOR = auto()
-    ADRB_SCREEN_PART = auto()
+    ADRB_SCREEN_PART   = auto()
 
 
 class EntityId(StrEnum):
@@ -87,19 +83,60 @@ class Data(StrEnum):
     def _generate_next_value_(name, count, last_values):
         return "nuoyan:" + name.lower()
 
-    SCREEN_STORE = auto()
-    PROGRESS_STORE = auto()
+    SCREEN_STORE    = auto()
+    PROGRESS_STORE  = auto()
 
 
 class ScreenMode(IntEnum):
     """
     着色器与联机状态共用的屏幕页面编号。
     """
-    IDLE = auto()
-    SELECT = auto()
-    PLAY = auto()
-    CLEAR = auto()
-    FAIL = auto()
+    IDLE    = auto()
+    SELECT  = auto()
+    PLAY    = auto()
+    CLEAR   = auto()
+    FAIL    = auto()
+
+
+class ScreenFacing(IntEnum):
+    """
+    六格布局使用的水平朝向。
+    """
+    @staticmethod
+    def _generate_next_value_(name, count, last_values):
+        """
+        朝向序号从零开始，与旋转表和存档中的朝向一致。
+        """
+        return count
+
+    NORTH   = auto()
+    EAST    = auto()
+    SOUTH   = auto()
+    WEST    = auto()
+
+
+class BeatGrade(IntEnum):
+    """
+    按下时的输入等级及连续失误导致的失败状态。编号同时用于屏幕标签。
+    """
+    NONE            = auto()
+    TOO_EARLY       = auto()
+    VERY_EARLY      = auto()
+    EARLY_PERFECT   = auto()
+    PERFECT_MINUS   = auto()
+    X_PERFECT       = auto()
+    PERFECT_PLUS    = auto()
+    LATE_PERFECT    = auto()
+    VERY_LATE       = auto()
+    TOO_LATE        = auto()
+    MISS            = auto()
+    OVERLOAD        = auto()
+    MULTIPRESS      = auto()
+
+
+FAILED_GRADES = (BeatGrade.MISS, BeatGrade.OVERLOAD)
+REJECTED_GRADES = (BeatGrade.TOO_EARLY, BeatGrade.TOO_LATE)
+WRONG_INPUT_GRADES = REJECTED_GRADES + (BeatGrade.OVERLOAD,)
 
 
 

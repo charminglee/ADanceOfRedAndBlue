@@ -8,7 +8,7 @@
 # =================================================
 
 
-from ...common.constant import COUNT_IN
+from ...common.config import COUNT_IN
 from .song import CHECKPOINT_TILES, SECTIONS, TWIRL_TILES
 
 
