@@ -195,11 +195,15 @@ class ScreenView(object):
         self.focus = (focus_x, focus_y)
         self.drawn_at = now
 
-        countdown = 0
-        if mode == ScreenMode.PLAY and step == first_step:
-            opening = CHART.arcs[first_step]
-            # 最后一声预备音结束后才进入打拍提示。
-            countdown = max(0, min(COUNT_IN, int(math.ceil((opening.target - song_time) / opening.beat))))
+        # 四声预备音分别对应「预备、3、2、1」，首个目标拍显示「开始！」。
+        opening_stage = 0
+        if mode == ScreenMode.PLAY:
+            beat = CHART.arcs[first_step].beat
+            if elapsed < COUNT_IN * beat:
+                cue_count = bisect_right(self.cue_times, elapsed, 0, COUNT_IN)
+                opening_stage = COUNT_IN + 1 - max(1, cue_count)
+            elif elapsed < (COUNT_IN + 1) * beat:
+                opening_stage = COUNT_IN + 1
         glow = max(0.0, min(1.0, 1.0 - (now - feedback) / 0.42))
         has_checkpoint = bool(self.state['checkpoint'])
         feedback_value = round(glow, 3) if mode == ScreenMode.PLAY else float(self.state['x_score'])
@@ -211,7 +215,8 @@ class ScreenView(object):
         return (
             (signature, float(mode) + trail_span * 0.25, float(step) / CHART.length, anchor_color + old_span * 0.25),
             (
-                float(grade), feedback_value, float(countdown or -old_age),
+                # 低四位保留判定等级，高位记录开场提示。
+                float(grade) + 16.0 * opening_stage, feedback_value, -old_age,
                 old_heading if mode == ScreenMode.PLAY else float(has_checkpoint),
             ),
             TRACK_WINDOWS[step],

@@ -152,20 +152,22 @@ class ArcadeClient(BaseClient):
         mode = view.state['mode']
         if inside_button(uv, EXIT_BUTTON):
             return "exit"
-        if mode in (ScreenMode.SELECT, ScreenMode.CLEAR, ScreenMode.FAIL) and inside_button(uv, START_BUTTON):
+        if mode in (ScreenMode.CLEAR, ScreenMode.FAIL) and inside_button(uv, START_BUTTON):
             return "start"
         if mode == ScreenMode.FAIL and view.state['checkpoint'] and inside_button(uv, RESTART_BUTTON):
             return "restart"
 
     def _press_screen(self):
         """
-        优先操作准星指向的按钮，其余输入交给谱面判定。
+        优先操作准星指向的按钮，待开始时直接开局，游玩时交给谱面判定。
         """
         now = time.time()
         view = self.screens[self.active]
         action = self._button_action(view)
         if action:
             self._send(action)
+        elif view.state['mode'] == ScreenMode.SELECT:
+            self._send("start")
         else:
             self._judge(view, now, True)
 
