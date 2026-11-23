@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-23
+#   Date  : 2026-11-24
 #  ⠀
 # =================================================
 
@@ -12,11 +12,11 @@ import time
 
 from mod.common.minecraftEnum import Facing
 
-from ...common.constant import BlockId, ItemId, ScreenMode, ServerEvent
+from ...common.constant import BlockId, Data, ItemId, ScreenMode, ServerEvent
 from ...nuoyanlib import server as nyl
 from ...nuoyanlib.server import CF, LvComp
 from .._base.server import BaseServer
-from .config import CLIENT_SYSTEM, SCREEN_STORE
+from .config import CLIENT_SYSTEM
 from .layout import facing_player, screen_blocks
 from .session import accept_judgment, initial_run, reset_run, start_run
 
@@ -42,7 +42,7 @@ class ArcadeServer(BaseServer):
         self.player_screens = {}
 
         # 恢复世界存档中的屏幕。对局从空闲状态重新开始。
-        saved = LvComp.ExtraData.GetExtraData(SCREEN_STORE)
+        saved = LvComp.ExtraData.GetExtraData(Data.SCREEN_STORE)
         if saved:
             for dimension, anchor, orientation in saved:
                 self._register(dimension, tuple(anchor), orientation)
@@ -69,7 +69,7 @@ class ArcadeServer(BaseServer):
         """
         保存屏幕的尺寸定位信息。
         """
-        LvComp.ExtraData.SetExtraData(SCREEN_STORE, [
+        LvComp.ExtraData.SetExtraData(Data.SCREEN_STORE, [
             (screen['dimension'], screen['anchor'], screen['orientation'])
             for screen in self.screens.values()
         ])

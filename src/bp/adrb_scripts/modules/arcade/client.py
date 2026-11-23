@@ -14,13 +14,13 @@ import time
 import mod.client.extraClientApi as client_api
 from mod.common.minecraftEnum import InputMode, KeyBoardType, OptionId
 
-from ...common.constant import ClientEvent, ClientModule, MOD_NAME, ScreenMode
+from ...common.constant import ClientEvent, ClientModule, Data, MOD_NAME, ScreenMode
 from ...nuoyanlib import client as nyl
 from ...nuoyanlib.client import LvComp, PlrComp, PLAYER_ID
 from .._base.client import BaseClient
 from .chart import CHART
 from .config import (
-    EXIT_BUTTON, PROGRESS_STORE, RESTART_BUTTON,
+    EXIT_BUTTON, RESTART_BUTTON,
     SERVER_SYSTEM, START_BUTTON,
 )
 from .layout import ORIENTATIONS, block_hit_uv, inside_button, screen_blocks
@@ -399,10 +399,10 @@ class ArcadeClient(BaseClient):
             del self.pending_presses[:]
             self.local_run = None
         if state['mode'] == ScreenMode.CLEAR and prior_mode != ScreenMode.CLEAR:
-            progress = LvComp.ConfigClient.GetConfigData(PROGRESS_STORE, True) or {}
+            progress = LvComp.ConfigClient.GetConfigData(Data.PROGRESS_STORE, True) or {}
             best = progress[SONG_ID]['x_score'] if SONG_ID in progress else 0
             progress[SONG_ID] = {'cleared': True, 'x_score': max(best, state['x_score'])}
-            LvComp.ConfigClient.SetConfigData(PROGRESS_STORE, progress, True)
+            LvComp.ConfigClient.SetConfigData(Data.PROGRESS_STORE, progress, True)
 
     # endregion
 

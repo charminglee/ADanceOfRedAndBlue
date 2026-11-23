@@ -3,13 +3,10 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-23
+#   Date  : 2026-11-24
 #  ⠀
 # =================================================
 
-
-SCREEN_STORE = "adrb_screens"
-PROGRESS_STORE = "adrb_progress"
 
 CLIENT_SYSTEM = "ArcadeClient"
 SERVER_SYSTEM = "ArcadeServer"
