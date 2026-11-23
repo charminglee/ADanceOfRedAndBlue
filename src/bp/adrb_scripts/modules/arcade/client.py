@@ -129,9 +129,12 @@ class ArcadeClient(BaseClient):
         """
         if not self.local_run:
             return
-        grade = self.local_run.update(now - view.start, pressed)
+        elapsed = now - view.start
+        grade = self.local_run.update(elapsed, pressed)
         if grade != BeatGrade.NONE:
-            self._send("judge", run=view.state['run'], step=self.local_run.step, grade=int(grade))
+            self._send(
+                "judge", run=view.state['run'], step=self.local_run.step, grade=int(grade), elapsed=elapsed,
+            )
 
     def _button_action(self, view):
         """

@@ -33,6 +33,7 @@ class BeatGrade(IntEnum):
 
 FAILED_GRADES = (BeatGrade.MISS, BeatGrade.OVERLOAD)
 REJECTED_GRADES = (BeatGrade.TOO_EARLY, BeatGrade.TOO_LATE)
+WRONG_INPUT_GRADES = REJECTED_GRADES + (BeatGrade.OVERLOAD,)
 
 
 def is_hit(grade):
@@ -86,6 +87,7 @@ class RhythmRun(object):
         self.origin = CHART.song_origin(first_step)
         self.last_grade = BeatGrade.NONE
         self.last_feedback_at = 0.0
+        self.wrong_input = ()
         self.last_early_at = 0.0
         self.overload = 0.0
         self.finished = False
@@ -116,6 +118,8 @@ class RhythmRun(object):
 
         if is_hit(grade):
             self.step += 1
+        if grade in WRONG_INPUT_GRADES:
+            self.wrong_input = (self.step, elapsed)
         self.last_grade = grade
         self.last_feedback_at = elapsed
         self.finished = grade in FAILED_GRADES or self.step == CHART.length

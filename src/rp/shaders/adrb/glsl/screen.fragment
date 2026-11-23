@@ -231,6 +231,18 @@ float orbitGuide(vec2 offset, float radius, float phase) {
     return guide * (1.0 - smoothstep(0.24, 0.31, dash));
 }
 
+vec2 boardPoint(vec2 p, vec2 focus) {
+    return (p - vec2(0.39, 0.51)) * vec2(1.5, -1.0) / 0.112 + focus;
+}
+
+vec3 drawWrongInput(vec3 color, vec2 gridPoint, vec2 center, float opacity) {
+    vec2 local = abs(gridPoint - center) / 0.18;
+    float disk = 1.0 - smoothstep(0.90, 1.06, length(local));
+    float diagonal = min(0.36, (local.x + local.y) * 0.5);
+    float crossInk = 1.0 - smoothstep(0.10, 0.18, length(local - vec2(diagonal)));
+    return mix(color, mix(INK, RED, crossInk), disk * opacity);
+}
+
 vec3 drawBoard(vec3 color, vec2 p, vec4 session, vec4 orbit, vec4 feedback, float tempoFrame) {
     if (!contains(p, BOARD)) {
         return color;
@@ -238,13 +250,14 @@ vec3 drawBoard(vec3 color, vec2 p, vec4 session, vec4 orbit, vec4 feedback, floa
     bool redAtCenter = session.w < 0.5;
     vec3 anchor = redAtCenter ? RED : BLUE;
     vec3 moving = redAtCenter ? BLUE : RED;
-    vec2 gridPoint = (p - vec2(0.39, 0.51)) * vec2(1.5, -1.0) / 0.112 + orbit.zw;
+    vec2 gridPoint = boardPoint(p, orbit.zw);
+    vec4 track = floor(EXTRA_ACTOR_UNIFORM3);
     float radius = length(gridPoint);
     float movingExtent = length(orbit.xy);
     vec2 movingCenter = orbit.xy / max(1.0, movingExtent);
     float departingRadius = clamp(movingExtent - 1.0, 0.0, 1.0);
     float phase = (session.x - 2.0) * 2.0;
-    color = drawTrack(color * 0.84, gridPoint, EXTRA_ACTOR_UNIFORM3, tempoFrame);
+    color = drawTrack(color * 0.84, gridPoint, track, tempoFrame);
     color = mix(color, moving, orbitGuide(gridPoint - movingCenter, departingRadius, phase) * 0.58);
     color = mix(color, anchor, orbitGuide(gridPoint, 1.0 - departingRadius, phase) * 0.58);
 
@@ -253,7 +266,7 @@ vec3 drawBoard(vec3 color, vec2 p, vec4 session, vec4 orbit, vec4 feedback, floa
         float span = (session.y - 3.0) * 4.0;
         float oldSpan = (session.w - (redAtCenter ? 0.0 : 1.0)) * 4.0;
         float heading = orbit.x == 0.0 ? sign(orbit.y) * 1.570796 : atan(orbit.y, orbit.x);
-        vec2 previousPivot = -directionVector(mod(EXTRA_ACTOR_UNIFORM3.x, 5.0));
+        vec2 previousPivot = -directionVector(mod(track.x, 5.0));
         color = smokeTrail(color, gridPoint, previousPivot, anchor, feedback.w, oldSpan, max(0.0, -feedback.z));
         color = smokeTrail(color, gridPoint, vec2(0.0), moving, heading, span, 0.0);
     }
@@ -332,6 +345,11 @@ void main() {
             if (can_resume) {
                 color = button(color, p, RESTART_BUTTON, 12.0, MUTED);
             }
+        }
+        vec3 marker = fract(EXTRA_ACTOR_UNIFORM3.xyz);
+        if (marker.z > 0.0 && contains(p, BOARD)) {
+            vec2 center = (marker.xy - 0.25) * 32.0;
+            color = drawWrongInput(color, boardPoint(p, EXTRA_ACTOR_UNIFORM4.zw), center, marker.z * 2.0);
         }
         color = progressBar(color, p, session.z);
     }

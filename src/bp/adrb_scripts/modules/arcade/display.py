@@ -43,6 +43,19 @@ def _track_window(tile):
     )
 
 
+def _orbit_heading(arc, song_time, opening):
+    """
+    返回绕行球的弧度方向和已绕行的时间。
+    """
+    # 开场从第一声预备拍起转。后续提前落脚时，等到谱面时刻再转。
+    turn_beats = COUNT_IN if opening else abs(arc.sweep) / 180.0
+    duration = turn_beats * arc.beat
+    remaining = min(duration, arc.target - song_time)
+    # 从目标拍的出段方向倒推角度，保持落脚与节拍对齐。
+    turn = remaining / arc.beat * math.copysign(180.0, arc.sweep)
+    return math.radians(arc.heading - arc.sweep + turn), duration - remaining
+
+
 TRACK_WINDOWS = tuple(_track_window(tile) for tile in range(CHART.length + 1))
 CAMERA_FOLLOW_RATE = 16.0
 # 轨道虚线的转速依据 scrRing.Update，分段数与 screen.fragment 一致。
@@ -51,6 +64,7 @@ ORBIT_DASHES_PER_SECOND = 30.0 * ORBIT_DASH_COUNT / 360.0
 ORBIT_HANDOFF_DURATION = 0.1
 SMOKE_LIFETIME = 0.18
 SMOKE_ARC_LIMIT = 1.56
+WRONG_INPUT_DURATION = 0.42
 TEMPO_ICON_FPS = 5
 TEMPO_ICON_LOOP_FRAMES = 20
 TEMPO_FRAME_STRIDE = 16 * (COUNT_IN + 2)
@@ -133,31 +147,25 @@ class ScreenView(object):
         mode = self.state['mode']
         step = self.state['step']
         grade = self.state['grade']
+        wrong_input = self.state['wrong_input']
         feedback = self.feedback_at
         elapsed = now - self.start if mode == ScreenMode.PLAY else self.state['elapsed']
         if local_run and mode == ScreenMode.PLAY:
             step = local_run.step
             grade = local_run.last_grade
+            wrong_input = local_run.wrong_input
             feedback = self.start + local_run.last_feedback_at
             if local_run.finished:
                 elapsed = local_run.last_feedback_at
 
         first_step = self.state['first_step']
-        song_time = elapsed + CHART.song_origin(first_step)
+        origin = CHART.song_origin(first_step)
         if step < CHART.length:
             arc = CHART.arcs[step]
-            # 开场从第一声预备拍起转。后续提前落脚时，等到谱面时刻再转。
-            turn_beats = COUNT_IN if step == first_step else abs(arc.sweep) / 180.0
-            duration = turn_beats * arc.beat
-            remaining = min(duration, arc.target - song_time)
-            moving_time = duration - remaining
-            # 从目标拍的出段方向倒推角度，保持落脚与节拍对齐。
-            turn = remaining / arc.beat * math.copysign(180.0, arc.sweep)
-            angle = arc.heading - arc.sweep + turn
+            heading, moving_time = _orbit_heading(arc, elapsed + origin, step == first_step)
         else:
-            angle = (CHART.directions[-1] - 1) * 90 + 180
+            heading = math.radians((CHART.directions[-1] - 1) * 90 + 180)
 
-        heading = math.radians(angle)
         trail_span, old_heading, old_span, old_age = (0.0, 0.0, 0.0, 0.0)
         orbiting = mode == ScreenMode.PLAY and step < CHART.length and not (local_run and local_run.finished)
         if orbiting:
@@ -215,6 +223,22 @@ class ScreenView(object):
         glow = max(0.0, min(1.0, 1.0 - (now - feedback) / 0.42))
         has_checkpoint = bool(self.state['checkpoint'])
         feedback_value = round(glow, 3) if mode == ScreenMode.PLAY else float(self.state['x_score'])
+        track = TRACK_WINDOWS[step]
+        if wrong_input:
+            wrong_step, wrong_elapsed = wrong_input
+            age = max(0.0, now - self.start - wrong_elapsed) / WRONG_INPUT_DURATION
+            if age < 1.0:
+                wrong_x, wrong_y = CHART.tiles[wrong_step]
+                wrong_heading, _ = _orbit_heading(
+                    CHART.arcs[wrong_step], wrong_elapsed + origin, wrong_step == first_step,
+                )
+                # 轨道整数部分照常解码，小数部分携带红叉相对当前砖的坐标和淡出量。
+                track = (
+                    track[0] + 0.25 + (wrong_x - x + math.cos(wrong_heading)) / 32.0,
+                    track[1] + 0.25 + (wrong_y - y + math.sin(wrong_heading)) / 32.0,
+                    track[2] + (1.0 - age) * 0.5,
+                    track[3],
+                )
         # 复用屏幕有效标记的尾数传递单段虚线内的相位。
         signature = 2.0 + self.orbit_dash_phase * 0.5
         # 绕行向量的长度额外携带正在缩小的轨道圈半径。
@@ -228,7 +252,7 @@ class ScreenView(object):
                 feedback_value, -old_age,
                 old_heading if mode == ScreenMode.PLAY else float(has_checkpoint),
             ),
-            TRACK_WINDOWS[step],
+            track,
             tuple(round(value, 4) for value in (
                 math.cos(heading) * moving_extent, math.sin(heading) * moving_extent, focus_x - x, focus_y - y,
             )),

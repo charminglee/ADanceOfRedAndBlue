@@ -22,7 +22,7 @@ from .config import (
     SCREEN_BLOCKS, SCREEN_ITEM, SCREEN_PART, SCREEN_STORE, ScreenMode,
 )
 from .layout import facing_player, screen_blocks
-from .rhythm import FAILED_GRADES, REJECTED_GRADES, BeatGrade, is_hit, x_score
+from .rhythm import FAILED_GRADES, REJECTED_GRADES, WRONG_INPUT_GRADES, BeatGrade, is_hit, x_score
 
 
 client_event = nyl.event(sys_name=CLIENT_SYSTEM)
@@ -67,6 +67,7 @@ class ArcadeServer(BaseServer):
             'step': 0,
             'first_step': 0,
             'grade': BeatGrade.NONE,
+            'wrong_input': (),
             'checkpoint': 0,
             'checkpoint_score': 0,
             'x_score': 0,
@@ -100,6 +101,8 @@ class ArcadeServer(BaseServer):
         data['elapsed'] = time.time() - screen['start'] if screen['mode'] == ScreenMode.PLAY else finished_at
         message = {'kind': "state", 'screen': data}
         if player_id:
+            # 加入或重新同步屏幕时不重播之前的错误按键。
+            data['wrong_input'] = ()
             self.NotifyToClient(player_id, ServerEvent.AdrbScreenUpdate.value, message)
         else:
             self.BroadcastToAllClient(ServerEvent.AdrbScreenUpdate.value, message)
@@ -159,6 +162,7 @@ class ArcadeServer(BaseServer):
         screen['step'] = 0
         screen['first_step'] = 0
         screen['grade'] = BeatGrade.NONE
+        screen['wrong_input'] = ()
         screen['checkpoint'] = 0
         screen['checkpoint_score'] = 0
         screen['x_score'] = 0
@@ -178,9 +182,10 @@ class ArcadeServer(BaseServer):
         screen['run'] += 1
         screen['start'] = time.time() + START_LEAD
         screen['grade'] = BeatGrade.NONE
+        screen['wrong_input'] = ()
         screen['finished_at'] = 0.0
 
-    def _accept_judgment(self, screen, step, grade):
+    def _accept_judgment(self, screen, step, grade, elapsed):
         """
         按本局地砖顺序合并命中、无效输入及失败。
         """
@@ -198,8 +203,11 @@ class ArcadeServer(BaseServer):
             return False
 
         screen['grade'] = grade
+        server_elapsed = time.time() - screen['start']
+        if grade in WRONG_INPUT_GRADES and isinstance(elapsed, (int, float)) and 0.0 <= elapsed <= server_elapsed:
+            screen['wrong_input'] = (step, elapsed)
         if screen['mode'] != ScreenMode.PLAY:
-            screen['finished_at'] = time.time() - screen['start']
+            screen['finished_at'] = server_elapsed
         return True
 
     # region Engine Events ==================================================
@@ -287,7 +295,7 @@ class ArcadeServer(BaseServer):
         elif args.action == "restart" and screen['mode'] == ScreenMode.FAIL:
             self._start(screen, from_beginning=True)
         elif args.action == "judge" and screen['mode'] == ScreenMode.PLAY and args.run == screen['run']:
-            if not self._accept_judgment(screen, args.step, args.grade):
+            if not self._accept_judgment(screen, args.step, args.grade, args.elapsed):
                 return
         else:
             return
