@@ -20,7 +20,9 @@ const float ORBIT_DASH_COUNT = 20.0;
 const vec4 BOARD = vec4(0.045, 0.22, 0.955, 0.81);
 const vec2 BOARD_ORIGIN = vec2(0.39, 0.51);
 const vec2 BOARD_GRID_SCALE = vec2(0.112 / 1.5, -0.112);
-const vec4 OPENING_LABEL = vec4(0.16, 0.335, 0.84, 0.455);
+const vec4 START_PROMPT_LABEL = vec4(0.16, 0.335, 0.84, 0.455);
+const vec4 COUNTDOWN_LABEL = vec4(0.155, 0.217, 0.835, 0.337);
+const float GRADE_SCALE = 0.7;
 const vec4 START_BUTTON = vec4(0.16, 0.45, 0.84, 0.69);
 const vec4 RESTART_BUTTON = vec4(0.27, 0.72, 0.73, 0.83);
 const vec4 EXIT_BUTTON = vec4(0.74, 0.83, 0.95, 0.95);
@@ -333,23 +335,19 @@ vec3 gradeTint(float grade) {
     return vec3(96.0, 255.0, 78.0) / 255.0;
 }
 
-vec4 openingLabelArea(float stage) {
-    return stage > 3.5 && stage < 4.5 ? OPENING_LABEL - vec4(0.0, 0.035, 0.0, 0.035) : OPENING_LABEL;
-}
-
 vec3 drawGrade(vec3 color, vec2 p, float grade, float opacity, float openingStage) {
     bool hit = (grade > 1.5 && grade < 8.5) || grade > 11.5;
     vec2 tile = hit ? vec2(0.0) : directionVector(mod(floor(EXTRA_ACTOR_UNIFORM3.y), 5.0));
     vec2 center = BOARD_ORIGIN + (tile - EXTRA_ACTOR_UNIFORM4.zw) * BOARD_GRID_SCALE - vec2(0.0, 0.086);
-    vec2 halfSize = vec2(0.19, 0.026);
-    vec4 openingArea = openingLabelArea(openingStage);
-    if (openingStage > 0.5 && abs(center.x - 0.5) < 0.25
-        && center.y + halfSize.y > openingArea.y && center.y - halfSize.y < openingArea.w) {
-        center.y = openingArea.y - halfSize.y - 0.020;
+    vec2 halfSize = vec2(0.19, 0.026) * GRADE_SCALE;
+    float countdownCenterX = (COUNTDOWN_LABEL.x + COUNTDOWN_LABEL.z) * 0.5;
+    if (openingStage > 0.5 && abs(center.x - countdownCenterX) < 0.25
+        && center.y + halfSize.y > COUNTDOWN_LABEL.y && center.y - halfSize.y < COUNTDOWN_LABEL.w) {
+        center.y = COUNTDOWN_LABEL.y - halfSize.y - 0.020;
     }
     vec4 area = vec4(center - halfSize, center + halfSize);
     float row = gradeRow(grade);
-    vec3 shadow = label(color, p - vec2(0.0, 0.004), area, row, vec3(0.025));
+    vec3 shadow = label(color, p - vec2(0.0, 0.004 * GRADE_SCALE), area, row, vec3(0.025));
     return mix(color, label(shadow, p, area, row, gradeTint(grade)), opacity);
 }
 
@@ -374,7 +372,7 @@ void main() {
     } else if (mode < 2.5) {
         color = label(color, p, vec4(0.12, 0.09, 0.88, 0.32), 0.0, INK);
         color = button(color, p, START_BUTTON, START_BUTTON, 2.0, COPPER);
-        color = label(color, p, OPENING_LABEL, 3.0, MUTED);
+        color = label(color, p, START_PROMPT_LABEL, 3.0, MUTED);
     } else {
         color = drawBoard(color, p, session, EXTRA_ACTOR_UNIFORM4, feedback, tempoFrame);
         float gradeOpacity = 0.0;
@@ -382,7 +380,7 @@ void main() {
             if (openingStage > 0.5) {
                 bool start = openingStage > 4.5;
                 float row = start ? 28.0 : 26.0 - openingStage;
-                color = label(color, p, openingLabelArea(openingStage), row, start ? TEAL : INK);
+                color = label(color, p, COUNTDOWN_LABEL, row, start ? TEAL : INK);
             }
             gradeOpacity = feedback.y;
         } else {
