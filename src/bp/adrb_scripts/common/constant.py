@@ -119,6 +119,13 @@ class BeatGrade(IntEnum):
     """
     按下时的输入等级及连续失误导致的失败状态。编号同时用于屏幕标签。
     """
+    @staticmethod
+    def _generate_next_value_(name, count, last_values):
+        """
+        判定编号从零开始，与着色器标签索引一致。
+        """
+        return count
+
     NONE            = auto()
     TOO_EARLY       = auto()
     VERY_EARLY      = auto()
