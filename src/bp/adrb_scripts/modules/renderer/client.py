@@ -8,7 +8,7 @@
 # =================================================
 
 
-from ...common.constant import ClientModule, RenderEvent
+from ...common.constant import ClientEvent, ClientModule
 from ...nuoyanlib import client as nyl
 from .._base.client import BaseClient
 from .board import BoardChart
@@ -85,4 +85,4 @@ class RendererClient(BaseClient):
                 view.board.departing_smoke = ()
                 visibility_changed = True
         if visibility_changed:
-            self.BroadcastEvent(RenderEvent.AdrbVisibleScreens.value, {'ids': tuple(sorted(self.visible))})
+            self.BroadcastEvent(ClientEvent.AdrbVisibleScreens.value, {'ids': tuple(sorted(self.visible))})

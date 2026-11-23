@@ -56,6 +56,12 @@ class ClientEvent(StrEnum):
     客户端自定义事件名称集合。
     """
     AdrbArcadeAction = auto()
+    AdrbChartReady = auto()
+    AdrbRenderScreen = auto()
+    AdrbRenderScreenRemoved = auto()
+    AdrbLocalJudgment = auto()
+    AdrbRenderFrame = auto()
+    AdrbVisibleScreens = auto()
 
 
 class ServerEvent(StrEnum):
@@ -63,15 +69,3 @@ class ServerEvent(StrEnum):
     服务端自定义事件名称集合。
     """
     AdrbScreenUpdate = auto()
-
-
-class RenderEvent(StrEnum):
-    """
-    ArcadeClient 与 RendererClient 的同端事件。
-    """
-    AdrbChartReady = auto()
-    AdrbRenderScreen = auto()
-    AdrbRenderScreenRemoved = auto()
-    AdrbLocalJudgment = auto()
-    AdrbRenderFrame = auto()
-    AdrbVisibleScreens = auto()

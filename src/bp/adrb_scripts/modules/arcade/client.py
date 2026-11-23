@@ -14,7 +14,7 @@ import time
 import mod.client.extraClientApi as client_api
 from mod.common.minecraftEnum import InputMode, KeyBoardType, OptionId
 
-from ...common.constant import ClientEvent, ClientModule, MOD_NAME, RenderEvent, ScreenMode
+from ...common.constant import ClientEvent, ClientModule, MOD_NAME, ScreenMode
 from ...nuoyanlib import client as nyl
 from ...nuoyanlib.client import LvComp, PlrComp, PLAYER_ID
 from .._base.client import BaseClient
@@ -159,7 +159,7 @@ class ArcadeClient(BaseClient):
         发布本地游玩的首帧与即时判定结果。
         """
         run = self.local_run
-        self.BroadcastEvent(RenderEvent.AdrbLocalJudgment.value, {
+        self.BroadcastEvent(ClientEvent.AdrbLocalJudgment.value, {
             'id': self.active,
             'run': run_id,
             'result': (run.step, int(run.feedback_grade), run.wrong_input, run.last_feedback_at, run.finished),
@@ -231,7 +231,7 @@ class ArcadeClient(BaseClient):
         """
         加载完毕后获取当前世界的屏幕列表。
         """
-        self.BroadcastEvent(RenderEvent.AdrbChartReady.value, {'chart': {
+        self.BroadcastEvent(ClientEvent.AdrbChartReady.value, {'chart': {
             'directions': tuple(CHART.directions),
             'tiles': tuple(CHART.tiles),
             'arcs': tuple((arc.heading, arc.sweep, arc.beat, arc.target) for arc in CHART.arcs),
@@ -323,7 +323,7 @@ class ArcadeClient(BaseClient):
             reload_status, notice_until = self.shader_reload_notice
             if now >= notice_until:
                 reload_status = 0
-            self.BroadcastEvent(RenderEvent.AdrbRenderFrame.value, {
+            self.BroadcastEvent(ClientEvent.AdrbRenderFrame.value, {
                 'pos': pos, 'dimension': dimension, 'now': now, 'active': self.active, 'reload_status': reload_status,
             })
             for screen_id in self.audible_screens:
@@ -360,7 +360,7 @@ class ArcadeClient(BaseClient):
             if args.id in self.screens:
                 self.screens.pop(args.id).stop_sound()
             self.audible_screens.discard(args.id)
-            self.BroadcastEvent(RenderEvent.AdrbRenderScreenRemoved.value, {'id': args.id})
+            self.BroadcastEvent(ClientEvent.AdrbRenderScreenRemoved.value, {'id': args.id})
             return
 
         state = args.screen
@@ -377,7 +377,7 @@ class ArcadeClient(BaseClient):
             prior_mode = ScreenMode.IDLE
             prior_run = 0
 
-        self.BroadcastEvent(RenderEvent.AdrbRenderScreen.value, {
+        self.BroadcastEvent(ClientEvent.AdrbRenderScreen.value, {
             'state': state, 'now': now, 'start': view.start, 'origin': view.origin,
             'center': view.center, 'yaw': view.yaw,
         })
