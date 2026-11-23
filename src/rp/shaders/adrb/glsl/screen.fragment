@@ -59,10 +59,27 @@ vec3 drawFrame(vec3 color, vec2 p) {
     const vec3 scarlet = vec3(0.99, 0.18, 0.15);
     const vec3 violet = vec3(0.68, 0.16, 0.98);
     const vec3 cobalt = vec3(0.04, 0.22, 0.99);
-    float position = (pixel.x + 0.5) / resolution.x;
-    float band = floor(clamp((position - 0.42) / 0.16, 0.0, 1.0) * 8.0 + 0.5) / 8.0;
-    return band < 0.5 ? mix(scarlet, violet, band * 2.0)
-        : mix(violet, cobalt, band * 2.0 - 1.0);
+    // 两个像素折角计入横边长度，让亮带经过四角时保持等速。
+    const float horizontalSpan = resolution.x - 1.0;
+    const float verticalSpan = resolution.y - 5.0;
+    const float perimeter = 2.0 * (horizontalSpan + verticalSpan);
+    bool left = pixel.x < resolution.x * 0.5;
+    float distance;
+    if (edge.x == 1.0) {
+        distance = left ? perimeter - (pixel.y - 2.0) : horizontalSpan + pixel.y - 2.0;
+    } else {
+        float cornerStep = edge.y - 1.0;
+        float topDistance = pixel.x + (left ? -cornerStep : cornerStep);
+        distance = pixel.y < resolution.y * 0.5 ? topDistance : perimeter - verticalSpan - topDistance;
+    }
+
+    // TIME 每 210 秒回零，44 圈约为每圈 4.8 秒，回零时相位连续。
+    highp float shift = fract(TIME * (44.0 / 210.0));
+    float phase = ((distance - 3.0) / perimeter - shift - 0.27) * 6.2831853;
+    float blueMix = (1.0 - cos(phase)) * 0.5;
+    float violetMix = 2.6 * blueMix * (1.0 - blueMix);
+    float shine = 0.13 * pow(0.5 + 0.5 * cos(phase * 2.0 + 0.45), 10.0);
+    return mix(mix(mix(scarlet, cobalt, blueMix), violet, violetMix), vec3(1.0), shine);
 }
 
 vec3 label(vec3 base, vec2 p, vec4 area, float row, vec3 ink) {
