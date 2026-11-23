@@ -44,6 +44,7 @@ def _track_window(tile):
 
 
 TRACK_WINDOWS = tuple(_track_window(tile) for tile in range(CHART.length + 1))
+CAMERA_FOLLOW_RATE = 16.0
 SMOKE_LIFETIME = 0.18
 SMOKE_ARC_LIMIT = 1.56
 
@@ -65,6 +66,7 @@ class ScreenView(object):
         self.frame = ()
         self.model_ready = False
         self.focus = ()
+        self.focus_velocity = (0.0, 0.0)
         self.drawn_at = now
         self.feedback_at = now
         self.smoke = ()
@@ -150,10 +152,22 @@ class ScreenView(object):
         next_x, next_y = CHART.tiles[min(step + 1, CHART.length)]
         focus_x = x + 0.6 * (next_x - x)
         focus_y = y + 0.6 * (next_y - y)
+        # 临界阻尼保留转向前的速度，避免落砖时突然加速或改变方向。
         if self.focus:
-            fraction = min(1.0, max(0.0, (now - self.drawn_at) * 16.0))
-            focus_x = self.focus[0] + (focus_x - self.focus[0]) * fraction
-            focus_y = self.focus[1] + (focus_y - self.focus[1]) * fraction
+            # 卡帧恢复时限制单帧追赶量。
+            frame_time = min(0.05, max(0.0, now - self.drawn_at))
+            decay = math.exp(-CAMERA_FOLLOW_RATE * frame_time)
+            focus = []
+            velocity = []
+            for target, position, speed in zip((focus_x, focus_y), self.focus, self.focus_velocity):
+                offset = position - target
+                travel = (speed + CAMERA_FOLLOW_RATE * offset) * frame_time
+                focus.append(target + (offset + travel) * decay)
+                velocity.append((speed - CAMERA_FOLLOW_RATE * travel) * decay)
+            focus_x, focus_y = focus
+            self.focus_velocity = tuple(velocity)
+        else:
+            self.focus_velocity = (0.0, 0.0)
         self.focus = (focus_x, focus_y)
         self.drawn_at = now
 
@@ -223,6 +237,7 @@ class ScreenView(object):
         if not block or block[0] != SCREEN_ANCHOR:
             self.frame = ()
             self.model_ready = False
+            self.focus = ()
             self.smoke = ()
             self.departing_smoke = ()
             self.stop_sound()
