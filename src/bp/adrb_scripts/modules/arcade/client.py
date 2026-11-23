@@ -398,10 +398,10 @@ class ArcadeClient(BaseClient):
             del self.pending_presses[:]
             self.local_run = None
         if state['mode'] == ScreenMode.CLEAR and prior_mode != ScreenMode.CLEAR:
-            progress = LvComp.ConfigClient.GetConfigData(Data.PROGRESS_STORE, True) or {}
+            progress = nyl.read_setting(Data.PROGRESS_STORE, {}, True)
             best = progress[SONG_ID]['x_score'] if SONG_ID in progress else 0
             progress[SONG_ID] = {'cleared': True, 'x_score': max(best, state['x_score'])}
-            LvComp.ConfigClient.SetConfigData(Data.PROGRESS_STORE, progress, True)
+            nyl.save_setting(Data.PROGRESS_STORE, progress, True)
 
     # endregion
 
