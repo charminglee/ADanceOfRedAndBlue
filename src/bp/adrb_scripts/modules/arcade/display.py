@@ -39,7 +39,7 @@ def _track_window(tile):
         float(_pack(behind, 5)),
         float(_pack(directions[tile:tile + 4], 5)),
         float(_pack(directions[tile + 4:tile + 8], 5)),
-        float(_pack(marks, 5)),
+        float(_pack(marks, 6)),
     )
 
 
@@ -51,6 +51,9 @@ ORBIT_DASHES_PER_SECOND = 30.0 * ORBIT_DASH_COUNT / 360.0
 ORBIT_HANDOFF_DURATION = 0.1
 SMOKE_LIFETIME = 0.18
 SMOKE_ARC_LIMIT = 1.56
+TEMPO_ICON_FPS = 5
+TEMPO_ICON_LOOP_FRAMES = 20
+TEMPO_FRAME_STRIDE = 16 * (COUNT_IN + 2)
 
 
 class ScreenView(object):
@@ -204,6 +207,7 @@ class ScreenView(object):
                 opening_stage = COUNT_IN + 1 - max(1, cue_count)
             elif elapsed < (COUNT_IN + 1) * beat:
                 opening_stage = COUNT_IN + 1
+        tempo_frame = int(max(0.0, elapsed) * TEMPO_ICON_FPS) % TEMPO_ICON_LOOP_FRAMES
         glow = max(0.0, min(1.0, 1.0 - (now - feedback) / 0.42))
         has_checkpoint = bool(self.state['checkpoint'])
         feedback_value = round(glow, 3) if mode == ScreenMode.PLAY else float(self.state['x_score'])
@@ -215,8 +219,9 @@ class ScreenView(object):
         return (
             (signature, float(mode) + trail_span * 0.25, float(step) / CHART.length, anchor_color + old_span * 0.25),
             (
-                # 低四位保留判定等级，高位记录开场提示。
-                float(grade) + 16.0 * opening_stage, feedback_value, -old_age,
+                # 打包变速图标帧、开场提示和判定等级，供着色器取整解码。
+                float(grade) + 16.0 * opening_stage + TEMPO_FRAME_STRIDE * tempo_frame,
+                feedback_value, -old_age,
                 old_heading if mode == ScreenMode.PLAY else float(has_checkpoint),
             ),
             TRACK_WINDOWS[step],

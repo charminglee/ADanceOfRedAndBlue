@@ -20,8 +20,9 @@ DIRECTIONS = {'E': 1, 'N': 2, 'W': 3, 'S': 4}
 VECTORS = ((0, 0), (1, 0), (0, 1), (-1, 0), (0, -1))
 COUNTERCLOCKWISE_MARK = 1
 CHECKPOINT_MARK = 2
-TEMPO_MARK = 3
+SPEED_UP_MARK = 3
 CLOCKWISE_MARK = 4
+SLOW_DOWN_MARK = 5
 
 
 class Arc(object):
@@ -58,7 +59,7 @@ class Chart(object):
         for number, (bpm, phrase) in enumerate(SECTIONS, 1):
             beat = 60.0 / bpm
             if bpm != previous_bpm:
-                self.marks[len(self.arcs)] = TEMPO_MARK
+                self.marks[len(self.arcs)] = SPEED_UP_MARK if bpm > previous_bpm else SLOW_DOWN_MARK
                 previous_bpm = bpm
 
             for index, symbol in enumerate(phrase):
