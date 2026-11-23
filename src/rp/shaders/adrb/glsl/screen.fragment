@@ -24,6 +24,10 @@ const vec4 OPENING_LABEL = vec4(0.16, 0.335, 0.84, 0.455);
 const vec4 START_BUTTON = vec4(0.16, 0.45, 0.84, 0.69);
 const vec4 RESTART_BUTTON = vec4(0.27, 0.72, 0.73, 0.83);
 const vec4 EXIT_BUTTON = vec4(0.74, 0.83, 0.95, 0.95);
+const vec2 EXIT_LABEL_CENTER = (EXIT_BUTTON.xy + EXIT_BUTTON.zw) * 0.5;
+// 让 8:1 的字图行在 3:2 的面板上等比采样。
+const vec2 EXIT_LABEL_HALF_SIZE = vec2(8.0 / 1.5, 1.0) * 0.039;
+const vec4 EXIT_LABEL = vec4(EXIT_LABEL_CENTER - EXIT_LABEL_HALF_SIZE, EXIT_LABEL_CENTER + EXIT_LABEL_HALF_SIZE);
 
 bool contains(vec2 p, vec4 area) {
     return all(greaterThanEqual(p, area.xy)) && all(lessThanEqual(p, area.zw));
@@ -78,14 +82,14 @@ vec3 scoreDigits(vec3 base, vec2 p, vec4 area, float score) {
     return mix(base, INK, texture2D(TEXTURE_0, atlas).a);
 }
 
-vec3 button(vec3 color, vec2 p, vec4 area, float row, vec3 accent) {
+vec3 button(vec3 color, vec2 p, vec4 area, vec4 textArea, float row, vec3 accent) {
     if (!contains(p, area)) {
         return color;
     }
     vec2 inner = min(p - area.xy, area.zw - p);
     float rim = 1.0 - smoothstep(0.0, 0.004, min(inner.x * 1.5, inner.y));
     vec3 fill = mix(vec3(0.09, 0.13, 0.16), accent * 0.64, rim);
-    return label(fill, p, area, row, INK);
+    return label(fill, p, textArea, row, INK);
 }
 
 float takeDirection(inout float encoded) {
@@ -369,7 +373,7 @@ void main() {
         color = label(color, p, vec4(0.20, 0.59, 0.80, 0.78), 1.0, MUTED);
     } else if (mode < 2.5) {
         color = label(color, p, vec4(0.12, 0.09, 0.88, 0.32), 0.0, INK);
-        color = button(color, p, START_BUTTON, 2.0, COPPER);
+        color = button(color, p, START_BUTTON, START_BUTTON, 2.0, COPPER);
         color = label(color, p, OPENING_LABEL, 3.0, MUTED);
     } else {
         color = drawBoard(color, p, session, EXTRA_ACTOR_UNIFORM4, feedback, tempoFrame);
@@ -392,9 +396,9 @@ void main() {
             }
             color = label(color, p, vec4(0.16, 0.31, 0.60, 0.42), 26.0, MUTED);
             color = scoreDigits(color, p, vec4(0.50, 0.32, 0.66, 0.42), feedback.y);
-            color = button(color, p, START_BUTTON, can_resume ? 10.0 : 11.0, COPPER);
+            color = button(color, p, START_BUTTON, START_BUTTON, can_resume ? 10.0 : 11.0, COPPER);
             if (can_resume) {
-                color = button(color, p, RESTART_BUTTON, 12.0, MUTED);
+                color = button(color, p, RESTART_BUTTON, RESTART_BUTTON, 12.0, MUTED);
             }
         }
         vec3 marker = fract(EXTRA_ACTOR_UNIFORM3.xyz);
@@ -409,7 +413,7 @@ void main() {
     }
 
     if (mode > 1.5) {
-        color = button(color, p, EXIT_BUTTON, 5.0, MUTED);
+        color = button(color, p, EXIT_BUTTON, EXIT_LABEL, 5.0, MUTED);
     }
 
     vec4 outputColor = vec4(drawFrame(color, p), 1.0);
