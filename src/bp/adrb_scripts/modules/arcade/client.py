@@ -195,7 +195,6 @@ class ArcadeClient(BaseClient):
 
     # region Engine Events ==================================================
 
-    @nyl.event
     def UiInitFinished(self, args):
         """
         注册不接管游戏输入的准星界面。
@@ -207,14 +206,12 @@ class ArcadeClient(BaseClient):
             "adrb_crosshair.main",
         )
 
-    @nyl.event
     def OnLocalPlayerStopLoading(self, args):
         """
         加载完毕后获取当前世界的屏幕列表。
         """
         self._send("sync")
 
-    @nyl.event
     def RightClickBeforeClientEvent(self, args):
         """
         将右键交给街机，并拦截原生交互。
@@ -224,7 +221,6 @@ class ArcadeClient(BaseClient):
         args.cancel = True
         self._press_screen()
 
-    @nyl.event
     def OnKeyPressInGame(self, args):
         """
         每次按下触发一次调试热更或街机输入。
@@ -243,7 +239,6 @@ class ArcadeClient(BaseClient):
             return
         self._press_screen()
 
-    @nyl.event
     def GameRenderTickEvent(self, args):
         """
         检查漏拍并刷新附近屏幕。

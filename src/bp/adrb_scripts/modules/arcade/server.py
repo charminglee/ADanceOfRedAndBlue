@@ -215,7 +215,6 @@ class ArcadeServer(BaseServer):
 
     # region Engine Events ==================================================
 
-    @nyl.event
     def ServerItemUseOnEvent(self, args):
         """
         在点击地面的顶面时放出屏幕。
@@ -229,7 +228,6 @@ class ArcadeServer(BaseServer):
         dimension = CF(args.entityId).Dimension.GetEntityDimensionId()
         self._place(args.entityId, dimension, (args.x, args.y, args.z))
 
-    @nyl.event
     def ServerBlockUseEvent(self, args):
         """
         从屏幕正面进入选曲界面。
@@ -242,7 +240,6 @@ class ArcadeServer(BaseServer):
         if args.face == FRONT_FACES[screen['orientation']]:
             self._enter(args.playerId, screen)
 
-    @nyl.event
     def DestroyBlockEvent(self, args):
         """
         玩家挖掉一格时拆除整组并广播中断。
@@ -262,7 +259,6 @@ class ArcadeServer(BaseServer):
         self._save_screens()
         self.BroadcastToAllClient(ServerEvent.AdrbScreenUpdate.value, {'kind': "removed", 'id': screen['id']})
 
-    @nyl.event
     def DelServerPlayerEvent(self, args):
         """
         玩家掉线时结束其屏幕的对局。
