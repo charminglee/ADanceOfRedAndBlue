@@ -11,7 +11,7 @@
 import time
 
 import mod.client.extraClientApi as client_api
-from mod.common.minecraftEnum import KeyBoardType
+from mod.common.minecraftEnum import KeyBoardType, OptionId
 
 from ...common.constant import ClientEvent
 from ...nuoyanlib import client as nyl
@@ -45,6 +45,7 @@ class ArcadeClient(BaseClient):
         self.local_run = None
         self.controls = ()
         self.hud_hidden = False
+        self.hand_hidden = False
 
     def _send(self, action, **data):
         """
@@ -59,7 +60,7 @@ class ArcadeClient(BaseClient):
         """
         x, y, z = view.center
         nx, nz, yaw = ORIENTATIONS[view.orientation]
-        camera_pos = (x + nx * 4.0, y, z + nz * 4.0)
+        camera_pos = (x + nx * 2.15, y, z + nz * 2.15)
         camera = LvComp.Camera
         camera.DepartCamera()
         if not camera.SetCameraPos(camera_pos):
@@ -87,7 +88,10 @@ class ArcadeClient(BaseClient):
             (operation.SetCanDrag, operation.IsCanDrag()),
             (operation.SetCanInair, operation.IsCanInair()),
         )
-        self.hud_hidden = bool(PlrComp.PlayerView.GetToggleOption("HIDE_HUD"))
+        player_view = PlrComp.PlayerView
+        self.hud_hidden = bool(player_view.GetToggleOption(OptionId.HIDE_HUD))
+        self.hand_hidden = bool(player_view.GetToggleOption(OptionId.HIDE_HAND))
+        player_view.SetToggleOption(OptionId.HIDE_HAND, True)
         for set_allowed, _ in self.controls:
             set_allowed(False)
         client_api.HideHudGUI(True)
@@ -106,6 +110,7 @@ class ArcadeClient(BaseClient):
         for set_allowed, allowed in self.controls:
             set_allowed(allowed)
         self.controls = ()
+        PlrComp.PlayerView.SetToggleOption(OptionId.HIDE_HAND, self.hand_hidden)
         client_api.HideHudGUI(self.hud_hidden)
 
     def _judge(self, view, now, pressed):
