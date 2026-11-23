@@ -185,7 +185,7 @@ class ArcadeServer(BaseServer):
         screen['wrong_input'] = ()
         screen['finished_at'] = 0.0
 
-    def _accept_judgment(self, screen, step, grade, elapsed):
+    def _accept_judgment(self, screen, step, grade, elapsed, pressed, feedback_grade):
         """
         按本局地砖顺序合并命中、无效输入及失败。
         """
@@ -202,9 +202,12 @@ class ArcadeServer(BaseServer):
         elif step != screen['step'] or grade not in REJECTED_GRADES:
             return False
 
-        screen['grade'] = grade
+        screen['grade'] = BeatGrade.MULTIPRESS if is_hit(grade) and feedback_grade == BeatGrade.MULTIPRESS else grade
         server_elapsed = time.time() - screen['start']
-        if grade in WRONG_INPUT_GRADES and isinstance(elapsed, (int, float)) and 0.0 <= elapsed <= server_elapsed:
+        if (
+            pressed and grade in WRONG_INPUT_GRADES
+            and isinstance(elapsed, (int, float)) and 0.0 <= elapsed <= server_elapsed
+        ):
             screen['wrong_input'] = (step, elapsed)
         if screen['mode'] != ScreenMode.PLAY:
             screen['finished_at'] = server_elapsed
@@ -295,7 +298,7 @@ class ArcadeServer(BaseServer):
         elif args.action == "restart" and screen['mode'] == ScreenMode.FAIL:
             self._start(screen, from_beginning=True)
         elif args.action == "judge" and screen['mode'] == ScreenMode.PLAY and args.run == screen['run']:
-            if not self._accept_judgment(screen, args.step, args.grade, args.elapsed):
+            if not self._accept_judgment(screen, args.step, args.grade, args.elapsed, args.pressed, args.feedback_grade):
                 return
         else:
             return

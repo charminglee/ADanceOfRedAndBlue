@@ -286,9 +286,20 @@ vec3 progressBar(vec3 color, vec2 p, float complete) {
 }
 
 float gradeRow(float grade) {
+    if (grade > 11.5) return 16.0;
     if (grade > 10.5) return 8.0;
     if (grade > 9.5) return 7.0;
+    if (grade > 3.5 && grade < 6.5) return 17.0;
     return 12.0 + grade;
+}
+
+vec3 gradeTint(float grade) {
+    if (grade > 11.5) return vec3(0.0, 255.0, 237.0) / 255.0;
+    if (grade > 9.5) return vec3(217.0, 88.0, 255.0) / 255.0;
+    if (grade < 1.5 || grade > 8.5) return vec3(1.0, 0.0, 0.0);
+    if (grade < 2.5 || grade > 7.5) return vec3(255.0, 111.0, 78.0) / 255.0;
+    if (grade < 3.5 || grade > 6.5) return vec3(252.0, 255.0, 77.0) / 255.0;
+    return vec3(96.0, 255.0, 78.0) / 255.0;
 }
 
 void main() {
@@ -328,17 +339,13 @@ void main() {
                 color = label(color, p, OPENING_LABEL, row, start ? TEAL : INK);
             }
             if (feedback.x > 0.5 && feedback.y > 0.0) {
-                vec3 tint = feedback.x > 4.5 && feedback.x < 5.5 ? TEAL : COPPER;
-                if (feedback.x < 1.5 || feedback.x > 8.5) {
-                    tint = RED;
-                }
-                color = label(color, p, vec4(0.48, 0.10, 0.94, 0.22), gradeRow(feedback.x), mix(MUTED, tint, feedback.y));
+                color = label(color, p, vec4(0.48, 0.10, 0.94, 0.22), gradeRow(feedback.x), mix(MUTED, gradeTint(feedback.x), feedback.y));
             }
         } else {
             color = mix(color, vec3(0.027, 0.034, 0.045), 0.73);
             bool clear = mode < 4.5;
             bool can_resume = !clear && feedback.w > 0.5;
-            color = label(color, p, vec4(0.10, 0.13, 0.90, 0.31), clear ? 6.0 : gradeRow(feedback.x), clear ? TEAL : RED);
+            color = label(color, p, vec4(0.10, 0.13, 0.90, 0.31), clear ? 6.0 : gradeRow(feedback.x), clear ? TEAL : gradeTint(feedback.x));
             color = label(color, p, vec4(0.16, 0.31, 0.60, 0.42), 26.0, MUTED);
             color = scoreDigits(color, p, vec4(0.50, 0.32, 0.66, 0.42), feedback.y);
             color = button(color, p, START_BUTTON, can_resume ? 10.0 : 11.0, COPPER);

@@ -152,7 +152,7 @@ class ScreenView(object):
         elapsed = now - self.start if mode == ScreenMode.PLAY else self.state['elapsed']
         if local_run and mode == ScreenMode.PLAY:
             step = local_run.step
-            grade = local_run.last_grade
+            grade = local_run.feedback_grade
             wrong_input = local_run.wrong_input
             feedback = self.start + local_run.last_feedback_at
             if local_run.finished:

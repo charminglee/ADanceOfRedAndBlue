@@ -45,6 +45,9 @@ class ArcadeClient(BaseClient):
         self.screens = {}
         self.active = ""
         self.keys_down = set()
+        self.pending_presses = []
+        self.last_render_at = time.time()
+        self.average_frame_time = 0.0
         self.local_run = None
         self.controls = ()
         self.hud_hidden = False
@@ -111,6 +114,7 @@ class ArcadeClient(BaseClient):
         self.active = ""
         self.local_run = None
         self.keys_down.clear()
+        del self.pending_presses[:]
         LvComp.Camera.ResetCameraPos()
         LvComp.Camera.UnDepartCamera()
         for set_allowed, allowed in self.controls:
@@ -123,17 +127,18 @@ class ArcadeClient(BaseClient):
             self.crosshair_visible = False
         client_api.HideHudGUI(self.hud_hidden)
 
-    def _judge(self, view, now, pressed):
+    def _judge(self, view, now, pressed, remaining_presses=0, single_press=True):
         """
         按本地时间判定节拍，向旁观客户端同步进度。
         """
         if not self.local_run:
             return
         elapsed = now - view.start
-        grade = self.local_run.update(elapsed, pressed)
+        grade = self.local_run.update(elapsed, pressed, remaining_presses, single_press, self.average_frame_time)
         if grade != BeatGrade.NONE:
             self._send(
-                "judge", run=view.state['run'], step=self.local_run.step, grade=int(grade), elapsed=elapsed,
+                "judge", run=view.state['run'], step=self.local_run.step, grade=int(grade),
+                elapsed=elapsed, pressed=pressed, feedback_grade=int(self.local_run.feedback_grade),
             )
 
     def _button_action(self, view):
@@ -168,11 +173,13 @@ class ArcadeClient(BaseClient):
         view = self.screens[self.active]
         action = self._button_action(view)
         if action:
+            if action == "exit":
+                del self.pending_presses[:]
             self._send(action)
         elif view.state['mode'] == ScreenMode.SELECT:
             self._send("start")
-        else:
-            self._judge(view, now, True)
+        elif view.state['mode'] == ScreenMode.PLAY:
+            self.pending_presses.append(now)
 
     # region Engine Events ==================================================
 
@@ -225,11 +232,15 @@ class ArcadeClient(BaseClient):
         """
         检查漏拍并刷新附近屏幕。
         """
-        if not self.screens:
-            return
         now = time.time()
         if self.active:
-            self._judge(self.screens[self.active], now, False)
+            view = self.screens[self.active]
+            presses, self.pending_presses = self.pending_presses, []
+            if presses:
+                for index, pressed_at in enumerate(presses):
+                    self._judge(view, pressed_at, True, len(presses) - index - 1, len(presses) == 1)
+            else:
+                self._judge(view, now, False)
             if self.crosshair:
                 mode = PlrComp.PlayerView.GetToggleOption(OptionId.INPUT_MODE)
                 visible = (
@@ -239,6 +250,11 @@ class ArcadeClient(BaseClient):
                 if visible != self.crosshair_visible:
                     self.crosshair.SetScreenVisible(visible)
                     self.crosshair_visible = visible
+        # 用上一帧的平均帧时长判多按，处理完本帧再更新均值。
+        self.average_frame_time = 0.5 * (self.average_frame_time + max(0.0, now - self.last_render_at))
+        self.last_render_at = now
+        if not self.screens:
+            return
         pos = PlrComp.Pos.GetPos()
         if pos:
             dimension = LvComp.Game.GetCurrentDimension()
@@ -292,8 +308,10 @@ class ArcadeClient(BaseClient):
             return
         if state['mode'] == ScreenMode.PLAY:
             if state['run'] != prior_run or not self.local_run:
+                del self.pending_presses[:]
                 self.local_run = RhythmRun(state['first_step'])
         else:
+            del self.pending_presses[:]
             self.local_run = None
         if state['mode'] == ScreenMode.CLEAR and prior_mode != ScreenMode.CLEAR:
             progress = LvComp.ConfigClient.GetConfigData(PROGRESS_STORE, True) or {}
