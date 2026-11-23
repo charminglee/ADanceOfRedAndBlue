@@ -85,7 +85,6 @@ class ArcadeClient(BaseClient):
             (operation.SetCanChat, operation.IsCanChat()),
             (operation.SetCanScreenShot, operation.IsCanScreenShot()),
             (operation.SetCanOpenInv, operation.IsCanOpenInv()),
-            (operation.SetCanDrag, operation.IsCanDrag()),
             (operation.SetCanInair, operation.IsCanInair()),
         )
         player_view = PlrComp.PlayerView
