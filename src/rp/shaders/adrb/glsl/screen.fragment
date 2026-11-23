@@ -14,6 +14,7 @@ const vec3 RED = vec3(1.0, 0.23, 0.30);
 const vec3 BLUE = vec3(0.24, 0.68, 1.0);
 const vec3 COPPER = vec3(0.78, 0.48, 0.29);
 const vec3 TEAL = vec3(0.40, 0.86, 0.69);
+const float ORBIT_DASH_COUNT = 20.0;
 const vec4 BOARD = vec4(0.045, 0.22, 0.955, 0.81);
 const vec4 START_BUTTON = vec4(0.16, 0.45, 0.84, 0.69);
 const vec4 RESTART_BUTTON = vec4(0.27, 0.72, 0.73, 0.83);
@@ -208,18 +209,36 @@ vec3 smokeTrail(vec3 color, vec2 p, vec2 pivot, vec3 accent, float heading, floa
     return mix(color, smoke, min(0.72, density * 0.57));
 }
 
+float orbitGuide(vec2 offset, float radius, float phase) {
+    if (radius < 0.02) {
+        return 0.0;
+    }
+    float guide = 1.0 - smoothstep(0.013, 0.033, abs(length(offset) / radius - 1.0));
+    if (guide <= 0.0) {
+        return 0.0;
+    }
+    float angle = offset.x == 0.0 ? sign(offset.y) * 1.570796 : atan(offset.y, offset.x);
+    float dash = abs(fract(angle * (ORBIT_DASH_COUNT / 6.2831853) - phase + 0.5) - 0.5);
+    return guide * (1.0 - smoothstep(0.24, 0.31, dash));
+}
+
 vec3 drawBoard(vec3 color, vec2 p, vec4 session, vec4 orbit, vec4 feedback) {
     if (!contains(p, BOARD)) {
         return color;
     }
-    vec2 gridPoint = (p - vec2(0.39, 0.51)) * vec2(1.5, -1.0) / 0.112 + orbit.zw;
-    float guide = 1.0 - smoothstep(0.013, 0.033, abs(length(gridPoint) - 1.0));
-    color = mix(color * 0.84, vec3(0.37, 0.41, 0.46), guide * 0.46);
-    color = drawTrack(color, gridPoint, EXTRA_ACTOR_UNIFORM3);
-
     bool redAtCenter = session.w < 0.5;
     vec3 anchor = redAtCenter ? RED : BLUE;
     vec3 moving = redAtCenter ? BLUE : RED;
+    vec2 gridPoint = (p - vec2(0.39, 0.51)) * vec2(1.5, -1.0) / 0.112 + orbit.zw;
+    float radius = length(gridPoint);
+    float movingExtent = length(orbit.xy);
+    vec2 movingCenter = orbit.xy / max(1.0, movingExtent);
+    float departingRadius = clamp(movingExtent - 1.0, 0.0, 1.0);
+    float phase = (session.x - 2.0) * 2.0;
+    color = drawTrack(color * 0.84, gridPoint, EXTRA_ACTOR_UNIFORM3);
+    color = mix(color, moving, orbitGuide(gridPoint - movingCenter, departingRadius, phase) * 0.58);
+    color = mix(color, anchor, orbitGuide(gridPoint, 1.0 - departingRadius, phase) * 0.58);
+
     if (session.y < 3.5) {
         // 页面编号和球色的偏移分别编码当前拖尾及交接前的带方向弧长。
         float span = (session.y - 3.0) * 4.0;
@@ -229,10 +248,10 @@ vec3 drawBoard(vec3 color, vec2 p, vec4 session, vec4 orbit, vec4 feedback) {
         color = smokeTrail(color, gridPoint, previousPivot, anchor, feedback.w, oldSpan, max(0.0, -feedback.z));
         color = smokeTrail(color, gridPoint, vec2(0.0), moving, heading, span, 0.0);
     }
-    float ring = 1.0 - smoothstep(0.018, 0.050, abs(length(gridPoint) - 0.29));
+    float ring = 1.0 - smoothstep(0.018, 0.050, abs(radius - 0.29));
     color = mix(color, anchor, ring * 0.58);
     color = sphere(color, gridPoint, vec2(0.0), anchor, 0.218);
-    return sphere(color, gridPoint, orbit.xy, moving, 0.189);
+    return sphere(color, gridPoint, movingCenter, moving, 0.189);
 }
 
 vec3 progressBar(vec3 color, vec2 p, float complete) {
@@ -252,7 +271,7 @@ float gradeRow(float grade) {
 
 void main() {
     vec4 session = EXTRA_ACTOR_UNIFORM1;
-    if (abs(session.x - 2.0) > 0.1) {
+    if (session.x < 2.0 || session.x > 2.5) {
         discard;
     }
 

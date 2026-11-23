@@ -45,6 +45,10 @@ def _track_window(tile):
 
 TRACK_WINDOWS = tuple(_track_window(tile) for tile in range(CHART.length + 1))
 CAMERA_FOLLOW_RATE = 16.0
+# 轨道虚线的转速依据 scrRing.Update，分段数与 screen.fragment 一致。
+ORBIT_DASH_COUNT = 20
+ORBIT_DASHES_PER_SECOND = 30.0 * ORBIT_DASH_COUNT / 360.0
+ORBIT_HANDOFF_DURATION = 0.1
 SMOKE_LIFETIME = 0.18
 SMOKE_ARC_LIMIT = 1.56
 
@@ -67,6 +71,8 @@ class ScreenView(object):
         self.model_ready = False
         self.focus = ()
         self.focus_velocity = (0.0, 0.0)
+        self.orbit_dash_phase = 0.0
+        self.orbit_handoff = ()
         self.drawn_at = now
         self.feedback_at = now
         self.smoke = ()
@@ -83,6 +89,7 @@ class ScreenView(object):
             self.cue_times = tuple(at for at, _ in self.cues)
             self.last_cue = -1
             self.focus = ()
+            self.orbit_dash_phase = 0.0
         if state['grade'] != BeatGrade.NONE:
             self.feedback_at = now
         if state['mode'] != ScreenMode.PLAY or state['run'] != self.state['run']:
@@ -145,17 +152,33 @@ class ScreenView(object):
 
         heading = math.radians(angle)
         trail_span, old_heading, old_span, old_age = (0.0, 0.0, 0.0, 0.0)
-        if mode == ScreenMode.PLAY and step < CHART.length and not (local_run and local_run.finished):
+        orbiting = mode == ScreenMode.PLAY and step < CHART.length and not (local_run and local_run.finished)
+        if orbiting:
             trail_span, old_heading, old_span, old_age = self._smoke_frame(step, now, heading, moving_time, arc)
 
         x, y = CHART.tiles[step]
         next_x, next_y = CHART.tiles[min(step + 1, CHART.length)]
         focus_x = x + 0.6 * (next_x - x)
         focus_y = y + 0.6 * (next_y - y)
-        # 临界阻尼保留转向前的速度，避免落砖时突然加速或改变方向。
+        anchor_color = step % 2
+        orbit_radius = 1.0
         if self.focus:
-            # 卡帧恢复时限制单帧追赶量。
-            frame_time = min(0.05, max(0.0, now - self.drawn_at))
+            elapsed_frame = max(0.0, now - self.drawn_at)
+            # 换向只改变虚线的转速符号，沿用上一帧的相位。
+            if orbiting:
+                dash_delta = math.copysign(elapsed_frame * ORBIT_DASHES_PER_SECOND, arc.sweep)
+                self.orbit_dash_phase = (self.orbit_dash_phase - dash_delta) % 1.0
+
+            # 两个圈按 scrRing.Switch 线性过渡，交接时从各自的当前半径继续。
+            previous_color, started_at, start_radius = self.orbit_handoff
+            handoff = min(1.0, max(0.0, (now - started_at) / ORBIT_HANDOFF_DURATION))
+            orbit_radius = start_radius + (1.0 - start_radius) * handoff
+            if anchor_color != previous_color:
+                orbit_radius = 1.0 - orbit_radius
+                self.orbit_handoff = (anchor_color, now, orbit_radius)
+
+            # 临界阻尼保留转向前的速度，卡帧恢复时限制单帧追赶量。
+            frame_time = min(0.05, elapsed_frame)
             decay = math.exp(-CAMERA_FOLLOW_RATE * frame_time)
             focus = []
             velocity = []
@@ -168,6 +191,7 @@ class ScreenView(object):
             self.focus_velocity = tuple(velocity)
         else:
             self.focus_velocity = (0.0, 0.0)
+            self.orbit_handoff = (anchor_color, now, orbit_radius)
         self.focus = (focus_x, focus_y)
         self.drawn_at = now
 
@@ -179,16 +203,20 @@ class ScreenView(object):
         glow = max(0.0, min(1.0, 1.0 - (now - feedback) / 0.42))
         has_checkpoint = bool(self.state['checkpoint'])
         feedback_value = round(glow, 3) if mode == ScreenMode.PLAY else float(self.state['x_score'])
+        # 复用屏幕有效标记的尾数传递单段虚线内的相位。
+        signature = 2.0 + self.orbit_dash_phase * 0.5
+        # 绕行向量的长度额外携带正在缩小的轨道圈半径。
+        moving_extent = 2.0 - orbit_radius
         # 游玩模式和球色各用不足半格的偏移传弧长，保持旧着色器的页面、球色和坐标读取。
         return (
-            (2.0, float(mode) + trail_span * 0.25, float(step) / CHART.length, step % 2 + old_span * 0.25),
+            (signature, float(mode) + trail_span * 0.25, float(step) / CHART.length, anchor_color + old_span * 0.25),
             (
                 float(grade), feedback_value, float(countdown or -old_age),
                 old_heading if mode == ScreenMode.PLAY else float(has_checkpoint),
             ),
             TRACK_WINDOWS[step],
             tuple(round(value, 4) for value in (
-                math.cos(heading), math.sin(heading), focus_x - x, focus_y - y,
+                math.cos(heading) * moving_extent, math.sin(heading) * moving_extent, focus_x - x, focus_y - y,
             )),
         )
 
