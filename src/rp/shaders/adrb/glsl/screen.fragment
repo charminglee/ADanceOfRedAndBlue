@@ -309,15 +309,6 @@ vec3 drawBoard(vec3 color, vec2 p, vec4 session, vec4 orbit, vec4 feedback, floa
     return sphere(color, gridPoint, movingCenter, moving, 0.189 * BALL_SCALE);
 }
 
-vec3 progressBar(vec3 color, vec2 p, float complete) {
-    vec4 bar = vec4(0.085, 0.878, 0.694, 0.907);
-    if (!contains(p, bar)) {
-        return color;
-    }
-    float fill = (p.x - bar.x) / (bar.z - bar.x);
-    return fill <= complete ? mix(COPPER, BLUE, fill) : vec3(0.15, 0.20, 0.23);
-}
-
 float gradeRow(float grade) {
     if (grade > 11.5) return 16.0;
     if (grade > 10.5) return 8.0;
@@ -409,7 +400,6 @@ void main() {
         if (feedback.x > 0.5 && gradeOpacity > 0.0) {
             color = drawGrade(color, p, feedback.x, gradeOpacity, openingStage);
         }
-        color = progressBar(color, p, mod(session.z, 2.0));
     }
 
     if (mode > 1.5) {
