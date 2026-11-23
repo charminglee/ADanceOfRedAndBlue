@@ -29,6 +29,31 @@ bool contains(vec2 p, vec4 area) {
     return all(greaterThanEqual(p, area.xy)) && all(lessThanEqual(p, area.zw));
 }
 
+vec3 drawFrame(vec3 color, vec2 p) {
+    const vec2 resolution = vec2(192.0, 128.0);
+    vec2 pixel = clamp(floor(p * resolution), vec2(0.0), resolution - 1.0);
+    vec2 edge = min(pixel, resolution - 1.0 - pixel);
+
+    if (min(edge.x, edge.y) >= 5.0) {
+        return color;
+    }
+
+    bool stripe = (edge.x == 1.0 && edge.y >= 2.0)
+        || (edge.y == 1.0 && edge.x >= 3.0)
+        || (edge.y == 2.0 && edge.x >= 1.0 && edge.x <= 3.0);
+    if (!stripe) {
+        return vec3(0.105, 0.11, 0.13);
+    }
+
+    const vec3 scarlet = vec3(0.99, 0.18, 0.15);
+    const vec3 violet = vec3(0.68, 0.16, 0.98);
+    const vec3 cobalt = vec3(0.04, 0.22, 0.99);
+    float position = (pixel.x + 0.5) / resolution.x;
+    float band = floor(clamp((position - 0.42) / 0.16, 0.0, 1.0) * 8.0 + 0.5) / 8.0;
+    return band < 0.5 ? mix(scarlet, violet, band * 2.0)
+        : mix(violet, cobalt, band * 2.0 - 1.0);
+}
+
 vec3 label(vec3 base, vec2 p, vec4 area, float row, vec3 ink) {
     if (!contains(p, area)) {
         return base;
@@ -333,12 +358,6 @@ void main() {
     feedback.x -= openingStage * 16.0;
     float mode = session.y;
     vec3 color = mix(vec3(0.076, 0.087, 0.10), vec3(0.028, 0.039, 0.049), p.y);
-    if (!contains(p, vec4(0.023, 0.033, 0.977, 0.967))) {
-        color = vec3(0.019, 0.024, 0.031);
-    }
-    if (contains(p, vec4(0.056, 0.064, 0.944, 0.078))) {
-        color = mix(COPPER, BLUE * 0.77, p.x);
-    }
 
     if (mode < 1.5) {
         color = label(color, p, vec4(0.04, 0.22, 0.96, 0.57), 0.0, INK);
@@ -388,7 +407,7 @@ void main() {
         color = button(color, p, EXIT_BUTTON, 5.0, MUTED);
     }
 
-    vec4 outputColor = vec4(color, 1.0);
+    vec4 outputColor = vec4(drawFrame(color, p), 1.0);
     applyFog(outputColor, fogColor);
     gl_FragColor = outputColor;
 }
