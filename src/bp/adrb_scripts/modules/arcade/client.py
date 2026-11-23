@@ -11,7 +11,7 @@
 import time
 
 import mod.client.extraClientApi as client_api
-from mod.common.minecraftEnum import InputMode, KeyBoardType, OptionId
+from mod.common.minecraftEnum import InputMode, OptionId
 
 from ...common.constant import ClientEvent, MOD_NAME
 from ...nuoyanlib import client as nyl
@@ -44,7 +44,7 @@ class ArcadeClient(BaseClient):
         super(ArcadeClient, self).__init__(namespace, system_name)
         self.screens = {}
         self.active = ""
-        self.space_down = False
+        self.keys_down = set()
         self.local_run = None
         self.controls = ()
         self.hud_hidden = False
@@ -110,7 +110,7 @@ class ArcadeClient(BaseClient):
             return
         self.active = ""
         self.local_run = None
-        self.space_down = False
+        self.keys_down.clear()
         LvComp.Camera.ResetCameraPos()
         LvComp.Camera.UnDepartCamera()
         for set_allowed, allowed in self.controls:
@@ -132,6 +132,42 @@ class ArcadeClient(BaseClient):
         grade = self.local_run.update(now - view.start, pressed)
         if grade != BeatGrade.NONE:
             self._send("judge", run=view.state['run'], step=self.local_run.step, grade=int(grade))
+
+    def _button_action(self, view):
+        """
+        获取准星指向的可用屏内按钮。
+        """
+        hit = LvComp.Camera.PickFacing()
+        if hit['type'] != "Block":
+            return
+        block_pos = (hit['x'], hit['y'], hit['z'])
+        if block_pos not in screen_blocks(view.anchor, view.orientation):
+            return
+        offset = (
+            hit['hitPosX'] - block_pos[0],
+            hit['hitPosY'] - block_pos[1],
+            hit['hitPosZ'] - block_pos[2],
+        )
+        uv = block_hit_uv(view.anchor, view.orientation, block_pos, offset)
+        mode = view.state['mode']
+        if inside_button(uv, EXIT_BUTTON):
+            return "exit"
+        if mode in (ScreenMode.SELECT, ScreenMode.CLEAR, ScreenMode.FAIL) and inside_button(uv, START_BUTTON):
+            return "start"
+        if mode == ScreenMode.FAIL and view.state['checkpoint'] and inside_button(uv, RESTART_BUTTON):
+            return "restart"
+
+    def _press_screen(self):
+        """
+        优先操作准星指向的按钮，其余输入交给谱面判定。
+        """
+        now = time.time()
+        view = self.screens[self.active]
+        action = self._button_action(view)
+        if action:
+            self._send(action)
+        else:
+            self._judge(view, now, True)
 
     # region Engine Events ==================================================
 
@@ -157,44 +193,27 @@ class ArcadeClient(BaseClient):
     @nyl.event
     def RightClickBeforeClientEvent(self, args):
         """
-        用原生准星命中的方块处理屏内按钮，并拦截默认右键。
+        将右键交给街机，并拦截原生交互。
         """
         if not self.active:
             return
         args.cancel = True
-        view = self.screens[self.active]
-        hit = LvComp.Camera.PickFacing()
-        if hit['type'] != "Block":
-            return
-        block_pos = (hit['x'], hit['y'], hit['z'])
-        if block_pos not in screen_blocks(view.anchor, view.orientation):
-            return
-        offset = (
-            hit['hitPosX'] - block_pos[0],
-            hit['hitPosY'] - block_pos[1],
-            hit['hitPosZ'] - block_pos[2],
-        )
-        uv = block_hit_uv(view.anchor, view.orientation, block_pos, offset)
-        mode = view.state['mode']
-        if inside_button(uv, EXIT_BUTTON):
-            self._send("exit")
-        elif mode in (ScreenMode.SELECT, ScreenMode.CLEAR, ScreenMode.FAIL) and inside_button(uv, START_BUTTON):
-            self._send("start")
-        elif mode == ScreenMode.FAIL and view.state['checkpoint'] and inside_button(uv, RESTART_BUTTON):
-            self._send("restart")
+        self._press_screen()
 
     @nyl.event
     def OnKeyPressInGame(self, args):
         """
-        每次空格按下只触发一次打拍。
+        每个键从松开到按下时触发一次街机输入。
         """
-        if not self.active or args.key != str(KeyBoardType.KEY_SPACE):
+        if not self.active:
             return
-        pressed = args.isDown == "1"
-        first_press = pressed and not self.space_down
-        self.space_down = pressed
-        if first_press:
-            self._judge(self.screens[self.active], time.time(), True)
+        if args.isDown == "0":
+            self.keys_down.discard(args.key)
+            return
+        if args.key in self.keys_down:
+            return
+        self.keys_down.add(args.key)
+        self._press_screen()
 
     @nyl.event
     def GameRenderTickEvent(self, args):
