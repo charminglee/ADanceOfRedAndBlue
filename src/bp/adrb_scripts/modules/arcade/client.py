@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-23
+#   Date  : 2026-11-24
 #  ⠀
 # =================================================
 
@@ -33,6 +33,7 @@ server_event = nyl.event(sys_name=SERVER_SYSTEM)
 
 CROSSHAIR_UI = "adrb_crosshair"
 SHADER_RELOAD_KEY = str(KeyBoardType.KEY_F10)
+MOUSE_BUTTON_KEYS = (str(KeyBoardType.KEY_MOUSE_LEFT), str(KeyBoardType.KEY_MOUSE_RIGHT))
 
 
 # region Arcade Client ==================================================
@@ -145,11 +146,12 @@ class ArcadeClient(BaseClient):
                 elapsed=elapsed, pressed=pressed, feedback_grade=int(self.local_run.feedback_grade),
             )
 
-    def _button_action(self, view):
+    def _button_action(self, view, touch):
         """
-        获取准星指向的可用屏内按钮。
+        获取触点或准星命中的可用屏内按钮。
         """
-        hit = LvComp.Camera.PickFacing()
+        camera = LvComp.Camera
+        hit = camera.GetChosen() if touch else camera.PickFacing()
         if hit['type'] != "Block":
             return
         block_pos = (hit['x'], hit['y'], hit['z'])
@@ -169,13 +171,13 @@ class ArcadeClient(BaseClient):
         if mode == ScreenMode.FAIL and view.state['checkpoint'] and inside_button(uv, RESTART_BUTTON):
             return "restart"
 
-    def _press_screen(self):
+    def _press_screen(self, touch=False):
         """
-        优先操作准星指向的按钮，待开始时直接开局，游玩时交给谱面判定。
+        优先操作命中的按钮，待开始时直接开局，游玩时交给谱面判定。
         """
         now = time.time()
         view = self.screens[self.active]
-        action = self._button_action(view)
+        action = self._button_action(view, touch)
         if action:
             if action == "exit":
                 del self.pending_presses[:]
@@ -212,19 +214,43 @@ class ArcadeClient(BaseClient):
         """
         self._send("sync")
 
-    def RightClickBeforeClientEvent(self, args):
+    @nyl.event("LeftClickBeforeClientEvent")
+    @nyl.event("RightClickBeforeClientEvent")
+    def _on_game_click(self, args):
         """
-        将右键交给街机，并拦截原生交互。
+        将鼠标按键交给街机，并拦截原生攻击或交互。
         """
         if not self.active:
             return
         args.cancel = True
         self._press_screen()
 
+    @nyl.event
+    def GetEntityByCoordEvent(self, args):
+        """
+        在触屏或 PC 模拟触屏按下时立即处理输入。
+        """
+        if not self.active:
+            return
+        mode = PlrComp.PlayerView.GetToggleOption(OptionId.INPUT_MODE)
+        if mode == InputMode.Touch or (self.is_windows and client_api.IsTouchWithMouse()):
+            self._press_screen(touch=True)
+
+    @nyl.event("TapBeforeClientEvent")
+    @nyl.event("HoldBeforeClientEvent")
+    def _cancel_game_touch(self, args):
+        """
+        游玩时拦截触屏引起的原生攻击、挖掘或交互。
+        """
+        if self.active:
+            args.cancel = True
+
     def OnKeyPressInGame(self, args):
         """
         每次按下触发一次调试热更或街机输入。
         """
+        if args.key in MOUSE_BUTTON_KEYS:
+            return
         reload_shaders = args.key == SHADER_RELOAD_KEY and "DEBUG_ENV_SCRIPT.Config" in sys.modules
         if not self.active and not reload_shaders:
             return
