@@ -339,7 +339,9 @@ vec3 drawGrade(vec3 color, vec2 p, float grade, float opacity, float openingStag
     bool hit = (grade > 1.5 && grade < 8.5) || grade > 11.5;
     vec2 tile = hit ? vec2(0.0) : directionVector(mod(floor(EXTRA_ACTOR_UNIFORM3.y), 5.0));
     vec2 center = BOARD_ORIGIN + (tile - EXTRA_ACTOR_UNIFORM4.zw) * BOARD_GRID_SCALE - vec2(0.0, 0.086);
-    vec2 halfSize = vec2(0.19, 0.026) * GRADE_SCALE;
+    // 保留原有字宽，在 3:2 面板上等比绘制 8:1 的字图行。
+    const float labelHalfWidth = 0.19;
+    vec2 halfSize = vec2(labelHalfWidth, labelHalfWidth * 1.5 / 8.0) * GRADE_SCALE;
     float countdownCenterX = (COUNTDOWN_LABEL.x + COUNTDOWN_LABEL.z) * 0.5;
     if (openingStage > 0.5 && abs(center.x - countdownCenterX) < 0.25
         && center.y + halfSize.y > COUNTDOWN_LABEL.y && center.y - halfSize.y < COUNTDOWN_LABEL.w) {
