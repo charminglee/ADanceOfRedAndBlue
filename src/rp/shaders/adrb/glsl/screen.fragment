@@ -14,6 +14,7 @@ const vec3 RED = vec3(1.0, 0.23, 0.30);
 const vec3 BLUE = vec3(0.24, 0.68, 1.0);
 const vec3 COPPER = vec3(0.78, 0.48, 0.29);
 const vec3 TEAL = vec3(0.40, 0.86, 0.69);
+const vec3 PANEL_BACKGROUND = vec3(12.0, 14.0, 17.0) / 255.0;
 const float TILE_MARK_BASE = 6.0;
 const float TEMPO_FRAME_STRIDE = 96.0;
 const float ORBIT_DASH_COUNT = 20.0;
@@ -290,7 +291,7 @@ vec3 drawBoard(vec3 color, vec2 p, vec4 session, vec4 orbit, vec4 feedback, floa
     vec2 movingCenter = orbit.xy / max(1.0, movingExtent);
     float departingRadius = clamp(movingExtent - 1.0, 0.0, 1.0);
     float phase = (session.x - 2.0) * 2.0;
-    color = drawTrack(color * 0.84, gridPoint, track, tempoFrame);
+    color = drawTrack(color, gridPoint, track, tempoFrame);
     color = mix(color, moving, orbitGuide(gridPoint - movingCenter, departingRadius, phase) * 0.58);
     color = mix(color, anchor, orbitGuide(gridPoint, 1.0 - departingRadius, phase) * 0.58);
 
@@ -364,7 +365,7 @@ void main() {
     float openingStage = floor(feedback.x / 16.0);
     feedback.x -= openingStage * 16.0;
     float mode = session.y;
-    vec3 color = mix(vec3(0.076, 0.087, 0.10), vec3(0.028, 0.039, 0.049), p.y);
+    vec3 color = PANEL_BACKGROUND;
 
     if (mode < 1.5) {
         color = label(color, p, vec4(0.04, 0.22, 0.96, 0.57), 0.0, INK);
