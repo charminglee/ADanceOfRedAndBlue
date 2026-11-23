@@ -382,8 +382,6 @@ void main() {
             bool can_resume = !clear && feedback.w > 0.5;
             if (clear) {
                 color = label(color, p, vec4(0.10, 0.13, 0.90, 0.31), 6.0, TEAL);
-            } else {
-                gradeOpacity = 1.0;
             }
             color = label(color, p, vec4(0.16, 0.31, 0.60, 0.42), 26.0, MUTED);
             color = scoreDigits(color, p, vec4(0.50, 0.32, 0.66, 0.42), feedback.y);
