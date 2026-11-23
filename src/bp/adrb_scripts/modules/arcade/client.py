@@ -14,7 +14,7 @@ import time
 import mod.client.extraClientApi as client_api
 from mod.common.minecraftEnum import InputMode, KeyBoardType, OptionId
 
-from ...common.constant import ClientEvent, ClientModule, Data, MOD_NAME, ScreenMode, FAILED_GRADES, BeatGrade
+from ...common.constant import BlockId, ClientEvent, ClientModule, Data, MOD_NAME, ScreenMode, FAILED_GRADES, BeatGrade
 from ...nuoyanlib import client as nyl
 from ...nuoyanlib.client import LvComp, PlrComp, PLAYER_ID
 from .._base.client import BaseClient
@@ -215,6 +215,12 @@ class ArcadeClient(BaseClient):
             self.shader_reload_notice = (1 if updated else 2, time.time() + 2.0)
 
     # region Engine Events ==================================================
+
+    def ClientItemUseOnEvent(self, args):
+        if args.blockName in (BlockId.ADRB_SCREEN_ANCHOR, BlockId.ADRB_SCREEN_PART):
+            args.ret = True
+            # 取消原版使用后，引擎可能不再向服务端转发这次点击。
+            self._send("enter", block=(args.x, args.y, args.z), face=args.face)
 
     def UiInitFinished(self, args):
         """

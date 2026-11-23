@@ -121,11 +121,11 @@ class ArcadeServer(BaseServer):
         self._publish(screen)
         return True
 
-    def _enter(self, player, screen):
+    def _enter(self, player, screen, face):
         """
         为一块空闲屏幕授予单人操作权。
         """
-        if player in self.player_screens:
+        if face != FRONT_FACES[screen['orientation']] or player in self.player_screens:
             return False
         if screen['player']:
             self.NotifyToClient(player, ServerEvent.AdrbScreenUpdate.value, {'kind': "busy"})
@@ -150,8 +150,11 @@ class ArcadeServer(BaseServer):
 
     def ServerItemUseOnEvent(self, args):
         """
-        在点击地面的顶面时放出屏幕。
+        屏蔽对屏幕的物品使用，在点击其他方块的顶面时允许放出屏幕。
         """
+        if args.blockName in (BlockId.ADRB_SCREEN_ANCHOR, BlockId.ADRB_SCREEN_PART):
+            args.ret = True
+            return
         item = args.itemDict
         if not item or item['newItemName'] != ItemId.ADRB_SCREEN_PLACER:
             return
@@ -170,8 +173,7 @@ class ArcadeServer(BaseServer):
             return
         args.cancel = True
         screen = self.screens[self.parts[key]]
-        if args.face == FRONT_FACES[screen['orientation']]:
-            self._enter(args.playerId, screen)
+        self._enter(args.playerId, screen, args.face)
 
     def DestroyBlockEvent(self, args):
         """
@@ -210,6 +212,9 @@ class ArcadeServer(BaseServer):
         """
         处理画面同步、选曲、退出与打拍结果。
         """
+        if args.action == "enter":
+            self._enter_from_item_use(args)
+            return
         player = args.player
         if args.action == "sync":
             for screen in self.screens.values():
@@ -234,6 +239,20 @@ class ArcadeServer(BaseServer):
         else:
             return
         self._publish(screen)
+
+    def _enter_from_item_use(self, args):
+        player = args['__id__']
+        block = args.get('block')
+        if not isinstance(block, (tuple, list)) or len(block) != 3 or any(type(coord) is not int for coord in block):
+            return
+        comp = CF(player)
+        screen_id = self.parts.get((comp.Dimension.GetEntityDimensionId(), tuple(block)))
+        if screen_id is None:
+            return
+        pos = comp.Pos.GetPos()
+        reach = comp.Player.GetPlayerInteracteRange()
+        if sum(max(lo - p, p - lo - 1, 0) ** 2 for p, lo in zip(pos, block)) <= reach ** 2:
+            self._enter(player, self.screens[screen_id], args.get('face'))
 
     # endregion
 
