@@ -11,7 +11,7 @@
 from bisect import bisect_right
 
 from ...nuoyanlib.client import LvComp
-from ...common.screen import ScreenMode
+from ...common.constant import ScreenMode
 from .chart import CHART
 from .layout import ORIENTATIONS, screen_center
 

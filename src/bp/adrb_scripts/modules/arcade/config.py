@@ -8,7 +8,7 @@
 # =================================================
 
 
-from ...common.screen import SCREEN_ANCHOR
+from ...common.constant import SCREEN_ANCHOR
 
 
 SCREEN_ITEM = "nuoyan:adrb_screen_placer"

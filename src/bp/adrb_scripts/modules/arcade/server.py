@@ -12,8 +12,7 @@ import time
 
 from mod.common.minecraftEnum import Facing
 
-from ...common.constant import ServerEvent
-from ...common.screen import SCREEN_ANCHOR, ScreenMode
+from ...common.constant import SCREEN_ANCHOR, ScreenMode, ServerEvent
 from ...nuoyanlib import server as nyl
 from ...nuoyanlib.server import CF, LvComp
 from .._base.server import BaseServer

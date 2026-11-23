@@ -11,7 +11,7 @@
 import math
 from collections import namedtuple
 
-from ...common.screen import COUNT_IN
+from ...common.constant import COUNT_IN
 
 
 Arc = namedtuple('Arc', 'heading sweep beat target')

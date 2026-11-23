@@ -8,7 +8,7 @@
 # =================================================
 
 
-from ...common.screen import SCREEN_ANCHOR, SCREEN_RANGE
+from ...common.constant import SCREEN_ANCHOR, SCREEN_RANGE
 from ...nuoyanlib.client import LvComp
 
 

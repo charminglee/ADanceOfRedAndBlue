@@ -14,8 +14,7 @@ import time
 import mod.client.extraClientApi as client_api
 from mod.common.minecraftEnum import InputMode, KeyBoardType, OptionId
 
-from ...common.constant import ClientEvent, ClientModule, MOD_NAME, RenderEvent
-from ...common.screen import ScreenMode
+from ...common.constant import ClientEvent, ClientModule, MOD_NAME, RenderEvent, ScreenMode
 from ...nuoyanlib import client as nyl
 from ...nuoyanlib.client import LvComp, PlrComp, PLAYER_ID
 from .._base.client import BaseClient

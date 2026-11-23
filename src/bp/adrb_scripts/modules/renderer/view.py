@@ -8,7 +8,7 @@
 # =================================================
 
 
-from ...common.screen import COUNT_IN, ScreenMode
+from ...common.constant import COUNT_IN, ScreenMode
 from .background import BackgroundLayer
 from .board import BoardLayer, TEMPO_ICON_FPS, TEMPO_ICON_LOOP_FRAMES
 from .ui import overlay_frame

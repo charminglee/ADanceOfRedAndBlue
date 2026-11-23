@@ -8,7 +8,7 @@
 # =================================================
 
 
-from ...common.screen import COUNT_IN, ScreenMode
+from ...common.constant import COUNT_IN, ScreenMode
 
 
 def overlay_frame(mode, elapsed, beat, now, grade, feedback_at, x_score):

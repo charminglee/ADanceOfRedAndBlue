@@ -8,7 +8,7 @@
 # =================================================
 
 
-from ...common.screen import COUNT_IN
+from ...common.constant import COUNT_IN
 from .song import CHECKPOINT_TILES, SECTIONS, TWIRL_TILES
 
 
