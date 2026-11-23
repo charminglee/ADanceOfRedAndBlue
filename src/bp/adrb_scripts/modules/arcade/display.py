@@ -144,12 +144,16 @@ class ScreenView(object):
 
         first_step = self.state['first_step']
         song_time = elapsed + CHART.song_origin(first_step)
-        # 命中后以谱面时刻交接绕行，提前落点时停在新砖的入段方向。
         if step < CHART.length:
             arc = CHART.arcs[step]
-            moving_time = max(0.0, song_time - arc.target + abs(arc.sweep) / 180.0 * arc.beat)
-            turn = math.copysign(moving_time / arc.beat * 180.0, arc.sweep)
-            angle = arc.heading - turn
+            # 开场从第一声预备拍起转。后续提前落脚时，等到谱面时刻再转。
+            turn_beats = COUNT_IN if step == first_step else abs(arc.sweep) / 180.0
+            duration = turn_beats * arc.beat
+            remaining = min(duration, arc.target - song_time)
+            moving_time = duration - remaining
+            # 从目标拍的出段方向倒推角度，保持落脚与节拍对齐。
+            turn = remaining / arc.beat * math.copysign(180.0, arc.sweep)
+            angle = arc.heading - arc.sweep + turn
         else:
             angle = (CHART.directions[-1] - 1) * 90 + 180
 
