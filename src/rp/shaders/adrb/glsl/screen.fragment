@@ -18,6 +18,7 @@ const float TILE_MARK_BASE = 6.0;
 const float TEMPO_FRAME_STRIDE = 96.0;
 const float ORBIT_DASH_COUNT = 20.0;
 const vec4 BOARD = vec4(0.045, 0.22, 0.955, 0.81);
+const vec4 OPENING_LABEL = vec4(0.16, 0.335, 0.84, 0.455);
 const vec4 START_BUTTON = vec4(0.16, 0.45, 0.84, 0.69);
 const vec4 RESTART_BUTTON = vec4(0.27, 0.72, 0.73, 0.83);
 const vec4 EXIT_BUTTON = vec4(0.74, 0.83, 0.95, 0.95);
@@ -302,16 +303,16 @@ void main() {
         color = label(color, p, vec4(0.04, 0.22, 0.96, 0.57), 0.0, INK);
         color = label(color, p, vec4(0.20, 0.59, 0.80, 0.78), 1.0, MUTED);
     } else if (mode < 2.5) {
-        color = label(color, p, vec4(0.12, 0.14, 0.88, 0.38), 0.0, INK);
+        color = label(color, p, vec4(0.12, 0.09, 0.88, 0.32), 0.0, INK);
         color = button(color, p, START_BUTTON, 2.0, COPPER);
-        color = label(color, p, vec4(0.16, 0.70, 0.84, 0.82), 3.0, MUTED);
+        color = label(color, p, OPENING_LABEL, 3.0, MUTED);
     } else {
         color = drawBoard(color, p, session, EXTRA_ACTOR_UNIFORM4, feedback, tempoFrame);
         if (mode < 3.5) {
             if (openingStage > 0.5) {
                 bool start = openingStage > 4.5;
                 float row = start ? 28.0 : 26.0 - openingStage;
-                color = label(color, p, vec4(0.08, 0.09, 0.70, 0.22), row, start ? TEAL : INK);
+                color = label(color, p, OPENING_LABEL, row, start ? TEAL : INK);
             }
             if (feedback.x > 0.5 && feedback.y > 0.0) {
                 vec3 tint = feedback.x > 4.5 && feedback.x < 5.5 ? TEAL : COPPER;
