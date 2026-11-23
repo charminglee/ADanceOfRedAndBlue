@@ -9,12 +9,19 @@
 
 
 import math
-from collections import namedtuple
-
 from ...common.constant import COUNT_IN
 
 
-Arc = namedtuple('Arc', 'heading sweep beat target')
+class Arc(object):
+    __slots__ = ('heading', 'sweep', 'beat', 'target')
+
+    def __init__(self, heading, sweep, beat, target):
+        self.heading = heading
+        self.sweep = sweep
+        self.beat = beat
+        self.target = target
+
+
 CAMERA_FOLLOW_RATE = 16.0
 # 轨道虚线的转速依据 scrRing.Update，分段数与 screen.fragment 一致。
 ORBIT_DASH_COUNT = 20
