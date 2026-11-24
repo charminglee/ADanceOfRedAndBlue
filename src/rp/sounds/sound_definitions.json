@@ -18,7 +18,7 @@
             "max_distance": 16,
             "sounds": [
                 {
-                    "name": "sounds/adrb/circuit_01",
+                    "name": "sounds/adrb/copper_circuit/circuit_01",
                     "stream": false
                 }
             ]
@@ -29,7 +29,7 @@
             "max_distance": 16,
             "sounds": [
                 {
-                    "name": "sounds/adrb/circuit_02",
+                    "name": "sounds/adrb/copper_circuit/circuit_02",
                     "stream": false
                 }
             ]
@@ -40,7 +40,7 @@
             "max_distance": 16,
             "sounds": [
                 {
-                    "name": "sounds/adrb/circuit_03",
+                    "name": "sounds/adrb/copper_circuit/circuit_03",
                     "stream": false
                 }
             ]
@@ -51,7 +51,7 @@
             "max_distance": 16,
             "sounds": [
                 {
-                    "name": "sounds/adrb/circuit_04",
+                    "name": "sounds/adrb/copper_circuit/circuit_04",
                     "stream": false
                 }
             ]
@@ -62,7 +62,7 @@
             "max_distance": 16,
             "sounds": [
                 {
-                    "name": "sounds/adrb/circuit_05",
+                    "name": "sounds/adrb/copper_circuit/circuit_05",
                     "stream": false
                 }
             ]
@@ -73,7 +73,7 @@
             "max_distance": 16,
             "sounds": [
                 {
-                    "name": "sounds/adrb/circuit_06",
+                    "name": "sounds/adrb/copper_circuit/circuit_06",
                     "stream": false
                 }
             ]
@@ -84,7 +84,7 @@
             "max_distance": 16,
             "sounds": [
                 {
-                    "name": "sounds/adrb/circuit_07",
+                    "name": "sounds/adrb/copper_circuit/circuit_07",
                     "stream": false
                 }
             ]
@@ -95,7 +95,7 @@
             "max_distance": 16,
             "sounds": [
                 {
-                    "name": "sounds/adrb/circuit_08",
+                    "name": "sounds/adrb/copper_circuit/circuit_08",
                     "stream": false
                 }
             ]
