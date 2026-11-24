@@ -245,9 +245,7 @@ class ArcadeServer(BaseServer):
                     return
                 direction = landing_direction(heading)
                 screen['menu'] = adjacent_tile(MENU_SPAWN, direction) + (direction, 1)
-                screen['menu_intro'] = (heading,)
-            else:
-                screen['menu_intro'] = ()
+            screen['menu_intro'] = mode == ScreenMode.IDLE
             screen['mode'] = ScreenMode.SELECT
             screen['menu_at'] = time.time()
             world = args.resume_world
@@ -285,7 +283,7 @@ class ArcadeServer(BaseServer):
             return False
         screen['menu'] = tile + (direction, menu[3] + 1)
         screen['menu_at'] = now
-        screen['menu_intro'] = ()
+        screen['menu_intro'] = False
         if tile in WORLD_TILES:
             screen['world'] = WORLD_TILES[tile]
             start_run(screen, from_beginning=True, now=now)

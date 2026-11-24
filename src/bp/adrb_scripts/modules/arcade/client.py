@@ -19,8 +19,7 @@ from ...nuoyanlib import client as nyl
 from ...nuoyanlib.client import LvComp, PlrComp, PLAYER_ID
 from .._base.client import BaseClient
 from ..world.menu import (
-    CONTINUE_TILE, FIRST_LANDING_DURATION, INTRO_DURATION, MAP_TILES,
-    adjacent_tile, landing_direction, orbit_heading, title_heading,
+    CONTINUE_TILE, INTRO_DURATION, MAP_TILES, adjacent_tile, landing_direction, orbit_heading, title_heading,
 )
 from ..world.worlds import WORLD_IDS
 from .chart import CHARTS
@@ -232,10 +231,7 @@ class ArcadeClient(BaseClient):
         按当前绕行球的方位落到相邻砖；继续节点附带本地检查点。
         """
         menu = view.state['menu']
-        elapsed = now - view.menu_at
-        if view.state['menu_intro']:
-            elapsed -= FIRST_LANDING_DURATION
-        direction = landing_direction(orbit_heading(menu[2], elapsed))
+        direction = landing_direction(orbit_heading(menu[2], max(0.0, now - view.menu_at)))
         tile = adjacent_tile(menu, direction)
         if tile not in MAP_TILES:
             return

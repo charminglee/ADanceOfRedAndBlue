@@ -24,7 +24,7 @@ def initial_run():
         'world': WORLD_IDS[0],
         'menu': MENU_SPAWN,
         'menu_at': 0.0,
-        'menu_intro': (),
+        'menu_intro': False,
         'resume_world': 0,
         'run': 0,
         'step': 0,
@@ -47,7 +47,7 @@ def reset_run(screen):
     screen['world'] = WORLD_IDS[0]
     screen['menu'] = MENU_SPAWN
     screen['menu_at'] = 0.0
-    screen['menu_intro'] = ()
+    screen['menu_intro'] = False
     screen['resume_world'] = 0
     screen['step'] = 0
     screen['first_step'] = 0

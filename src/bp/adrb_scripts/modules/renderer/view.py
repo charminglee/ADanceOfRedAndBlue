@@ -12,9 +12,7 @@ import math
 
 from ...common.constant import ScreenMode
 from ...common.config import COUNT_IN
-from ..world.menu import (
-    DIRECTIONS, FIRST_LANDING_DURATION, ORBIT_PERIOD, REVEAL_DURATION, orbit_heading, title_heading,
-)
+from ..world.menu import DIRECTIONS, INTRO_DURATION, ORBIT_PERIOD, orbit_heading, title_heading
 from ..world.worlds import WORLD_IDS
 from .background import BackgroundLayer
 from .board import (
@@ -83,37 +81,17 @@ class ScreenView(object):
         if mode == ScreenMode.SELECT:
             x, y, direction, turn = state['menu']
             elapsed = max(0.0, now - self.menu_at)
-            intro = state['menu_intro']
-            radius = 1.0
-            departing = 0.0
-            reveal = 1.0
-            if intro and elapsed < FIRST_LANDING_DURATION:
-                # 先沿标题页已有的轨道落脚，落地前保持九宫格和标题不动。
-                progress = elapsed / FIRST_LANDING_DURATION
-                target = direction * math.pi / 2.0
-                delta = (target - intro[0] + math.pi) % (2.0 * math.pi) - math.pi
-                heading = intro[0] + delta * progress
-                radius += (76.0 / 71.0 - 1.0) * progress
-                x, y, turn = 0, 0, 0
-                reveal = 0.0
-            else:
-                switched_at = self.menu_at
-                if intro:
-                    switched_at += FIRST_LANDING_DURATION
-                    elapsed -= FIRST_LANDING_DURATION
-                    reveal = min(1.0, elapsed / REVEAL_DURATION)
-                    trail_span = -min(-trail_span, elapsed * angular_speed)
-                    radius += (76.0 / 71.0 - 1.0) * (1.0 - reveal)
-                heading = orbit_heading(direction, elapsed)
-                self.menu_orbit.switch(turn % 2, switched_at)
-                departing = 1.0 - self.menu_orbit.radius(now)
+            reveal = min(1.0, elapsed / INTRO_DURATION) if state['menu_intro'] else 1.0
+            heading = orbit_heading(direction, elapsed)
+            self.menu_orbit.switch(turn % 2, self.menu_at)
+            departing = 1.0 - self.menu_orbit.radius(now)
             travel = min(1.0, elapsed / 0.18)
             easing = travel * travel * (3.0 - 2.0 * travel)
             camera_x = max(0.0, x - (1.0 - easing) * DIRECTIONS[direction][0] - 1.0) if turn else 0.0
             return (
                 (2.0 + dash_phase * 0.5, float(mode) + trail_span * 0.125, progress_notice, heading),
                 (float(x), float(y), float(turn % 2), float(state['resume_world'])),
-                (camera_x, reveal, float(len(WORLD_IDS)), radius),
+                (camera_x, reveal, float(len(WORLD_IDS)), 1.0),
                 (departing, 0.0, 0.0, 0.0),
             )
 

@@ -337,7 +337,7 @@ vec3 drawMenuMap(vec2 p, vec4 session, vec4 menu, vec4 mapView, float departing)
     if (!core && (rail || station || resume || calibration)) {
         // 按离九宫格的距离依次展开新砖，原有九格始终保持原尺寸。
         float distance = max(abs(tile.x) - 1.0, 0.0);
-        float growth = smoothstep(0.0, 1.0, unfold * 2.0 - min(0.95, (distance - 1.0) * 0.38));
+        float growth = smoothstep(0.0, 1.0, mapView.y * 2.0 - min(0.95, (distance - 1.0) * 0.38));
         vec3 accent = station ? COPPER : (resume ? TEAL : BLUE);
         if (resume && menu.w < 0.5) {
             accent *= 0.57;
