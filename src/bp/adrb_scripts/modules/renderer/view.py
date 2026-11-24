@@ -13,8 +13,7 @@ from struct import pack, unpack
 
 from ...common.constant import ScreenMode
 from ...common.config import COUNT_IN
-from ..arcade.menu import DIRECTIONS, INTRO_DURATION, MAP_TILES, ORBIT_PERIOD, orbit_heading, title_heading
-from ...common.worlds import WORLD_IDS
+from ..arcade.menu import DIRECTIONS, INTRO_DURATION, ORBIT_PERIOD, orbit_heading, title_heading
 from .background import BackgroundLayer
 from .board import (
     BoardLayer,
@@ -25,17 +24,11 @@ from .board import (
     TEMPO_ICON_FPS,
     TEMPO_ICON_LOOP_FRAMES,
 )
+from .map_layout import MAP_HEIGHT, MAP_WIDTH, map_uniforms
 from .ui import overlay_frame
 
 
 TEMPO_FRAME_STRIDE = 16 * (COUNT_IN + 2)
-
-
-# 每列用 7 位记录固定镜头能显示的 y=-3 到 y=3。
-MAP_TILE_COLUMNS = {
-    x: sum(1 << (y + 3) for y in range(-3, 4) if (x, y) in MAP_TILES)
-    for x in {tile[0] for tile in MAP_TILES}
-}
 
 
 class ScreenView(object):
@@ -95,20 +88,22 @@ class ScreenView(object):
             departing = 1.0 - self.menu_orbit.radius(now)
             travel = min(1.0, elapsed / 0.18)
             easing = travel * travel * (3.0 - 2.0 * travel)
-            camera_x = max(0.0, x - (1.0 - easing) * DIRECTIONS[direction][0] - 1.0) if turn else 0.0
-            # 以着色器收到的单精度坐标计算窗口，避免在整数边界取到不同列。
+            horizontal = x - (1.0 - easing) * DIRECTIONS[direction][0] if turn else x
+            camera_x = horizontal - min(1.0, max(-3.0, horizontal))
+            camera_y = y - min(2, max(-2, y))
+            # 按着色器实际收到的镜头坐标选取窗口。
             camera_x = unpack("f", pack("f", camera_x))[0]
-            # 覆盖镜头可见的 12 列，每 3 列打包到一个着色器参数。
-            first_column = int(camera_x) - 5
-            masks = tuple(
-                float(sum(MAP_TILE_COLUMNS.get(x + offset, 0) << (7 * offset) for offset in range(3)))
-                for x in range(first_column, first_column + 12, 3)
-            )
+            first_column = int(math.floor(camera_x)) - 5
+            first_row = camera_y - MAP_HEIGHT // 2
+            lower_rows, upper_rows = map_uniforms(first_column, first_row)
+            # 编码当前格、换色状态及继续游玩的世界序号。
+            menu_cell = (y - first_row) * MAP_WIDTH + x - first_column
+            menu = 2 * (menu_cell + MAP_HEIGHT * MAP_WIDTH * state['resume_world']) + turn % 2
             return (
                 (2.0 + dash_phase * 0.5, float(mode) + trail_span * 0.125, progress_notice, heading),
-                (float(x), float(y), float(turn % 2), float(state['resume_world'])),
-                (camera_x, reveal, float(len(WORLD_IDS)), masks[0]),
-                (departing,) + masks[1:],
+                (camera_x, reveal, 2.0 * camera_y + departing, float(menu)),
+                lower_rows,
+                upper_rows,
             )
 
         step = state['step']

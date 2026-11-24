@@ -13,17 +13,34 @@ import math
 from ...common.worlds import MAP_LAYOUT, WORLD_IDS
 
 
+def _parse_layout(layout, world_ids):
+    """
+    以起点为原点展开可走地砖，并按扫描顺序绑定世界入口。
+    """
+    positions = {marker: [] for marker in "ox#>w"}
+    for row, tiles in enumerate(layout):
+        for column, marker in enumerate(tiles):
+            if marker != " ":
+                positions[marker].append((column, row))
+
+    if len(positions["x"]) != 1 or len(positions["#"]) > 1 or len(positions[">"]) > 1:
+        raise ValueError("MAP_LAYOUT requires one x and allows at most one # and one >")
+    if len(positions["w"]) > len(world_ids):
+        raise ValueError("MAP_LAYOUT has more w markers than worlds")
+
+    spawn_x, spawn_row = positions["x"][0]
+    for marker, tiles in positions.items():
+        positions[marker] = [(column - spawn_x, spawn_row - row) for column, row in tiles]
+    tiles = frozenset(tile for group in positions.values() for tile in group)
+    worlds = dict(zip(positions["w"], world_ids))
+    return tiles, worlds, next(iter(positions[">"]), None), next(iter(positions["#"]), None)
+
+
+MAP_TILES, WORLD_TILES, CONTINUE_TILE, CALIBRATION_TILE = _parse_layout(MAP_LAYOUT, WORLD_IDS)
+
+
 # 方向依次为右、上、左、下，与公转角度的四个象限对应。
 DIRECTIONS = ((1, 0), (0, 1), (-1, 0), (0, -1))
-CONTINUE_TILE = (-2, 1)
-CALIBRATION_TILE = (-3, -1)
-WORLD_TILES = {(4 * index, 1): world_id for index, world_id in enumerate(WORLD_IDS, 1)}
-MAP_TILES = frozenset(
-    (column - 3, 1 - row)
-    for row, tiles in enumerate(MAP_LAYOUT)
-    for column, tile in enumerate(tiles)
-    if tile == "o"
-)
 # x、y、入段方向、步数；步数用于交换双色球和丢弃重复操作。
 MENU_SPAWN = (0, 0, 2, 0)
 ORBIT_PERIOD = 1.0
