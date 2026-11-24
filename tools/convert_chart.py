@@ -1,0 +1,151 @@
+# -*- coding: utf-8 -*-
+# =================================================
+#  ⠀
+#   Author: Nuoyan <https://github.com/charminglee>
+#   Email : 1279735247@qq.com
+#   Date  : 2026-11-25
+#  ⠀
+# =================================================
+
+
+import argparse
+import json
+import re
+import sys
+from collections import Counter
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+
+ROOT = Path(__file__).resolve().parents[1]
+BP = ROOT / "src" / "bp"
+CHARTS = BP / "adrb_scripts" / "common" / "charts"
+TEMP = ROOT / ".tmp"
+SETTING_FIELDS = (('offset', 'offset'), ('countdownTicks', 'countdown_ticks'))
+ACTION_FIELDS = {
+    'SetSpeed': ("set_speed", (('angleOffset', 'angle_offset'),)),
+    'Twirl': ("twirl", ()),
+    'Checkpoint': ("checkpoint", (('tileOffset', 'tile_offset'),)),
+    'Pause': ("pause", (('duration', 'duration'), ('countdownTicks', 'countdown_ticks'))),
+    'Hold': ("hold", (('duration', 'duration'),)),
+}
+SPEED_FIELDS = {
+    'bpm': ('beatsPerMinute', 'beats_per_minute'),
+    'multiplier': ('bpmMultiplier', 'bpm_multiplier'),
+}
+
+
+# 直接复用模组的谱面编译器校验输出。
+sys.path.insert(0, str(BP))
+from adrb_scripts.common.chart import Chart
+
+
+def convert_chart(source):
+    """
+    取出模组使用的角度、音频设置和动作。
+    """
+    source_settings = source['settings']
+    if 'pitch' in source_settings and source_settings['pitch'] != 100:
+        raise ValueError("模组只支持 100% 的歌曲播放速度")
+    settings = {
+        'bpm': source_settings['bpm'],
+        'song_filename': source_settings['songFilename'],
+    }
+    settings.update(
+        (target, source_settings[original]) for original, target in SETTING_FIELDS
+        if original in source_settings
+    )
+
+    # 保留原始砖号和声明顺序。同一砖上的变速事件依赖原始顺序。
+    actions = []
+    skipped = Counter()
+    for source_action in source['actions']:
+        if 'active' in source_action and source_action['active'] is False:
+            continue
+        event_type = source_action['eventType']
+        if event_type not in ACTION_FIELDS:
+            skipped[event_type] += 1
+            continue
+        kind, fields = ACTION_FIELDS[event_type]
+        action = {'floor': source_action['floor'], 'event_type': kind}
+        if kind == "set_speed":
+            speed_type = source_action['speedType'].lower()
+            original, target = SPEED_FIELDS[speed_type]
+            action['speed_type'] = speed_type
+            action[target] = source_action[original]
+        action.update(
+            (target, source_action[original]) for original, target in fields
+            if original in source_action
+        )
+        actions.append(action)
+
+    return {'angle_data': source['angleData'], 'settings': settings, 'actions': actions}, skipped
+
+
+def format_chart(data):
+    """
+    将谱面写成 Python 2.7 可导入的字面量。
+    """
+    lines = [
+        "# -*- coding: utf-8 -*-",
+        "# 由 tools/convert_chart.py 生成。",
+        "",
+        "",
+        "CHART = {",
+        "    'angle_data': (",
+    ]
+    angles = data['angle_data']
+    for start in range(0, len(angles), 12):
+        lines.append("        " + ", ".join(repr(angle) for angle in angles[start:start + 12]) + ",")
+
+    # 设置和动作字段只写入数值及字符串。
+    lines.extend(("    ),", "    'settings': {"))
+    for key, value in data['settings'].items():
+        lines.append("        {0!r}: {1},".format(key, json.dumps(value, ensure_ascii=False)))
+    lines.extend(("    },", "    'actions': ("))
+    for action in data['actions']:
+        lines.append("        {")
+        for key, value in action.items():
+            lines.append("            {0!r}: {1},".format(key, json.dumps(value, ensure_ascii=False)))
+        lines.append("        },")
+    lines.extend(("    ),", "}", ""))
+    return "\n".join(lines)
+
+
+def main():
+    """
+    校验输入并生成可由模组读取的 Python 谱面文件。
+    """
+    parser = argparse.ArgumentParser(description="把带 angleData 的 JSON 谱面转换为红与蓝之舞谱面")
+    parser.add_argument("source", type=Path, help="源谱面文件（.txt 或 .adofai）")
+    parser.add_argument("-o", "--output", type=Path, help="目标 .py 文件，默认保存为模组目录下的同名谱面")
+    args = parser.parse_args()
+    output = args.output or CHARTS / (args.source.stem + ".py")
+    if output.suffix != ".py" or not re.fullmatch(r"[a-z][a-z0-9_]*", output.stem):
+        parser.error("输出文件名须以小写字母开头，只含小写字母、数字和下划线，扩展名为 .py")
+    if args.source.resolve() == output.resolve():
+        parser.error("源文件和输出文件必须使用不同路径")
+
+    # 先检查节拍时间轴和检查点。
+    try:
+        source = json.loads(args.source.read_text(encoding="utf-8-sig"))
+        data, skipped = convert_chart(source)
+        chart = Chart("adrb_scripts.common.charts." + output.stem, data)
+    except (OSError, KeyError, ValueError) as error:
+        parser.error("{0} 的谱面读取或校验失败（{1}）".format(args.source, error))
+
+    # 完成写入后再替换目标，避免留下半份谱面。
+    TEMP.mkdir(exist_ok=True)
+    with TemporaryDirectory(prefix="chart-convert-", dir=TEMP) as temp:
+        staged = Path(temp) / output.name
+        with staged.open("w", encoding="utf-8", newline="\n") as stream:
+            stream.write(format_chart(data))
+        staged.replace(output)
+    print("已生成 {0}，共 {1} 个角度、{2} 条动作。".format(output, chart.length, len(data['actions'])))
+    if skipped:
+        details = "、".join("{0} ×{1}".format(kind, count) for kind, count in sorted(skipped.items()))
+        print("已跳过 {0} 条模组不支持的动作（{1}）。".format(sum(skipped.values()), details))
+
+
+if __name__ == "__main__":
+    main()
