@@ -10,13 +10,13 @@
 
 # o 普通地砖，x 起点，# 校准，> 继续，w 世界入口，空格留空。
 # w 按从上到下、从左到右的顺序关联世界。
-START_MAP_LAYOUT = [
+START_MAP_LAYOUT = (
     "  ooooo",
     "> ooooo",
     "ooooxoo",
     "# ooooo  w",
     "  ooooooooooooo",
-]
+)
 
 
 # 曲目依次填写显示名、谱面模块路径。世界 id 和谱面模块名用于存档。
