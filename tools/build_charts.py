@@ -22,11 +22,11 @@ from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parents[1]
 RP = ROOT / "src" / "rp"
-SOURCE_AUDIO = ROOT / "assets" / "chart_audio"
+SOURCE_AUDIO = ROOT / "assets" / "songs"
 FONT = ROOT / "assets" / "font" / "TerrarumSansBitmap.otf"
 TEMP = ROOT / ".tmp"
 SOUND_PREFIX = "adrb.chart."
-SOUND_DIRECTORY = Path("sounds/adrb/charts")
+SOUND_DIRECTORY = Path("sounds/adrb")
 LABEL_PATH = Path("textures/entity/adrb/song_labels.png")
 DEFINITIONS_PATH = Path("sounds/sound_definitions.json")
 CHART_MODULE = re.compile(r"adrb_scripts\.lib\.charts\.[a-z][a-z0-9_]*")
