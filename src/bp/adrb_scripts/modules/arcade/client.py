@@ -21,11 +21,11 @@ from .._base.client import BaseClient
 from .menu import (
     CONTINUE_TILE, INTRO_DURATION, MAP_TILES, adjacent_tile, landing_direction, orbit_heading, title_heading,
 )
-from ...common.worlds import WORLD_IDS
-from .chart import CHARTS
+from ...common.chart import load_chart
+from ...common.worlds import WORLD_CHARTS
 from .config import (
-    EXIT_BUTTON, MAP_BUTTON, RESTART_BUTTON,
-    SERVER_SYSTEM, START_BUTTON,
+    EXIT_BUTTON, MAP_BUTTON, RESTART_BUTTON, SERVER_SYSTEM, SONG_NEXT, SONG_PAGE_SIZE,
+    SONG_PREVIOUS, SONG_ROW, SONG_ROW_PITCH, START_BUTTON,
 )
 from .layout import ORIENTATIONS, block_hit_uv, inside_button, screen_blocks
 from .playback import ScreenPlayback
@@ -38,7 +38,9 @@ renderer_event = nyl.event(sys_name=ClientModule.Renderer.value[0])
 
 CROSSHAIR_UI = "adrb_crosshair"
 SHADER_RELOAD_KEY = str(KeyBoardType.KEY_F10)
-MOUSE_BUTTON_KEYS = (str(KeyBoardType.KEY_MOUSE_LEFT), str(KeyBoardType.KEY_MOUSE_RIGHT))
+MOUSE_LEFT = str(KeyBoardType.KEY_MOUSE_LEFT)
+MOUSE_RIGHT = str(KeyBoardType.KEY_MOUSE_RIGHT)
+TOUCH_INPUT = "touch"
 
 
 # region Arcade Client ==================================================
@@ -54,7 +56,7 @@ class ArcadeClient(BaseClient):
         self.audible_screens = set()
         self.active = ""
         self.keys_down = set()
-        self.pending_presses = []
+        self.inputs = []
         self.last_render_at = time.time()
         self.average_frame_time = 0.0
         self.local_run = None
@@ -97,8 +99,19 @@ class ArcadeClient(BaseClient):
         if not self.last_run:
             progress = nyl.read_setting(Data.PROGRESS_STORE, {}, True)
             if len(progress) == 1:
-                world_id = next(iter(progress))
-                self.last_run = {'world': world_id, 'checkpoint': 0, 'score': 0}
+                chart_id = next(iter(progress))
+                for world_id, songs in WORLD_CHARTS.items():
+                    for _, path in songs:
+                        if path.rsplit(".", 1)[-1] == chart_id:
+                            self.last_run = {'world': world_id, 'chart': path, 'checkpoint': -1, 'score': 0}
+                            break
+        if self.last_run and 'chart' not in self.last_run:
+            world_id = self.last_run['world']
+            for _, path in WORLD_CHARTS.get(world_id, ()):
+                if path.rsplit(".", 1)[-1] == world_id:
+                    self.last_run['chart'] = path
+                    self.last_run['checkpoint'] = self.last_run['checkpoint'] or -1
+                    break
         operation = LvComp.Operation
         self.controls = (
             (operation.SetCanMove, operation.IsCanMove()),
@@ -131,7 +144,7 @@ class ArcadeClient(BaseClient):
         self.active = ""
         self.local_run = None
         self.keys_down.clear()
-        del self.pending_presses[:]
+        del self.inputs[:]
         LvComp.Camera.ResetCameraPos()
         LvComp.Camera.UnDepartCamera()
         for set_allowed, allowed in self.controls:
@@ -145,14 +158,20 @@ class ArcadeClient(BaseClient):
         self.shader_reload_notice = (0, 0.0)
         client_api.HideHudGUI(self.hud_hidden)
 
-    def _judge(self, view, now, pressed, remaining_presses=0, single_press=True):
+    def _judge(
+        self, view, now, key="", pressed=False, released=False, remaining_presses=0,
+        single_press=True, pressed_keys=(),
+    ):
         """
         按本地时间判定节拍，向旁观客户端同步进度。
         """
         if not self.local_run:
             return
         elapsed = now - view.start
-        grade = self.local_run.update(elapsed, pressed, remaining_presses, single_press, self.average_frame_time)
+        grade = self.local_run.update(
+            elapsed, pressed, remaining_presses, single_press, self.average_frame_time,
+            key, released, pressed_keys,
+        )
         if grade != BeatGrade.NONE:
             run = self.local_run
             if grade in FAILED_GRADES:
@@ -181,14 +200,14 @@ class ArcadeClient(BaseClient):
         """
         mode = view.state['mode']
         if mode == ScreenMode.IDLE:
-            return
+            return "", {}
         camera = LvComp.Camera
         hit = camera.GetChosen() if touch else camera.PickFacing()
         if hit['type'] != "Block":
-            return
+            return "", {}
         block_pos = (hit['x'], hit['y'], hit['z'])
         if block_pos not in screen_blocks(view.anchor, view.orientation):
-            return
+            return "", {}
         offset = (
             hit['hitPosX'] - block_pos[0],
             hit['hitPosY'] - block_pos[1],
@@ -196,15 +215,29 @@ class ArcadeClient(BaseClient):
         )
         uv = block_hit_uv(view.anchor, view.orientation, block_pos, offset)
         if inside_button(uv, EXIT_BUTTON):
-            return "exit"
-        if mode in (ScreenMode.PLAY, ScreenMode.CLEAR, ScreenMode.FAIL) and inside_button(uv, MAP_BUTTON):
-            return "map"
+            return "exit", {}
+        if mode != ScreenMode.SELECT and inside_button(uv, MAP_BUTTON):
+            return "map", {}
         if mode in (ScreenMode.CLEAR, ScreenMode.FAIL) and inside_button(uv, START_BUTTON):
-            return "start"
-        if mode == ScreenMode.FAIL and view.state['checkpoint'] and inside_button(uv, RESTART_BUTTON):
-            return "restart"
+            return "start", {}
+        if mode == ScreenMode.FAIL and view.state['checkpoint'] >= 0 and inside_button(uv, RESTART_BUTTON):
+            return "restart", {}
+        if mode == ScreenMode.SONGS:
+            songs = WORLD_CHARTS[view.state['world']]
+            page = view.state['song_page']
+            first = page * SONG_PAGE_SIZE
+            if page and inside_button(uv, SONG_PREVIOUS):
+                return "song_page", {'page': page - 1}
+            if first + SONG_PAGE_SIZE < len(songs) and inside_button(uv, SONG_NEXT):
+                return "song_page", {'page': page + 1}
+            left, top, right, bottom = SONG_ROW
+            for slot in range(min(SONG_PAGE_SIZE, len(songs) - first)):
+                shift = slot * SONG_ROW_PITCH
+                if inside_button(uv, (left, top + shift, right, bottom + shift)):
+                    return "song", {'index': first + slot}
+        return "", {}
 
-    def _press_screen(self, touch=False):
+    def _press_screen(self, key, touch=False):
         """
         按画面状态将输入交给按钮、地图走位或谱面判定。
         """
@@ -212,19 +245,19 @@ class ArcadeClient(BaseClient):
         view = self.screens[self.active]
         if view.state['menu_intro'] and now - view.menu_at < INTRO_DURATION:
             return
-        action = self._button_action(view, touch)
+        action, data = self._button_action(view, touch)
         if action in ("exit", "map"):
-            del self.pending_presses[:]
+            del self.inputs[:]
         if action == "map":
             self._send("map", resume_world=self.last_run.get('world', ""))
         elif action:
-            self._send(action)
+            self._send(action, **data)
         elif view.state['mode'] == ScreenMode.IDLE:
             self._send("reveal", heading=title_heading(now), resume_world=self.last_run.get('world', ""))
         elif view.state['mode'] == ScreenMode.SELECT:
             self._step_on_map(view, now)
         elif view.state['mode'] == ScreenMode.PLAY:
-            self.pending_presses.append(now)
+            self.inputs.append((now, key, True))
 
     def _step_on_map(self, view, now):
         """
@@ -237,11 +270,11 @@ class ArcadeClient(BaseClient):
             return
         data = {'direction': direction, 'turn': menu[3]}
         if tile == CONTINUE_TILE and view.state['resume_world']:
-            world_id = WORLD_IDS[view.state['resume_world'] - 1]
-            checkpoint = self.last_run['checkpoint']
-            if checkpoint not in CHARTS[world_id].checkpoints:
-                checkpoint = 0
-            data.update({'checkpoint': checkpoint, 'score': self.last_run['score'] if checkpoint else 0})
+            data.update({
+                'chart': self.last_run.get('chart', ""),
+                'checkpoint': self.last_run['checkpoint'],
+                'score': self.last_run['score'],
+            })
         self._send("move", **data)
 
     def _reload_shaders(self):
@@ -277,26 +310,81 @@ class ArcadeClient(BaseClient):
         """
         self._send("sync")
 
-    @nyl.event("LeftClickBeforeClientEvent")
-    @nyl.event("RightClickBeforeClientEvent")
-    def _on_game_click(self, args):
+    def _is_touch_input(self):
         """
-        将鼠标按键交给街机，并拦截原生攻击或交互。
+        识别触屏及 PC 模拟触屏。
+        """
+        return (
+            PlrComp.PlayerView.GetToggleOption(OptionId.INPUT_MODE) == InputMode.Touch
+            or self.is_windows and client_api.IsTouchWithMouse()
+        )
+
+    def _mouse_press(self, args, key):
+        """
+        拦截原生攻击与放置，将按下交给街机。
         """
         if not self.active:
             return
         args.cancel = True
-        self._press_screen()
+        touch = self._is_touch_input()
+        if touch:
+            key = TOUCH_INPUT
+        if key not in self.keys_down:
+            self.keys_down.add(key)
+            self._press_screen(key, touch=touch)
+
+    def _release_input(self, key):
+        """
+        记录物理松开，按输入顺序交给节拍状态机。
+        """
+        if key in self.keys_down:
+            self.keys_down.remove(key)
+            if self.local_run:
+                self.inputs.append((time.time(), key, False))
+
+    def LeftClickBeforeClientEvent(self, args):
+        """
+        接收鼠标左键按下。
+        """
+        self._mouse_press(args, MOUSE_LEFT)
+
+    def RightClickBeforeClientEvent(self, args):
+        """
+        接收鼠标右键按下。
+        """
+        self._mouse_press(args, MOUSE_RIGHT)
+
+    def LeftClickReleaseClientEvent(self, args):
+        """
+        接收普通鼠标左键松开。
+        """
+        self._release_input(MOUSE_LEFT)
+
+    def RightClickReleaseClientEvent(self, args):
+        """
+        接收普通鼠标右键松开。
+        """
+        self._release_input(MOUSE_RIGHT)
 
     def GetEntityByCoordEvent(self, args):
         """
-        在触屏或 PC 模拟触屏按下时立即处理输入。
+        记录触屏按下，合并同次按下的多个引擎回调。
         """
-        if not self.active:
-            return
-        mode = PlrComp.PlayerView.GetToggleOption(OptionId.INPUT_MODE)
-        if mode == InputMode.Touch or (self.is_windows and client_api.IsTouchWithMouse()):
-            self._press_screen(touch=True)
+        if self.active and self._is_touch_input() and TOUCH_INPUT not in self.keys_down:
+            self.keys_down.add(TOUCH_INPUT)
+            self._press_screen(TOUCH_INPUT, touch=True)
+
+    def GetEntityByCoordReleaseClientEvent(self, args):
+        """
+        最后一根手指离开时释放触屏输入。
+        """
+        self._release_input(TOUCH_INPUT)
+
+    def TapOrHoldReleaseClientEvent(self, args):
+        """
+        接收触屏模式松开，包括模拟触屏的鼠标右键。
+        """
+        self._release_input(TOUCH_INPUT)
 
     @nyl.event("TapBeforeClientEvent")
     @nyl.event("HoldBeforeClientEvent")
@@ -311,13 +399,13 @@ class ArcadeClient(BaseClient):
         """
         每次按下触发一次调试热更或街机输入。
         """
-        if args.key in MOUSE_BUTTON_KEYS:
+        if args.key in (MOUSE_LEFT, MOUSE_RIGHT):
             return
         reload_shaders = args.key == SHADER_RELOAD_KEY and "DEBUG_ENV_SCRIPT.Config" in sys.modules
         if not self.active and not reload_shaders:
             return
         if args.isDown == "0":
-            self.keys_down.discard(args.key)
+            self._release_input(args.key)
             return
         if args.key in self.keys_down:
             return
@@ -325,7 +413,7 @@ class ArcadeClient(BaseClient):
         if reload_shaders:
             LvComp.Game.AddTimer(0.0, self._reload_shaders)
             return
-        self._press_screen()
+        self._press_screen(args.key)
 
     def GameRenderTickEvent(self, args):
         """
@@ -334,12 +422,14 @@ class ArcadeClient(BaseClient):
         now = time.time()
         if self.active:
             view = self.screens[self.active]
-            presses, self.pending_presses = self.pending_presses, []
-            if presses:
-                for index, pressed_at in enumerate(presses):
-                    self._judge(view, pressed_at, True, len(presses) - index - 1, len(presses) == 1)
-            else:
-                self._judge(view, now, False)
+            inputs, self.inputs = self.inputs, []
+            presses = sum(pressed for _, _, pressed in inputs)
+            pressed_keys = tuple(key for _, key, pressed in inputs if pressed and key in self.keys_down)
+            remaining = presses
+            for at, key, pressed in inputs:
+                remaining -= int(pressed)
+                self._judge(view, at, key, pressed, not pressed, remaining, presses == 1, pressed_keys)
+            self._judge(view, now)
             if self.crosshair:
                 mode = PlrComp.PlayerView.GetToggleOption(OptionId.INPUT_MODE)
                 visible = (
@@ -403,18 +493,19 @@ class ArcadeClient(BaseClient):
         state = args.screen
         screen_id = state['id']
         now = time.time()
+        chart = load_chart(state['chart'], client_api.ImportModule) if state['chart'] else None
         if screen_id in self.screens:
             view = self.screens[screen_id]
             prior_mode = view.state['mode']
             prior_run = view.state['run']
             prior_checkpoint = view.state['checkpoint']
-            view.apply(state, now)
+            view.apply(state, chart, now)
         else:
-            view = ScreenPlayback(state, now)
+            view = ScreenPlayback(state, chart, now)
             self.screens[screen_id] = view
             prior_mode = ScreenMode.IDLE
             prior_run = 0
-            prior_checkpoint = 0
+            prior_checkpoint = -1
 
         self.BroadcastEvent(ClientEvent.AdrbRenderScreen, {
             'state': state, 'now': now, 'start': view.start, 'origin': view.origin,
@@ -431,26 +522,27 @@ class ArcadeClient(BaseClient):
             return
         if state['mode'] == ScreenMode.PLAY:
             if state['run'] != prior_run or not self.local_run:
-                del self.pending_presses[:]
-                self.local_run = RhythmRun(CHARTS[state['world']], state['first_step'])
+                del self.inputs[:]
+                self.local_run = RhythmRun(view.chart, state['first_step'])
                 self._publish_local_judgment(state['run'])
         else:
-            del self.pending_presses[:]
+            del self.inputs[:]
             self.local_run = None
         if state['mode'] == ScreenMode.PLAY and (
             state['run'] != prior_run or state['checkpoint'] != prior_checkpoint
         ):
             self.last_run = {
-                'world': state['world'], 'checkpoint': state['checkpoint'], 'score': state['checkpoint_score'],
+                'world': state['world'], 'chart': state['chart'],
+                'checkpoint': state['checkpoint'], 'score': state['checkpoint_score'],
             }
             nyl.save_setting(Data.LAST_RUN_STORE, self.last_run, True)
         if state['mode'] == ScreenMode.CLEAR and prior_mode != ScreenMode.CLEAR:
-            self.last_run = {'world': state['world'], 'checkpoint': 0, 'score': 0}
+            self.last_run = {'world': state['world'], 'chart': state['chart'], 'checkpoint': -1, 'score': 0}
             nyl.save_setting(Data.LAST_RUN_STORE, self.last_run, True)
             progress = nyl.read_setting(Data.PROGRESS_STORE, {}, True)
-            world_id = state['world']
-            best = progress[world_id]['x_score'] if world_id in progress else 0
-            progress[world_id] = {'cleared': True, 'x_score': max(best, state['x_score'])}
+            chart_id = view.chart.id
+            best = progress[chart_id]['x_score'] if chart_id in progress else 0
+            progress[chart_id] = {'cleared': True, 'x_score': max(best, state['x_score'])}
             nyl.save_setting(Data.PROGRESS_STORE, progress, True)
 
     # endregion

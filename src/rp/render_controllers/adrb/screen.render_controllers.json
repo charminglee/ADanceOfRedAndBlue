@@ -10,7 +10,8 @@
             ],
             "textures": [
                 "Texture.default",
-                "Texture.title_screen"
+                "Texture.title_screen",
+                "Texture.song_labels"
             ]
         }
     }

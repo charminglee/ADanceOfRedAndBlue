@@ -12,7 +12,8 @@ import math
 from struct import pack, unpack
 
 from ...common.constant import ScreenMode
-from ...common.config import COUNT_IN
+from ...common.worlds import SONG_LABEL_INDEX, SONG_LABEL_ROWS, WORLD_CHARTS
+from ..arcade.config import SONG_PAGE_SIZE
 from ..arcade.menu import DIRECTIONS, INTRO_DURATION, ORBIT_PERIOD, orbit_heading, title_heading
 from .background import BackgroundLayer
 from .board import (
@@ -28,7 +29,7 @@ from .map_layout import MAP_HEIGHT, MAP_WIDTH, map_uniforms
 from .ui import overlay_frame
 
 
-TEMPO_FRAME_STRIDE = 16 * (COUNT_IN + 2)
+TEMPO_FRAME_STRIDE = 96
 
 
 class ScreenView(object):
@@ -37,7 +38,7 @@ class ScreenView(object):
     """
     def __init__(self, state, screen, chart, now):
         self.background = BackgroundLayer(state['anchor'], screen['center'], state['dimension'], screen['yaw'])
-        self.board = BoardLayer(chart)
+        self.board = BoardLayer(chart) if chart else None
         self.state = state
         self.start = screen['start']
         self.origin = screen['origin']
@@ -50,14 +51,16 @@ class ScreenView(object):
         """
         对局切换时重置局内动画，记录同步到的反馈时刻。
         """
-        if state['run'] != self.state['run'] or chart != self.board.chart:
-            self.board = BoardLayer(chart)
+        previous_chart = self.board.chart if self.board else None
+        if state['run'] != self.state['run'] or chart != previous_chart:
+            self.board = BoardLayer(chart) if chart else None
             self.local = ()
         if state['grade']:
             self.feedback_at = now
         if state['mode'] != ScreenMode.PLAY:
-            self.board.smoke = ()
-            self.board.departing_smoke = ()
+            if self.board:
+                self.board.smoke = ()
+                self.board.departing_smoke = ()
             self.local = ()
         if state['mode'] == ScreenMode.SELECT and self.state['mode'] != ScreenMode.SELECT:
             self.menu_orbit = OrbitHandoff(0 if state['menu_intro'] else state['menu'][3] % 2)
@@ -106,6 +109,21 @@ class ScreenView(object):
                 upper_rows,
             )
 
+        if mode == ScreenMode.SONGS:
+            songs = WORLD_CHARTS[state['world']]
+            page = state['song_page']
+            first = page * SONG_PAGE_SIZE
+            labels = tuple(
+                (SONG_LABEL_INDEX[name] + 0.5) / SONG_LABEL_ROWS
+                for name, _ in songs[first:first + SONG_PAGE_SIZE]
+            )
+            return (
+                (2.0, float(mode), progress_notice, 0.0),
+                (1.0 / SONG_LABEL_ROWS, float(page > 0), float(first + SONG_PAGE_SIZE < len(songs)),
+                 float(state['song_error'])),
+                labels + (0.0,) * (SONG_PAGE_SIZE - len(labels)),
+            )
+
         step = state['step']
         grade = state['grade']
         wrong_input = state['wrong_input']
@@ -120,11 +138,15 @@ class ScreenView(object):
                 elapsed = last_feedback_at
 
         first_step = state['first_step']
-        track, orbit, color, span, old_heading, old_span, old_age = self.board.frame(
+        track, orbit, color, span, old_heading, old_span, old_age, wrong = self.board.frame(
             now, step, first_step, elapsed, self.origin, self.start, playing and not finished, wrong_input,
         )
-        opening_beat = self.board.chart.arcs[first_step].beat
-        ui_grade, feedback = overlay_frame(mode, elapsed, opening_beat, now, grade, feedback_at, state['x_score'])
+        chart = self.board.chart
+        opening = chart.arcs[first_step] if step == first_step and chart.count_in else None
+        arc = chart.arcs[step] if step < chart.length else None
+        ui_grade, feedback = overlay_frame(
+            mode, elapsed + self.origin, opening, chart.count_in, arc, now, grade, feedback_at, state['x_score'],
+        )
         tempo_frame = int(max(0.0, elapsed) * TEMPO_ICON_FPS) % TEMPO_ICON_LOOP_FRAMES
         return (
             (
@@ -134,8 +156,8 @@ class ScreenView(object):
                 color + old_span * 0.125,
             ),
             (
-                ui_grade + TEMPO_FRAME_STRIDE * tempo_frame, feedback, -old_age,
-                old_heading if playing else float(bool(state['checkpoint'])),
+                ui_grade + TEMPO_FRAME_STRIDE * tempo_frame, feedback, wrong or -old_age,
+                old_heading if playing else float(state['checkpoint'] >= 0),
             ),
             track,
             orbit,

@@ -3,13 +3,13 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-24
+#   Date  : 2026-11-25
 #  ⠀
 # =================================================
 
 
 # o 普通地砖，x 起点，# 校准，> 继续，w 世界入口，空格留空。
-# x 对应坐标原点。w 按从上到下、每行从左到右的顺序关联 WORLDS。
+# w 按从上到下、从左到右的顺序关联世界。
 START_MAP_LAYOUT = [
     "  ooooo",
     "> ooooo",
@@ -19,25 +19,24 @@ START_MAP_LAYOUT = [
 ]
 
 
-# 按布局中 w 的出现顺序排列。id 用于存档，更新配置时保持不变。
-# 乐段依次填写 BPM、走向和已注册的自定义音效；检查点落在乐段起点。
+# 曲目依次填写显示名、谱面模块路径。世界 id 和谱面模块名用于存档。
 WORLDS = (
     {
         'id': "copper_circuit",
-        'sections': (
-            (150, "EEEENENEESSE", "adrb.circuit_01"),
-            (150, "ENENEESESEEE", "adrb.circuit_02"),
-            (150, "EESSEENEENEE", "adrb.circuit_03"),
-            (165, "ENEESEENESSE", "adrb.circuit_04"),
-            (165, "EESENEEENESE", "adrb.circuit_05"),
-            (150, "ENENESEESENE", "adrb.circuit_06"),
-            (150, "ENESEENEEESE", "adrb.circuit_07"),
-            (150, "EESEENNESEEE", "adrb.circuit_08"),
+        'charts': (
+            ("铜线回路", "adrb_scripts.common.charts.copper_circuit"),
         ),
-        'twirl_tiles': (18, 31, 57, 77),
-        'checkpoint_tiles': (24, 48, 72),
     },
 )
 
 
 WORLD_IDS = tuple(world['id'] for world in WORLDS)
+WORLD_CHARTS = {world['id']: world['charts'] for world in WORLDS}
+
+
+# 与选曲着色器索引对应。多世界引用同一曲名时共用字图行。
+SONG_LABELS = ("选曲", "上一页", "下一页", "本世界暂无谱面", "谱面加载失败") + tuple(
+    name for entry in WORLDS for name, _ in entry['charts']
+)
+SONG_LABEL_ROWS = 1 << (len(SONG_LABELS) - 1).bit_length()
+SONG_LABEL_INDEX = {name: index for index, name in enumerate(SONG_LABELS)}

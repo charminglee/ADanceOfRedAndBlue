@@ -3,6 +3,7 @@
 
 LAYOUT_BINDING(0) uniform sampler2D TEXTURE_0;
 LAYOUT_BINDING(1) uniform sampler2D TEXTURE_1;
+LAYOUT_BINDING(2) uniform sampler2D TEXTURE_2;
 varying vec4 fogColor;
 uniform vec4 EXTRA_ACTOR_UNIFORM1;
 uniform highp vec4 EXTRA_ACTOR_UNIFORM2;
@@ -16,7 +17,7 @@ const vec3 BLUE = vec3(0.24, 0.68, 1.0);
 const vec3 COPPER = vec3(0.78, 0.48, 0.29);
 const vec3 TEAL = vec3(0.40, 0.86, 0.69);
 const vec3 PANEL_BACKGROUND = vec3(12.0, 14.0, 17.0) / 255.0;
-const float TILE_MARK_BASE = 6.0;
+const float TILE_MARK_BASE = 8.0;
 const float TEMPO_FRAME_STRIDE = 96.0;
 #include "adrb_planets.h"
 #include "adrb_tile_icons.h"
@@ -94,18 +95,23 @@ vec3 label(vec3 base, vec2 p, vec4 area, float row, vec3 ink) {
     return mix(base, ink, texture2D(TEXTURE_0, atlas).a);
 }
 
-vec3 scoreDigits(vec3 base, vec2 p, vec4 area, float score) {
+vec3 scoreDigits(vec3 base, vec2 p, vec4 area, highp float score) {
     if (!contains(p, area)) {
         return base;
     }
     vec2 local = (p - area.xy) / (area.zw - area.xy);
-    float place = min(2.0, floor(local.x * 3.0));
-    float divisor = place < 0.5 ? 100.0 : (place < 1.5 ? 10.0 : 1.0);
-    if (divisor > score && place < 1.5) {
+    highp float places = 3.0;
+    for (int i = 0; i < 5; ++i) {
+        if (score < floor(pow(10.0, places) + 0.5)) break;
+        places += 1.0;
+    }
+    highp float column = min(places - 1.0, floor(local.x * places));
+    highp float divisor = floor(pow(10.0, places - 1.0 - column) + 0.5);
+    if (divisor > score && column < places - 1.0) {
         return base;
     }
     float digit = mod(floor(score / divisor), 10.0);
-    vec2 atlas = vec2((digit + clamp(fract(local.x * 3.0), 0.02, 0.98)) / 10.0, (27.0 + clamp(local.y, 0.02, 0.98)) / 32.0);
+    vec2 atlas = vec2((digit + clamp(fract(local.x * places), 0.02, 0.98)) / 10.0, (27.0 + clamp(local.y, 0.02, 0.98)) / 32.0);
     return mix(base, INK, texture2D(TEXTURE_0, atlas).a);
 }
 
@@ -119,28 +125,48 @@ vec3 button(vec3 color, vec2 p, vec4 area, vec4 textArea, float row, vec3 accent
     return label(fill, p, textArea, row, INK);
 }
 
-float takeDirection(inout float encoded) {
-    float code = mod(encoded, 5.0);
-    encoded = floor(encoded / 5.0);
+// 第一、二个方向以及第三个的低三位存于尾数，其余位存于指数。
+highp vec3 decodeTrackWord(highp float word) {
+    highp float value = abs(word);
+    highp float exponent = min(127.0, floor(log2(value)));
+    highp float scale = exp2(exponent);
+    if (value < scale) {
+        exponent -= 1.0;
+        scale *= 0.5;
+    }
+    highp float mantissa = (value / scale - 1.0) * 8388608.0;
+    return vec3(
+        mod(mantissa, 1024.0),
+        mod(floor(mantissa / 1024.0), 1024.0),
+        floor(mantissa / 1048576.0) + exponent * 8.0
+    );
+}
+
+float takeDirection(inout vec3 codes) {
+    float code = codes.x;
+    codes = vec3(codes.yz, 0.0);
     return code;
 }
 
 vec2 directionVector(float code) {
-    if (code < 0.5) return vec2(0.0);
-    if (code < 1.5) return vec2(1.0, 0.0);
-    if (code < 2.5) return vec2(0.0, 1.0);
-    if (code < 3.5) return vec2(-1.0, 0.0);
-    return vec2(0.0, -1.0);
+    if (code < 0.5) {
+        return vec2(0.0);
+    }
+    highp float radians = (code - 1.0) * (6.283185307179586 / 1020.0);
+    return vec2(cos(radians), sin(radians));
 }
 
-vec3 drawTrack(vec3 color, vec2 p, vec4 track, float tempoFrame) {
-    float past = track.x;
-    float aheadCodes = track.y;
-    float farTrack = track.z;
-    float markers = track.w;
+vec3 drawTrack(vec3 color, vec2 p, highp vec4 track, float tempoFrame) {
+    vec3 past = decodeTrackWord(track.x);
+    vec3 nearCodes = decodeTrackWord(track.y);
+    vec3 farCodes = decodeTrackWord(track.z);
+    vec3 tail = decodeTrackWord(track.w);
+    highp float markers = tail.z + (track.x < 0.0 ? 1024.0 : 0.0) + (track.y < 0.0 ? 2048.0 : 0.0);
     vec2 back = directionVector(takeDirection(past));
-    vec2 ahead = directionVector(takeDirection(aheadCodes));
-    color = drawTrackTile(color, TEXTURE_0, p, -back, ahead, 0.0, mod(markers, TILE_MARK_BASE), tempoFrame);
+    vec2 ahead = directionVector(takeDirection(nearCodes));
+    vec2 entryDirection = back;
+    vec2 exitDirection = ahead;
+    float currentMarker = mod(markers, TILE_MARK_BASE);
 
     vec2 center = vec2(0.0);
     for (int i = 0; i < 3; ++i) {
@@ -155,15 +181,14 @@ vec3 drawTrack(vec3 color, vec2 p, vec4 track, float tempoFrame) {
     for (int i = 0; i < 8; ++i) {
         if (dot(ahead, ahead) < 0.5) break;
         center += ahead;
-        if (i == 3) {
-            aheadCodes = farTrack;
-        }
-        vec2 exit = directionVector(takeDirection(aheadCodes));
+        if (i == 2) nearCodes = farCodes;
+        if (i == 5) nearCodes = vec3(tail.xy, 0.0);
+        vec2 exit = directionVector(takeDirection(nearCodes));
         markers = floor(markers / TILE_MARK_BASE);
         color = drawTrackTile(color, TEXTURE_0, p - center, -ahead, exit, float(i + 1), mod(markers, TILE_MARK_BASE), tempoFrame);
         ahead = exit;
     }
-    return color;
+    return drawTrackTile(color, TEXTURE_0, p, -entryDirection, exitDirection, 0.0, currentMarker, tempoFrame);
 }
 
 vec2 boardPoint(vec2 p, vec2 focus) {
@@ -175,9 +200,9 @@ vec3 drawBoard(vec3 color, vec2 p, vec4 session, vec4 orbit, vec4 feedback, floa
         return color;
     }
     vec2 gridPoint = boardPoint(p, orbit.zw);
-    vec4 track = floor(EXTRA_ACTOR_UNIFORM3);
+    highp vec4 track = EXTRA_ACTOR_UNIFORM3;
     color = drawTrack(color, gridPoint, track, tempoFrame);
-    vec2 previousPivot = -directionVector(mod(track.x, 5.0));
+    vec2 previousPivot = -directionVector(decodeTrackWord(track.x).x);
     return drawBoardPlanets(color, gridPoint, session, orbit.xy, feedback, previousPivot);
 }
 
@@ -200,7 +225,7 @@ vec3 gradeTint(float grade) {
 
 vec3 drawGrade(vec3 color, vec2 p, float grade, float opacity, float openingStage) {
     bool hit = (grade > 1.5 && grade < 8.5) || grade > 11.5;
-    vec2 tile = hit ? vec2(0.0) : directionVector(mod(floor(EXTRA_ACTOR_UNIFORM3.y), 5.0));
+    vec2 tile = hit ? vec2(0.0) : directionVector(decodeTrackWord(EXTRA_ACTOR_UNIFORM3.y).x);
     vec2 center = BOARD_ORIGIN + (tile - EXTRA_ACTOR_UNIFORM4.zw) * BOARD_GRID_SCALE - vec2(0.0, 0.086);
     // 保留原有字宽，在 3:2 面板上等比绘制 8:1 的字图行。
     const float labelHalfWidth = 0.19;
@@ -466,6 +491,54 @@ vec3 drawMenuMap(vec2 p, vec4 session, highp vec4 mapView, highp vec4 lower, hig
     return drawMenuPlanets(color, point, session, swapped, 1.0, span, departing);
 }
 
+vec3 songLabel(vec3 color, vec2 p, vec2 center, highp float row, highp float rowSize, vec3 tint) {
+    vec2 local = (p - center) / vec2(0.64, 0.06) + 0.5;
+    if (any(lessThan(local, vec2(0.0))) || any(greaterThan(local, vec2(1.0)))) {
+        return color;
+    }
+    highp vec2 atlas = vec2(local.x, row + (clamp(local.y, 0.02, 0.98) - 0.5) * rowSize);
+    return mix(color, tint, texture2D(TEXTURE_2, atlas).a);
+}
+
+vec3 songButton(vec3 color, vec2 p, vec4 bounds, highp float row, highp float rowSize, vec3 tint) {
+    if (!contains(p, bounds)) {
+        return color;
+    }
+    vec2 center = (bounds.xy + bounds.zw) * 0.5;
+    vec2 halfSize = (bounds.zw - bounds.xy) * 0.5;
+    vec2 d = abs(p - center) - halfSize;
+    float edge = smoothstep(-0.006, -0.001, max(d.x, d.y));
+    color = mix(vec3(0.095, 0.112, 0.134), tint * 0.60, edge);
+    return songLabel(color, p, center, row, rowSize, INK);
+}
+
+vec3 drawSongList(vec3 color, vec2 p, highp vec4 menu, highp vec4 rows) {
+    highp float rowSize = menu.x;
+    color = songLabel(color, p, vec2(0.5, 0.115), 0.5 * rowSize, rowSize, COPPER);
+    for (int i = 0; i < 4; ++i) {
+        highp float row = rows[i];
+        if (row > 0.0) {
+            vec2 shift = vec2(0.0, float(i) * 0.135);
+            color = songButton(
+                color, p, vec4(0.14, 0.21, 0.86, 0.325) + vec4(shift, shift), row, rowSize, COPPER
+            );
+        }
+    }
+    if (rows.x <= 0.0) {
+        color = songLabel(color, p, vec2(0.5, 0.46), 3.5 * rowSize, rowSize, MUTED);
+    }
+    if (menu.w > 0.5) {
+        color = songLabel(color, p, vec2(0.5, 0.753), 4.5 * rowSize, rowSize, RED);
+    }
+    if (menu.y > 0.5) {
+        color = songButton(color, p, vec4(0.14, 0.79, 0.34, 0.90), 1.5 * rowSize, rowSize, MUTED);
+    }
+    if (menu.z > 0.5) {
+        color = songButton(color, p, vec4(0.40, 0.79, 0.60, 0.90), 2.5 * rowSize, rowSize, MUTED);
+    }
+    return color;
+}
+
 void main() {
     vec4 session = EXTRA_ACTOR_UNIFORM1;
     if (session.x < 2.0 || session.x > 2.5) {
@@ -473,7 +546,7 @@ void main() {
     }
 
     vec2 p = uv;
-    vec4 feedback = EXTRA_ACTOR_UNIFORM2;
+    highp vec4 feedback = EXTRA_ACTOR_UNIFORM2;
     float tempoFrame = floor(feedback.x / TEMPO_FRAME_STRIDE);
     feedback.x -= tempoFrame * TEMPO_FRAME_STRIDE;
     float openingStage = floor(feedback.x / 16.0);
@@ -485,6 +558,8 @@ void main() {
         color = drawTitleScreen(p, session);
     } else if (mode < 2.5) {
         color = drawMenuMap(p, session, EXTRA_ACTOR_UNIFORM2, EXTRA_ACTOR_UNIFORM3, EXTRA_ACTOR_UNIFORM4);
+    } else if (mode > 5.5) {
+        color = drawSongList(color, p, EXTRA_ACTOR_UNIFORM2, EXTRA_ACTOR_UNIFORM3);
     } else {
         color = drawBoard(color, p, session, EXTRA_ACTOR_UNIFORM4, feedback, tempoFrame);
         float gradeOpacity = 0.0;
@@ -509,10 +584,11 @@ void main() {
                 color = button(color, p, RESTART_BUTTON, RESTART_BUTTON, 12.0, MUTED);
             }
         }
-        vec3 marker = fract(EXTRA_ACTOR_UNIFORM3.xyz);
-        if (marker.z > 0.0 && contains(p, BOARD)) {
-            vec2 center = (marker.xy - 0.25) * 32.0;
-            color = drawWrongInput(color, boardPoint(p, EXTRA_ACTOR_UNIFORM4.zw), center, marker.z * 2.0);
+        if (feedback.z > 0.0 && contains(p, BOARD)) {
+            highp float code = floor(feedback.z / 256.0);
+            vec2 center = vec2(mod(feedback.z, 256.0), mod(code, 256.0)) * (12.0 / 255.0) - 6.0;
+            float opacity = floor(code / 256.0) / 255.0;
+            color = drawWrongInput(color, boardPoint(p, EXTRA_ACTOR_UNIFORM4.zw), center, opacity);
         }
         if (feedback.x > 0.5 && gradeOpacity > 0.0) {
             color = drawGrade(color, p, feedback.x, gradeOpacity, openingStage);

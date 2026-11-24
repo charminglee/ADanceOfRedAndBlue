@@ -56,10 +56,15 @@ def _allows_multipress(chart, step):
     """
     照 GetMultipressPenalty 检查后三砖及密集转角豁免。
     """
-    if step + 3 > chart.length:
+    turns = []
+    for arc in chart.arcs[step:]:
+        if not arc.auto:
+            turns.append(arc.turn)
+        if len(turns) == 4:
+            break
+    if len(turns) < 3:
         return False
-    # 末砖的出段角相对入段角为半圈，整圈的首尾同向视为零度。
-    turns = [abs(arc.sweep) % 360 for arc in chart.arcs[step:step + 4]]
+    # 末砖的出段角为半圈。
     if len(turns) == 3:
         turns.append(180)
     first, second, third, fourth = turns
@@ -90,13 +95,14 @@ class RhythmRun(object):
         self.consecutive_multipresses = 0
         self.multipress_pending = False
         self.multipress_failed = False
+        self.hold_keys = set()
         self.finished = False
 
     def _apply_multipress(self, elapsed, arc, frame_time):
         """
         按 SwitchChosen、OnDamage 和 scrFailBar 判定同帧多按的反馈及惩罚。
         """
-        turn = abs(arc.sweep) % 360
+        turn = arc.turn
         duration = turn / 180.0 * arc.beat
         damage = turn > 89.9 and duration > max(0.04, 3.5 * frame_time)
         if damage:
@@ -109,7 +115,10 @@ class RhythmRun(object):
         self.multipress_failed = self.multipress_damage > 1.0 or self.consecutive_multipresses > 8
         return damage or self.consecutive_multipresses > 5
 
-    def update(self, elapsed, pressed, remaining_presses=0, single_press=True, frame_time=0.0):
+    def update(
+        self, elapsed, pressed=False, remaining_presses=0, single_press=True, frame_time=0.0,
+        key="", released=False, pressed_keys=(),
+    ):
         """
         执行一次输入判定或漏拍检查，并返回本次新增的结果。
         """
@@ -118,13 +127,32 @@ class RhythmRun(object):
         if pressed and single_press:
             self.consecutive_multipresses = 0
         arc = self.chart.arcs[self.step]
-        error = elapsed + self.origin - arc.target
+        next_step = self.chart.next_steps[self.step]
+        next_is_hold = next_step < self.chart.length and self.chart.arcs[next_step].hold is not None
+        song_time = elapsed + self.origin
+        error = song_time - arc.target
         counted = max(0.065, arc.beat / 3.0)
+        hold_release = released and key in self.hold_keys
+        if hold_release:
+            self.hold_keys.remove(key)
+            hold_release = not self.hold_keys
+
+        # 单段长按在最后一个起按键松开时结算，连续长按在下一次按下时换段。
+        opening_hold = self.step == self.first_step and arc.hold is not None
         if self.multipress_failed:
             grade = BeatGrade.OVERLOAD
-        elif error > max(arc.beat, 2.0 * counted):
+        elif opening_hold and error >= 0.0 and not (pressed and next_is_hold and error <= counted):
+            grade = BeatGrade.X_PERFECT
+        elif error > max(arc.beat, 2.0 * counted) or (hold_release and error <= -counted):
             grade = BeatGrade.MISS
-        elif not pressed or (self.step == self.first_step and error < -arc.beat * 0.5):
+        elif arc.motion_start > arc.start and song_time < arc.motion_start:
+            return BeatGrade.NONE
+        elif arc.hold is not None and (pressed and next_is_hold or hold_release and not next_is_hold):
+            grade = _input_grade(error, counted, arc.beat)
+        elif (
+            arc.hold is not None or not pressed
+            or (self.step == self.first_step and error < -arc.initial_beat * 0.5)
+        ):
             return BeatGrade.NONE
         else:
             grade = _input_grade(error, counted, arc.beat)
@@ -139,10 +167,17 @@ class RhythmRun(object):
 
         self.feedback_grade = grade
         if is_hit(grade):
-            if self.multipress_pending and _allows_multipress(self.chart, self.step) and self._apply_multipress(elapsed, arc, frame_time):
+            if (
+                pressed and arc.hold is None and self.multipress_pending
+                and _allows_multipress(self.chart, self.step) and self._apply_multipress(elapsed, arc, frame_time)
+            ):
                 self.feedback_grade = BeatGrade.MULTIPRESS
-            self.step += 1
-            self.multipress_pending = remaining_presses > 0
+            self.step = next_step
+            self.hold_keys.clear()
+            if next_is_hold and pressed:
+                self.hold_keys.update(pressed_keys)
+                self.hold_keys.add(key)
+            self.multipress_pending = pressed and remaining_presses > 0 and not next_is_hold
         else:
             self.multipress_pending = False
         if pressed and grade in WRONG_INPUT_GRADES:

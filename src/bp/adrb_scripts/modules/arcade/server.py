@@ -11,6 +11,8 @@
 import math
 import time
 
+import mod.server.extraServerApi as server_api
+
 from mod.common.minecraftEnum import Facing
 
 from ...common.constant import BlockId, Data, ItemId, ScreenMode, ServerEvent
@@ -21,9 +23,9 @@ from .menu import (
     CONTINUE_TILE, DIRECTIONS, INTRO_DURATION, MAP_TILES, MENU_SPAWN, TITLE_HEADING, WORLD_TILES,
     adjacent_tile, landing_direction,
 )
-from ...common.worlds import WORLD_IDS
-from .chart import CHARTS
-from .config import CLIENT_SYSTEM
+from ...common.chart import load_chart
+from ...common.worlds import WORLD_CHARTS, WORLD_IDS
+from .config import CLIENT_SYSTEM, SONG_PAGE_SIZE
 from .layout import facing_player, screen_blocks
 from .session import accept_judgment, initial_run, reset_run, start_run
 
@@ -87,6 +89,7 @@ class ArcadeServer(BaseServer):
         """
         data = dict(screen)
         del data['start']
+        del data['scores']
         menu_at = data.pop('menu_at')
         now = time.time()
         data['menu_elapsed'] = now - menu_at if menu_at else 0.0
@@ -237,7 +240,7 @@ class ArcadeServer(BaseServer):
         if args.action == "exit":
             self._release(screen)
         elif (args.action == "reveal" and mode == ScreenMode.IDLE) or (
-            args.action == "map" and mode in (ScreenMode.PLAY, ScreenMode.CLEAR, ScreenMode.FAIL)
+            args.action == "map" and mode in (ScreenMode.SONGS, ScreenMode.PLAY, ScreenMode.CLEAR, ScreenMode.FAIL)
         ):
             if mode == ScreenMode.IDLE:
                 heading = args.heading
@@ -250,19 +253,38 @@ class ArcadeServer(BaseServer):
                 screen['menu'] = tile + (direction, 1)
             screen['menu_intro'] = mode == ScreenMode.IDLE
             screen['mode'] = ScreenMode.SELECT
+            screen['chart'] = ""
             screen['menu_at'] = time.time()
             world = args.resume_world
             screen['resume_world'] = WORLD_IDS.index(world) + 1 if world in WORLD_IDS else 0
         elif args.action == "move" and mode == ScreenMode.SELECT:
             if not self._move_on_map(screen, args):
                 return
+        elif args.action == "song_page" and mode == ScreenMode.SONGS:
+            page = args.page
+            songs = WORLD_CHARTS[screen['world']]
+            if type(page) is not int or not 0 <= page * SONG_PAGE_SIZE < len(songs):
+                return
+            screen['song_page'] = page
+        elif args.action == "song" and mode == ScreenMode.SONGS:
+            songs = WORLD_CHARTS[screen['world']]
+            index = args.index
+            if (
+                type(index) is not int or not 0 <= index < len(songs)
+                or index // SONG_PAGE_SIZE != screen['song_page']
+            ):
+                return
+            self._start_song(screen, songs[index][1], time.time())
         elif args.action == "start" and mode in (ScreenMode.CLEAR, ScreenMode.FAIL):
-            start_run(screen, from_beginning=mode == ScreenMode.CLEAR, now=time.time())
+            chart = load_chart(screen['chart'], server_api.ImportModule)
+            start_run(screen, chart, from_beginning=mode == ScreenMode.CLEAR, now=time.time())
         elif args.action == "restart" and screen['mode'] == ScreenMode.FAIL:
-            start_run(screen, from_beginning=True, now=time.time())
+            chart = load_chart(screen['chart'], server_api.ImportModule)
+            start_run(screen, chart, from_beginning=True, now=time.time())
         elif args.action == "judge" and screen['mode'] == ScreenMode.PLAY and args.run == screen['run']:
+            chart = load_chart(screen['chart'], server_api.ImportModule)
             if not accept_judgment(
-                screen, args.step, args.grade, args.elapsed, args.pressed, args.feedback_grade, time.time(),
+                screen, chart, args.step, args.grade, args.elapsed, args.pressed, args.feedback_grade, time.time(),
             ):
                 return
         else:
@@ -271,7 +293,7 @@ class ArcadeServer(BaseServer):
 
     def _move_on_map(self, screen, args):
         """
-        只允许落到相邻可走的地砖，并在入口砖上开始对应的曲目。
+        只允许落到相邻可走的地砖，进入世界入口后打开曲目列表。
         """
         menu = screen['menu']
         direction = args.direction
@@ -289,20 +311,40 @@ class ArcadeServer(BaseServer):
         screen['menu_intro'] = False
         if tile in WORLD_TILES:
             screen['world'] = WORLD_TILES[tile]
-            start_run(screen, from_beginning=True, now=now)
+            screen['mode'] = ScreenMode.SONGS
+            screen['song_page'] = 0
+            screen['song_error'] = False
         elif tile == CONTINUE_TILE and screen['resume_world']:
             world_id = WORLD_IDS[screen['resume_world'] - 1]
-            chart = CHARTS[world_id]
-            checkpoint, score = args.checkpoint, args.score
-            if (
-                type(checkpoint) is int and (checkpoint == 0 or checkpoint in chart.checkpoints)
-                and type(score) is int and 0 <= score <= checkpoint * 2
-            ):
+            path = args.get('chart')
+            if any(song_path == path for _, song_path in WORLD_CHARTS[world_id]):
                 screen['world'] = world_id
-                screen['checkpoint'] = checkpoint
-                screen['checkpoint_score'] = score
-                start_run(screen, from_beginning=False, now=now)
+                screen['song_page'] = 0
+                self._start_song(screen, path, now, args.get('checkpoint', -1), args.get('score', 0))
         return True
+
+    def _start_song(self, screen, path, now, checkpoint=-1, score=0):
+        """
+        按所选世界的已配置模块开局，谱面有误时允许退回列表重选。
+        """
+        try:
+            chart = load_chart(path, server_api.ImportModule)
+        except (ImportError, SyntaxError, ValueError) as error:
+            print("[ADRB] {0}".format(error))
+            screen['mode'] = ScreenMode.SONGS
+            screen['song_error'] = True
+            return
+
+        screen['song_error'] = False
+        if (
+            type(checkpoint) is int and checkpoint in chart.checkpoints and checkpoint > chart.first_step
+            and type(score) is int and 0 <= score <= 2 * sum(not arc.auto for arc in chart.arcs[:checkpoint])
+        ):
+            screen['checkpoint'] = checkpoint
+            screen['checkpoint_score'] = score
+            start_run(screen, chart, from_beginning=False, now=now)
+        else:
+            start_run(screen, chart, from_beginning=True, now=now)
 
     def _enter_from_item_use(self, args):
         player = args['__id__']

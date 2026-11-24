@@ -8,10 +8,12 @@
 # =================================================
 
 
+import mod.client.extraClientApi as client_api
+
+from ...common.chart import load_chart
 from ...common.constant import ClientEvent, ClientModule
 from ...nuoyanlib import client as nyl
 from .._base.client import BaseClient
-from ..arcade.chart import CHARTS
 from .board import BoardChart
 from .view import ScreenView
 
@@ -25,7 +27,7 @@ class RendererClient(BaseClient):
     """
     def __init__(self, namespace, system_name):
         super(RendererClient, self).__init__(namespace, system_name)
-        self.charts = {world_id: BoardChart(chart) for world_id, chart in CHARTS.items()}
+        self.charts = {}
         self.screens = {}
         self.visible = set()
 
@@ -36,7 +38,10 @@ class RendererClient(BaseClient):
         """
         state = args.state
         screen_id = state['id']
-        chart = self.charts[state['world']]
+        path = state['chart']
+        if path and path not in self.charts:
+            self.charts[path] = BoardChart(load_chart(path, client_api.ImportModule))
+        chart = self.charts[path] if path else None
         if screen_id in self.screens:
             self.screens[screen_id].apply(state, chart, args, args.now)
         else:
@@ -75,9 +80,10 @@ class RendererClient(BaseClient):
                 view.background.draw(frame)
             elif screen_id in self.visible:
                 self.visible.remove(screen_id)
-                view.board.focus = ()
-                view.board.smoke = ()
-                view.board.departing_smoke = ()
+                if view.board:
+                    view.board.focus = ()
+                    view.board.smoke = ()
+                    view.board.departing_smoke = ()
                 visibility_changed = True
         if visibility_changed:
             self.BroadcastEvent(ClientEvent.AdrbVisibleScreens, {'ids': tuple(sorted(self.visible))})

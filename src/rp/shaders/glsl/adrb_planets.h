@@ -92,7 +92,9 @@ vec3 drawBoardPlanets(vec3 color, vec2 gridPoint, vec4 session, vec2 orbit, vec4
         float span = (session.y - 3.0) * 8.0;
         float oldSpan = (session.w - (redAtCenter ? 0.0 : 1.0)) * 8.0;
         float heading = orbit.x == 0.0 ? sign(orbit.y) * 1.570796 : atan(orbit.y, orbit.x);
-        color = smokeTrail(color, gridPoint, previousPivot, anchor, feedback.w, oldSpan, max(0.0, -feedback.z));
+        if (feedback.z <= 0.0) {
+            color = smokeTrail(color, gridPoint, previousPivot, anchor, feedback.w, oldSpan, -feedback.z);
+        }
         color = smokeTrail(color, gridPoint, vec2(0.0), moving, heading, span, 0.0);
     }
     color = sphere(color, gridPoint, vec2(0.0), anchor, ANCHOR_BALL_RADIUS);

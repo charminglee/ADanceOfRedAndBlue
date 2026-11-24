@@ -96,6 +96,7 @@ class ScreenMode(IntEnum):
     PLAY    = auto()
     CLEAR   = auto()
     FAIL    = auto()
+    SONGS   = auto()
 
 
 class ScreenFacing(IntEnum):

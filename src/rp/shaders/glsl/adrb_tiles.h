@@ -66,6 +66,17 @@ vec3 drawTrackTile(vec3 color, sampler2D icons, vec2 q, vec2 entry, vec2 exit, f
         ink = drawRabbitIcon(ink, icons, q, tempoFrame);
     } else if (marker == 5.0) {
         ink = drawSnailIcon(ink, icons, q, tempoFrame);
+    } else if (marker == 6.0) {
+        vec2 pauseBar = vec2(abs(corner.x - 0.073), corner.y);
+        if (pauseBar.x < 0.036 && pauseBar.y < 0.135) {
+            ink = BLUE;
+        }
+    } else if (marker == 7.0) {
+        float stem = max(corner.x - 0.16, corner.y - 0.041);
+        float tip = length(vec2(corner.x - 0.16, q.y)) - 0.067;
+        if (min(stem, tip) < 0.0) {
+            ink = TEAL;
+        }
     } else if (marker == 1.0 || marker == 4.0) {
         ink = drawTwirlIcon(ink, icons, q, marker == 4.0);
     }

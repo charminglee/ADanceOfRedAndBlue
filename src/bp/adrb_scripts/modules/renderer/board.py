@@ -9,7 +9,6 @@
 
 
 import math
-from ...common.config import COUNT_IN
 
 
 CAMERA_FOLLOW_RATE = 16.0
@@ -22,43 +21,50 @@ SMOKE_ARC_LIMIT = 2.6
 WRONG_INPUT_DURATION = 0.42
 TEMPO_ICON_FPS = 5
 TEMPO_ICON_LOOP_FRAMES = 20
+ANGLE_TICKS = 1020
+ANGLE_BASE = 1024
+MANTISSA_SIZE = 1 << 23
+MARK_BASE = 8
 
 
-def _pack(values, base):
+def _track_word(values):
     """
-    将短方向序列编码到着色器参数，最低位对应离当前砖最近的一项。
+    用三个十位整数写入 float32 的尾数与指数。
     """
-    result = 0
+    number = 0
     for value in reversed(values):
-        result = result * base + value
-    return result
+        number = number * ANGLE_BASE + value
+    exponent, mantissa = divmod(number, MANTISSA_SIZE)
+    return math.ldexp(1.0 + float(mantissa) / MANTISSA_SIZE, exponent)
 
 
 def _track_window(directions, markers, tile):
     """
-    编排镜头附近的前后地砖及当前四格内的事件标记。
+    传送前后三维方向组，每个浮点方向的量化仅用于屏幕像素。
     """
     behind = directions[max(0, tile - 3):tile][::-1]
-    marks = [markers[index] if index < len(markers) else 0 for index in range(tile, tile + 4)]
+    forward = directions[tile:tile + 8]
+    tail = (forward[6:] + [0, 0])[:2]
+    mask = sum(marker * MARK_BASE ** i for i, marker in enumerate(markers[tile:tile + 4]))
     return (
-        float(_pack(behind, 5)),
-        float(_pack(directions[tile:tile + 4], 5)),
-        float(_pack(directions[tile + 4:tile + 8], 5)),
-        float(_pack(marks, 6)),
+        -_track_word(behind) if mask & 1024 else _track_word(behind),
+        -_track_word(forward[:3]) if mask & 2048 else _track_word(forward[:3]),
+        _track_word(forward[3:6]),
+        _track_word(tail + [mask % ANGLE_BASE]),
     )
 
 
-def _orbit_heading(arc, song_time, opening):
+def _orbit_heading(arc, song_time, count_in):
     """
-    返回绕行球的弧度方向和已绕行的时间。
+    开场倒数期间绕行，进入正谱后读取解析器的停顿与分段角速度。
     """
-    # 开场从第一声预备拍起转。后续提前落脚时，等到谱面时刻再转。
-    turn_beats = COUNT_IN if opening else abs(arc.sweep) / 180.0
-    duration = turn_beats * arc.beat
-    remaining = min(duration, arc.target - song_time)
-    # 从目标拍的出段方向倒推角度，保持落脚与节拍对齐。
-    turn = remaining / arc.beat * math.copysign(180.0, arc.sweep)
-    return math.radians(arc.heading - arc.sweep + turn), duration - remaining
+    if count_in and arc.start == arc.motion_start and arc.hold is None and song_time < arc.motion_start:
+        opening = min(arc.motion_start, arc.target - count_in * arc.initial_beat)
+        degrees = max(song_time, opening) - arc.motion_start
+        heading = arc.heading - degrees / arc.initial_beat * 180.0 * arc.clockwise
+    else:
+        heading, _ = arc.phase(song_time)
+    return math.radians(heading % 360.0)
 
 
 class OrbitHandoff(object):
@@ -96,9 +102,11 @@ class BoardChart(object):
         self.tiles = chart.tiles
         self.arcs = chart.arcs
         self.length = chart.length
+        self.count_in = chart.count_in
+        codes = [1 + int(round(angle * ANGLE_TICKS / 360.0)) % ANGLE_TICKS for angle in self.directions]
         markers = tuple(chart.marks.get(tile, 0) for tile in range(self.length + 1))
         self.windows = tuple(
-            _track_window(self.directions, markers, tile) for tile in range(self.length + 1)
+            _track_window(codes, markers, tile) for tile in range(self.length + 1)
         )
 
 
@@ -120,16 +128,18 @@ class BoardLayer(object):
         """
         计算镜头、轨道窗口、球的位置和轨迹。
         """
+        song_time = elapsed + origin
+        count_in = self.chart.count_in if step == first_step else 0
         if step < self.chart.length:
             arc = self.chart.arcs[step]
-            heading, moving_time = _orbit_heading(arc, elapsed + origin, step == first_step)
+            heading = _orbit_heading(arc, song_time, count_in)
         else:
-            heading = math.radians((self.chart.directions[-1] - 1) * 90 + 180)
+            heading = math.radians((self.chart.directions[-1] + 180.0) % 360.0)
 
         trail_span, old_heading, old_span, old_age = (0.0, 0.0, 0.0, 0.0)
         orbiting = playing and step < self.chart.length
         if orbiting:
-            trail_span, old_heading, old_span, old_age = self._smoke_frame(step, now, heading, moving_time, arc)
+            trail_span, old_heading, old_span, old_age = self._smoke_frame(step, now, heading, song_time, arc, count_in)
 
         x, y = self.chart.tiles[step]
         next_x, next_y = self.chart.tiles[min(step + 1, self.chart.length)]
@@ -139,8 +149,8 @@ class BoardLayer(object):
         if self.focus:
             elapsed_frame = max(0.0, now - self.drawn_at)
             # 换向只改变虚线的转速符号，沿用上一帧的相位。
-            if orbiting:
-                dash_delta = math.copysign(elapsed_frame * ORBIT_DASHES_PER_SECOND, arc.sweep)
+            if orbiting and (song_time >= arc.motion_start or arc.start == arc.motion_start):
+                dash_delta = elapsed_frame * ORBIT_DASHES_PER_SECOND * arc.clockwise
                 self.orbit_dash_phase = (self.orbit_dash_phase - dash_delta) % 1.0
 
             self.orbit_handoff.switch(anchor_color, now)
@@ -163,29 +173,29 @@ class BoardLayer(object):
         self.focus = (focus_x, focus_y)
         self.drawn_at = now
 
-        track = self.chart.windows[step]
+        wrong_marker = 0.0
         if wrong_input:
             wrong_step, wrong_elapsed = wrong_input
             age = max(0.0, now - start - wrong_elapsed) / WRONG_INPUT_DURATION
             if age < 1.0:
                 wrong_x, wrong_y = self.chart.tiles[wrong_step]
-                wrong_heading, _ = _orbit_heading(
-                    self.chart.arcs[wrong_step], wrong_elapsed + origin, wrong_step == first_step,
-                )
-                # 轨道整数部分照常解码，小数部分携带红叉相对当前砖的坐标和淡出量。
-                track = (
-                    track[0] + 0.25 + (wrong_x - x + math.cos(wrong_heading)) / 32.0,
-                    track[1] + 0.25 + (wrong_y - y + math.sin(wrong_heading)) / 32.0,
-                    track[2] + (1.0 - age) * 0.5,
-                    track[3],
-                )
+                wrong_count = self.chart.count_in if wrong_step == first_step else 0
+                wrong_heading = _orbit_heading(self.chart.arcs[wrong_step], wrong_elapsed + origin, wrong_count)
+                local_x = wrong_x - x + math.cos(wrong_heading)
+                local_y = wrong_y - y + math.sin(wrong_heading)
+                if abs(local_x) <= 6.0 and abs(local_y) <= 6.0:
+                    encoded_x = int(round((local_x + 6.0) * 255.0 / 12.0))
+                    encoded_y = int(round((local_y + 6.0) * 255.0 / 12.0))
+                    opacity = max(1, int(round((1.0 - age) * 255.0)))
+                    wrong_marker = float(encoded_x + 256 * (encoded_y + 256 * opacity))
         moving_extent = 2.0 - self.orbit_handoff.radius(now)
         orbit = tuple(round(value, 4) for value in (
             math.cos(heading) * moving_extent, math.sin(heading) * moving_extent, focus_x - x, focus_y - y,
         ))
-        return track, orbit, anchor_color, trail_span, old_heading, old_span, old_age
+        track = self.chart.windows[step]
+        return track, orbit, anchor_color, trail_span, old_heading, old_span, old_age, wrong_marker
 
-    def _smoke_frame(self, step, now, heading, moving_time, arc):
+    def _smoke_frame(self, step, now, heading, song_time, arc, count_in):
         """
         保留刚交接一侧的弧段，让已经留下的烟雾在原轨迹上散去。
         """
@@ -195,10 +205,10 @@ class BoardLayer(object):
             started_at = now
             self.departing_smoke = self.smoke[2:] if self.smoke and self.smoke[0] == step - 1 else ()
 
-        # 提前落脚后球会先停在入段方向，只在实际绕行过的部分生成烟雾。
-        duration = min(SMOKE_LIFETIME, moving_time, now - started_at)
-        arc_length = min(SMOKE_ARC_LIMIT, duration * math.pi / arc.beat)
-        span = -math.copysign(arc_length, arc.sweep)
+        # 以前一时刻的相位计算轨迹，停顿和变速也按实际运动长度绘制。
+        duration = min(SMOKE_LIFETIME, now - started_at, SMOKE_ARC_LIMIT * arc.beat / math.pi)
+        past = _orbit_heading(arc, song_time - duration, count_in)
+        span = -arc.clockwise * min(SMOKE_ARC_LIMIT, (arc.clockwise * (past - heading)) % (2.0 * math.pi))
         self.smoke = (step, started_at, now, heading, span)
         if self.departing_smoke:
             stopped_at, old_heading, old_span = self.departing_smoke
