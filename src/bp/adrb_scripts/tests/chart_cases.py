@@ -16,16 +16,16 @@ from ..modules.renderer.board import BoardChart
 
 
 FIXTURE = {
-    'angleData': (0, 37.25, 999, 90, 0, 270, 270),
-    'settings': {'bpm': 120, 'songFilename': "chart_cases.ogg"},
+    'angle_data': (0, 37.25, 999, 90, 0, 270, 270),
+    'settings': {'bpm': 120, 'song_filename': "chart_cases.ogg"},
     'actions': (
-        {'floor': 1, 'eventType': "SetSpeed", 'speedType': "Bpm", 'beatsPerMinute': 150},
-        {'floor': 1, 'eventType': "SetSpeed", 'speedType': "Multiplier", 'bpmMultiplier': 2, 'angleOffset': 60},
-        {'floor': 3, 'eventType': "Twirl"},
-        {'floor': 3, 'eventType': "Pause", 'duration': 2, 'countdownTicks': 1},
-        {'floor': 3, 'eventType': "Checkpoint", 'tileOffset': 1},
-        {'floor': 4, 'eventType': "Hold", 'duration': 1},
-        {'floor': 5, 'eventType': "Hold", 'duration': 0},
+        {'floor': 1, 'event_type': "set_speed", 'speed_type': "bpm", 'beats_per_minute': 150},
+        {'floor': 1, 'event_type': "set_speed", 'speed_type': "multiplier", 'bpm_multiplier': 2, 'angle_offset': 60},
+        {'floor': 3, 'event_type': "twirl"},
+        {'floor': 3, 'event_type': "pause", 'duration': 2, 'countdown_ticks': 1},
+        {'floor': 3, 'event_type': "checkpoint", 'tile_offset': 1},
+        {'floor': 4, 'event_type': "hold", 'duration': 1},
+        {'floor': 5, 'event_type': "hold", 'duration': 0},
     ),
 }
 

@@ -9,7 +9,7 @@
 
 
 CHART = {
-    'angleData': (
+    'angle_data': (
         0, 0, 0, 0, 90, 0, 90, 0, 0, 270, 270, 0,
         0, 90, 0, 90, 0, 0, 270, 0, 270, 0, 0, 0,
         0, 0, 270, 270, 0, 0, 90, 0, 0, 90, 0, 0,
@@ -21,7 +21,7 @@ CHART = {
     ),
     'settings': {
         'bpm': 150,
-        'audioSegments': (
+        'audio_segments': (
             (0, "adrb.circuit_01"),
             (12, "adrb.circuit_02"),
             (24, "adrb.circuit_03"),
@@ -33,14 +33,14 @@ CHART = {
         ),
     },
     'actions': (
-        {'floor': 18, 'eventType': "Twirl"},
-        {'floor': 24, 'eventType': "Checkpoint"},
-        {'floor': 31, 'eventType': "Twirl"},
-        {'floor': 36, 'eventType': "SetSpeed", 'speedType': "Bpm", 'beatsPerMinute': 165},
-        {'floor': 48, 'eventType': "Checkpoint"},
-        {'floor': 57, 'eventType': "Twirl"},
-        {'floor': 60, 'eventType': "SetSpeed", 'speedType': "Bpm", 'beatsPerMinute': 150},
-        {'floor': 72, 'eventType': "Checkpoint"},
-        {'floor': 77, 'eventType': "Twirl"},
+        {'floor': 18, 'event_type': "twirl"},
+        {'floor': 24, 'event_type': "checkpoint"},
+        {'floor': 31, 'event_type': "twirl"},
+        {'floor': 36, 'event_type': "set_speed", 'speed_type': "bpm", 'beats_per_minute': 165},
+        {'floor': 48, 'event_type': "checkpoint"},
+        {'floor': 57, 'event_type': "twirl"},
+        {'floor': 60, 'event_type': "set_speed", 'speed_type': "bpm", 'beats_per_minute': 150},
+        {'floor': 72, 'event_type': "checkpoint"},
+        {'floor': 77, 'event_type': "twirl"},
     ),
 }

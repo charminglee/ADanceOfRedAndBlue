@@ -14,7 +14,7 @@ from .config import COUNT_IN
 
 START_LEAD = 0.45
 COUNT_SOUND = "adrb.count"
-EVENT_TYPES = frozenset(("SetSpeed", "Twirl", "Checkpoint", "Pause", "Hold"))
+EVENT_TYPES = ("set_speed", "twirl", "checkpoint", "pause", "hold")
 COUNTERCLOCKWISE_MARK = 1
 CHECKPOINT_MARK = 2
 SPEED_UP_MARK = 3
@@ -105,13 +105,13 @@ class Chart(object):
         以出段所在的砖号挂动作，计算每段落点和每个检查点恢复位置。
         """
         settings = data['settings']
-        angles = [_number(angle, "angleData[{0}]".format(i)) for i, angle in enumerate(data['angleData'])]
+        angles = [_number(angle, "angle_data[{0}]".format(i)) for i, angle in enumerate(data['angle_data'])]
         first_direction = next((angle for angle in angles if angle != 999.0), None)
         if first_direction is None:
-            raise ValueError("angleData requires at least one playable angle")
+            raise ValueError("angle_data requires at least one playable angle")
         self.length = len(angles)
         self.offset = _number(settings.get('offset', 0), "settings.offset") / 1000.0
-        self.count_in = _integer(settings.get('countdownTicks', COUNT_IN), "settings.countdownTicks", 0)
+        self.count_in = _integer(settings.get('countdown_ticks', COUNT_IN), "settings.countdown_ticks", 0)
         bpm = _number(settings['bpm'], "settings.bpm", 0.0)
         if not 0.0 < bpm * 3.0 < float("inf") or math.isinf(60.0 / bpm):
             raise ValueError("settings.bpm must be positive and finite")
@@ -119,7 +119,7 @@ class Chart(object):
 
         events = [[] for _ in angles]
         for action in data.get('actions', ()):
-            kind = action['eventType']
+            kind = action['event_type']
             floor = _integer(action['floor'], kind + ".floor", 0, self.length - 1)
             if kind not in EVENT_TYPES:
                 raise ValueError("floor {0}: unsupported event {1}".format(floor, kind))
@@ -139,7 +139,7 @@ class Chart(object):
             auto = raw_angle == 999.0
             direction = heading if auto else raw_angle % 360.0
             actions = events[floor]
-            twirls = sum(action['eventType'] == "Twirl" for action in actions)
+            twirls = sum(action['event_type'] == "twirl" for action in actions)
             if twirls % 2:
                 clockwise = -clockwise
                 self.marks[floor] = CLOCKWISE_MARK if clockwise == 1 else COUNTERCLOCKWISE_MARK
@@ -148,19 +148,19 @@ class Chart(object):
             countdown = 0
             hold = None
             for action in actions:
-                kind = action['eventType']
+                kind = action['event_type']
                 field = "floor {0} {1}".format(floor, kind)
-                if kind == "Checkpoint":
-                    offset = _integer(action.get('tileOffset', 0), field + ".tileOffset", -floor, self.length - floor - 1)
+                if kind == "checkpoint":
+                    offset = _integer(action.get('tile_offset', 0), field + ".tile_offset", -floor, self.length - floor - 1)
                     self.checkpoint_targets[floor] = floor + offset
                     self.marks[floor] = CHECKPOINT_MARK
-                if kind == "Pause":
+                if kind == "pause":
                     if auto:
                         raise ValueError(field + " cannot start on a midspin")
                     pause += _number(action['duration'], field + ".duration", 0.0)
-                    countdown = _integer(action.get('countdownTicks', 0), field + ".countdownTicks", 0)
+                    countdown = _integer(action.get('countdown_ticks', 0), field + ".countdown_ticks", 0)
                     self.marks.setdefault(floor, PAUSE_MARK)
-                if kind == "Hold":
+                if kind == "hold":
                     if auto or hold is not None:
                         raise ValueError(field + " must be the only hold on a playable floor")
                     hold = _integer(action['duration'], field + ".duration", 0)
@@ -201,17 +201,17 @@ class Chart(object):
         if self.length in self.checkpoints:
             raise ValueError("checkpoint must resume at a playable floor")
 
-        self.source_music = settings.get('songFilename', "")
+        self.source_music = settings.get('song_filename', "")
         if self.source_music:
             if "/" in self.source_music or chr(92) in self.source_music or not self.source_music.lower().endswith(".ogg"):
-                raise ValueError("settings.songFilename must be an OGG filename")
-            if 'audioSegments' in settings:
-                raise ValueError("settings uses both songFilename and audioSegments")
+                raise ValueError("settings.song_filename must be an OGG filename")
+            if 'audio_segments' in settings:
+                raise ValueError("settings uses both song_filename and audio_segments")
             self.music = self._generated_music()
         else:
             self.music = tuple(
-                (_integer(step, "settings.audioSegments.floor", 0, self.length - 1), self.arcs[step].target, sound)
-                for step, sound in settings['audioSegments']
+                (_integer(step, "settings.audio_segments.floor", 0, self.length - 1), self.arcs[step].target, sound)
+                for step, sound in settings['audio_segments']
             )
         starts = [step for step, _, _ in self.music]
         if starts != sorted(set(starts)) or any(step not in starts for step in self.checkpoints | {self.first_step}):
@@ -223,21 +223,21 @@ class Chart(object):
         将同角度事件按声明顺序应用，并按出段已转角度分段。
         """
         changes = [(0.0, bpm)]
-        field = "floor {0} SetSpeed".format(floor)
+        field = "floor {0} set_speed".format(floor)
         speeds = sorted(
-            ((_number(action.get('angleOffset', 0), field + ".angleOffset", 0.0), i, action)
-             for i, action in enumerate(actions) if action['eventType'] == "SetSpeed"),
+            ((_number(action.get('angle_offset', 0), field + ".angle_offset", 0.0), i, action)
+             for i, action in enumerate(actions) if action['event_type'] == "set_speed"),
         )
         for angle, _, action in speeds:
             if angle > turn:
-                raise ValueError(field + ".angleOffset exceeds the outgoing arc")
-            speed_type = action['speedType']
-            if speed_type == "Bpm":
-                bpm = _number(action['beatsPerMinute'], field + ".beatsPerMinute", 0.0)
-            elif speed_type == "Multiplier":
-                bpm *= _number(action['bpmMultiplier'], field + ".bpmMultiplier", 0.0)
+                raise ValueError(field + ".angle_offset exceeds the outgoing arc")
+            speed_type = action['speed_type']
+            if speed_type == "bpm":
+                bpm = _number(action['beats_per_minute'], field + ".beats_per_minute", 0.0)
+            elif speed_type == "multiplier":
+                bpm *= _number(action['bpm_multiplier'], field + ".bpm_multiplier", 0.0)
             else:
-                raise ValueError(field + ".speedType must be Bpm or Multiplier")
+                raise ValueError(field + ".speed_type must be bpm or multiplier")
             if not 0.0 < bpm * 3.0 < float("inf") or math.isinf(60.0 / bpm):
                 raise ValueError(field + " BPM must be positive and finite")
             if angle == changes[-1][0]:
