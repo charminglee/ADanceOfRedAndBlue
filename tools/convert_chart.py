@@ -23,11 +23,11 @@ CHARTS = BP / "adrb_scripts" / "lib" / "charts"
 TEMP = ROOT / ".tmp"
 SETTING_FIELDS = (('offset', 'offset'), ('countdownTicks', 'countdown_ticks'))
 ACTION_FIELDS = {
-    'SetSpeed': ("set_speed", (('angleOffset', 'angle_offset'),)),
-    'Twirl': ("twirl", ()),
-    'Checkpoint': ("checkpoint", (('tileOffset', 'tile_offset'),)),
-    'Pause': ("pause", (('duration', 'duration'), ('countdownTicks', 'countdown_ticks'))),
-    'Hold': ("hold", (('duration', 'duration'),)),
+    'SetSpeed': (('angleOffset', 'angle_offset'),),
+    'Twirl': (),
+    'Checkpoint': (('tileOffset', 'tile_offset'),),
+    'Pause': (('duration', 'duration'), ('countdownTicks', 'countdown_ticks')),
+    'Hold': (('duration', 'duration'),),
 }
 SPEED_FIELDS = {
     'bpm': ('beatsPerMinute', 'beats_per_minute'),
@@ -66,15 +66,14 @@ def convert_chart(source):
         if event_type not in ACTION_FIELDS:
             skipped[event_type] += 1
             continue
-        kind, fields = ACTION_FIELDS[event_type]
-        action = {'floor': source_action['floor'], 'event_type': kind}
-        if kind == "set_speed":
+        action = {'floor': source_action['floor'], 'event_type': event_type}
+        if event_type == "SetSpeed":
             speed_type = source_action['speedType'].lower()
             original, target = SPEED_FIELDS[speed_type]
             action['speed_type'] = speed_type
             action[target] = source_action[original]
         action.update(
-            (target, source_action[original]) for original, target in fields
+            (target, source_action[original]) for original, target in ACTION_FIELDS[event_type]
             if original in source_action
         )
         actions.append(action)

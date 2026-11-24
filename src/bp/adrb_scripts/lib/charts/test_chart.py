@@ -28,7 +28,7 @@ CHART = {
     'actions': (
         {
             'floor': 96,
-            'event_type': "checkpoint",
+            'event_type': "Checkpoint",
             'tile_offset': 0,
         },
     ),

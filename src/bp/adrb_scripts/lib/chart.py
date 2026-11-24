@@ -14,7 +14,7 @@ from ..common.config import COUNT_IN
 
 START_LEAD = 0.45
 COUNT_SOUND = "adrb.count"
-EVENT_TYPES = ("set_speed", "twirl", "checkpoint", "pause", "hold")
+EVENT_TYPES = ("SetSpeed", "Twirl", "Checkpoint", "Pause", "Hold")
 COUNTERCLOCKWISE_MARK = 1
 CHECKPOINT_MARK = 2
 SPEED_UP_MARK = 3
@@ -139,7 +139,7 @@ class Chart(object):
             auto = raw_angle == 999.0
             direction = heading if auto else raw_angle % 360.0
             actions = events[floor]
-            twirls = sum(action['event_type'] == "twirl" for action in actions)
+            twirls = sum(action['event_type'] == "Twirl" for action in actions)
             if twirls % 2:
                 clockwise = -clockwise
                 self.marks[floor] = CLOCKWISE_MARK if clockwise == 1 else COUNTERCLOCKWISE_MARK
@@ -150,17 +150,17 @@ class Chart(object):
             for action in actions:
                 kind = action['event_type']
                 field = "floor {0} {1}".format(floor, kind)
-                if kind == "checkpoint":
+                if kind == "Checkpoint":
                     offset = _integer(action.get('tile_offset', 0), field + ".tile_offset", -floor, self.length - floor - 1)
                     self.checkpoint_targets[floor] = floor + offset
                     self.marks[floor] = CHECKPOINT_MARK
-                if kind == "pause":
+                if kind == "Pause":
                     if auto:
                         raise ValueError(field + " cannot start on a midspin")
                     pause += _number(action['duration'], field + ".duration", 0.0)
                     countdown = _integer(action.get('countdown_ticks', 0), field + ".countdown_ticks", 0)
                     self.marks.setdefault(floor, PAUSE_MARK)
-                if kind == "hold":
+                if kind == "Hold":
                     if auto or hold is not None:
                         raise ValueError(field + " must be the only hold on a playable floor")
                     hold = _integer(action['duration'], field + ".duration", 0)
@@ -223,10 +223,10 @@ class Chart(object):
         将同角度事件按声明顺序应用，并按出段已转角度分段。
         """
         changes = [(0.0, bpm)]
-        field = "floor {0} set_speed".format(floor)
+        field = "floor {0} SetSpeed".format(floor)
         speeds = sorted(
             ((_number(action.get('angle_offset', 0), field + ".angle_offset", 0.0), i, action)
-             for i, action in enumerate(actions) if action['event_type'] == "set_speed"),
+             for i, action in enumerate(actions) if action['event_type'] == "SetSpeed"),
         )
         for angle, _, action in speeds:
             if angle > turn:
