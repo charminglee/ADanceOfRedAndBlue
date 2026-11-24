@@ -22,14 +22,14 @@ CHART = {
     'settings': {
         'bpm': 150,
         'audio_segments': (
-            (0, "adrb.circuit_01"),
-            (12, "adrb.circuit_02"),
-            (24, "adrb.circuit_03"),
-            (36, "adrb.circuit_04"),
-            (48, "adrb.circuit_05"),
-            (60, "adrb.circuit_06"),
-            (72, "adrb.circuit_07"),
-            (84, "adrb.circuit_08"),
+            (0, "adrb.chart.copper_circuit.0"),
+            (12, "adrb.chart.copper_circuit.12"),
+            (24, "adrb.chart.copper_circuit.24"),
+            (36, "adrb.chart.copper_circuit.36"),
+            (48, "adrb.chart.copper_circuit.48"),
+            (60, "adrb.chart.copper_circuit.60"),
+            (72, "adrb.chart.copper_circuit.72"),
+            (84, "adrb.chart.copper_circuit.84"),
         ),
     },
     'actions': (
