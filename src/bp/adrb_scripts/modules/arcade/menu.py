@@ -10,7 +10,7 @@
 
 import math
 
-from ...common.worlds import WORLD_IDS
+from ...common.worlds import MAP_LAYOUT, WORLD_IDS
 
 
 # 方向依次为右、上、左、下，与公转角度的四个象限对应。
@@ -18,10 +18,11 @@ DIRECTIONS = ((1, 0), (0, 1), (-1, 0), (0, -1))
 CONTINUE_TILE = (-2, 1)
 CALIBRATION_TILE = (-3, -1)
 WORLD_TILES = {(4 * index, 1): world_id for index, world_id in enumerate(WORLD_IDS, 1)}
-TITLE_TILES = frozenset((x, y) for x in range(-1, 2) for y in range(-1, 2))
-MAP_TILES = TITLE_TILES.union(
-    ((x, 0) for x in range(-3, 4 * len(WORLD_IDS) + 1)),
-    (CONTINUE_TILE, CALIBRATION_TILE), WORLD_TILES,
+MAP_TILES = frozenset(
+    (column - 3, 1 - row)
+    for row, tiles in enumerate(MAP_LAYOUT)
+    for column, tile in enumerate(tiles)
+    if tile == "o"
 )
 # x、y、入段方向、步数；步数用于交换双色球和丢弃重复操作。
 MENU_SPAWN = (0, 0, 2, 0)

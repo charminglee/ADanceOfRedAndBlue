@@ -6,8 +6,8 @@ LAYOUT_BINDING(1) uniform sampler2D TEXTURE_1;
 varying vec4 fogColor;
 uniform vec4 EXTRA_ACTOR_UNIFORM1;
 uniform vec4 EXTRA_ACTOR_UNIFORM2;
-uniform vec4 EXTRA_ACTOR_UNIFORM3;
-uniform vec4 EXTRA_ACTOR_UNIFORM4;
+uniform highp vec4 EXTRA_ACTOR_UNIFORM3;
+uniform highp vec4 EXTRA_ACTOR_UNIFORM4;
 
 const vec3 INK = vec3(0.95, 0.95, 0.92);
 const vec3 MUTED = vec3(0.59, 0.66, 0.70);
@@ -276,14 +276,14 @@ vec3 titleBackgroundPatch(vec2 pixel, vec4 bounds) {
     return horizontal + vertical - mix(top, bottom, t.y);
 }
 
-vec3 drawTitleFloor(vec2 pixel, vec2 tile, vec2 cell, bool scrolling) {
+vec3 drawTitleFloor(vec2 pixel, vec2 tile, vec2 cell, bool scrolling, bool showTile) {
     bool core = max(abs(tile.x), abs(tile.y)) <= 1.0;
-    if (core && (!scrolling || max(abs(cell.x), abs(cell.y)) < 35.0 / 76.0)) {
+    if (core && showTile && (!scrolling || max(abs(cell.x), abs(cell.y)) < 35.0 / 76.0)) {
         float index = (1.0 - tile.y) * 3.0 + tile.x + 1.0;
         vec2 local = scrolling ? cell * TITLE_TILE_PITCH : pixel - (TITLE_TILE_ORIGIN + tile * TITLE_TILE_PITCH);
         return drawTitleTile(TEXTURE_1, local, index);
     }
-    if (scrolling && contains(pixel, TITLE_TILES)) {
+    if ((scrolling || (core && !showTile)) && contains(pixel, TITLE_TILES)) {
         return titleBackgroundPatch(pixel, TITLE_TILES);
     }
     return titleSample(pixel);
@@ -293,7 +293,7 @@ vec3 drawTitleScreen(vec2 p, vec4 session) {
     vec2 pixel = p * TITLE_SIZE;
     vec2 grid = (pixel - TITLE_TILE_ORIGIN) / TITLE_TILE_PITCH;
     vec2 tile = floor(grid + 0.5);
-    vec3 color = drawTitleSparks(drawTitleFloor(pixel, tile, grid - tile, false), pixel, 1.0);
+    vec3 color = drawTitleSparks(drawTitleFloor(pixel, tile, grid - tile, false, true), pixel, 1.0);
     vec2 point = (pixel - TITLE_TILE_ORIGIN) / vec2(71.0, -71.0);
     return drawMenuPlanets(color, point, session, false, 1.0, (session.y - 1.0) * 8.0, 0.0);
 }
@@ -314,7 +314,19 @@ vec3 mapWorldNumber(vec3 color, vec2 p, vec2 center, float number) {
     return scoreDigits(color, p, vec4(topLeft, topLeft + vec2(3.0 * width, 0.05)), number);
 }
 
-vec3 drawMenuMap(vec2 p, vec4 session, vec4 menu, vec4 mapView, float departing) {
+bool mapTilePresent(vec2 tile, float firstColumn, highp vec4 masks) {
+    float column = tile.x - firstColumn;
+    if (column < 0.0 || column >= 12.0 || abs(tile.y) > 3.0) {
+        return false;
+    }
+    highp float mask = column < 6.0
+        ? (column < 3.0 ? masks.x : masks.y)
+        : (column < 9.0 ? masks.z : masks.w);
+    highp float bit = mod(column, 3.0) * 7.0 + tile.y + 3.0;
+    return mod(floor(mask * exp2(-bit)), 2.0) > 0.5;
+}
+
+vec3 drawMenuMap(vec2 p, vec4 session, vec4 menu, highp vec4 mapView, highp vec4 transition) {
     float unfold = smoothstep(0.0, 1.0, mapView.y);
     vec2 pixel = p * TITLE_SIZE;
     vec2 grid = (pixel - TITLE_TILE_ORIGIN) / TITLE_TILE_PITCH + vec2(mapView.x, 0.0);
@@ -325,18 +337,20 @@ vec3 drawMenuMap(vec2 p, vec4 session, vec4 menu, vec4 mapView, float departing)
     bool station = world >= 1.0 && world <= mapView.z && tile == vec2(world * 4.0, 1.0);
     bool resume = tile == vec2(-2.0, 1.0);
     bool calibration = tile == vec2(-3.0, -1.0);
-    bool rail = tile.y == 0.0 && tile.x >= -3.0 && tile.x <= mapView.z * 4.0;
+    float firstColumn = floor(mapView.x) - 5.0;
+    highp vec4 tileMasks = vec4(mapView.w, transition.yzw);
+    bool showTile = mapTilePresent(tile, firstColumn, tileMasks);
 
-    vec3 color = drawTitleFloor(pixel, tile, cell, mapView.x > 0.0);
+    vec3 color = drawTitleFloor(pixel, tile, cell, mapView.x > 0.0, showTile);
     if (contains(pixel, TITLE_ART)) {
         color = mix(color, titleBackgroundPatch(pixel, TITLE_ART), unfold);
     }
     if (unfold < 1.0) {
         color = drawTitleSparks(color, pixel, 1.0 - unfold);
     }
-    if (!core && (rail || station || resume || calibration)) {
+    if (!core && showTile) {
         // 按离九宫格的距离依次展开新砖，原有九格始终保持原尺寸。
-        float distance = max(abs(tile.x) - 1.0, 0.0);
+        float distance = max(abs(tile.x), abs(tile.y)) - 1.0;
         float growth = smoothstep(0.0, 1.0, mapView.y * 2.0 - min(0.95, (distance - 1.0) * 0.38));
         vec3 accent = station ? COPPER : (resume ? TEAL : BLUE);
         if (resume && menu.w < 0.5) {
@@ -347,7 +361,7 @@ vec3 drawMenuMap(vec2 p, vec4 session, vec4 menu, vec4 mapView, float departing)
     vec2 point = (grid - menu.xy) * (76.0 / 71.0);
     float span = (session.y - 2.0) * 8.0;
     if (unfold == 0.0) {
-        return drawMenuPlanets(color, point, session, menu.z > 0.5, mapView.w, span, departing);
+        return drawMenuPlanets(color, point, session, menu.z > 0.5, 1.0, span, transition.x);
     }
 
     vec3 floorColor = color;
@@ -355,7 +369,7 @@ vec3 drawMenuMap(vec2 p, vec4 session, vec4 menu, vec4 mapView, float departing)
     float pitchX = TITLE_TILE_PITCH.x / TITLE_SIZE.x;
     // 用附近的世界序号定位铭牌；配置增长时同样绘制新入口。
     world = floor(grid.x / 4.0 + 0.5);
-    if (world >= 1.0 && world <= mapView.z) {
+    if (world >= 1.0 && world <= mapView.z && mapTilePresent(vec2(4.0 * world, 1.0), firstColumn, tileMasks)) {
         float x = originX + 4.0 * world * pitchX;
         vec2 signPoint = p - vec2(x, 0.217);
         float border = max(abs(signPoint.x) / 0.076, abs(signPoint.y) / 0.064);
@@ -370,7 +384,7 @@ vec3 drawMenuMap(vec2 p, vec4 session, vec4 menu, vec4 mapView, float departing)
     }
 
     float resumeX = originX - 2.0 * pitchX;
-    if (resumeX > 0.0) {
+    if (resumeX > 0.0 && mapTilePresent(vec2(-2.0, 1.0), firstColumn, tileMasks)) {
         color = mapLabel(color, p, vec2(resumeX, 0.214), 0.062, 1.0, TEAL);
         if (menu.w < 0.5) {
             color = mapLabel(color, p, vec2(resumeX, 0.276), 0.043, 6.0, MUTED);
@@ -380,7 +394,7 @@ vec3 drawMenuMap(vec2 p, vec4 session, vec4 menu, vec4 mapView, float departing)
         }
     }
     float calibrationX = originX - 3.0 * pitchX;
-    if (calibrationX > 0.0) {
+    if (calibrationX > 0.0 && mapTilePresent(vec2(-3.0, -1.0), firstColumn, tileMasks)) {
         color = mapLabel(color, p, vec2(calibrationX, 0.767), 0.056, 2.0, BLUE);
         if (menu.xy == vec2(-3.0, -1.0)) {
             color = mapLabel(color, p, vec2(calibrationX, 0.830), 0.048, 3.0, MUTED);
@@ -388,7 +402,7 @@ vec3 drawMenuMap(vec2 p, vec4 session, vec4 menu, vec4 mapView, float departing)
     }
 
     color = mix(floorColor, color, unfold);
-    return drawMenuPlanets(color, point, session, menu.z > 0.5, mapView.w, span, departing);
+    return drawMenuPlanets(color, point, session, menu.z > 0.5, 1.0, span, transition.x);
 }
 
 void main() {
@@ -409,7 +423,7 @@ void main() {
     if (mode < 1.5) {
         color = drawTitleScreen(p, session);
     } else if (mode < 2.5) {
-        color = drawMenuMap(p, session, EXTRA_ACTOR_UNIFORM2, EXTRA_ACTOR_UNIFORM3, EXTRA_ACTOR_UNIFORM4.x);
+        color = drawMenuMap(p, session, EXTRA_ACTOR_UNIFORM2, EXTRA_ACTOR_UNIFORM3, EXTRA_ACTOR_UNIFORM4);
     } else {
         color = drawBoard(color, p, session, EXTRA_ACTOR_UNIFORM4, feedback, tempoFrame);
         float gradeOpacity = 0.0;

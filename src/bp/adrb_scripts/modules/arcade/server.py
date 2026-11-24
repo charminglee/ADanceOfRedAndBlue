@@ -244,7 +244,10 @@ class ArcadeServer(BaseServer):
                 if type(heading) not in (int, float) or not TITLE_HEADING - 2.0 * math.pi <= heading <= TITLE_HEADING:
                     return
                 direction = landing_direction(heading)
-                screen['menu'] = adjacent_tile(MENU_SPAWN, direction) + (direction, 1)
+                tile = adjacent_tile(MENU_SPAWN, direction)
+                if tile not in MAP_TILES:
+                    return
+                screen['menu'] = tile + (direction, 1)
             screen['menu_intro'] = mode == ScreenMode.IDLE
             screen['mode'] = ScreenMode.SELECT
             screen['menu_at'] = time.time()
