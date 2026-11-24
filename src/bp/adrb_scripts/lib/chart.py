@@ -209,8 +209,15 @@ class Chart(object):
                 raise ValueError("settings uses both song_filename and audio_segments")
             self.music = self._generated_music()
         else:
+            timing = settings.get('audio_segment_timing', "target")
+            if timing not in ("target", "entry"):
+                raise ValueError("settings.audio_segment_timing must be target or entry")
             self.music = tuple(
-                (_integer(step, "settings.audio_segments.floor", 0, self.length - 1), self.arcs[step].target, sound)
+                (
+                    _integer(step, "settings.audio_segments.floor", 0, self.length - 1),
+                    self._audio_entry_time(step) if timing == "entry" else self.arcs[step].target,
+                    sound,
+                )
                 for step, sound in settings['audio_segments']
             )
         starts = [step for step, _, _ in self.music]
@@ -246,6 +253,12 @@ class Chart(object):
                 changes.append((angle, bpm))
         return changes
 
+    def _audio_entry_time(self, step):
+        """
+        返回开局或进入指定砖时对应的原曲时刻。
+        """
+        return 0.0 if step == self.first_step else max(0.0, self.arcs[step].start)
+
     def _generated_music(self):
         """
         复用同一歌曲时刻的切片，并用恢复砖号确定音效名。
@@ -253,7 +266,7 @@ class Chart(object):
         by_time = {}
         music = []
         for step in sorted(self.checkpoints | {self.first_step}):
-            at = 0.0 if step == self.first_step else max(0.0, self.arcs[step].start)
+            at = self._audio_entry_time(step)
             sound = by_time.setdefault(at, "adrb.chart.{0}.{1}".format(self.id, step))
             music.append((step, at, sound))
         return tuple(music)

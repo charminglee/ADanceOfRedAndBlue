@@ -21,9 +21,13 @@ CHART = {
     ),
     'settings': {
         'bpm': 170,
-        'song_filename': "test_chart.ogg",
         'offset': 176,
         'countdown_ticks': 4,
+        'audio_segment_timing': "entry",
+        'audio_segments': (
+            (0, "adrb.chart.test_chart.0"),
+            (96, "adrb.chart.test_chart.96"),
+        ),
     },
     'actions': (
         {

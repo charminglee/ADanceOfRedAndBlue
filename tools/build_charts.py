@@ -65,16 +65,25 @@ def build_labels(target):
 
 def build_audio(chart, ffmpeg, stage):
     """
-    按检查点恢复时刻切割整首音乐，保留首段及最后一段的完整长度。
+    沿谱面的播放时间轴切割原曲，并按起始砖号命名切片。
     """
-    source = SOURCE_AUDIO / chart.source_music
+    source = SOURCE_AUDIO / (chart.source_music or "{0}.ogg".format(chart.id))
     if not source.is_file():
         raise FileNotFoundError(source)
     segments = chart.music_cues(chart.first_step)
+    # 同一时刻共用切片时，文件名使用最早引用该切片的砖号。
+    floors = {}
+    for step, _, sound in chart.music:
+        floors.setdefault(sound, step)
+
     definitions = {}
     outputs = []
     for index, (at, sound) in enumerate(segments):
-        path = SOUND_DIRECTORY / chart.id / (sound.rsplit(".", 1)[-1] + ".ogg")
+        floor = floors[sound]
+        expected = "{0}{1}.{2}".format(SOUND_PREFIX, chart.id, floor)
+        if sound != expected:
+            raise ValueError("{0}: expected sound {1}, got {2}".format(chart.path, expected, sound))
+        path = SOUND_DIRECTORY / chart.id / ("{0}.ogg".format(floor))
         target = stage / path
         target.parent.mkdir(parents=True, exist_ok=True)
 
@@ -127,7 +136,7 @@ def main():
         generated = {}
         for path in paths:
             chart = load_chart(path, import_module)
-            if chart.source_music:
+            if chart.source_music or any(sound.startswith(SOUND_PREFIX) for _, _, sound in chart.music):
                 sounds, clips = build_audio(chart, args.ffmpeg, stage)
                 generated.update(sounds)
                 outputs.extend(clips)
