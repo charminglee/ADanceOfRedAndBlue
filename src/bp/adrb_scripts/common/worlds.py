@@ -10,10 +10,12 @@
 
 # o 普通地砖，x 起点，# 校准，> 继续，w 世界入口，空格留空。
 # x 对应坐标原点。w 按从上到下、每行从左到右的顺序关联 WORLDS。
-MAP_LAYOUT = [
-    " >ooo  w",
-    "oooxoooo",
-    "# ooo   ",
+START_MAP_LAYOUT = [
+    "  ooooo",
+    "> ooooo",
+    "ooooxoo",
+    "# ooooo  w",
+    "  ooooooooooooo",
 ]
 
 

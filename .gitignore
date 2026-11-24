@@ -7,3 +7,4 @@ __pycache__/
 .mcdev/
 .tmp/
 /assets/adofai-research-20261123/
+.vscode/

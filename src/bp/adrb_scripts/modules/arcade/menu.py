@@ -10,7 +10,7 @@
 
 import math
 
-from ...common.worlds import MAP_LAYOUT, WORLD_IDS
+from ...common.worlds import START_MAP_LAYOUT, WORLD_IDS
 
 
 def _parse_layout(layout, world_ids):
@@ -24,9 +24,9 @@ def _parse_layout(layout, world_ids):
                 positions[marker].append((column, row))
 
     if len(positions["x"]) != 1 or len(positions["#"]) > 1 or len(positions[">"]) > 1:
-        raise ValueError("MAP_LAYOUT requires one x and allows at most one # and one >")
+        raise ValueError("START_MAP_LAYOUT requires one x and allows at most one # and one >")
     if len(positions["w"]) > len(world_ids):
-        raise ValueError("MAP_LAYOUT has more w markers than worlds")
+        raise ValueError("START_MAP_LAYOUT has more w markers than worlds")
 
     spawn_x, spawn_row = positions["x"][0]
     for marker, tiles in positions.items():
@@ -36,7 +36,7 @@ def _parse_layout(layout, world_ids):
     return tiles, worlds, next(iter(positions[">"]), None), next(iter(positions["#"]), None)
 
 
-MAP_TILES, WORLD_TILES, CONTINUE_TILE, CALIBRATION_TILE = _parse_layout(MAP_LAYOUT, WORLD_IDS)
+MAP_TILES, WORLD_TILES, CONTINUE_TILE, CALIBRATION_TILE = _parse_layout(START_MAP_LAYOUT, WORLD_IDS)
 
 
 # 方向依次为右、上、左、下，与公转角度的四个象限对应。
