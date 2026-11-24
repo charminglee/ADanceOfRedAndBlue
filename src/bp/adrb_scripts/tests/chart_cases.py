@@ -19,13 +19,13 @@ FIXTURE = {
     'angle_data': (0, 37.25, 999, 90, 0, 270, 270),
     'settings': {'bpm': 120, 'song_filename': "chart_cases.ogg"},
     'actions': (
-        {'floor': 1, 'event_type': "set_speed", 'speed_type': "bpm", 'beats_per_minute': 150},
-        {'floor': 1, 'event_type': "set_speed", 'speed_type': "multiplier", 'bpm_multiplier': 2, 'angle_offset': 60},
-        {'floor': 3, 'event_type': "twirl"},
-        {'floor': 3, 'event_type': "pause", 'duration': 2, 'countdown_ticks': 1},
-        {'floor': 3, 'event_type': "checkpoint", 'tile_offset': 1},
-        {'floor': 4, 'event_type': "hold", 'duration': 1},
-        {'floor': 5, 'event_type': "hold", 'duration': 0},
+        {'floor': 1, 'event_type': "SetSpeed", 'speed_type': "bpm", 'beats_per_minute': 150},
+        {'floor': 1, 'event_type': "SetSpeed", 'speed_type': "multiplier", 'bpm_multiplier': 2, 'angle_offset': 60},
+        {'floor': 3, 'event_type': "Twirl"},
+        {'floor': 3, 'event_type': "Pause", 'duration': 2, 'countdown_ticks': 1},
+        {'floor': 3, 'event_type': "Checkpoint", 'tile_offset': 1},
+        {'floor': 4, 'event_type': "Hold", 'duration': 1},
+        {'floor': 5, 'event_type': "Hold", 'duration': 0},
     ),
 }
 

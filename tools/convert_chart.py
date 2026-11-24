@@ -23,11 +23,11 @@ CHARTS = BP / "adrb_scripts" / "lib" / "charts"
 TEMP = ROOT / ".tmp"
 SETTING_FIELDS = (('offset', 'offset'), ('countdownTicks', 'countdown_ticks'))
 ACTION_FIELDS = {
-    'SetSpeed': ("set_speed", (('angleOffset', 'angle_offset'),)),
-    'Twirl': ("twirl", ()),
-    'Checkpoint': ("checkpoint", (('tileOffset', 'tile_offset'),)),
-    'Pause': ("pause", (('duration', 'duration'), ('countdownTicks', 'countdown_ticks'))),
-    'Hold': ("hold", (('duration', 'duration'),)),
+    'SetSpeed': (('angleOffset', 'angle_offset'),),
+    'Twirl': (),
+    'Checkpoint': (('tileOffset', 'tile_offset'),),
+    'Pause': (('duration', 'duration'), ('countdownTicks', 'countdown_ticks')),
+    'Hold': (('duration', 'duration'),),
 }
 SPEED_FIELDS = {
     'bpm': ('beatsPerMinute', 'beats_per_minute'),
@@ -66,15 +66,14 @@ def convert_chart(source):
         if event_type not in ACTION_FIELDS:
             skipped[event_type] += 1
             continue
-        kind, fields = ACTION_FIELDS[event_type]
-        action = {'floor': source_action['floor'], 'event_type': kind}
-        if kind == "set_speed":
+        action = {'floor': source_action['floor'], 'event_type': event_type}
+        if event_type == "SetSpeed":
             speed_type = source_action['speedType'].lower()
             original, target = SPEED_FIELDS[speed_type]
             action['speed_type'] = speed_type
             action[target] = source_action[original]
         action.update(
-            (target, source_action[original]) for original, target in fields
+            (target, source_action[original]) for original, target in ACTION_FIELDS[event_type]
             if original in source_action
         )
         actions.append(action)
@@ -101,7 +100,15 @@ def format_chart(data):
     # 设置和动作字段只写入数值及字符串。
     lines.extend(("    ),", "    'settings': {"))
     for key, value in data['settings'].items():
-        lines.append("        {0!r}: {1},".format(key, json.dumps(value, ensure_ascii=False)))
+        if key == "audio_segments":
+            lines.append("        'audio_segments': (")
+            lines.extend(
+                "            ({0}, {1}),".format(step, json.dumps(sound, ensure_ascii=False))
+                for step, sound in value
+            )
+            lines.append("        ),")
+        else:
+            lines.append("        {0!r}: {1},".format(key, json.dumps(value, ensure_ascii=False)))
     lines.extend(("    },", "    'actions': ("))
     for action in data['actions']:
         lines.append("        {")
@@ -119,6 +126,7 @@ def main():
     parser = argparse.ArgumentParser(description="把带 angleData 的 JSON 谱面转换为红与蓝之舞谱面")
     parser.add_argument("source", type=Path, help="源谱面文件（.txt 或 .adofai）")
     parser.add_argument("-o", "--output", type=Path, help="目标 .py 文件，默认保存为模组目录下的同名谱面")
+    parser.add_argument("--audio-segments", action="store_true", help="在新谱面中直接引用按砖号命名的音频切片")
     args = parser.parse_args()
     output = args.output or CHARTS / (args.source.stem + ".py")
     if output.suffix != ".py" or not re.fullmatch(r"[a-z][a-z0-9_]*", output.stem):
@@ -133,6 +141,12 @@ def main():
         chart = Chart("adrb_scripts.lib.charts." + output.stem, data)
     except (OSError, KeyError, ValueError) as error:
         parser.error("{0} 的谱面读取或校验失败（{1}）".format(args.source, error))
+
+    if args.audio_segments:
+        settings = data['settings']
+        del settings['song_filename']
+        settings['audio_segment_timing'] = "entry"
+        settings['audio_segments'] = tuple((step, sound) for step, _, sound in chart.music)
 
     # 完成写入后再替换目标，避免留下半份谱面。
     TEMP.mkdir(exist_ok=True)

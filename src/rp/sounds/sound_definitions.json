@@ -12,90 +12,112 @@
                 }
             ]
         },
-        "adrb.circuit_01": {
+        "adrb.chart.copper_circuit.0": {
             "category": "record",
             "min_distance": 1,
             "max_distance": 16,
             "sounds": [
                 {
-                    "name": "sounds/adrb/copper_circuit/circuit_01",
+                    "name": "sounds/adrb/copper_circuit/0",
                     "stream": false
                 }
             ]
         },
-        "adrb.circuit_02": {
+        "adrb.chart.copper_circuit.12": {
             "category": "record",
             "min_distance": 1,
             "max_distance": 16,
             "sounds": [
                 {
-                    "name": "sounds/adrb/copper_circuit/circuit_02",
+                    "name": "sounds/adrb/copper_circuit/12",
                     "stream": false
                 }
             ]
         },
-        "adrb.circuit_03": {
+        "adrb.chart.copper_circuit.24": {
             "category": "record",
             "min_distance": 1,
             "max_distance": 16,
             "sounds": [
                 {
-                    "name": "sounds/adrb/copper_circuit/circuit_03",
+                    "name": "sounds/adrb/copper_circuit/24",
                     "stream": false
                 }
             ]
         },
-        "adrb.circuit_04": {
+        "adrb.chart.copper_circuit.36": {
             "category": "record",
             "min_distance": 1,
             "max_distance": 16,
             "sounds": [
                 {
-                    "name": "sounds/adrb/copper_circuit/circuit_04",
+                    "name": "sounds/adrb/copper_circuit/36",
                     "stream": false
                 }
             ]
         },
-        "adrb.circuit_05": {
+        "adrb.chart.copper_circuit.48": {
             "category": "record",
             "min_distance": 1,
             "max_distance": 16,
             "sounds": [
                 {
-                    "name": "sounds/adrb/copper_circuit/circuit_05",
+                    "name": "sounds/adrb/copper_circuit/48",
                     "stream": false
                 }
             ]
         },
-        "adrb.circuit_06": {
+        "adrb.chart.copper_circuit.60": {
             "category": "record",
             "min_distance": 1,
             "max_distance": 16,
             "sounds": [
                 {
-                    "name": "sounds/adrb/copper_circuit/circuit_06",
+                    "name": "sounds/adrb/copper_circuit/60",
                     "stream": false
                 }
             ]
         },
-        "adrb.circuit_07": {
+        "adrb.chart.copper_circuit.72": {
             "category": "record",
             "min_distance": 1,
             "max_distance": 16,
             "sounds": [
                 {
-                    "name": "sounds/adrb/copper_circuit/circuit_07",
+                    "name": "sounds/adrb/copper_circuit/72",
                     "stream": false
                 }
             ]
         },
-        "adrb.circuit_08": {
+        "adrb.chart.copper_circuit.84": {
             "category": "record",
             "min_distance": 1,
             "max_distance": 16,
             "sounds": [
                 {
-                    "name": "sounds/adrb/copper_circuit/circuit_08",
+                    "name": "sounds/adrb/copper_circuit/84",
+                    "stream": false
+                }
+            ]
+        },
+        "adrb.chart.test_chart.0": {
+            "category": "record",
+            "min_distance": 1,
+            "max_distance": 16,
+            "sounds": [
+                {
+                    "name": "sounds/adrb/test_chart/0",
+                    "stream": false
+                }
+            ]
+        },
+        "adrb.chart.test_chart.96": {
+            "category": "record",
+            "min_distance": 1,
+            "max_distance": 16,
+            "sounds": [
+                {
+                    "name": "sounds/adrb/test_chart/96",
                     "stream": false
                 }
             ]

@@ -20,7 +20,7 @@
     "speedTrialAim": 0,
     "difficulty": 1,
     "requiredMods": [],
-    "songFilename": "3-X.ogg",
+    "songFilename": "test_chart.ogg",
     "bpm": 170,
     "volume": 100,
     "offset": 176,

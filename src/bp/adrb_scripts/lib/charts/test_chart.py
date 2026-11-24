@@ -21,14 +21,18 @@ CHART = {
     ),
     'settings': {
         'bpm': 170,
-        'song_filename': "3-X.ogg",
         'offset': 176,
         'countdown_ticks': 4,
+        'audio_segment_timing': "entry",
+        'audio_segments': (
+            (0, "adrb.chart.test_chart.0"),
+            (96, "adrb.chart.test_chart.96"),
+        ),
     },
     'actions': (
         {
             'floor': 96,
-            'event_type': "checkpoint",
+            'event_type': "Checkpoint",
             'tile_offset': 0,
         },
     ),

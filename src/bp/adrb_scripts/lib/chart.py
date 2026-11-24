@@ -14,7 +14,7 @@ from ..common.config import COUNT_IN
 
 START_LEAD = 0.45
 COUNT_SOUND = "adrb.count"
-EVENT_TYPES = ("set_speed", "twirl", "checkpoint", "pause", "hold")
+EVENT_TYPES = ("SetSpeed", "Twirl", "Checkpoint", "Pause", "Hold")
 COUNTERCLOCKWISE_MARK = 1
 CHECKPOINT_MARK = 2
 SPEED_UP_MARK = 3
@@ -139,7 +139,7 @@ class Chart(object):
             auto = raw_angle == 999.0
             direction = heading if auto else raw_angle % 360.0
             actions = events[floor]
-            twirls = sum(action['event_type'] == "twirl" for action in actions)
+            twirls = sum(action['event_type'] == "Twirl" for action in actions)
             if twirls % 2:
                 clockwise = -clockwise
                 self.marks[floor] = CLOCKWISE_MARK if clockwise == 1 else COUNTERCLOCKWISE_MARK
@@ -150,17 +150,17 @@ class Chart(object):
             for action in actions:
                 kind = action['event_type']
                 field = "floor {0} {1}".format(floor, kind)
-                if kind == "checkpoint":
+                if kind == "Checkpoint":
                     offset = _integer(action.get('tile_offset', 0), field + ".tile_offset", -floor, self.length - floor - 1)
                     self.checkpoint_targets[floor] = floor + offset
                     self.marks[floor] = CHECKPOINT_MARK
-                if kind == "pause":
+                if kind == "Pause":
                     if auto:
                         raise ValueError(field + " cannot start on a midspin")
                     pause += _number(action['duration'], field + ".duration", 0.0)
                     countdown = _integer(action.get('countdown_ticks', 0), field + ".countdown_ticks", 0)
                     self.marks.setdefault(floor, PAUSE_MARK)
-                if kind == "hold":
+                if kind == "Hold":
                     if auto or hold is not None:
                         raise ValueError(field + " must be the only hold on a playable floor")
                     hold = _integer(action['duration'], field + ".duration", 0)
@@ -209,8 +209,15 @@ class Chart(object):
                 raise ValueError("settings uses both song_filename and audio_segments")
             self.music = self._generated_music()
         else:
+            timing = settings.get('audio_segment_timing', "target")
+            if timing not in ("target", "entry"):
+                raise ValueError("settings.audio_segment_timing must be target or entry")
             self.music = tuple(
-                (_integer(step, "settings.audio_segments.floor", 0, self.length - 1), self.arcs[step].target, sound)
+                (
+                    _integer(step, "settings.audio_segments.floor", 0, self.length - 1),
+                    self._audio_entry_time(step) if timing == "entry" else self.arcs[step].target,
+                    sound,
+                )
                 for step, sound in settings['audio_segments']
             )
         starts = [step for step, _, _ in self.music]
@@ -223,10 +230,10 @@ class Chart(object):
         将同角度事件按声明顺序应用，并按出段已转角度分段。
         """
         changes = [(0.0, bpm)]
-        field = "floor {0} set_speed".format(floor)
+        field = "floor {0} SetSpeed".format(floor)
         speeds = sorted(
             ((_number(action.get('angle_offset', 0), field + ".angle_offset", 0.0), i, action)
-             for i, action in enumerate(actions) if action['event_type'] == "set_speed"),
+             for i, action in enumerate(actions) if action['event_type'] == "SetSpeed"),
         )
         for angle, _, action in speeds:
             if angle > turn:
@@ -246,6 +253,12 @@ class Chart(object):
                 changes.append((angle, bpm))
         return changes
 
+    def _audio_entry_time(self, step):
+        """
+        返回开局或进入指定砖时对应的原曲时刻。
+        """
+        return 0.0 if step == self.first_step else max(0.0, self.arcs[step].start)
+
     def _generated_music(self):
         """
         复用同一歌曲时刻的切片，并用恢复砖号确定音效名。
@@ -253,7 +266,7 @@ class Chart(object):
         by_time = {}
         music = []
         for step in sorted(self.checkpoints | {self.first_step}):
-            at = 0.0 if step == self.first_step else max(0.0, self.arcs[step].start)
+            at = self._audio_entry_time(step)
             sound = by_time.setdefault(at, "adrb.chart.{0}.{1}".format(self.id, step))
             music.append((step, at, sound))
         return tuple(music)
