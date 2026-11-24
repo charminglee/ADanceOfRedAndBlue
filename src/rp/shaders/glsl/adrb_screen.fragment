@@ -20,6 +20,7 @@ const float TILE_MARK_BASE = 6.0;
 const float TEMPO_FRAME_STRIDE = 96.0;
 #include "adrb_planets.h"
 #include "adrb_tile_icons.h"
+#include "adrb_tiles.h"
 
 const vec4 BOARD = vec4(0.045, 0.22, 0.955, 0.81);
 const vec2 BOARD_ORIGIN = vec2(0.39, 0.51);
@@ -132,60 +133,6 @@ vec2 directionVector(float code) {
     return vec2(0.0, -1.0);
 }
 
-float connector(vec2 p, vec2 direction) {
-    if (dot(direction, direction) < 0.5) {
-        return 2.0;
-    }
-    float along = dot(p, direction);
-    float side = abs(dot(p, vec2(-direction.y, direction.x)));
-    return max(max(-along, along - 0.484), side - 0.27);
-}
-
-vec3 drawTile(vec3 color, vec2 p, vec2 center, vec2 entry, vec2 exit, float index, float marker, float tempoFrame) {
-    vec2 q = p - center;
-    vec2 corner = abs(q);
-    float plate = max(max(corner.x, corner.y) - 0.36, corner.x + corner.y - 0.60);
-    float edge = min(plate, min(connector(q, entry), connector(q, exit)));
-    if (edge >= 0.042) {
-        return color;
-    }
-
-    float shadow = 1.0 - smoothstep(0.008, 0.044, edge);
-    float cover = 1.0 - smoothstep(-0.009, 0.009, edge);
-    float rim = smoothstep(-0.055, -0.019, edge);
-    color = mix(color, vec3(0.025, 0.031, 0.038), shadow * 0.72);
-
-    vec3 edgeColor = vec3(0.48, 0.37, 0.29);
-    vec3 face = vec3(0.19, 0.20, 0.22);
-    if (index < -0.5) {
-        edgeColor = vec3(0.23, 0.33, 0.36);
-        face = vec3(0.092, 0.16, 0.18);
-    } else if (index < 0.5) {
-        edgeColor = COPPER;
-        face = vec3(0.27, 0.19, 0.15);
-    } else if (index < 1.5) {
-        edgeColor = vec3(0.75, 0.64, 0.47);
-        face = vec3(0.21, 0.20, 0.17);
-    }
-
-    // 砖面带切角、铜边和压下去的中心凹槽。
-    float groove = 1.0 - smoothstep(0.20, 0.228, max(corner.x, corner.y));
-    face *= 1.0 - groove * 0.21;
-    float bevel = clamp(0.87 + 0.38 * q.y - 0.20 * q.x, 0.65, 1.12);
-    vec3 ink = mix(face, edgeColor * bevel, rim);
-
-    if (marker == 2.0) {
-        ink = drawCheckpointIcon(ink, q, TEAL);
-    } else if (marker == 3.0) {
-        ink = drawRabbitIcon(ink, TEXTURE_0, q, tempoFrame);
-    } else if (marker == 5.0) {
-        ink = drawSnailIcon(ink, TEXTURE_0, q, tempoFrame);
-    } else if (marker == 1.0 || marker == 4.0) {
-        ink = drawTwirlIcon(ink, TEXTURE_0, q, marker == 4.0);
-    }
-    return mix(color, ink, cover);
-}
-
 vec3 drawTrack(vec3 color, vec2 p, vec4 track, float tempoFrame) {
     float past = track.x;
     float aheadCodes = track.y;
@@ -193,14 +140,14 @@ vec3 drawTrack(vec3 color, vec2 p, vec4 track, float tempoFrame) {
     float markers = track.w;
     vec2 back = directionVector(takeDirection(past));
     vec2 ahead = directionVector(takeDirection(aheadCodes));
-    color = drawTile(color, p, vec2(0.0), -back, ahead, 0.0, mod(markers, TILE_MARK_BASE), tempoFrame);
+    color = drawTrackTile(color, TEXTURE_0, p, -back, ahead, 0.0, mod(markers, TILE_MARK_BASE), tempoFrame);
 
     vec2 center = vec2(0.0);
     for (int i = 0; i < 3; ++i) {
         if (dot(back, back) < 0.5) break;
         center -= back;
         vec2 entry = directionVector(takeDirection(past));
-        color = drawTile(color, p, center, -entry, back, -1.0, 0.0, tempoFrame);
+        color = drawTrackTile(color, TEXTURE_0, p - center, -entry, back, -1.0, 0.0, tempoFrame);
         back = entry;
     }
 
@@ -213,7 +160,7 @@ vec3 drawTrack(vec3 color, vec2 p, vec4 track, float tempoFrame) {
         }
         vec2 exit = directionVector(takeDirection(aheadCodes));
         markers = floor(markers / TILE_MARK_BASE);
-        color = drawTile(color, p, center, -ahead, exit, float(i + 1), mod(markers, TILE_MARK_BASE), tempoFrame);
+        color = drawTrackTile(color, TEXTURE_0, p - center, -ahead, exit, float(i + 1), mod(markers, TILE_MARK_BASE), tempoFrame);
         ahead = exit;
     }
     return color;
@@ -278,8 +225,6 @@ float titleSpark(vec2 pixel, vec2 center, float size, float phase) {
 }
 
 const vec2 TITLE_SIZE = vec2(768.0, 512.0);
-const vec2 TILE_ORIGIN = vec2(384.0, 265.0);
-const vec2 TILE_PITCH = vec2(76.0, -76.0);
 const vec4 TITLE_ART = vec4(214.0, 50.0, 554.0, 122.0);
 const vec4 TITLE_TILES = vec4(272.0, 153.0, 496.0, 377.0);
 
@@ -319,13 +264,6 @@ vec3 drawTitleSparks(vec3 color, vec2 titlePixel, float opacity) {
     return color;
 }
 
-vec3 drawTitleScreen(vec2 p, vec4 session) {
-    vec2 pixel = p * TITLE_SIZE;
-    vec3 color = drawTitleSparks(titleSample(pixel), pixel, 1.0);
-    vec2 point = (pixel - TILE_ORIGIN) / vec2(71.0, -71.0);
-    return drawMenuPlanets(color, point, session, false, 1.0, (session.y - 1.0) * 8.0, 0.0);
-}
-
 // 从贴图边缘还原移开九宫格或淡出标题后露出的原有底色。
 vec3 titleBackgroundPatch(vec2 pixel, vec4 bounds) {
     vec2 a = bounds.xy;
@@ -336,6 +274,28 @@ vec3 titleBackgroundPatch(vec2 pixel, vec4 bounds) {
     vec3 bottom = mix(titleSample(vec2(a.x, b.y)), titleSample(b), t.x);
     vec3 vertical = mix(titleSample(vec2(pixel.x, a.y)), titleSample(vec2(pixel.x, b.y)), t.y);
     return horizontal + vertical - mix(top, bottom, t.y);
+}
+
+vec3 drawTitleFloor(vec2 pixel, vec2 tile, vec2 cell, bool scrolling) {
+    bool core = max(abs(tile.x), abs(tile.y)) <= 1.0;
+    if (core && (!scrolling || max(abs(cell.x), abs(cell.y)) < 35.0 / 76.0)) {
+        float index = (1.0 - tile.y) * 3.0 + tile.x + 1.0;
+        vec2 local = scrolling ? cell * TITLE_TILE_PITCH : pixel - (TITLE_TILE_ORIGIN + tile * TITLE_TILE_PITCH);
+        return drawTitleTile(TEXTURE_1, local, index);
+    }
+    if (scrolling && contains(pixel, TITLE_TILES)) {
+        return titleBackgroundPatch(pixel, TITLE_TILES);
+    }
+    return titleSample(pixel);
+}
+
+vec3 drawTitleScreen(vec2 p, vec4 session) {
+    vec2 pixel = p * TITLE_SIZE;
+    vec2 grid = (pixel - TITLE_TILE_ORIGIN) / TITLE_TILE_PITCH;
+    vec2 tile = floor(grid + 0.5);
+    vec3 color = drawTitleSparks(drawTitleFloor(pixel, tile, grid - tile, false), pixel, 1.0);
+    vec2 point = (pixel - TITLE_TILE_ORIGIN) / vec2(71.0, -71.0);
+    return drawMenuPlanets(color, point, session, false, 1.0, (session.y - 1.0) * 8.0, 0.0);
 }
 
 vec3 mapLabel(vec3 color, vec2 p, vec2 center, float height, float row, vec3 ink) {
@@ -357,7 +317,7 @@ vec3 mapWorldNumber(vec3 color, vec2 p, vec2 center, float number) {
 vec3 drawMenuMap(vec2 p, vec4 session, vec4 menu, vec4 mapView, float departing) {
     float unfold = smoothstep(0.0, 1.0, mapView.y);
     vec2 pixel = p * TITLE_SIZE;
-    vec2 grid = (pixel - TILE_ORIGIN) / TILE_PITCH + vec2(mapView.x, 0.0);
+    vec2 grid = (pixel - TITLE_TILE_ORIGIN) / TITLE_TILE_PITCH + vec2(mapView.x, 0.0);
     vec2 tile = floor(grid + 0.5);
     vec2 cell = grid - tile;
     float world = floor(tile.x / 4.0 + 0.5);
@@ -367,33 +327,22 @@ vec3 drawMenuMap(vec2 p, vec4 session, vec4 menu, vec4 mapView, float departing)
     bool calibration = tile == vec2(-3.0, -1.0);
     bool rail = tile.y == 0.0 && tile.x >= -3.0 && tile.x <= mapView.z * 4.0;
 
-    vec3 color = titleSample(pixel);
+    vec3 color = drawTitleFloor(pixel, tile, cell, mapView.x > 0.0);
     if (contains(pixel, TITLE_ART)) {
         color = mix(color, titleBackgroundPatch(pixel, TITLE_ART), unfold);
     }
     if (unfold < 1.0) {
         color = drawTitleSparks(color, pixel, 1.0 - unfold);
     }
-    if (mapView.x > 0.0 && contains(pixel, TITLE_TILES)) {
-        color = titleBackgroundPatch(pixel, TITLE_TILES);
-    }
-    if (core && mapView.x > 0.0 && max(abs(cell.x), abs(cell.y)) < 35.0 / 76.0) {
-        color = titleSample(TILE_ORIGIN + grid * TILE_PITCH);
-    }
     if (!core && (rail || station || resume || calibration)) {
         // 按离九宫格的距离依次展开新砖，原有九格始终保持原尺寸。
         float distance = max(abs(tile.x) - 1.0, 0.0);
         float growth = smoothstep(0.0, 1.0, unfold * 2.0 - min(0.95, (distance - 1.0) * 0.38));
-        if (max(abs(cell.x), abs(cell.y)) < growth * 35.0 / 76.0) {
-            color = vec3(57.0, 72.0, 93.0) / 255.0;
-            if (station || resume || calibration) {
-                vec3 accent = station ? COPPER : (resume ? TEAL : BLUE);
-                if (resume && menu.w < 0.5) {
-                    accent *= 0.57;
-                }
-                color = drawDiamondIcon(color, cell, growth, accent);
-            }
+        vec3 accent = station ? COPPER : (resume ? TEAL : BLUE);
+        if (resume && menu.w < 0.5) {
+            accent *= 0.57;
         }
+        color = drawMapTile(color, cell, growth, station || resume || calibration, accent);
     }
     vec2 point = (grid - menu.xy) * (76.0 / 71.0);
     float span = (session.y - 2.0) * 8.0;
@@ -402,8 +351,8 @@ vec3 drawMenuMap(vec2 p, vec4 session, vec4 menu, vec4 mapView, float departing)
     }
 
     vec3 floorColor = color;
-    float originX = (TILE_ORIGIN.x - mapView.x * TILE_PITCH.x) / TITLE_SIZE.x;
-    float pitchX = TILE_PITCH.x / TITLE_SIZE.x;
+    float originX = (TITLE_TILE_ORIGIN.x - mapView.x * TITLE_TILE_PITCH.x) / TITLE_SIZE.x;
+    float pitchX = TITLE_TILE_PITCH.x / TITLE_SIZE.x;
     // 用附近的世界序号定位铭牌；配置增长时同样绘制新入口。
     world = floor(grid.x / 4.0 + 0.5);
     if (world >= 1.0 && world <= mapView.z) {
