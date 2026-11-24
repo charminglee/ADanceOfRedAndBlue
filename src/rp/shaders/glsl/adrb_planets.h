@@ -51,7 +51,7 @@ vec3 smokeTrail(vec3 color, vec2 p, vec2 pivot, vec3 accent, float heading, floa
         return color;
     }
     float normDist = radialDist / puffWidth;
-    float radialFalloff = smoothstep(1.0, 0.05, normDist);
+    float radialFalloff = 1.0 - smoothstep(0.05, 1.0, normDist);
     float lifeAlpha = 1.0 - pow(age, 1.35);
     float puffDensity = 0.93 + 0.07 * puffA;
     vec3 trailColor = mix(accent, accent * 0.45, age);
