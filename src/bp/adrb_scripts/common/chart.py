@@ -1,0 +1,305 @@
+# -*- coding: utf-8 -*-
+# =================================================
+#  ⠀
+#   Author: Nuoyan <https://github.com/charminglee>
+#   Email : 1279735247@qq.com
+#   Date  : 2026-11-25
+#  ⠀
+# =================================================
+
+
+import math
+from .config import COUNT_IN
+
+
+START_LEAD = 0.45
+COUNT_SOUND = "adrb.count"
+EVENT_TYPES = frozenset(("SetSpeed", "Twirl", "Checkpoint", "Pause", "Hold"))
+COUNTERCLOCKWISE_MARK = 1
+CHECKPOINT_MARK = 2
+SPEED_UP_MARK = 3
+CLOCKWISE_MARK = 4
+SLOW_DOWN_MARK = 5
+PAUSE_MARK = 6
+HOLD_MARK = 7
+
+
+def _number(value, field, minimum=None):
+    """
+    校验用于坐标和时间计算的有限数值。
+    """
+    if type(value) not in (int, float) or math.isnan(value) or math.isinf(value):
+        raise ValueError(field + " must be a finite number")
+    if minimum is not None and value < minimum:
+        raise ValueError("{0} must be at least {1}".format(field, minimum))
+    return float(value)
+
+
+def _integer(value, field, minimum, maximum=None):
+    """
+    校验砖号、倒数和长按圈数。
+    """
+    if type(value) is not int or value < minimum or (maximum is not None and value > maximum):
+        raise ValueError("{0} is out of range".format(field))
+    return value
+
+
+class Arc(object):
+    """
+    记录一段的起落角、分段转速、停顿和绝对时间。
+    """
+    __slots__ = (
+        'heading', 'exit_angle', 'sweep', 'turn', 'start', 'motion_start', 'target',
+        'beat', 'initial_beat', 'speed_parts', 'countdown', 'hold', 'auto', 'clockwise',
+    )
+
+    def __init__(self, heading, turn, clockwise, start, motion_start, changes, countdown, hold, auto):
+        self.heading = heading
+        self.exit_angle = (heading - clockwise * turn) % 360.0
+        self.sweep = clockwise * turn
+        self.turn = turn % 360.0
+        self.start = start
+        self.motion_start = motion_start
+        self.countdown = countdown
+        self.hold = hold
+        self.auto = auto
+        self.clockwise = clockwise
+
+        # 同一组分段速度同时用于推进相位和计算尾端按键窗口。
+        at = motion_start
+        self.speed_parts = []
+        self.initial_beat = 60.0 / changes[0][1]
+        for (angle, bpm), (end, _) in zip(changes, changes[1:] + [(turn, 0.0)]):
+            self.speed_parts.append((at, angle, bpm * 3.0))
+            at += (end - angle) / (bpm * 3.0)
+        self.target = at
+        self.beat = 60.0 / changes[-1][1]
+
+    def phase(self, song_time):
+        """
+        返回绕行方向及已经转过的角度，停顿期间停在入段方向。
+        """
+        if song_time < self.motion_start:
+            return self.heading, 0.0
+        for at, angle, speed in reversed(self.speed_parts):
+            if song_time >= at:
+                break
+        moved = angle + (song_time - at) * speed
+        return self.heading - self.clockwise * moved, moved
+
+
+class Chart(object):
+    """
+    将作者谱面编译成游玩、渲染和音频共用的时间轴。
+    """
+    def __init__(self, module_path, data):
+        self.path = module_path
+        self.id = module_path.rsplit(".", 1)[-1]
+        try:
+            self._compile(data)
+        except (KeyError, TypeError, ValueError, OverflowError) as error:
+            raise ValueError("{0}: {1}".format(module_path, error))
+
+    def _compile(self, data):
+        """
+        以出段所在的砖号挂动作，计算每段落点和每个检查点恢复位置。
+        """
+        settings = data['settings']
+        angles = [_number(angle, "angleData[{0}]".format(i)) for i, angle in enumerate(data['angleData'])]
+        first_direction = next((angle for angle in angles if angle != 999.0), None)
+        if first_direction is None:
+            raise ValueError("angleData requires at least one playable angle")
+        self.length = len(angles)
+        self.offset = _number(settings.get('offset', 0), "settings.offset") / 1000.0
+        self.count_in = _integer(settings.get('countdownTicks', COUNT_IN), "settings.countdownTicks", 0)
+        bpm = _number(settings['bpm'], "settings.bpm", 0.0)
+        if not 0.0 < bpm * 3.0 < float("inf") or math.isinf(60.0 / bpm):
+            raise ValueError("settings.bpm must be positive and finite")
+        self.base_beat = 60.0 / bpm
+
+        events = [[] for _ in angles]
+        for action in data.get('actions', ()):
+            kind = action['eventType']
+            floor = _integer(action['floor'], kind + ".floor", 0, self.length - 1)
+            if kind not in EVENT_TYPES:
+                raise ValueError("floor {0}: unsupported event {1}".format(floor, kind))
+            events[floor].append(action)
+
+        self.arcs = []
+        self.tiles = [(0.0, 0.0)]
+        self.directions = []
+        self.marks = {}
+        self.checkpoint_targets = {}
+        previous = first_direction % 360.0
+        clockwise = 1
+        target = self.offset - self.base_beat
+
+        for floor, raw_angle in enumerate(angles):
+            heading = (previous + 180.0) % 360.0
+            auto = raw_angle == 999.0
+            direction = heading if auto else raw_angle % 360.0
+            actions = events[floor]
+            twirls = sum(action['eventType'] == "Twirl" for action in actions)
+            if twirls % 2:
+                clockwise = -clockwise
+                self.marks[floor] = CLOCKWISE_MARK if clockwise == 1 else COUNTERCLOCKWISE_MARK
+
+            pause = 0.0
+            countdown = 0
+            hold = None
+            for action in actions:
+                kind = action['eventType']
+                field = "floor {0} {1}".format(floor, kind)
+                if kind == "Checkpoint":
+                    offset = _integer(action.get('tileOffset', 0), field + ".tileOffset", -floor, self.length - floor - 1)
+                    self.checkpoint_targets[floor] = floor + offset
+                    self.marks[floor] = CHECKPOINT_MARK
+                if kind == "Pause":
+                    if auto:
+                        raise ValueError(field + " cannot start on a midspin")
+                    pause += _number(action['duration'], field + ".duration", 0.0)
+                    countdown = _integer(action.get('countdownTicks', 0), field + ".countdownTicks", 0)
+                    self.marks.setdefault(floor, PAUSE_MARK)
+                if kind == "Hold":
+                    if auto or hold is not None:
+                        raise ValueError(field + " must be the only hold on a playable floor")
+                    hold = _integer(action['duration'], field + ".duration", 0)
+
+            # 中旋沿入段折返，普通 0° 转角保留一整圈。长按每圈增加两拍。
+            turn = 0.0 if auto else (clockwise * (heading - direction)) % 360.0 or 360.0
+            if hold is not None:
+                turn += 360.0 * hold
+            changes = self._speed_changes(actions, floor, turn, bpm)
+            new_bpm = changes[-1][1]
+            if hold is not None:
+                self.marks[floor] = HOLD_MARK
+            elif new_bpm != bpm and self.marks.get(floor) != CHECKPOINT_MARK:
+                self.marks[floor] = SPEED_UP_MARK if new_bpm > bpm else SLOW_DOWN_MARK
+            bpm = new_bpm
+            elapsed_pause = pause * (60.0 / changes[0][1])
+            arc = Arc(heading, turn, clockwise, target, target + elapsed_pause, changes, countdown, hold, auto)
+            if math.isinf(arc.target):
+                raise ValueError("floor {0}: timing is out of range".format(floor))
+            self.arcs.append(arc)
+            target = arc.target
+
+            x, y = self.tiles[-1]
+            radians = math.radians(direction)
+            self.tiles.append((x + math.cos(radians), y + math.sin(radians)))
+            self.directions.append(direction)
+            previous = direction
+
+        self.next_steps = [self.length] * (self.length + 1)
+        for step in range(self.length - 2, -1, -1):
+            self.next_steps[step] = self.next_steps[step + 1] if self.arcs[step + 1].auto else step + 1
+        self.first_step = self.next_steps[0] if self.arcs[0].auto else 0
+        self.checkpoint_targets = {
+            trigger: self.next_steps[step] if self.arcs[step].auto else step
+            for trigger, step in self.checkpoint_targets.items()
+        }
+        self.checkpoints = frozenset(self.checkpoint_targets.values())
+        if self.length in self.checkpoints:
+            raise ValueError("checkpoint must resume at a playable floor")
+
+        self.source_music = settings.get('songFilename', "")
+        if self.source_music:
+            if "/" in self.source_music or chr(92) in self.source_music or not self.source_music.lower().endswith(".ogg"):
+                raise ValueError("settings.songFilename must be an OGG filename")
+            if 'audioSegments' in settings:
+                raise ValueError("settings uses both songFilename and audioSegments")
+            self.music = self._generated_music()
+        else:
+            self.music = tuple(
+                (_integer(step, "settings.audioSegments.floor", 0, self.length - 1), self.arcs[step].target, sound)
+                for step, sound in settings['audioSegments']
+            )
+        starts = [step for step, _, _ in self.music]
+        if starts != sorted(set(starts)) or any(step not in starts for step in self.checkpoints | {self.first_step}):
+            raise ValueError("audio segments must be ordered and include the start and every checkpoint")
+
+    @staticmethod
+    def _speed_changes(actions, floor, turn, bpm):
+        """
+        将同角度事件按声明顺序应用，并按出段已转角度分段。
+        """
+        changes = [(0.0, bpm)]
+        field = "floor {0} SetSpeed".format(floor)
+        speeds = sorted(
+            ((_number(action.get('angleOffset', 0), field + ".angleOffset", 0.0), i, action)
+             for i, action in enumerate(actions) if action['eventType'] == "SetSpeed"),
+        )
+        for angle, _, action in speeds:
+            if angle > turn:
+                raise ValueError(field + ".angleOffset exceeds the outgoing arc")
+            speed_type = action['speedType']
+            if speed_type == "Bpm":
+                bpm = _number(action['beatsPerMinute'], field + ".beatsPerMinute", 0.0)
+            elif speed_type == "Multiplier":
+                bpm *= _number(action['bpmMultiplier'], field + ".bpmMultiplier", 0.0)
+            else:
+                raise ValueError(field + ".speedType must be Bpm or Multiplier")
+            if not 0.0 < bpm * 3.0 < float("inf") or math.isinf(60.0 / bpm):
+                raise ValueError(field + " BPM must be positive and finite")
+            if angle == changes[-1][0]:
+                changes[-1] = (angle, bpm)
+            else:
+                changes.append((angle, bpm))
+        return changes
+
+    def _generated_music(self):
+        """
+        复用同一歌曲时刻的切片，并用恢复砖号确定音效名。
+        """
+        by_time = {}
+        music = []
+        for step in sorted(self.checkpoints | {self.first_step}):
+            at = 0.0 if step == self.first_step else max(0.0, self.arcs[step].start)
+            sound = by_time.setdefault(at, "adrb.chart.{0}.{1}".format(self.id, step))
+            music.append((step, at, sound))
+        return tuple(music)
+
+    def song_origin(self, first_step):
+        """
+        返回本次开场的谱面时刻，允许音乐先于倒数开播。
+        """
+        arc = self.arcs[first_step]
+        opening = arc.target - self.count_in * arc.initial_beat
+        start = next(at for step, at, _ in self.music if step == first_step)
+        return min(opening, start)
+
+    def count_in_cues(self, first_step):
+        """
+        生成开场和各段停顿的倒数音。
+        """
+        first = self.arcs[first_step]
+        opening = first.target - self.count_in * first.initial_beat
+        cues = [opening + i * first.initial_beat for i in range(self.count_in)]
+        for arc in self.arcs[first_step:]:
+            wait = arc.motion_start - arc.start
+            ticks = min(arc.countdown, int(round(wait / arc.initial_beat, 8)))
+            cues.extend(arc.motion_start - i * arc.initial_beat for i in range(ticks, 0, -1))
+        return tuple(sorted(set(cues)))
+
+    def music_cues(self, first_step):
+        """
+        只播放本次恢复点及之后的切片，同一时刻只开一个音效。
+        """
+        return tuple(sorted({at: sound for step, at, sound in self.music if step >= first_step}.items()))
+
+
+_loaded_charts = {}
+
+
+def load_chart(path, import_module):
+    """
+    通过 ModSDK 按需加载并缓存谱面，客户端和服务端各自使用自己的导入器。
+    """
+    key = (import_module, path)
+    if key not in _loaded_charts:
+        module = import_module(path)
+        try:
+            data = module.CHART
+        except AttributeError:
+            raise ValueError(path + ": missing module or CHART")
+        _loaded_charts[key] = Chart(path, data)
+    return _loaded_charts[key]
