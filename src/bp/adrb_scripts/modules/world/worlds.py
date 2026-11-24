@@ -28,4 +28,5 @@ WORLDS = (
     },
 )
 
+
 WORLD_IDS = tuple(world['id'] for world in WORLDS)

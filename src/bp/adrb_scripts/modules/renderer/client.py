@@ -38,7 +38,7 @@ class RendererClient(BaseClient):
         screen_id = state['id']
         chart = self.charts[state['world']]
         if screen_id in self.screens:
-            self.screens[screen_id].apply(state, chart, args.start, args.origin, args.now)
+            self.screens[screen_id].apply(state, chart, args, args.now)
         else:
             self.screens[screen_id] = ScreenView(state, args, chart, args.now)
 

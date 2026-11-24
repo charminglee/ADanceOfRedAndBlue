@@ -61,6 +61,32 @@ def _orbit_heading(arc, song_time, opening):
     return math.radians(arc.heading - arc.sweep + turn), duration - remaining
 
 
+class OrbitHandoff(object):
+    """
+    在两个球的虚线轨道之间线性交接半径。
+    """
+    def __init__(self, color):
+        self.color = color
+        self.started_at = 0.0
+        self.start_radius = 1.0
+
+    def switch(self, color, now):
+        """
+        换位时从新支点原有的虚线半径继续放大。
+        """
+        if color != self.color:
+            self.start_radius = 1.0 - self.radius(now)
+            self.started_at = now
+            self.color = color
+
+    def radius(self, now):
+        """
+        计算新支点虚线的半径比例。
+        """
+        progress = min(1.0, max(0.0, (now - self.started_at) / ORBIT_HANDOFF_DURATION))
+        return self.start_radius + (1.0 - self.start_radius) * progress
+
+
 class BoardChart(object):
     """
     缓存谱面的几何数据及着色器使用的轨道窗口。
@@ -85,7 +111,7 @@ class BoardLayer(object):
         self.focus = ()
         self.focus_velocity = (0.0, 0.0)
         self.orbit_dash_phase = 0.0
-        self.orbit_handoff = ()
+        self.orbit_handoff = OrbitHandoff(0)
         self.drawn_at = 0.0
         self.smoke = ()
         self.departing_smoke = ()
@@ -110,7 +136,6 @@ class BoardLayer(object):
         focus_x = x + 0.6 * (next_x - x)
         focus_y = y + 0.6 * (next_y - y)
         anchor_color = step % 2
-        orbit_radius = 1.0
         if self.focus:
             elapsed_frame = max(0.0, now - self.drawn_at)
             # 换向只改变虚线的转速符号，沿用上一帧的相位。
@@ -118,13 +143,7 @@ class BoardLayer(object):
                 dash_delta = math.copysign(elapsed_frame * ORBIT_DASHES_PER_SECOND, arc.sweep)
                 self.orbit_dash_phase = (self.orbit_dash_phase - dash_delta) % 1.0
 
-            # 两个圈按 scrRing.Switch 线性过渡，交接时从各自的当前半径继续。
-            previous_color, started_at, start_radius = self.orbit_handoff
-            handoff = min(1.0, max(0.0, (now - started_at) / ORBIT_HANDOFF_DURATION))
-            orbit_radius = start_radius + (1.0 - start_radius) * handoff
-            if anchor_color != previous_color:
-                orbit_radius = 1.0 - orbit_radius
-                self.orbit_handoff = (anchor_color, now, orbit_radius)
+            self.orbit_handoff.switch(anchor_color, now)
 
             # 临界阻尼保留转向前的速度，卡帧恢复时限制单帧追赶量。
             frame_time = min(0.05, elapsed_frame)
@@ -140,7 +159,7 @@ class BoardLayer(object):
             self.focus_velocity = tuple(velocity)
         else:
             self.focus_velocity = (0.0, 0.0)
-            self.orbit_handoff = (anchor_color, now, orbit_radius)
+            self.orbit_handoff = OrbitHandoff(anchor_color)
         self.focus = (focus_x, focus_y)
         self.drawn_at = now
 
@@ -160,7 +179,7 @@ class BoardLayer(object):
                     track[2] + (1.0 - age) * 0.5,
                     track[3],
                 )
-        moving_extent = 2.0 - orbit_radius
+        moving_extent = 2.0 - self.orbit_handoff.radius(now)
         orbit = tuple(round(value, 4) for value in (
             math.cos(heading) * moving_extent, math.sin(heading) * moving_extent, focus_x - x, focus_y - y,
         ))

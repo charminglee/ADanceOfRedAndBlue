@@ -27,6 +27,7 @@ class ScreenPlayback(object):
         self.orientation = state['orientation']
         self.yaw = ORIENTATIONS[self.orientation][2]
         self.sound = ""
+        self.menu_at = now - state['menu_elapsed']
         self._set_clock(state, now)
 
     def _set_clock(self, state, now):
@@ -48,6 +49,10 @@ class ScreenPlayback(object):
         if state['run'] != self.state['run']:
             self.stop_sound()
             self._set_clock(state, now)
+        if state['menu'] != self.state['menu'] or (
+            state['mode'] == ScreenMode.SELECT and self.state['mode'] != ScreenMode.SELECT
+        ):
+            self.menu_at = now - state['menu_elapsed']
         if state['mode'] in (ScreenMode.IDLE, ScreenMode.SELECT, ScreenMode.FAIL):
             self.stop_sound()
         self.state = state

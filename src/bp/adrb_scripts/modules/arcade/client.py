@@ -18,9 +18,14 @@ from ...common.constant import BlockId, ClientEvent, ClientModule, Data, MOD_NAM
 from ...nuoyanlib import client as nyl
 from ...nuoyanlib.client import LvComp, PlrComp, PLAYER_ID
 from .._base.client import BaseClient
+from ..world.menu import (
+    CONTINUE_TILE, FIRST_LANDING_DURATION, INTRO_DURATION, MAP_TILES,
+    adjacent_tile, landing_direction, orbit_heading, title_heading,
+)
+from ..world.worlds import WORLD_IDS
 from .chart import CHARTS
 from .config import (
-    EXIT_BUTTON, RESTART_BUTTON,
+    EXIT_BUTTON, MAP_BUTTON, RESTART_BUTTON,
     SERVER_SYSTEM, START_BUTTON,
 )
 from .layout import ORIENTATIONS, block_hit_uv, inside_button, screen_blocks
@@ -54,6 +59,7 @@ class ArcadeClient(BaseClient):
         self.last_render_at = time.time()
         self.average_frame_time = 0.0
         self.local_run = None
+        self.last_run = {}
         self.controls = ()
         self.hud_hidden = False
         self.shader_reload_notice = (0, 0.0)
@@ -66,7 +72,7 @@ class ArcadeClient(BaseClient):
         """
         发送屏幕操作。
         """
-        data.update({'action': action, 'screen': self.active, 'player': PLAYER_ID})
+        data.update({'action': action, 'screen': self.active})
         self.NotifyToServer(ClientEvent.AdrbArcadeAction, data)
 
     def _begin(self, screen_id, view):
@@ -88,6 +94,12 @@ class ArcadeClient(BaseClient):
         # 独立相机的零偏航与世界玩家视角相差 180 度。
         camera.SetCameraRotation((0.0, float(yaw + 180), 0.0))
         self.active = screen_id
+        self.last_run = nyl.read_setting(Data.LAST_RUN_STORE, {}, True)
+        if not self.last_run:
+            progress = nyl.read_setting(Data.PROGRESS_STORE, {}, True)
+            if len(progress) == 1:
+                world_id = next(iter(progress))
+                self.last_run = {'world': world_id, 'checkpoint': 0, 'score': 0}
         operation = LvComp.Operation
         self.controls = (
             (operation.SetCanMove, operation.IsCanMove()),
@@ -168,6 +180,9 @@ class ArcadeClient(BaseClient):
         """
         获取触点或准星命中的可用屏内按钮。
         """
+        mode = view.state['mode']
+        if mode == ScreenMode.IDLE:
+            return
         camera = LvComp.Camera
         hit = camera.GetChosen() if touch else camera.PickFacing()
         if hit['type'] != "Block":
@@ -181,9 +196,10 @@ class ArcadeClient(BaseClient):
             hit['hitPosZ'] - block_pos[2],
         )
         uv = block_hit_uv(view.anchor, view.orientation, block_pos, offset)
-        mode = view.state['mode']
         if inside_button(uv, EXIT_BUTTON):
             return "exit"
+        if mode in (ScreenMode.PLAY, ScreenMode.CLEAR, ScreenMode.FAIL) and inside_button(uv, MAP_BUTTON):
+            return "map"
         if mode in (ScreenMode.CLEAR, ScreenMode.FAIL) and inside_button(uv, START_BUTTON):
             return "start"
         if mode == ScreenMode.FAIL and view.state['checkpoint'] and inside_button(uv, RESTART_BUTTON):
@@ -191,19 +207,46 @@ class ArcadeClient(BaseClient):
 
     def _press_screen(self, touch=False):
         """
-        优先操作命中的按钮，待开始时直接开局，游玩时交给谱面判定。
+        按画面状态将输入交给按钮、地图走位或谱面判定。
         """
         now = time.time()
         view = self.screens[self.active]
+        if view.state['menu_intro'] and now - view.menu_at < INTRO_DURATION:
+            return
         action = self._button_action(view, touch)
-        if action:
-            if action == "exit":
-                del self.pending_presses[:]
+        if action in ("exit", "map"):
+            del self.pending_presses[:]
+        if action == "map":
+            self._send("map", resume_world=self.last_run.get('world', ""))
+        elif action:
             self._send(action)
+        elif view.state['mode'] == ScreenMode.IDLE:
+            self._send("reveal", heading=title_heading(now), resume_world=self.last_run.get('world', ""))
         elif view.state['mode'] == ScreenMode.SELECT:
-            self._send("start")
+            self._step_on_map(view, now)
         elif view.state['mode'] == ScreenMode.PLAY:
             self.pending_presses.append(now)
+
+    def _step_on_map(self, view, now):
+        """
+        按当前绕行球的方位落到相邻砖；继续节点附带本地检查点。
+        """
+        menu = view.state['menu']
+        elapsed = now - view.menu_at
+        if view.state['menu_intro']:
+            elapsed -= FIRST_LANDING_DURATION
+        direction = landing_direction(orbit_heading(menu[2], elapsed))
+        tile = adjacent_tile(menu, direction)
+        if tile not in MAP_TILES:
+            return
+        data = {'direction': direction, 'turn': menu[3]}
+        if tile == CONTINUE_TILE and view.state['resume_world']:
+            world_id = WORLD_IDS[view.state['resume_world'] - 1]
+            checkpoint = self.last_run['checkpoint']
+            if checkpoint not in CHARTS[world_id].checkpoints:
+                checkpoint = 0
+            data.update({'checkpoint': checkpoint, 'score': self.last_run['score'] if checkpoint else 0})
+        self._send("move", **data)
 
     def _reload_shaders(self):
         """
@@ -368,16 +411,18 @@ class ArcadeClient(BaseClient):
             view = self.screens[screen_id]
             prior_mode = view.state['mode']
             prior_run = view.state['run']
+            prior_checkpoint = view.state['checkpoint']
             view.apply(state, now)
         else:
             view = ScreenPlayback(state, now)
             self.screens[screen_id] = view
             prior_mode = ScreenMode.IDLE
             prior_run = 0
+            prior_checkpoint = 0
 
         self.BroadcastEvent(ClientEvent.AdrbRenderScreen, {
             'state': state, 'now': now, 'start': view.start, 'origin': view.origin,
-            'center': view.center, 'yaw': view.yaw,
+            'center': view.center, 'yaw': view.yaw, 'menu_at': view.menu_at,
         })
 
         if state['player'] != PLAYER_ID:
@@ -396,7 +441,16 @@ class ArcadeClient(BaseClient):
         else:
             del self.pending_presses[:]
             self.local_run = None
+        if state['mode'] == ScreenMode.PLAY and (
+            state['run'] != prior_run or state['checkpoint'] != prior_checkpoint
+        ):
+            self.last_run = {
+                'world': state['world'], 'checkpoint': state['checkpoint'], 'score': state['checkpoint_score'],
+            }
+            nyl.save_setting(Data.LAST_RUN_STORE, self.last_run, True)
         if state['mode'] == ScreenMode.CLEAR and prior_mode != ScreenMode.CLEAR:
+            self.last_run = {'world': state['world'], 'checkpoint': 0, 'score': 0}
+            nyl.save_setting(Data.LAST_RUN_STORE, self.last_run, True)
             progress = nyl.read_setting(Data.PROGRESS_STORE, {}, True)
             world_id = state['world']
             best = progress[world_id]['x_score'] if world_id in progress else 0

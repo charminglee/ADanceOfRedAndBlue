@@ -9,6 +9,7 @@
 
 
 from ...common.constant import ScreenMode, FAILED_GRADES, REJECTED_GRADES, WRONG_INPUT_GRADES, BeatGrade
+from ..world.menu import MENU_SPAWN
 from ..world.worlds import WORLD_IDS
 from .chart import CHARTS, START_LEAD
 from .rhythm import is_hit, x_score
@@ -21,6 +22,10 @@ def initial_run():
     return {
         'mode': ScreenMode.IDLE,
         'world': WORLD_IDS[0],
+        'menu': MENU_SPAWN,
+        'menu_at': 0.0,
+        'menu_intro': (),
+        'resume_world': 0,
         'run': 0,
         'step': 0,
         'first_step': 0,
@@ -40,6 +45,10 @@ def reset_run(screen):
     """
     screen['mode'] = ScreenMode.IDLE
     screen['world'] = WORLD_IDS[0]
+    screen['menu'] = MENU_SPAWN
+    screen['menu_at'] = 0.0
+    screen['menu_intro'] = ()
+    screen['resume_world'] = 0
     screen['step'] = 0
     screen['first_step'] = 0
     screen['grade'] = BeatGrade.NONE
@@ -54,7 +63,7 @@ def start_run(screen, from_beginning, now):
     """
     调度新一局。检查点重试恢复已完成段落的步数和分数。
     """
-    if from_beginning or screen['mode'] != ScreenMode.FAIL:
+    if from_beginning:
         screen['checkpoint'] = 0
         screen['checkpoint_score'] = 0
     screen['step'] = screen['checkpoint']

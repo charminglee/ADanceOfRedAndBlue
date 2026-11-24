@@ -84,6 +84,7 @@ class Data(StrEnum):
 
     SCREEN_STORE    = auto()
     PROGRESS_STORE  = auto()
+    LAST_RUN_STORE  = auto()
 
 
 class ScreenMode(IntEnum):

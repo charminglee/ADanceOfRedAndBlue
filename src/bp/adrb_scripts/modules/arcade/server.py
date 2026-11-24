@@ -8,6 +8,7 @@
 # =================================================
 
 
+import math
 import time
 
 from mod.common.minecraftEnum import Facing
@@ -16,6 +17,12 @@ from ...common.constant import BlockId, Data, ItemId, ScreenMode, ServerEvent
 from ...nuoyanlib import server as nyl
 from ...nuoyanlib.server import CF, LvComp
 from .._base.server import BaseServer
+from ..world.menu import (
+    CONTINUE_TILE, DIRECTIONS, INTRO_DURATION, MAP_TILES, MENU_SPAWN, TITLE_HEADING, WORLD_TILES,
+    adjacent_tile, landing_direction,
+)
+from ..world.worlds import WORLD_IDS
+from .chart import CHARTS
 from .config import CLIENT_SYSTEM
 from .layout import facing_player, screen_blocks
 from .session import accept_judgment, initial_run, reset_run, start_run
@@ -80,11 +87,13 @@ class ArcadeServer(BaseServer):
         """
         data = dict(screen)
         del data['start']
-        del data['checkpoint_score']
+        menu_at = data.pop('menu_at')
+        now = time.time()
+        data['menu_elapsed'] = now - menu_at if menu_at else 0.0
         finished_at = data.pop('finished_at')
         data['mode'] = int(screen['mode'])
         data['grade'] = int(screen['grade'])
-        data['elapsed'] = time.time() - screen['start'] if screen['mode'] == ScreenMode.PLAY else finished_at
+        data['elapsed'] = now - screen['start'] if screen['mode'] == ScreenMode.PLAY else finished_at
         message = {'kind': "state", 'screen': data}
         if player_id:
             # 加入或重新同步屏幕时不重播之前的错误按键。
@@ -131,7 +140,6 @@ class ArcadeServer(BaseServer):
             self.NotifyToClient(player, ServerEvent.AdrbScreenUpdate, {'kind': "busy"})
             return False
         screen['player'] = player
-        screen['mode'] = ScreenMode.SELECT
         self.player_screens[player] = screen['id']
         self._publish(screen)
         return True
@@ -215,7 +223,7 @@ class ArcadeServer(BaseServer):
         if args.action == "enter":
             self._enter_from_item_use(args)
             return
-        player = args.player
+        player = args['__id__']
         if args.action == "sync":
             for screen in self.screens.values():
                 self._publish(screen, player)
@@ -225,10 +233,30 @@ class ArcadeServer(BaseServer):
         screen = self.screens[self.player_screens[player]]
         if args.screen != screen['id']:
             return
+        mode = screen['mode']
         if args.action == "exit":
             self._release(screen)
-        elif args.action == "start" and screen['mode'] in (ScreenMode.SELECT, ScreenMode.CLEAR, ScreenMode.FAIL):
-            start_run(screen, from_beginning=False, now=time.time())
+        elif (args.action == "reveal" and mode == ScreenMode.IDLE) or (
+            args.action == "map" and mode in (ScreenMode.PLAY, ScreenMode.CLEAR, ScreenMode.FAIL)
+        ):
+            if mode == ScreenMode.IDLE:
+                heading = args.heading
+                if type(heading) not in (int, float) or not TITLE_HEADING - 2.0 * math.pi <= heading <= TITLE_HEADING:
+                    return
+                direction = landing_direction(heading)
+                screen['menu'] = adjacent_tile(MENU_SPAWN, direction) + (direction, 1)
+                screen['menu_intro'] = (heading,)
+            else:
+                screen['menu_intro'] = ()
+            screen['mode'] = ScreenMode.SELECT
+            screen['menu_at'] = time.time()
+            world = args.resume_world
+            screen['resume_world'] = WORLD_IDS.index(world) + 1 if world in WORLD_IDS else 0
+        elif args.action == "move" and mode == ScreenMode.SELECT:
+            if not self._move_on_map(screen, args):
+                return
+        elif args.action == "start" and mode in (ScreenMode.CLEAR, ScreenMode.FAIL):
+            start_run(screen, from_beginning=mode == ScreenMode.CLEAR, now=time.time())
         elif args.action == "restart" and screen['mode'] == ScreenMode.FAIL:
             start_run(screen, from_beginning=True, now=time.time())
         elif args.action == "judge" and screen['mode'] == ScreenMode.PLAY and args.run == screen['run']:
@@ -239,6 +267,41 @@ class ArcadeServer(BaseServer):
         else:
             return
         self._publish(screen)
+
+    def _move_on_map(self, screen, args):
+        """
+        只允许落到相邻可走的地砖，并在入口砖上开始对应的曲目。
+        """
+        menu = screen['menu']
+        direction = args.direction
+        if args.turn != menu[3] or type(direction) is not int or not 0 <= direction < len(DIRECTIONS):
+            return False
+        tile = adjacent_tile(menu, direction)
+        if tile not in MAP_TILES:
+            return False
+
+        now = time.time()
+        if screen['menu_intro'] and now - screen['menu_at'] < INTRO_DURATION:
+            return False
+        screen['menu'] = tile + (direction, menu[3] + 1)
+        screen['menu_at'] = now
+        screen['menu_intro'] = ()
+        if tile in WORLD_TILES:
+            screen['world'] = WORLD_TILES[tile]
+            start_run(screen, from_beginning=True, now=now)
+        elif tile == CONTINUE_TILE and screen['resume_world']:
+            world_id = WORLD_IDS[screen['resume_world'] - 1]
+            chart = CHARTS[world_id]
+            checkpoint, score = args.checkpoint, args.score
+            if (
+                type(checkpoint) is int and (checkpoint == 0 or checkpoint in chart.checkpoints)
+                and type(score) is int and 0 <= score <= checkpoint * 2
+            ):
+                screen['world'] = world_id
+                screen['checkpoint'] = checkpoint
+                screen['checkpoint_score'] = score
+                start_run(screen, from_beginning=False, now=now)
+        return True
 
     def _enter_from_item_use(self, args):
         player = args['__id__']
