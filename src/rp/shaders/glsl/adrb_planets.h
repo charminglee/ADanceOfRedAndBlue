@@ -63,18 +63,22 @@ float orbitGuide(vec2 offset, float radius, float phase) {
     if (radius < 0.02) {
         return 0.0;
     }
-    float guide = 1.0 - smoothstep(0.013, 0.033, abs(length(offset) / radius - 1.0));
-    if (guide <= 0.0) {
+    const float outerWidth = 0.033;
+    float radialDistance = abs(length(offset) / radius - 1.0);
+    if (radialDistance >= outerWidth) {
         return 0.0;
     }
+    const float dashPeriod = 6.2831853 / ORBIT_DASH_COUNT;
     float angle = offset.x == 0.0 ? sign(offset.y) * 1.570796 : atan(offset.y, offset.x);
-    float dash = abs(fract(angle * (ORBIT_DASH_COUNT / 6.2831853) - phase + 0.5) - 0.5);
-    return guide * (1.0 - smoothstep(0.24, 0.31, dash));
+    float dashOffset = abs(fract(angle / dashPeriod - phase + 0.5) - 0.5);
+    float endDistance = max(dashOffset - 0.20, 0.0) * dashPeriod;
+    return 1.0 - smoothstep(0.013, outerWidth, length(vec2(radialDistance, endDistance)));
 }
 
 vec3 drawOrbitGuides(vec3 color, vec2 point, vec2 movingCenter, vec3 anchor, vec3 moving, float radius, float departing, float phase) {
-    color = mix(color, moving, orbitGuide(point - movingCenter, radius * departing, phase) * 0.58);
-    return mix(color, anchor, orbitGuide(point, radius * (1.0 - departing), phase) * 0.58);
+    const float opacity = 0.40;
+    color = mix(color, moving, orbitGuide(point - movingCenter, radius * departing, phase) * opacity);
+    return mix(color, anchor, orbitGuide(point, radius * (1.0 - departing), phase) * opacity);
 }
 
 vec3 drawBoardPlanets(vec3 color, vec2 gridPoint, vec4 session, vec2 orbit, vec4 feedback, vec2 previousPivot) {
