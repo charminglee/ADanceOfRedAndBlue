@@ -23,7 +23,7 @@ from .menu import (
     CONTINUE_TILE, DIRECTIONS, INTRO_DURATION, MAP_TILES, MENU_SPAWN, TITLE_HEADING, WORLD_TILES,
     adjacent_tile, landing_direction,
 )
-from ...common.chart import load_chart
+from ...lib.chart import load_chart
 from ...common.worlds import WORLD_CHARTS, WORLD_IDS
 from .config import CLIENT_SYSTEM, SONG_PAGE_SIZE
 from .layout import facing_player, screen_blocks

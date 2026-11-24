@@ -9,7 +9,7 @@
 
 
 import math
-from .config import COUNT_IN
+from ..common.config import COUNT_IN
 
 
 START_LEAD = 0.45

@@ -29,14 +29,14 @@ SOUND_PREFIX = "adrb.chart."
 SOUND_DIRECTORY = Path("sounds/adrb/charts")
 LABEL_PATH = Path("textures/entity/adrb/song_labels.png")
 DEFINITIONS_PATH = Path("sounds/sound_definitions.json")
-CHART_MODULE = re.compile(r"adrb_scripts\.common\.charts\.[a-z][a-z0-9_]*")
+CHART_MODULE = re.compile(r"adrb_scripts\.lib\.charts\.[a-z][a-z0-9_]*")
 LABEL_WIDTH = 512
 LABEL_HEIGHT = 32
 
 
 # 复用游戏端的谱面解析，保持切片和实际开局使用同一时间轴。
 sys.path.insert(0, str(ROOT / "src" / "bp"))
-from adrb_scripts.common.chart import load_chart
+from adrb_scripts.lib.chart import load_chart
 from adrb_scripts.common.worlds import SONG_LABEL_ROWS, SONG_LABELS, WORLD_IDS, WORLDS
 
 

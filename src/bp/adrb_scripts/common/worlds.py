@@ -24,7 +24,7 @@ WORLDS = (
     {
         'id': "copper_circuit",
         'charts': (
-            ("铜线回路", "adrb_scripts.common.charts.copper_circuit"),
+            ("铜线回路", "adrb_scripts.lib.charts.copper_circuit"),
         ),
     },
 )

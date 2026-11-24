@@ -10,7 +10,7 @@
 
 import mod.client.extraClientApi as client_api
 
-from ...common.chart import load_chart
+from ...lib.chart import load_chart
 from ...common.constant import ClientEvent, ClientModule
 from ...nuoyanlib import client as nyl
 from .._base.client import BaseClient

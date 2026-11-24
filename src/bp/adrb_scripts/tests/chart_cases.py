@@ -8,7 +8,7 @@
 # =================================================
 
 
-from ..common.chart import Chart
+from ..lib.chart import Chart
 from ..common.constant import BeatGrade, ScreenMode
 from ..modules.arcade.rhythm import RhythmRun
 from ..modules.arcade.session import accept_judgment, initial_run, start_run

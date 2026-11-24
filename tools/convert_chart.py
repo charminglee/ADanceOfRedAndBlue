@@ -19,7 +19,7 @@ from tempfile import TemporaryDirectory
 
 ROOT = Path(__file__).resolve().parents[1]
 BP = ROOT / "src" / "bp"
-CHARTS = BP / "adrb_scripts" / "common" / "charts"
+CHARTS = BP / "adrb_scripts" / "lib" / "charts"
 TEMP = ROOT / ".tmp"
 SETTING_FIELDS = (('offset', 'offset'), ('countdownTicks', 'countdown_ticks'))
 ACTION_FIELDS = {
@@ -37,7 +37,7 @@ SPEED_FIELDS = {
 
 # 直接复用模组的谱面编译器校验输出。
 sys.path.insert(0, str(BP))
-from adrb_scripts.common.chart import Chart
+from adrb_scripts.lib.chart import Chart
 
 
 def convert_chart(source):
@@ -130,7 +130,7 @@ def main():
     try:
         source = json.loads(args.source.read_text(encoding="utf-8-sig"))
         data, skipped = convert_chart(source)
-        chart = Chart("adrb_scripts.common.charts." + output.stem, data)
+        chart = Chart("adrb_scripts.lib.charts." + output.stem, data)
     except (OSError, KeyError, ValueError) as error:
         parser.error("{0} 的谱面读取或校验失败（{1}）".format(args.source, error))
 

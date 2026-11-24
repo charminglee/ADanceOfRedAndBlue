@@ -11,7 +11,7 @@
 from ...common.constant import ScreenMode, FAILED_GRADES, REJECTED_GRADES, WRONG_INPUT_GRADES, BeatGrade
 from ...common.worlds import WORLD_IDS
 from .menu import MENU_SPAWN
-from ...common.chart import START_LEAD
+from ...lib.chart import START_LEAD
 from .rhythm import is_hit, x_score
 
 

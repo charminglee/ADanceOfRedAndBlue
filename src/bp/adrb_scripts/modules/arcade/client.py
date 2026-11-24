@@ -21,7 +21,7 @@ from .._base.client import BaseClient
 from .menu import (
     CONTINUE_TILE, INTRO_DURATION, MAP_TILES, adjacent_tile, landing_direction, orbit_heading, title_heading,
 )
-from ...common.chart import load_chart
+from ...lib.chart import load_chart
 from ...common.worlds import WORLD_CHARTS
 from .config import (
     EXIT_BUTTON, MAP_BUTTON, RESTART_BUTTON, SERVER_SYSTEM, SONG_NEXT, SONG_PAGE_SIZE,
@@ -105,12 +105,15 @@ class ArcadeClient(BaseClient):
                         if path.rsplit(".", 1)[-1] == chart_id:
                             self.last_run = {'world': world_id, 'chart': path, 'checkpoint': -1, 'score': 0}
                             break
-        if self.last_run and 'chart' not in self.last_run:
+        # 谱面模块迁移目录后，仍按世界和谱面文件名恢复旧进度。
+        if self.last_run:
             world_id = self.last_run['world']
+            chart_id = self.last_run.get('chart', world_id).rsplit(".", 1)[-1]
             for _, path in WORLD_CHARTS.get(world_id, ()):
-                if path.rsplit(".", 1)[-1] == world_id:
+                if path.rsplit(".", 1)[-1] == chart_id:
+                    if 'chart' not in self.last_run:
+                        self.last_run['checkpoint'] = self.last_run['checkpoint'] or -1
                     self.last_run['chart'] = path
-                    self.last_run['checkpoint'] = self.last_run['checkpoint'] or -1
                     break
         operation = LvComp.Operation
         self.controls = (

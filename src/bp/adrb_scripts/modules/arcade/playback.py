@@ -11,7 +11,7 @@
 from bisect import bisect_right
 
 from ...nuoyanlib.client import LvComp
-from ...common.chart import COUNT_SOUND
+from ...lib.chart import COUNT_SOUND
 from ...common.constant import ScreenMode
 from .layout import ORIENTATIONS, screen_center
 
