@@ -9,7 +9,7 @@
 
 
 from ...common.config import COUNT_IN
-from .song import CHECKPOINT_TILES, SECTIONS, TWIRL_TILES
+from ..world.worlds import WORLDS
 
 
 START_LEAD = 0.45
@@ -42,21 +42,23 @@ class Chart(object):
     """
     将轨道走向及事件展开为共享的地砖坐标和绝对命中时间。
     """
-    def __init__(self):
+    def __init__(self, world):
+        sections = world['sections']
+        twirl_tiles = frozenset(world['twirl_tiles'])
         self.directions = []
         self.tiles = [(0, 0)]
         self.arcs = []
         self.music = []
-        self.checkpoints = frozenset(CHECKPOINT_TILES)
+        self.checkpoints = frozenset(world['checkpoint_tiles'])
         self.marks = dict((tile, CHECKPOINT_MARK) for tile in self.checkpoints)
 
-        previous = DIRECTIONS[SECTIONS[0][1][0]]
+        previous = DIRECTIONS[sections[0][1][0]]
         clockwise = 1
-        previous_bpm = SECTIONS[0][0]
+        previous_bpm = sections[0][0]
         self.base_beat = 60.0 / previous_bpm
         target = -self.base_beat
 
-        for number, (bpm, phrase) in enumerate(SECTIONS, 1):
+        for bpm, phrase, sound in sections:
             beat = 60.0 / bpm
             if bpm != previous_bpm:
                 self.marks[len(self.arcs)] = SPEED_UP_MARK if bpm > previous_bpm else SLOW_DOWN_MARK
@@ -64,7 +66,7 @@ class Chart(object):
 
             for index, symbol in enumerate(phrase):
                 tile = len(self.arcs)
-                if tile in TWIRL_TILES:
+                if tile in twirl_tiles:
                     clockwise = -clockwise
                     # 标记翻转后的旋向，保留同砖变速和检查点的优先级。
                     self.marks.setdefault(tile, CLOCKWISE_MARK if clockwise > 0 else COUNTERCLOCKWISE_MARK)
@@ -80,7 +82,7 @@ class Chart(object):
                 dx, dy = VECTORS[direction]
                 self.tiles.append((x + dx, y + dy))
                 if index == 0:
-                    self.music.append((tile, target, "adrb.circuit_{:02d}".format(number)))
+                    self.music.append((tile, target, sound))
                 previous = direction
 
         self.length = len(self.arcs)
@@ -103,4 +105,4 @@ class Chart(object):
         return tuple(cues)
 
 
-CHART = Chart()
+CHARTS = {world['id']: Chart(world) for world in WORLDS}

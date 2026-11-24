@@ -42,12 +42,12 @@ class ScreenView(object):
         self.feedback_at = now
         self.local = ()
 
-    def apply(self, state, start, origin, now):
+    def apply(self, state, chart, start, origin, now):
         """
         对局切换时重置局内动画，记录同步到的反馈时刻。
         """
-        if state['run'] != self.state['run']:
-            self.board = BoardLayer(self.board.chart)
+        if state['run'] != self.state['run'] or chart != self.board.chart:
+            self.board = BoardLayer(chart)
             self.local = ()
         if state['grade']:
             self.feedback_at = now

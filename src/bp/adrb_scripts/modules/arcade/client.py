@@ -18,7 +18,7 @@ from ...common.constant import BlockId, ClientEvent, ClientModule, Data, MOD_NAM
 from ...nuoyanlib import client as nyl
 from ...nuoyanlib.client import LvComp, PlrComp, PLAYER_ID
 from .._base.client import BaseClient
-from .chart import CHART
+from .chart import CHARTS
 from .config import (
     EXIT_BUTTON, RESTART_BUTTON,
     SERVER_SYSTEM, START_BUTTON,
@@ -26,7 +26,6 @@ from .config import (
 from .layout import ORIENTATIONS, block_hit_uv, inside_button, screen_blocks
 from .playback import ScreenPlayback
 from .rhythm import RhythmRun
-from .song import SONG_ID
 
 
 server_event = nyl.event(sys_name=SERVER_SYSTEM)
@@ -237,12 +236,6 @@ class ArcadeClient(BaseClient):
         """
         加载完毕后获取当前世界的屏幕列表。
         """
-        self.BroadcastEvent(ClientEvent.AdrbChartReady, {'chart': {
-            'directions': tuple(CHART.directions),
-            'tiles': tuple(CHART.tiles),
-            'arcs': tuple((arc.heading, arc.sweep, arc.beat, arc.target) for arc in CHART.arcs),
-            'markers': tuple(CHART.marks.get(step, 0) for step in range(CHART.length + 1)),
-        }})
         self._send("sync")
 
     @nyl.event("LeftClickBeforeClientEvent")
@@ -398,15 +391,16 @@ class ArcadeClient(BaseClient):
         if state['mode'] == ScreenMode.PLAY:
             if state['run'] != prior_run or not self.local_run:
                 del self.pending_presses[:]
-                self.local_run = RhythmRun(state['first_step'])
+                self.local_run = RhythmRun(CHARTS[state['world']], state['first_step'])
                 self._publish_local_judgment(state['run'])
         else:
             del self.pending_presses[:]
             self.local_run = None
         if state['mode'] == ScreenMode.CLEAR and prior_mode != ScreenMode.CLEAR:
             progress = nyl.read_setting(Data.PROGRESS_STORE, {}, True)
-            best = progress[SONG_ID]['x_score'] if SONG_ID in progress else 0
-            progress[SONG_ID] = {'cleared': True, 'x_score': max(best, state['x_score'])}
+            world_id = state['world']
+            best = progress[world_id]['x_score'] if world_id in progress else 0
+            progress[world_id] = {'cleared': True, 'x_score': max(best, state['x_score'])}
             nyl.save_setting(Data.PROGRESS_STORE, progress, True)
 
     # endregion

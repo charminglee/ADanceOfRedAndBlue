@@ -9,7 +9,8 @@
 
 
 from ...common.constant import ScreenMode, FAILED_GRADES, REJECTED_GRADES, WRONG_INPUT_GRADES, BeatGrade
-from .chart import CHART, START_LEAD
+from ..world.worlds import WORLD_IDS
+from .chart import CHARTS, START_LEAD
 from .rhythm import is_hit, x_score
 
 
@@ -19,6 +20,7 @@ def initial_run():
     """
     return {
         'mode': ScreenMode.IDLE,
+        'world': WORLD_IDS[0],
         'run': 0,
         'step': 0,
         'first_step': 0,
@@ -37,6 +39,7 @@ def reset_run(screen):
     清空对局进度，保留单调递增的对局编号。
     """
     screen['mode'] = ScreenMode.IDLE
+    screen['world'] = WORLD_IDS[0]
     screen['step'] = 0
     screen['first_step'] = 0
     screen['grade'] = BeatGrade.NONE
@@ -69,13 +72,14 @@ def accept_judgment(screen, step, grade, elapsed, pressed, feedback_grade, now):
     """
     按本局地砖顺序合并命中、无效输入及失败。
     """
-    if is_hit(grade) and step == screen['step'] + 1 and step <= CHART.length:
+    chart = CHARTS[screen['world']]
+    if is_hit(grade) and step == screen['step'] + 1 and step <= chart.length:
         screen['step'] = step
         screen['x_score'] += x_score(grade)
-        if step in CHART.checkpoints:
+        if step in chart.checkpoints:
             screen['checkpoint'] = step
             screen['checkpoint_score'] = screen['x_score']
-        if step == CHART.length:
+        if step == chart.length:
             screen['mode'] = ScreenMode.CLEAR
     elif step == screen['step'] and grade in FAILED_GRADES:
         screen['mode'] = ScreenMode.FAIL

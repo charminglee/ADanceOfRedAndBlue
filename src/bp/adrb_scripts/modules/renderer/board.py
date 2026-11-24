@@ -12,16 +12,6 @@ import math
 from ...common.config import COUNT_IN
 
 
-class Arc(object):
-    __slots__ = ('heading', 'sweep', 'beat', 'target')
-
-    def __init__(self, heading, sweep, beat, target):
-        self.heading = heading
-        self.sweep = sweep
-        self.beat = beat
-        self.target = target
-
-
 CAMERA_FOLLOW_RATE = 16.0
 # 轨道虚线的转速依据 scrRing.Update，分段数与 screen.fragment 一致。
 ORBIT_DASH_COUNT = 20
@@ -75,13 +65,14 @@ class BoardChart(object):
     """
     缓存谱面的几何数据及着色器使用的轨道窗口。
     """
-    def __init__(self, data):
-        self.directions = tuple(data['directions'])
-        self.tiles = tuple(data['tiles'])
-        self.arcs = tuple(Arc(*arc) for arc in data['arcs'])
-        self.length = len(self.arcs)
+    def __init__(self, chart):
+        self.directions = chart.directions
+        self.tiles = chart.tiles
+        self.arcs = chart.arcs
+        self.length = chart.length
+        markers = tuple(chart.marks.get(tile, 0) for tile in range(self.length + 1))
         self.windows = tuple(
-            _track_window(self.directions, data['markers'], tile) for tile in range(self.length + 1)
+            _track_window(self.directions, markers, tile) for tile in range(self.length + 1)
         )
 
 

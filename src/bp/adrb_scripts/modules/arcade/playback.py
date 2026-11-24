@@ -12,7 +12,7 @@ from bisect import bisect_right
 
 from ...nuoyanlib.client import LvComp
 from ...common.constant import ScreenMode
-from .chart import CHART
+from .chart import CHARTS
 from .layout import ORIENTATIONS, screen_center
 
 
@@ -34,8 +34,9 @@ class ScreenPlayback(object):
         计算本局的时钟与音频调度表。
         """
         self.start = now - state['elapsed']
-        self.origin = CHART.song_origin(state['first_step'])
-        self.cues = CHART.audio_cues(state['first_step'])
+        chart = CHARTS[state['world']]
+        self.origin = chart.song_origin(state['first_step'])
+        self.cues = chart.audio_cues(state['first_step'])
         self.cue_times = tuple(at for at, _ in self.cues)
         self.last_cue = -1
         self.local_failed = False

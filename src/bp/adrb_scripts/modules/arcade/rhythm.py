@@ -9,7 +9,6 @@
 
 
 from ...common.constant import BeatGrade, FAILED_GRADES, WRONG_INPUT_GRADES
-from .chart import CHART
 
 
 def is_hit(grade):
@@ -53,14 +52,14 @@ def _input_grade(error, counted, beat):
     return BeatGrade.TOO_LATE
 
 
-def _allows_multipress(step):
+def _allows_multipress(chart, step):
     """
     照 GetMultipressPenalty 检查后三砖及密集转角豁免。
     """
-    if step + 3 > CHART.length:
+    if step + 3 > chart.length:
         return False
     # 末砖的出段角相对入段角为半圈，整圈的首尾同向视为零度。
-    turns = [abs(arc.sweep) % 360 for arc in CHART.arcs[step:step + 4]]
+    turns = [abs(arc.sweep) % 360 for arc in chart.arcs[step:step + 4]]
     if len(turns) == 3:
         turns.append(180)
     first, second, third, fourth = turns
@@ -75,10 +74,11 @@ class RhythmRun(object):
     """
     以谱面的绝对时刻判定单局，不累积实际按键带来的时钟偏移。
     """
-    def __init__(self, first_step):
+    def __init__(self, chart, first_step):
         self.first_step = first_step
         self.step = first_step
-        self.origin = CHART.song_origin(first_step)
+        self.chart = chart
+        self.origin = chart.song_origin(first_step)
         self.last_grade = BeatGrade.NONE
         self.feedback_grade = BeatGrade.NONE
         self.last_feedback_at = 0.0
@@ -100,7 +100,7 @@ class RhythmRun(object):
         duration = turn / 180.0 * arc.beat
         damage = turn > 89.9 and duration > max(0.04, 3.5 * frame_time)
         if damage:
-            beats = (elapsed - self.last_multipress_at) / CHART.base_beat
+            beats = (elapsed - self.last_multipress_at) / self.chart.base_beat
             prior = max(0.0, self.multipress_damage - 0.2 * beats) if beats <= 6.0 else 0.0
             self.multipress_damage = prior + 0.35
             self.last_multipress_at = elapsed
@@ -117,7 +117,7 @@ class RhythmRun(object):
             return BeatGrade.NONE
         if pressed and single_press:
             self.consecutive_multipresses = 0
-        arc = CHART.arcs[self.step]
+        arc = self.chart.arcs[self.step]
         error = elapsed + self.origin - arc.target
         counted = max(0.065, arc.beat / 3.0)
         if self.multipress_failed:
@@ -131,7 +131,7 @@ class RhythmRun(object):
 
         # 无效的过早输入累积过载，离开该次按键后按基础拍衰减。
         if grade == BeatGrade.TOO_EARLY:
-            decayed = 0.4 * (elapsed - self.last_early_at) / CHART.base_beat
+            decayed = 0.4 * (elapsed - self.last_early_at) / self.chart.base_beat
             self.overload = max(0.0, self.overload - decayed) + 0.5
             self.last_early_at = elapsed
             if self.overload > 1.0:
@@ -139,7 +139,7 @@ class RhythmRun(object):
 
         self.feedback_grade = grade
         if is_hit(grade):
-            if self.multipress_pending and _allows_multipress(self.step) and self._apply_multipress(elapsed, arc, frame_time):
+            if self.multipress_pending and _allows_multipress(self.chart, self.step) and self._apply_multipress(elapsed, arc, frame_time):
                 self.feedback_grade = BeatGrade.MULTIPRESS
             self.step += 1
             self.multipress_pending = remaining_presses > 0
@@ -149,5 +149,5 @@ class RhythmRun(object):
             self.wrong_input = (self.step, elapsed)
         self.last_grade = grade
         self.last_feedback_at = elapsed
-        self.finished = grade in FAILED_GRADES or self.step == CHART.length
+        self.finished = grade in FAILED_GRADES or self.step == self.chart.length
         return grade

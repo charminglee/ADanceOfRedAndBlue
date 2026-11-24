@@ -40,7 +40,6 @@ class ClientEvent(StrEnum):
     客户端自定义事件名称集合。
     """
     AdrbArcadeAction        = auto()
-    AdrbChartReady          = auto()
     AdrbRenderScreen        = auto()
     AdrbRenderScreenRemoved = auto()
     AdrbLocalJudgment       = auto()
