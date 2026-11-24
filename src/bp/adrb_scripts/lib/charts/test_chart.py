@@ -21,7 +21,7 @@ CHART = {
     ),
     'settings': {
         'bpm': 170,
-        'song_filename': "3-X.ogg",
+        'song_filename': "test_chart.ogg",
         'offset': 176,
         'countdown_ticks': 4,
     },

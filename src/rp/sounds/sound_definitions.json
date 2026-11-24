@@ -99,6 +99,28 @@
                     "stream": false
                 }
             ]
+        },
+        "adrb.chart.test_chart.0": {
+            "category": "record",
+            "min_distance": 1,
+            "max_distance": 16,
+            "sounds": [
+                {
+                    "name": "sounds/adrb/test_chart/0",
+                    "stream": false
+                }
+            ]
+        },
+        "adrb.chart.test_chart.96": {
+            "category": "record",
+            "min_distance": 1,
+            "max_distance": 16,
+            "sounds": [
+                {
+                    "name": "sounds/adrb/test_chart/96",
+                    "stream": false
+                }
+            ]
         }
     }
 }
