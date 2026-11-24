@@ -24,6 +24,8 @@ from .board import (
 from .ui import overlay_frame
 
 
+# 原版主场景的 150 BPM 以 0.8 倍速播放，每两个有效拍转一圈。
+TITLE_ORBIT_PERIOD = 120.0 / (150.0 * 0.8)
 TEMPO_FRAME_STRIDE = 16 * (COUNT_IN + 2)
 
 
@@ -65,12 +67,9 @@ class ScreenView(object):
         mode = state['mode']
         progress_notice = 2.0 * reload_status
         if mode == ScreenMode.IDLE:
-            # 按首拍时长公转，并沿用局内的虚线速度和尾迹寿命。
-            beat = self.board.chart.arcs[0].beat
-            orbit_period = 2.0 * beat
-            orbit_phase = (now % orbit_period) / orbit_period
+            orbit_phase = (now % TITLE_ORBIT_PERIOD) / TITLE_ORBIT_PERIOD
             dash_phase = (-now * ORBIT_DASHES_PER_SECOND) % 1.0
-            trail_span = -min(SMOKE_ARC_LIMIT, SMOKE_LIFETIME * math.pi / beat)
+            trail_span = -min(SMOKE_ARC_LIMIT, SMOKE_LIFETIME * 2.0 * math.pi / TITLE_ORBIT_PERIOD)
             return ((2.0 + dash_phase * 0.5, float(mode) + trail_span * 0.125, progress_notice, orbit_phase),)
         if mode == ScreenMode.SELECT:
             return ((2.0, float(mode), progress_notice, 0.0),)
