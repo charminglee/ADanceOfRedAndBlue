@@ -17,11 +17,11 @@ from ...common.constant import BlockId, Data, ItemId, ScreenMode, ServerEvent
 from ...nuoyanlib import server as nyl
 from ...nuoyanlib.server import CF, LvComp
 from .._base.server import BaseServer
-from ..world.menu import (
+from .menu import (
     CONTINUE_TILE, DIRECTIONS, INTRO_DURATION, MAP_TILES, MENU_SPAWN, TITLE_HEADING, WORLD_TILES,
     adjacent_tile, landing_direction,
 )
-from ..world.worlds import WORLD_IDS
+from ...common.worlds import WORLD_IDS
 from .chart import CHARTS
 from .config import CLIENT_SYSTEM
 from .layout import facing_player, screen_blocks

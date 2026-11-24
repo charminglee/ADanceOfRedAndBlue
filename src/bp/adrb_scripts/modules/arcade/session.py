@@ -9,8 +9,8 @@
 
 
 from ...common.constant import ScreenMode, FAILED_GRADES, REJECTED_GRADES, WRONG_INPUT_GRADES, BeatGrade
-from ..world.menu import MENU_SPAWN
-from ..world.worlds import WORLD_IDS
+from .menu import MENU_SPAWN
+from ...common.worlds import WORLD_IDS
 from .chart import CHARTS, START_LEAD
 from .rhythm import is_hit, x_score
 

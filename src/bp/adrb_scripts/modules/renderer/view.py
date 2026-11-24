@@ -12,8 +12,8 @@ import math
 
 from ...common.constant import ScreenMode
 from ...common.config import COUNT_IN
-from ..world.menu import DIRECTIONS, INTRO_DURATION, ORBIT_PERIOD, orbit_heading, title_heading
-from ..world.worlds import WORLD_IDS
+from ..arcade.menu import DIRECTIONS, INTRO_DURATION, ORBIT_PERIOD, orbit_heading, title_heading
+from ...common.worlds import WORLD_IDS
 from .background import BackgroundLayer
 from .board import (
     BoardLayer,

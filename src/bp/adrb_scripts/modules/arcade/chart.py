@@ -9,7 +9,7 @@
 
 
 from ...common.config import COUNT_IN
-from ..world.worlds import WORLDS
+from ...common.worlds import WORLDS
 
 
 START_LEAD = 0.45

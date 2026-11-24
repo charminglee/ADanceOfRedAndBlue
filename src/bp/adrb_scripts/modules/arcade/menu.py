@@ -10,7 +10,7 @@
 
 import math
 
-from .worlds import WORLD_IDS
+from ...common.worlds import WORLD_IDS
 
 
 # 方向依次为右、上、左、下，与公转角度的四个象限对应。

@@ -18,10 +18,10 @@ from ...common.constant import BlockId, ClientEvent, ClientModule, Data, MOD_NAM
 from ...nuoyanlib import client as nyl
 from ...nuoyanlib.client import LvComp, PlrComp, PLAYER_ID
 from .._base.client import BaseClient
-from ..world.menu import (
+from .menu import (
     CONTINUE_TILE, INTRO_DURATION, MAP_TILES, adjacent_tile, landing_direction, orbit_heading, title_heading,
 )
-from ..world.worlds import WORLD_IDS
+from ...common.worlds import WORLD_IDS
 from .chart import CHARTS
 from .config import (
     EXIT_BUTTON, MAP_BUTTON, RESTART_BUTTON,
