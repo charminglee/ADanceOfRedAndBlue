@@ -252,7 +252,7 @@ class ArcadeClient(BaseClient):
         """
         重新加载街机屏幕着色器并显示本次热更结果。
         """
-        updated = client_api.ReloadOneShader("adrb/glsl/screen.fragment")
+        updated = client_api.ReloadOneShader("glsl/adrb_screen.fragment")
         if self.active:
             self.shader_reload_notice = (1 if updated else 2, time.time() + 2.0)
 

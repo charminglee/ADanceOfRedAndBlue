@@ -13,7 +13,7 @@ from ...common.config import COUNT_IN
 
 
 CAMERA_FOLLOW_RATE = 16.0
-# 轨道虚线的转速依据 scrRing.Update，分段数与 screen.fragment 一致。
+# 轨道虚线的转速依据 scrRing.Update，分段数与 adrb_screen.fragment 一致。
 ORBIT_DASH_COUNT = 20
 ORBIT_DASHES_PER_SECOND = 30.0 * ORBIT_DASH_COUNT / 360.0
 ORBIT_HANDOFF_DURATION = 0.1
