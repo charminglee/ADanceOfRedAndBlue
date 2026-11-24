@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-24
+#   Date  : 2026-11-25
 #  ⠀
 # =================================================
 
@@ -11,6 +11,33 @@
 import math
 
 from ...common.constant import ScreenMode
+from ..arcade.calibration import CalibrationPhase, TAU
+
+
+def calibration_frame(notice, active, offsets, calibration):
+    """
+    把校准页面与最多十五个取样点编码为渲染参数。
+    """
+    session = (2.0, float(ScreenMode.CALIBRATION), notice, 0.0)
+    if not active:
+        return session, (float(CalibrationPhase.OBSERVING), 0.0, 0.0, 0.0)
+    if not calibration:
+        return session, (float(CalibrationPhase.READY), float(offsets[0]), float(offsets[1]), 0.0)
+
+    phase, milliseconds, rank, heading, mean_heading, samples = calibration
+    if phase != CalibrationPhase.SAMPLING:
+        return session, (float(phase), float(milliseconds), float(rank), 0.0)
+
+    # 每个取样点使用 10 位角度和 1 位离群标记，两个点放在一个浮点数中。
+    marks = [int(angle * 1024.0 / TAU) % 1024 + 1024 * int(outlier) for angle, outlier in samples]
+    marks.extend([0] * (16 - len(marks)))
+    packed = tuple(float(marks[i] + 2048 * marks[i + 1]) for i in range(0, 16, 2))
+    return (
+        session[:3] + (heading,),
+        (float(phase), float(milliseconds), float(len(samples)), mean_heading),
+        packed[:4],
+        packed[4:],
+    )
 
 
 def overlay_frame(mode, song_time, opening, count_in, arc, now, grade, feedback_at, x_score):

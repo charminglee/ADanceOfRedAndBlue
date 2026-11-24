@@ -91,6 +91,10 @@ vec3 label(vec3 base, vec2 p, vec4 area, float row, vec3 ink) {
         return base;
     }
     vec2 local = (p - area.xy) / (area.zw - area.xy);
+    // 前十三行左侧存放独立的校准字图。
+    if (row < 13.0 && local.x < 112.0 / 512.0) {
+        return base;
+    }
     vec2 atlas = vec2(local.x, (row + clamp(local.y, 0.02, 0.98)) / 32.0);
     return mix(base, ink, texture2D(TEXTURE_0, atlas).a);
 }
@@ -539,6 +543,112 @@ vec3 drawSongList(vec3 color, vec2 p, highp vec4 menu, highp vec4 rows) {
     return color;
 }
 
+vec3 calibrationLabel(vec3 color, vec2 p, vec2 center, float height, float row, vec3 ink) {
+    vec2 local = (p - center) / (height * vec2(112.0 / 48.0, 1.0)) + 0.5;
+    if (!contains(local, vec4(0.0, 0.0, 1.0, 1.0))) {
+        return color;
+    }
+    // 每行左侧预留 112×32 像素给校准文字。
+    vec2 texel = vec2(0.0, 64.0 * row) + clamp(local, 0.02, 0.98) * vec2(112.0, 32.0);
+    return mix(color, ink, texture2D(TEXTURE_0, texel / vec2(512.0, 2048.0)).a);
+}
+
+vec3 calibrationMilliseconds(vec3 color, vec2 p, vec2 center, highp float offset) {
+    vec2 local = p - center;
+    highp float magnitude = abs(offset);
+    color = scoreDigits(color, local, vec4(-0.091, -0.036, 0.031, 0.036), magnitude);
+    float blankDigits = magnitude < 10.0 ? 2.0 : (magnitude < 100.0 ? 1.0 : 0.0);
+    float signX = -0.091 + blankDigits * (0.122 / 3.0);
+    if (offset < 0.0 && contains(local, vec4(signX - 0.009, -0.002, signX + 0.009, 0.002))) {
+        color = INK;
+    }
+    return calibrationLabel(color, local, vec2(0.064, 0.0), 0.044, 9.0, MUTED);
+}
+
+vec3 calibrationOffsetButton(vec3 color, vec2 p, vec2 center, bool increase) {
+    vec2 distance = abs(p - center);
+    if (distance.x > 0.03 || distance.y > 0.04) {
+        return color;
+    }
+    float edge = max(distance.x - 0.03, distance.y - 0.04);
+    color = mix(vec3(0.095, 0.112, 0.134), BLUE * 0.60, smoothstep(-0.003, 0.0, edge));
+    bool horizontal = distance.x < 0.012 && distance.y < 0.003;
+    bool vertical = increase && distance.x < 0.002 && distance.y < 0.018;
+    return horizontal || vertical ? INK : color;
+}
+
+vec3 calibrationSetting(vec3 color, vec2 p, float y, float row, highp float offset) {
+    color = calibrationLabel(color, p, vec2(0.30, y), 0.070, row, MUTED);
+    color = calibrationMilliseconds(color, p, vec2(0.61, y), offset);
+    color = calibrationOffsetButton(color, p, vec2(0.46, y), false);
+    return calibrationOffsetButton(color, p, vec2(0.76, y), true);
+}
+
+vec3 calibrationMarker(vec3 color, vec2 p, highp float code) {
+    float heading = mod(code, 1024.0) * (6.2831853 / 1024.0);
+    vec2 distance = abs(p - vec2(cos(heading), sin(heading)));
+    float mark = 1.0 - smoothstep(0.026, 0.042, distance.x + distance.y);
+    return mix(color, code >= 1024.0 ? RED : INK, mark);
+}
+
+vec3 calibrationMarkers(vec3 color, vec2 p, highp vec4 marks, float count) {
+    for (int i = 0; i < 4; ++i) {
+        if (float(i * 2) >= count) break;
+        color = calibrationMarker(color, p, mod(marks[i], 2048.0));
+        if (float(i * 2 + 1) < count) {
+            color = calibrationMarker(color, p, floor(marks[i] / 2048.0));
+        }
+    }
+    return color;
+}
+
+vec3 drawCalibration(
+    vec3 color, vec2 p, vec4 session, highp vec4 status, highp vec4 firstMarks, highp vec4 lastMarks
+) {
+    float phase = status.x;
+    color = mapLabel(color, p, vec2(0.5, 0.155), 0.084, 2.0, BLUE);
+    if (phase < 0.5) {
+        color = calibrationLabel(color, p, vec2(0.5, 0.291), 0.078, 0.0, INK);
+        color = calibrationSetting(color, p, 0.46, 6.0, status.y);
+        color = calibrationSetting(color, p, 0.60, 7.0, status.z);
+        return calibrationLabel(color, p, vec2(0.61, 0.715), 0.050, 8.0, MUTED);
+    }
+    if (phase < 1.5) {
+        color = calibrationLabel(color, p, vec2(0.5, 0.265), 0.065, 1.0, INK);
+        vec2 point = (p - vec2(0.5, 0.517)) * vec2(1.5, -1.0) / 0.168;
+        float radius = length(point);
+        if (status.z >= 4.0) {
+            color = calibrationMilliseconds(color, p, vec2(0.5, 0.785), status.y);
+            vec2 normal = vec2(-sin(status.w), cos(status.w));
+            float axis = 1.0 - smoothstep(0.0, 0.022, abs(dot(normal, point)));
+            color = mix(color, TEAL, axis * (1.0 - smoothstep(0.95, 1.15, radius)) * 0.56);
+        }
+        color = drawMenuPlanets(color, point, session, false, 1.0, -0.78, 0.0);
+        if (abs(radius - 1.0) < 0.075) {
+            color = calibrationMarkers(color, point, firstMarks, status.z);
+            color = calibrationMarkers(color, point, lastMarks, status.z - 8.0);
+        }
+        return color;
+    }
+    if (phase < 2.5) {
+        color = calibrationLabel(color, p, vec2(0.5, 0.32), 0.089, 2.0, TEAL);
+        color = calibrationLabel(color, p, vec2(0.38, 0.46), 0.071, 6.0, MUTED);
+        color = calibrationMilliseconds(color, p, vec2(0.62, 0.46), status.y);
+        color = calibrationLabel(color, p, vec2(0.38, 0.58), 0.071, 10.0, MUTED);
+        vec2 rankUV = (p - vec2(0.62, 0.58)) / vec2(0.043, 0.096) + 0.5;
+        if (contains(rankUV, vec4(0.0, 0.0, 1.0, 1.0))) {
+            vec2 texel = vec2(status.z * 18.0, 768.0) + clamp(rankUV, 0.02, 0.98) * vec2(18.0, 32.0);
+            color = mix(color, TEAL, texture2D(TEXTURE_0, texel / vec2(512.0, 2048.0)).a);
+        }
+        return calibrationLabel(color, p, vec2(0.5, 0.738), 0.062, 5.0, INK);
+    }
+    if (phase < 3.5) {
+        color = calibrationLabel(color, p, vec2(0.5, 0.41), 0.105, 3.0, RED);
+        return calibrationLabel(color, p, vec2(0.5, 0.60), 0.070, 4.0, INK);
+    }
+    return calibrationLabel(color, p, vec2(0.5, 0.47), 0.080, 11.0, MUTED);
+}
+
 void main() {
     vec4 session = EXTRA_ACTOR_UNIFORM1;
     if (session.x < 2.0 || session.x > 2.5) {
@@ -558,6 +668,8 @@ void main() {
         color = drawTitleScreen(p, session);
     } else if (mode < 2.5) {
         color = drawMenuMap(p, session, EXTRA_ACTOR_UNIFORM2, EXTRA_ACTOR_UNIFORM3, EXTRA_ACTOR_UNIFORM4);
+    } else if (mode > 6.5) {
+        color = drawCalibration(color, p, session, EXTRA_ACTOR_UNIFORM2, EXTRA_ACTOR_UNIFORM3, EXTRA_ACTOR_UNIFORM4);
     } else if (mode > 5.5) {
         color = drawSongList(color, p, EXTRA_ACTOR_UNIFORM2, EXTRA_ACTOR_UNIFORM3);
     } else {

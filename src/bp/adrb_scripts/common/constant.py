@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-24
+#   Date  : 2026-11-25
 #  ⠀
 # =================================================
 
@@ -82,21 +82,23 @@ class Data(StrEnum):
     def _generate_next_value_(name, count, last_values):
         return "nuoyan:" + name.lower()
 
-    SCREEN_STORE    = auto()
-    PROGRESS_STORE  = auto()
-    LAST_RUN_STORE  = auto()
+    SCREEN_STORE      = auto()
+    PROGRESS_STORE    = auto()
+    LAST_RUN_STORE    = auto()
+    CALIBRATION_STORE = auto()
 
 
 class ScreenMode(IntEnum):
     """
     着色器与联机状态共用的屏幕页面编号。
     """
-    IDLE    = auto()
-    SELECT  = auto()
-    PLAY    = auto()
-    CLEAR   = auto()
-    FAIL    = auto()
-    SONGS   = auto()
+    IDLE        = auto()
+    SELECT      = auto()
+    PLAY        = auto()
+    CLEAR       = auto()
+    FAIL        = auto()
+    SONGS       = auto()
+    CALIBRATION = auto()
 
 
 class ScreenFacing(IntEnum):

@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-24
+#   Date  : 2026-11-25
 #  ⠀
 # =================================================
 
@@ -26,7 +26,7 @@ from .board import (
     TEMPO_ICON_LOOP_FRAMES,
 )
 from .map_layout import MAP_HEIGHT, MAP_WIDTH, map_uniforms
-from .ui import overlay_frame
+from .ui import calibration_frame, overlay_frame
 
 
 TEMPO_FRAME_STRIDE = 96
@@ -69,13 +69,15 @@ class ScreenView(object):
         self.origin = screen['origin']
         self.menu_at = screen['menu_at']
 
-    def frame(self, now, active, reload_status):
+    def frame(self, now, active, reload_status, offsets, calibration):
         """
         将谱面位置与 UI 状态编码为现有的四组 uniform。
         """
         state = self.state
         mode = state['mode']
         progress_notice = 2.0 * reload_status
+        if mode == ScreenMode.CALIBRATION:
+            return calibration_frame(progress_notice, active, offsets, calibration)
         dash_phase = (-now * ORBIT_DASHES_PER_SECOND) % 1.0
         if mode <= ScreenMode.SELECT:
             angular_speed = 2.0 * math.pi / ORBIT_PERIOD
@@ -138,16 +140,19 @@ class ScreenView(object):
                 elapsed = last_feedback_at
 
         first_step = state['first_step']
+        input_offset, visual_offset = (offset / 1000.0 for offset in offsets)
         track, orbit, color, span, old_heading, old_span, old_age, wrong = self.board.frame(
-            now, step, first_step, elapsed, self.origin, self.start, playing and not finished, wrong_input,
+            now, step, first_step, elapsed, self.origin - visual_offset, self.start, playing and not finished,
+            wrong_input,
         )
         chart = self.board.chart
         opening = chart.arcs[first_step] if step == first_step and chart.count_in else None
         arc = chart.arcs[step] if step < chart.length else None
         ui_grade, feedback = overlay_frame(
-            mode, elapsed + self.origin, opening, chart.count_in, arc, now, grade, feedback_at, state['x_score'],
+            mode, elapsed + self.origin - input_offset, opening, chart.count_in, arc, now, grade, feedback_at,
+            state['x_score'],
         )
-        tempo_frame = int(max(0.0, elapsed) * TEMPO_ICON_FPS) % TEMPO_ICON_LOOP_FRAMES
+        tempo_frame = int(max(0.0, elapsed - visual_offset) * TEMPO_ICON_FPS) % TEMPO_ICON_LOOP_FRAMES
         return (
             (
                 2.0 + self.board.orbit_dash_phase * 0.5,

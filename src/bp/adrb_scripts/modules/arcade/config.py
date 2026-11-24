@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-24
+#   Date  : 2026-11-25
 #  ⠀
 # =================================================
 
@@ -22,3 +22,12 @@ SONG_ROW = (0.14, 0.21, 0.86, 0.325)
 SONG_ROW_PITCH = 0.135
 SONG_PREVIOUS = (0.14, 0.79, 0.34, 0.90)
 SONG_NEXT = (0.40, 0.79, 0.60, 0.90)
+
+
+CALIBRATION_SOUND = "adrb.calibration"
+CALIBRATION_OFFSET_BUTTONS = (
+    ("input", -1, (0.43, 0.42, 0.49, 0.50)),
+    ("input",  1, (0.73, 0.42, 0.79, 0.50)),
+    ("visual", -1, (0.43, 0.56, 0.49, 0.64)),
+    ("visual",  1, (0.73, 0.56, 0.79, 0.64)),
+)

@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-24
+#   Date  : 2026-11-25
 #  ⠀
 # =================================================
 
@@ -20,7 +20,7 @@ from ...nuoyanlib import server as nyl
 from ...nuoyanlib.server import CF, LvComp
 from .._base.server import BaseServer
 from .menu import (
-    CONTINUE_TILE, DIRECTIONS, INTRO_DURATION, MAP_TILES, MENU_SPAWN, TITLE_HEADING, WORLD_TILES,
+    CALIBRATION_TILE, CONTINUE_TILE, DIRECTIONS, INTRO_DURATION, MAP_TILES, MENU_SPAWN, TITLE_HEADING, WORLD_TILES,
     adjacent_tile, landing_direction,
 )
 from ...lib.chart import load_chart
@@ -240,7 +240,8 @@ class ArcadeServer(BaseServer):
         if args.action == "exit":
             self._release(screen)
         elif (args.action == "reveal" and mode == ScreenMode.IDLE) or (
-            args.action == "map" and mode in (ScreenMode.SONGS, ScreenMode.PLAY, ScreenMode.CLEAR, ScreenMode.FAIL)
+            args.action == "map"
+            and mode in (ScreenMode.SONGS, ScreenMode.PLAY, ScreenMode.CLEAR, ScreenMode.FAIL, ScreenMode.CALIBRATION)
         ):
             if mode == ScreenMode.IDLE:
                 heading = args.heading
@@ -293,7 +294,7 @@ class ArcadeServer(BaseServer):
 
     def _move_on_map(self, screen, args):
         """
-        只允许落到相邻可走的地砖，进入世界入口后打开曲目列表。
+        只允许落到相邻可走的地砖，并打开对应的入口。
         """
         menu = screen['menu']
         direction = args.direction
@@ -309,7 +310,9 @@ class ArcadeServer(BaseServer):
         screen['menu'] = tile + (direction, menu[3] + 1)
         screen['menu_at'] = now
         screen['menu_intro'] = False
-        if tile in WORLD_TILES:
+        if tile == CALIBRATION_TILE:
+            screen['mode'] = ScreenMode.CALIBRATION
+        elif tile in WORLD_TILES:
             screen['world'] = WORLD_TILES[tile]
             screen['mode'] = ScreenMode.SONGS
             screen['song_page'] = 0

@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-24
+#   Date  : 2026-11-25
 #  ⠀
 # =================================================
 
@@ -76,7 +76,10 @@ class RendererClient(BaseClient):
                     self.visible.add(screen_id)
                     visibility_changed = True
                 active = screen_id == args.active
-                frame = view.frame(args.now, active, args.reload_status if active else 0)
+                frame = view.frame(
+                    args.now, active, args.reload_status if active else 0,
+                    args.offsets if active else (0, 0), args.calibration if active else (),
+                )
                 view.background.draw(frame)
             elif screen_id in self.visible:
                 self.visible.remove(screen_id)

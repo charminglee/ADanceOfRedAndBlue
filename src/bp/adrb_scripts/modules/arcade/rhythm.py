@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-23
+#   Date  : 2026-11-25
 #  ⠀
 # =================================================
 
@@ -79,11 +79,12 @@ class RhythmRun(object):
     """
     以谱面的绝对时刻判定单局，不累积实际按键带来的时钟偏移。
     """
-    def __init__(self, chart, first_step):
+    def __init__(self, chart, first_step, input_offset=0.0):
         self.first_step = first_step
         self.step = first_step
         self.chart = chart
         self.origin = chart.song_origin(first_step)
+        self.input_offset = input_offset
         self.last_grade = BeatGrade.NONE
         self.feedback_grade = BeatGrade.NONE
         self.last_feedback_at = 0.0
@@ -129,7 +130,8 @@ class RhythmRun(object):
         arc = self.chart.arcs[self.step]
         next_step = self.chart.next_steps[self.step]
         next_is_hold = next_step < self.chart.length and self.chart.arcs[next_step].hold is not None
-        song_time = elapsed + self.origin
+        # 输入校准只移动判定时间，反馈和联机事件仍使用实际经过的时间。
+        song_time = elapsed + self.origin - self.input_offset
         error = song_time - arc.target
         counted = max(0.065, arc.beat / 3.0)
         hold_release = released and key in self.hold_keys
