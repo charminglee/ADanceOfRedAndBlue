@@ -21,9 +21,11 @@ from .board import (
     ORBIT_DASHES_PER_SECOND,
     OrbitHandoff,
     SMOKE_ARC_LIMIT,
-    SMOKE_LIFETIME,
+    SmokeTrail,
     TEMPO_ICON_FPS,
     TEMPO_ICON_LOOP_FRAMES,
+    WORD_BASE,
+    pack_render_word,
 )
 from .map_layout import MAP_HEIGHT, MAP_WIDTH, map_uniforms
 from .ui import calibration_frame, overlay_frame
@@ -43,7 +45,8 @@ class ScreenView(object):
         self.start = screen['start']
         self.origin = screen['origin']
         self.menu_at = screen['menu_at']
-        self.menu_orbit = OrbitHandoff(0 if state['menu_intro'] else state['menu'][3] % 2)
+        self.menu_orbit = OrbitHandoff(state['menu'][3] % 2)
+        self.menu_smoke = SmokeTrail()
         self.feedback_at = now
         self.local = ()
 
@@ -57,17 +60,27 @@ class ScreenView(object):
             self.local = ()
         if state['grade']:
             self.feedback_at = now
-        if state['mode'] != ScreenMode.PLAY:
+        mode = state['mode']
+        previous_mode = self.state['mode']
+        if mode != ScreenMode.PLAY:
             if self.board:
-                self.board.smoke = ()
-                self.board.departing_smoke = ()
+                self.board.smoke.clear()
             self.local = ()
-        if state['mode'] == ScreenMode.SELECT and self.state['mode'] != ScreenMode.SELECT:
-            self.menu_orbit = OrbitHandoff(0 if state['menu_intro'] else state['menu'][3] % 2)
+        if mode != previous_mode and (previous_mode, mode) != (ScreenMode.IDLE, ScreenMode.SELECT):
+            self.menu_smoke.clear()
         self.state = state
         self.start = screen['start']
         self.origin = screen['origin']
         self.menu_at = screen['menu_at']
+
+    def hide(self):
+        """
+        清除不可见屏幕的拖尾历史并重置关卡镜头。
+        """
+        self.menu_smoke.clear()
+        if self.board:
+            self.board.focus = ()
+            self.board.smoke.clear()
 
     def frame(self, now, active, reload_status, offsets, calibration):
         """
@@ -78,38 +91,8 @@ class ScreenView(object):
         progress_notice = 2.0 * reload_status
         if mode == ScreenMode.CALIBRATION:
             return calibration_frame(progress_notice, active, offsets, calibration)
-        dash_phase = (-now * ORBIT_DASHES_PER_SECOND) % 1.0
         if mode <= ScreenMode.SELECT:
-            angular_speed = 2.0 * math.pi / ORBIT_PERIOD
-            trail_span = -min(SMOKE_ARC_LIMIT, SMOKE_LIFETIME * angular_speed)
-        if mode == ScreenMode.IDLE:
-            return ((2.0 + dash_phase * 0.5, float(mode) + trail_span * 0.125, progress_notice, title_heading(now)),)
-        if mode == ScreenMode.SELECT:
-            x, y, direction, turn = state['menu']
-            elapsed = max(0.0, now - self.menu_at)
-            reveal = min(1.0, elapsed / INTRO_DURATION) if state['menu_intro'] else 1.0
-            heading = orbit_heading(direction, elapsed)
-            self.menu_orbit.switch(turn % 2, self.menu_at)
-            departing = 1.0 - self.menu_orbit.radius(now)
-            travel = min(1.0, elapsed / 0.18)
-            easing = travel * travel * (3.0 - 2.0 * travel)
-            horizontal = x - (1.0 - easing) * DIRECTIONS[direction][0] if turn else x
-            camera_x = horizontal - min(1.0, max(-3.0, horizontal))
-            camera_y = y - min(2, max(-2, y))
-            # 按着色器实际收到的镜头坐标选取窗口。
-            camera_x = unpack("f", pack("f", camera_x))[0]
-            first_column = int(math.floor(camera_x)) - 5
-            first_row = camera_y - MAP_HEIGHT // 2
-            lower_rows, upper_rows = map_uniforms(first_column, first_row)
-            # 编码当前格、换色状态及继续游玩的世界序号。
-            menu_cell = (y - first_row) * MAP_WIDTH + x - first_column
-            menu = 2 * (menu_cell + MAP_HEIGHT * MAP_WIDTH * state['resume_world']) + turn % 2
-            return (
-                (2.0 + dash_phase * 0.5, float(mode) + trail_span * 0.125, progress_notice, heading),
-                (camera_x, reveal, 2.0 * camera_y + departing, float(menu)),
-                lower_rows,
-                upper_rows,
-            )
+            return self._menu_frame(now, progress_notice)
 
         if mode == ScreenMode.SONGS:
             songs = WORLD_CHARTS[state['world']]
@@ -167,3 +150,55 @@ class ScreenView(object):
             track,
             orbit,
         )
+
+    def _menu_frame(self, now, progress_notice):
+        """
+        组装标题与开始地图的公转效果、镜头和地砖窗口。
+        """
+        state = self.state
+        mode = state['mode']
+        x, y, direction, turn = state['menu']
+        idle = mode == ScreenMode.IDLE
+        elapsed = max(0.0, now - self.menu_at)
+        heading = title_heading(now) if idle else orbit_heading(direction, elapsed)
+        revolution = 2.0 * math.pi
+        heading %= revolution
+        color = turn % 2
+
+        # 用本地绘制帧的时间交接虚线，保留上一帧的拖尾。
+        if self.menu_smoke.current:
+            self.menu_orbit.switch(color, now)
+        else:
+            self.menu_orbit = OrbitHandoff(color)
+        span, old_heading, old_span, old_age = self.menu_smoke.frame(
+            turn, now, heading, 1, ORBIT_PERIOD * 0.5,
+            lambda duration: heading + revolution * duration / ORBIT_PERIOD,
+        )
+        dash_phase = (-now * ORBIT_DASHES_PER_SECOND) % 1.0
+        reveal = min(1.0, elapsed / INTRO_DURATION) if state['menu_intro'] else float(not idle)
+        session = (2.0 + dash_phase * 0.5, float(mode) + span * 0.125, progress_notice + reveal, heading)
+        if idle:
+            return (session,)
+
+        # 按着色器实际收到的镜头坐标选取窗口。
+        travel = min(1.0, elapsed / 0.18)
+        easing = travel * travel * (3.0 - 2.0 * travel)
+        horizontal = x - (1.0 - easing) * DIRECTIONS[direction][0] if turn else x
+        camera_x = horizontal - min(1.0, max(-3.0, horizontal))
+        camera_x = unpack("f", pack("f", camera_x))[0]
+        camera_y = y - min(2, max(-2, y))
+        first_column = int(math.floor(camera_x)) - 5
+        first_row = camera_y - MAP_HEIGHT // 2
+        lower_rows, upper_rows = map_uniforms(first_column, first_row)
+
+        # 入段方向同时用来定位旧支点，旧拖尾的三项参数共用一个浮点数。
+        menu_cell = (y - first_row) * MAP_WIDTH + x - first_column
+        menu = 8 * (menu_cell + MAP_HEIGHT * MAP_WIDTH * state['resume_world']) + 2 * direction + color
+        precision = WORD_BASE - 1
+        old_trail = pack_render_word((
+            int(round(old_heading * precision / revolution)),
+            int(round(-old_span * precision / SMOKE_ARC_LIMIT)),
+            int(round(old_age * precision)),
+        ))
+        departing = 1.0 - self.menu_orbit.radius(now)
+        return session, (camera_x, old_trail, 2.0 * camera_y + departing, float(menu)), lower_rows, upper_rows

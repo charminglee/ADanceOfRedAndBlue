@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-24
+#   Date  : 2026-11-25
 #  ⠀
 # =================================================
 
@@ -22,18 +22,18 @@ WRONG_INPUT_DURATION = 0.42
 TEMPO_ICON_FPS = 5
 TEMPO_ICON_LOOP_FRAMES = 20
 ANGLE_TICKS = 1020
-ANGLE_BASE = 1024
+WORD_BASE = 1024
 MANTISSA_SIZE = 1 << 23
 MARK_BASE = 8
 
 
-def _track_word(values):
+def pack_render_word(values):
     """
     用三个十位整数写入 float32 的尾数与指数。
     """
     number = 0
     for value in reversed(values):
-        number = number * ANGLE_BASE + value
+        number = number * WORD_BASE + value
     exponent, mantissa = divmod(number, MANTISSA_SIZE)
     return math.ldexp(1.0 + float(mantissa) / MANTISSA_SIZE, exponent)
 
@@ -47,10 +47,10 @@ def _track_window(directions, markers, tile):
     tail = (forward[6:] + [0, 0])[:2]
     mask = sum(marker * MARK_BASE ** i for i, marker in enumerate(markers[tile:tile + 4]))
     return (
-        -_track_word(behind) if mask & 1024 else _track_word(behind),
-        -_track_word(forward[:3]) if mask & 2048 else _track_word(forward[:3]),
-        _track_word(forward[3:6]),
-        _track_word(tail + [mask % ANGLE_BASE]),
+        -pack_render_word(behind) if mask & 1024 else pack_render_word(behind),
+        -pack_render_word(forward[:3]) if mask & 2048 else pack_render_word(forward[:3]),
+        pack_render_word(forward[3:6]),
+        pack_render_word(tail + [mask % WORD_BASE]),
     )
 
 
@@ -93,6 +93,44 @@ class OrbitHandoff(object):
         return self.start_radius + (1.0 - self.start_radius) * progress
 
 
+class SmokeTrail(object):
+    """
+    记录当前公转的拖尾，并在换位后让旧拖尾留在原支点消散。
+    """
+    def __init__(self):
+        self.clear()
+
+    def clear(self):
+        """
+        清除当前拖尾和上一支点的残影。
+        """
+        self.current = ()
+        self.departing = ()
+
+    def frame(self, step, now, heading, clockwise, beat, heading_before):
+        """
+        用当前支点的相位计算拖尾，并返回旧拖尾的角度、弧长和消散进度。
+        """
+        if self.current and self.current[0] == step:
+            started_at = self.current[1]
+        else:
+            started_at = now
+            self.departing = self.current[2:] if self.current and self.current[0] == step - 1 else ()
+
+        # 按实际经过的角度绘制，停顿和变速也沿用各自的运动相位。
+        duration = min(SMOKE_LIFETIME, now - started_at, SMOKE_ARC_LIMIT * beat / math.pi)
+        past = heading_before(duration)
+        span = -clockwise * min(SMOKE_ARC_LIMIT, (clockwise * (past - heading)) % (2.0 * math.pi))
+        self.current = (step, started_at, now, heading, span)
+        if self.departing:
+            stopped_at, old_heading, old_span = self.departing
+            old_age = (now - stopped_at) / SMOKE_LIFETIME
+            if old_age < 1.0:
+                return span, old_heading, old_span, old_age
+            self.departing = ()
+        return span, 0.0, 0.0, 0.0
+
+
 class BoardChart(object):
     """
     缓存谱面的几何数据及着色器使用的轨道窗口。
@@ -121,8 +159,7 @@ class BoardLayer(object):
         self.orbit_dash_phase = 0.0
         self.orbit_handoff = OrbitHandoff(0)
         self.drawn_at = 0.0
-        self.smoke = ()
-        self.departing_smoke = ()
+        self.smoke = SmokeTrail()
 
     def frame(self, now, step, first_step, elapsed, origin, start, playing, wrong_input):
         """
@@ -139,7 +176,10 @@ class BoardLayer(object):
         trail_span, old_heading, old_span, old_age = (0.0, 0.0, 0.0, 0.0)
         orbiting = playing and step < self.chart.length
         if orbiting:
-            trail_span, old_heading, old_span, old_age = self._smoke_frame(step, now, heading, song_time, arc, count_in)
+            trail_span, old_heading, old_span, old_age = self.smoke.frame(
+                step, now, heading, arc.clockwise, arc.beat,
+                lambda duration: _orbit_heading(arc, song_time - duration, count_in),
+            )
 
         x, y = self.chart.tiles[step]
         next_x, next_y = self.chart.tiles[min(step + 1, self.chart.length)]
@@ -194,26 +234,3 @@ class BoardLayer(object):
         ))
         track = self.chart.windows[step]
         return track, orbit, anchor_color, trail_span, old_heading, old_span, old_age, wrong_marker
-
-    def _smoke_frame(self, step, now, heading, song_time, arc, count_in):
-        """
-        保留刚交接一侧的弧段，让已经留下的烟雾在原轨迹上散去。
-        """
-        if self.smoke and self.smoke[0] == step:
-            started_at = self.smoke[1]
-        else:
-            started_at = now
-            self.departing_smoke = self.smoke[2:] if self.smoke and self.smoke[0] == step - 1 else ()
-
-        # 以前一时刻的相位计算轨迹，停顿和变速也按实际运动长度绘制。
-        duration = min(SMOKE_LIFETIME, now - started_at, SMOKE_ARC_LIMIT * arc.beat / math.pi)
-        past = _orbit_heading(arc, song_time - duration, count_in)
-        span = -arc.clockwise * min(SMOKE_ARC_LIMIT, (arc.clockwise * (past - heading)) % (2.0 * math.pi))
-        self.smoke = (step, started_at, now, heading, span)
-        if self.departing_smoke:
-            stopped_at, old_heading, old_span = self.departing_smoke
-            old_age = (now - stopped_at) / SMOKE_LIFETIME
-            if old_age < 1.0:
-                return span, old_heading, old_span, old_age
-            self.departing_smoke = ()
-        return span, 0.0, 0.0, 0.0

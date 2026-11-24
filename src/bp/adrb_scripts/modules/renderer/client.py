@@ -83,10 +83,7 @@ class RendererClient(BaseClient):
                 view.background.draw(frame)
             elif screen_id in self.visible:
                 self.visible.remove(screen_id)
-                if view.board:
-                    view.board.focus = ()
-                    view.board.smoke = ()
-                    view.board.departing_smoke = ()
+                view.hide()
                 visibility_changed = True
         if visibility_changed:
             self.BroadcastEvent(ClientEvent.AdrbVisibleScreens, {'ids': tuple(sorted(self.visible))})

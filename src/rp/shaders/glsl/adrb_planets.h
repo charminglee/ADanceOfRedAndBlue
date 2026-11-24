@@ -81,43 +81,46 @@ vec3 drawOrbitGuides(vec3 color, vec2 point, vec2 movingCenter, vec3 anchor, vec
     return mix(color, anchor, orbitGuide(point, radius * (1.0 - departing), phase) * opacity);
 }
 
-vec3 drawBoardPlanets(vec3 color, vec2 gridPoint, vec4 session, vec2 orbit, vec4 feedback, vec2 previousPivot) {
-    bool redAtCenter = session.w < 0.5;
+vec3 drawPlanets(
+    vec3 color, vec2 point, vec2 orbit, bool redAtCenter, float dashPhase,
+    float span, vec2 previousPivot, vec3 previousTrail
+) {
+    // 旧支点可相隔一格，它的拖尾仍需留在裁剪范围内。
+    if (dot(point, point) > 6.25) {
+        return color;
+    }
     vec3 anchor = redAtCenter ? RED : BLUE;
     vec3 moving = redAtCenter ? BLUE : RED;
     float movingExtent = length(orbit);
     vec2 movingCenter = orbit / max(1.0, movingExtent);
     float departingRadius = clamp(movingExtent - 1.0, 0.0, 1.0);
-    float phase = (session.x - 2.0) * 2.0;
-    color = drawOrbitGuides(color, gridPoint, movingCenter, anchor, moving, 1.0, departingRadius, phase);
+    color = drawOrbitGuides(color, point, movingCenter, anchor, moving, 1.0, departingRadius, dashPhase);
+    color = smokeTrail(color, point, previousPivot, anchor, previousTrail.x, previousTrail.y, previousTrail.z);
+    float heading = orbit.x == 0.0 ? sign(orbit.y) * 1.570796 : atan(orbit.y, orbit.x);
+    color = smokeTrail(color, point, vec2(0.0), moving, heading, span, 0.0);
+    color = sphere(color, point, vec2(0.0), anchor, ANCHOR_BALL_RADIUS);
+    return sphere(color, point, movingCenter, moving, MOVING_BALL_RADIUS);
+}
 
+vec3 drawBoardPlanets(vec3 color, vec2 gridPoint, vec4 session, vec2 orbit, vec4 feedback, vec2 previousPivot) {
+    bool redAtCenter = session.w < 0.5;
+    float span = 0.0;
+    vec3 previousTrail = vec3(0.0);
     if (session.y < 3.5) {
         // 页面编号和球色的偏移分别编码当前拖尾及交接前的带方向弧长。
-        float span = (session.y - 3.0) * 8.0;
-        float oldSpan = (session.w - (redAtCenter ? 0.0 : 1.0)) * 8.0;
-        float heading = orbit.x == 0.0 ? sign(orbit.y) * 1.570796 : atan(orbit.y, orbit.x);
+        span = (session.y - 3.0) * 8.0;
         if (feedback.z <= 0.0) {
-            color = smokeTrail(color, gridPoint, previousPivot, anchor, feedback.w, oldSpan, -feedback.z);
+            float oldSpan = (session.w - (redAtCenter ? 0.0 : 1.0)) * 8.0;
+            previousTrail = vec3(feedback.w, oldSpan, -feedback.z);
         }
-        color = smokeTrail(color, gridPoint, vec2(0.0), moving, heading, span, 0.0);
     }
-    color = sphere(color, gridPoint, vec2(0.0), anchor, ANCHOR_BALL_RADIUS);
-    return sphere(color, gridPoint, movingCenter, moving, MOVING_BALL_RADIUS);
+    return drawPlanets(color, gridPoint, orbit, redAtCenter, (session.x - 2.0) * 2.0, span, previousPivot, previousTrail);
 }
 
 vec3 drawMenuPlanets(vec3 color, vec2 point, vec4 session, bool swapped, float radius, float span, float departing) {
-    if (length(point) > radius * max(1.50, 1.04 + departing)) {
-        return color;
-    }
-    vec3 pivotInk = swapped ? BLUE : RED;
-    vec3 orbitInk = swapped ? RED : BLUE;
     float heading = session.w;
-    vec2 movingCenter = vec2(cos(heading), sin(heading)) * radius;
-    float dashPhase = (session.x - 2.0) * 2.0;
-    color = drawOrbitGuides(color, point, movingCenter, pivotInk, orbitInk, radius, departing, dashPhase);
-    color = smokeTrail(color, point / radius, vec2(0.0), orbitInk, heading, span, 0.0);
-    color = sphere(color, point, vec2(0.0), pivotInk, ANCHOR_BALL_RADIUS);
-    return sphere(color, point, movingCenter, orbitInk, MOVING_BALL_RADIUS);
+    vec2 orbit = vec2(cos(heading), sin(heading)) * (1.0 + departing);
+    return drawPlanets(color, point / radius, orbit, !swapped, (session.x - 2.0) * 2.0, span, vec2(0.0), vec3(0.0));
 }
 
 #endif
