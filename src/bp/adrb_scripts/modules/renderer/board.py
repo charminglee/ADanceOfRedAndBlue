@@ -20,7 +20,7 @@ from .track import TRACK_NUMBERS, direction_code
 WRONG_INPUT_DURATION = 0.42
 TEMPO_ICON_FPS = 5
 TEMPO_ICON_LOOP_FRAMES = 20
-BoardFrame = namedtuple("BoardFrame", "track orbit color trail wrong planets")
+BoardFrame = namedtuple("BoardFrame", "track orbit color trail wrong")
 
 
 def _opening_radius(elapsed, duration):
@@ -182,5 +182,4 @@ class BoardLayer(object):
                     opacity = max(1, int(round((1.0 - age) * 255.0)))
                     wrong_marker = float(encoded_x + 256 * (encoded_y + 256 * opacity))
         orbit = (round(cosine * moving_extent, 4), round(sine * moving_extent, 4))
-        positions = ((x, y), (x + cosine * moving_radius, y + sine * moving_radius))
-        return BoardFrame(self.chart.track[step], orbit, anchor_color, trail, wrong_marker, positions)
+        return BoardFrame(self.chart.track[step], orbit, anchor_color, trail, wrong_marker)

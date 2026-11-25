@@ -143,10 +143,9 @@ class CameraMotion(object):
     """
     以同一歌曲时钟推进跟随、四条镜头通道和震动。
     """
-    def __init__(self, track, first_step, minimum_vfx=False, hitboxes=None):
+    def __init__(self, track, first_step, minimum_vfx=False):
         self.track = track
         self.minimum_vfx = minimum_vfx
-        self.hitboxes = hitboxes
         self.following = True
         self.reference = "Player"
         self.tile_floor = 0
@@ -192,7 +191,7 @@ class CameraMotion(object):
 
     def _start_effect(self, cue, at, scheduled=True):
         """
-        在给定时刻启动一条镜头、震动或碰撞体动画事件。
+        在给定时刻启动镜头运动或震动。
         """
         action = cue.action
         kind = action['event_type']
@@ -201,11 +200,8 @@ class CameraMotion(object):
             allowed = (min_only or action['dont_disable']) if self.minimum_vfx else not min_only
             if allowed or not scheduled:
                 self._move(cue, at)
-        elif kind == "ShakeScreen":
-            if not self.minimum_vfx and cue.duration:
-                self.shake = _Shake(cue, at, self.track.tile_size, self.rng)
-        elif self.hitboxes:
-            self.hitboxes.move(cue, at)
+        elif kind == "ShakeScreen" and not self.minimum_vfx and cue.duration:
+            self.shake = _Shake(cue, at, self.track.tile_size, self.rng)
 
     def _move(self, cue, at):
         """
@@ -317,26 +313,14 @@ class CameraMotion(object):
         self.trigger(effects, at)
         return matched, ignore
 
-    def frame(self, song_time, step, playing, planets):
+    def frame(self, song_time, step):
         """
         取样本帧镜头中心、角度和正交视野倍率。
         """
         at = max(self.at, song_time)
         self._advance(at, step)
-        pose = self._pose(at)
-        if self.hitboxes and playing:
-            for tags in self.hitboxes.contacts(at, planets, pose, step % 2):
-                # 同一个效果有多个配对标签时，按谱面展开顺序只执行一次。
-                effects = {id(cue) for tag in tags for cue in self.track.tagged.get(tag, ())}
-                self.trigger((cue for cue in self.track.tagged_order if id(cue) in effects), at)
-            self._advance(at, step)
-            pose = self._pose(at)
-        return pose
 
-    def _pose(self, at):
-        """
-        合成镜头父节点、跟随分量、震动与命中脉冲。
-        """
+        # 合成镜头偏移、跟随位置、震动与命中脉冲。
         shake = self.shake.value(at) if self.shake else ZERO
         follow = tuple(channel.value(at) for channel in self.follow) if self.following else ZERO
         focus = tuple(channel.value(at) + axis + shift for channel, axis, shift in zip(self.parent, follow, shake))

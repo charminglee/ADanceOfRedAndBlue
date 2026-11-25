@@ -17,12 +17,9 @@ from .easing import EASE_NAMES
 
 REFERENCES = ("Player", "Tile", "Global", "LastPosition", "LastPositionNoRotation")
 LAST_REFERENCES = REFERENCES[3:]
-DECORATION_REFERENCES = (
-    "Tile", "Global", "RedPlanet", "BluePlanet", "GreenPlanet", "Camera", "CameraAspect", "LastPosition",
-)
 INPUT_TARGETS = ("Any", "Action1", "Action2", "Confirm", "Up", "Down", "Left", "Right")
 INPUT_STATES = ("Down", "Up")
-MOVEMENT_TYPES = ("MoveCamera", "ShakeScreen", "MoveDecorations")
+MOVEMENT_TYPES = ("MoveCamera", "ShakeScreen")
 CONDITIONS = (
     ('perfect_tag',),
     ('early_perfect_tag', 'hit_tag'),
@@ -58,7 +55,7 @@ def boolean(value, field):
     return value
 
 
-def vector(value, field, partial=False):
+def vector(value, field):
     """
     读取坐标或统一的双轴数值。动画坐标允许单轴为空。
     """
@@ -66,12 +63,12 @@ def vector(value, field, partial=False):
         value = (value, value)
     if not isinstance(value, (list, tuple)) or len(value) != 2:
         raise ValueError(field + " must have two coordinates")
-    return tuple(None if axis is None and partial else _number(axis, field) for axis in value)
+    return tuple(None if axis is None else _number(axis, field) for axis in value)
 
 
 def tile_size(shape):
     """
-    返回 Unity 的砖长，用于换算震动强度与装饰尺寸。
+    返回 Unity 的砖长，用于换算震动强度。
     """
     # 自定义砖形的宽度同样来自原作的长砖或短砖模板。文本谱面按短砖导入。
     shape = choice(shape, ("Short", "Long", "Custom"), "settings.tile_shape")
@@ -121,7 +118,7 @@ class CameraTrack(object):
         self.initial = {
             'event_type': "MoveCamera",
             'relative_to': choice(settings.get('relative_to', "Player"), REFERENCES, "settings.relative_to"),
-            'position': vector(settings.get('position', (0, 0)), "settings.position", partial=True),
+            'position': vector(settings.get('position', (0, 0)), "settings.position"),
             'rotation': _number(settings.get('rotation', 0.0), "settings.rotation"),
             'zoom': _number(settings.get('zoom', 100.0), "settings.zoom", 0.0) / 100.0,
             'dont_disable': boolean(settings.get('start_cam_low_vfx', False), "settings.start_cam_low_vfx"),
@@ -145,7 +142,6 @@ class CameraTrack(object):
 
         self.automatic = []
         self.tagged = defaultdict(list)
-        self.tagged_order = []
         self.conditions = {floor: [[] for _ in CONDITIONS] for floor in conditions}
         inputs = []
         for action in chart.camera_actions:
@@ -166,7 +162,6 @@ class CameraTrack(object):
             self.input_cues[state, target].append((cue.at, effects, ignore))
         self.condition_floors = sorted(self.conditions)
         self.automatic.sort(key=lambda cue: (cue.at, cue.floor))
-        self.decorations = chart.camera_decorations
 
     def _cue(self, action, floor, extra_angle, base_beat):
         """
@@ -181,7 +176,7 @@ class CameraTrack(object):
         beat = self.beats[floor]
         if kind == "MoveCamera":
             if 'position' in action:
-                action['position'] = vector(action['position'], field + 'position', partial=True)
+                action['position'] = vector(action['position'], field + 'position')
             if 'relative_to' in action:
                 action['relative_to'] = choice(action['relative_to'], REFERENCES, field + 'relative_to')
             if 'rotation' in action:
@@ -194,14 +189,6 @@ class CameraTrack(object):
             action['strength'] = _number(action.get('strength', 100.0), field + 'strength', 0.0) / 100.0
             action['intensity'] = _number(action.get('intensity', 100.0), field + 'intensity', 0.0) / 100.0
             action['fade_out'] = boolean(action.get('fade_out', True), field + 'fade_out')
-        elif kind == "MoveDecorations":
-            for key in ('position_offset', 'scale', 'pivot_offset', 'parallax', 'parallax_offset'):
-                if key in action:
-                    action[key] = vector(action[key], field + key, partial=True)
-            if 'relative_to' in action:
-                action['relative_to'] = choice(action['relative_to'], DECORATION_REFERENCES, field + 'relative_to')
-            if 'rotation' in action:
-                action['rotation'] = _number(action['rotation'], field + 'rotation')
 
         # SetStartTime 用 floor.speed 作除数，StartEffectWithOffset 的延时用它作乘数。
         at = self.entries[floor] + angle * beat / 180.0
@@ -236,8 +223,6 @@ class CameraTrack(object):
                 self.automatic.append(cue)
             for name in set(tags):
                 self.tagged[name].append(cue)
-            if tags:
-                self.tagged_order.append(cue)
             if matches:
                 for condition in matches:
                     self.conditions[floor][condition].append(cue)

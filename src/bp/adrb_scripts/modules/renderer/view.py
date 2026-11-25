@@ -17,7 +17,6 @@ from ..arcade.config import SONG_PAGE_SIZE
 from ..arcade.menu import DIRECTIONS, INTRO_DURATION, ORBIT_PERIOD, orbit_heading, title_heading
 from .background import BackgroundLayer
 from .board import BoardLayer, TEMPO_ICON_FPS, TEMPO_ICON_LOOP_FRAMES
-from .camera.hitboxes import CameraHitboxes
 from .camera.motion import CameraMotion, FollowCamera
 from .map_layout import MAP_HEIGHT, MAP_WIDTH, map_uniforms
 from .packing import WORD_BASE, pack_camera_word, pack_render_word, pack_screen_word
@@ -53,8 +52,7 @@ class ScreenView(object):
         self.camera_track = camera_track
         self.camera = None
         if camera_track:
-            hitboxes = CameraHitboxes(camera_track) if camera_track.decorations else None
-            self.camera = CameraMotion(camera_track, state['first_step'], hitboxes=hitboxes)
+            self.camera = CameraMotion(camera_track, state['first_step'])
         elif chart:
             self.camera = FollowCamera()
 
@@ -158,9 +156,9 @@ class ScreenView(object):
         )
         chart = self.board.chart
         # 棋盘按谱面坐标求值。镜头在提交着色器数据时提供视野变换。
-        pivot = board.planets[0]
+        pivot = chart.tiles[step]
         if self.camera_track:
-            focus, rotation, zoom = self.camera.frame(elapsed + origin, step, playing and not finished, board.planets)
+            focus, rotation, zoom = self.camera.frame(elapsed + origin, step)
         else:
             focus = self.camera.frame(now, pivot, chart.tiles[min(step + 1, chart.length)])
             rotation, zoom = 0.0, 1.0

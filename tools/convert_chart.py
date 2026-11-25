@@ -70,12 +70,6 @@ ACTION_FIELDS = {
         ('target', 'target'), ('state', 'state'), ('targetEventTag', 'target_event_tag'),
         ('ignoreInput', 'ignore_input'), ('angleOffset', 'angle_offset'),
     ),
-    'MoveDecorations': (
-        ('tag', 'tag'), ('eventTag', 'event_tag'), ('duration', 'duration'), ('angleOffset', 'angle_offset'),
-        ('ease', 'ease'), ('relativeTo', 'relative_to'), ('positionOffset', 'position_offset'),
-        ('pivotOffset', 'pivot_offset'), ('rotation', 'rotation'), ('scale', 'scale'),
-        ('parallax', 'parallax'), ('parallaxOffset', 'parallax_offset'),
-    ),
 }
 SPEED_FIELDS = {
     'bpm': ('beatsPerMinute', 'beats_per_minute'),
@@ -83,86 +77,27 @@ SPEED_FIELDS = {
 }
 CAMERA_BOOL_FIELDS = (
     'pulse_on_floor', 'start_cam_low_vfx', 'dont_disable', 'min_vfx_only', 'fade_out',
-    'execute_on_current_floor', 'ignore_input', 'lock_rotation', 'lock_scale',
+    'execute_on_current_floor', 'ignore_input',
 )
-DEPENDENCIES = ("RepeatEvents", "SetConditionalEvents", "SetInputEvent", "MoveDecorations")
-DECORATION_FIELDS = (
-    ('tag', 'tag'), ('hitboxEventTag', 'hitbox_event_tag'), ('hitboxDecoTag', 'hitbox_deco_tag'),
-    ('hitboxDetectTarget', 'hitbox_detect_target'), ('hitboxTargetPlanet', 'hitbox_target_planet'),
-    ('hitboxTriggerType', 'hitbox_trigger_type'), ('hitboxRepeatInterval', 'hitbox_repeat_interval'),
-    ('failHitboxType', 'fail_hitbox_type'), ('failHitboxScale', 'fail_hitbox_scale'),
-    ('failHitboxOffset', 'fail_hitbox_offset'), ('failHitboxRotation', 'fail_hitbox_rotation'),
-    ('relativeTo', 'relative_to'), ('position', 'position'), ('pivotOffset', 'pivot_offset'),
-    ('rotation', 'rotation'), ('scale', 'scale'), ('scaleMultiplier', 'scale_multiplier'),
-    ('parallax', 'parallax'), ('parallaxOffset', 'parallax_offset'),
-    ('lockRotation', 'lock_rotation'), ('lockScale', 'lock_scale'),
-)
+DEPENDENCIES = ("RepeatEvents", "SetConditionalEvents", "SetInputEvent")
 
 
 # 直接复用模组的谱面编译器校验输出。
 sys.path.insert(0, str(BP))
 from adrb_scripts.lib.chart import Chart
-from adrb_scripts.modules.renderer.camera.cues import CameraTrack, tile_size
-from adrb_scripts.modules.renderer.camera.hitboxes import CameraHitboxes
+from adrb_scripts.modules.renderer.camera.cues import CameraTrack
 
 
-def _camera_dependencies(source, source_dir):
+def _camera_dependencies(source_actions):
     """
-    找出镜头标签用到的触发器、碰撞体和它们的移动动作。
+    找出镜头标签用到的重复、判定和输入动作。
     """
-    actions = [action for action in source['actions'] if action.get('active') is not False]
+    actions = [action for action in source_actions if action.get('active') is not False]
     effects = [action for action in actions if action['eventType'] in ("MoveCamera", "ShakeScreen")]
-    moves = [action for action in actions if action['eventType'] == "MoveDecorations"]
-    specs = [
-        item for item in source.get('decorations', ()) if item.get('active') is not False
-        and item['eventType'] == "AddDecoration" and item.get('hitbox') not in (None, "None", 0)
-    ]
-    selected = set()
-    # 装饰移动也可由碰撞触发，直到找齐能影响这些碰撞体的依赖。
-    while True:
-        tags = {tag for action in effects for tag in action.get('eventTag', "").split()}
-        triggers = {
-            id(item) for item in specs
-            if item['hitbox'] in ("Event", 2) and tags.intersection(item.get('hitboxEventTag', "").split())
-        }
-        targets = {
-            tag for item in specs if id(item) in triggers and item.get('hitboxDetectTarget') in ("Decoration", 1)
-            for tag in item.get('hitboxDecoTag', "").split()
-        }
-        boxes = [item for item in specs if id(item) in triggers or targets.intersection(item.get('tag', "").split())]
-        box_tags = {tag for item in boxes for tag in item.get('tag', "").split()}
-        found = [action for action in moves if id(action) not in selected and box_tags.intersection(action['tag'].split())]
-        if not found:
-            break
-        effects.extend(found)
-        selected.update(id(action) for action in found)
-
-    decorations = []
-    width = tile_size(source['settings'].get('tileShape', "Long"))
-    for item in boxes:
-        pixels = item.get('originalSize', (0, 0))
-        image = item.get('decorationImage', "")
-        if min(pixels) <= 0 and source_dir and image and not image.startswith("prefab:"):
-            path = (source_dir / image).resolve()
-            if source_dir in path.parents and path.is_file():
-                from PIL import Image
-                with Image.open(path) as sprite:
-                    pixels = sprite.size
-        if min(pixels) <= 0:
-            raise ValueError("镜头碰撞体 {0!r} 需要有效的 originalSize 或可读取的图片".format(image))
-        spec = {
-            'floor': max(0, item.get('floor', 0)),
-            'size': [axis / (100.0 * width) for axis in pixels],
-        }
-        spec.update((target, item[key]) for key, target in DECORATION_FIELDS if key in item)
-        if id(item) not in triggers:
-            spec.pop('hitbox_event_tag', None)
-        decorations.append(spec)
-
-    # 只编译会影响镜头和这些碰撞体的动作。
     raw_tags = {(action['floor'], action['eventTag']) for action in effects if action.get('eventTag')}
     tags = {tag for _, raw_tag in raw_tags for tag in raw_tag.split()}
     referenced = {(floor, tag) for floor, raw_tag in raw_tags for tag in raw_tag.split()}
+    selected = set()
     condition_keys = [key for key, _ in ACTION_FIELDS['SetConditionalEvents']]
     conditions = [action for action in actions if action['eventType'] == "SetConditionalEvents"]
     # 条件到下一处条件砖为止，连同仅用于结束上一段的定义一起保留。
@@ -180,10 +115,10 @@ def _camera_dependencies(source, source_dir):
             (action['floor'], tag) in referenced for tag in action.get('tag', "").split()
         ):
             selected.add(id(action))
-    return selected, decorations
+    return selected
 
 
-def convert_chart(source, source_dir=None):
+def convert_chart(source):
     """
     取出模组使用的角度、音频设置、镜头和动作。
     """
@@ -204,7 +139,7 @@ def convert_chart(source, source_dir=None):
         settings['legacy_cam_relative_to'] = True
 
     # 保留原始砖号、声明顺序和缺省的镜头属性。
-    dependencies, decorations = _camera_dependencies(source, source_dir)
+    dependencies = _camera_dependencies(source['actions'])
     actions = []
     skipped = Counter()
     for source_action in source['actions']:
@@ -227,14 +162,12 @@ def convert_chart(source, source_dir=None):
         actions.append(action)
 
     # 旧谱面用 Enabled/Disabled 表示镜头开关。
-    for entry in (settings, *actions, *decorations):
+    for entry in (settings, *actions):
         for field in CAMERA_BOOL_FIELDS:
             if field in entry and entry[field] in ("Enabled", "Disabled"):
                 entry[field] = entry[field] == "Enabled"
 
     data = {'angle_data': source['angleData'], 'settings': settings, 'actions': actions}
-    if decorations:
-        data['camera_decorations'] = decorations
     return data, skipped
 
 
@@ -267,19 +200,14 @@ def format_chart(data):
         else:
             literal = json.dumps(value, ensure_ascii=False) if isinstance(value, str) else repr(value)
             lines.append("        {0!r}: {1},".format(key, literal))
-    lines.append("    },")
-    for section in ('actions', 'camera_decorations'):
-        if section not in data:
-            continue
-        lines.append("    {0!r}: (".format(section))
-        for entry in data[section]:
-            lines.append("        {")
-            for key, value in entry.items():
-                literal = json.dumps(value, ensure_ascii=False) if isinstance(value, str) else repr(value)
-                lines.append("            {0!r}: {1},".format(key, literal))
-            lines.append("        },")
-        lines.append("    ),")
-    lines.extend(("}", ""))
+    lines.extend(("    },", "    'actions': ("))
+    for action in data['actions']:
+        lines.append("        {")
+        for key, value in action.items():
+            literal = json.dumps(value, ensure_ascii=False) if isinstance(value, str) else repr(value)
+            lines.append("            {0!r}: {1},".format(key, literal))
+        lines.append("        },")
+    lines.extend(("    ),", "}", ""))
     return "\n".join(lines)
 
 
@@ -298,15 +226,13 @@ def main():
     if args.source.resolve() == output.resolve():
         parser.error("源文件和输出文件必须使用不同路径")
 
-    # 先检查节拍、检查点、镜头和碰撞体。
+    # 先检查节拍、检查点和镜头。
     try:
         source = json.loads(args.source.read_text(encoding="utf-8-sig"))
-        data, skipped = convert_chart(source, args.source.resolve().parent)
+        data, skipped = convert_chart(source)
         chart = Chart("adrb_scripts.lib.charts." + output.stem, data)
         if chart.has_camera:
-            camera = CameraTrack(chart)
-            if camera.decorations:
-                CameraHitboxes(camera)
+            CameraTrack(chart)
     except (OSError, KeyError, ValueError) as error:
         parser.error("{0} 的谱面读取或校验失败（{1}）".format(args.source, error))
 

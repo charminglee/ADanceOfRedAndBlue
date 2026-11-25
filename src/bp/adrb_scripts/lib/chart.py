@@ -16,7 +16,7 @@ START_LEAD = 0.45
 COUNT_SOUND = "adrb.count"
 EVENT_TYPES = ("SetSpeed", "Twirl", "Checkpoint", "Pause", "Hold")
 CAMERA_EVENT_TYPES = (
-    "MoveCamera", "ShakeScreen", "RepeatEvents", "SetConditionalEvents", "SetInputEvent", "MoveDecorations",
+    "MoveCamera", "ShakeScreen", "RepeatEvents", "SetConditionalEvents", "SetInputEvent",
 )
 CAMERA_SETTING_FIELDS = (
     'relative_to', 'position', 'rotation', 'zoom', 'pulse_on_floor', 'start_cam_low_vfx',
@@ -140,8 +140,7 @@ class Chart(object):
                 raise ValueError("floor {0}: unsupported event {1}".format(floor, kind))
             events[floor].append(action)
         self.camera_actions = tuple(camera_actions)
-        self.camera_decorations = tuple(data.get('camera_decorations', ()))
-        self.has_camera = bool(self.camera_settings or self.camera_actions or self.camera_decorations)
+        self.has_camera = bool(self.camera_settings or self.camera_actions)
         self.has_camera_input = any(action['event_type'] == "SetInputEvent" for action in camera_actions)
 
         self.arcs = []
