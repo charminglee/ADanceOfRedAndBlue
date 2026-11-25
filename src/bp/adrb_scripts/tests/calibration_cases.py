@@ -72,6 +72,11 @@ def run_calibration_cases():
         crowded.update(0.01 * (press + 1), True)
     assert crowded.phase == CalibrationPhase.OVERLOAD
     assert [_round_even(value) for value in (-3.5, -2.5, 2.5, 3.5)] == [-4, -2, 2, 4]
+    rounding = CalibrationRun(0.0)
+    for sign in (-1, 1):
+        rounding.average_offset = sign * 0.0125000001
+        assert rounding.milliseconds(saved=True) == sign * 12
+        assert rounding.milliseconds() == sign * 13
 
     # 偏移移动命中窗口，同时保留反馈用于联机同步的实际时刻。
     chart = Chart("adrb_scripts.tests.calibration_cases", FIXTURE)

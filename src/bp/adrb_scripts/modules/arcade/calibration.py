@@ -9,7 +9,6 @@
 
 
 import math
-from struct import pack, unpack
 
 from ...nuoyanlib.common.enum import IntEnum
 
@@ -37,11 +36,22 @@ class CalibrationRank(IntEnum):
     S = 5
 
 
+def _round_even(value):
+    """
+    复现 Math.Round 和 Mathf.RoundToInt 的中点取偶行为。
+    """
+    lower = int(math.floor(value))
+    fraction = value - lower
+    return lower + int(fraction > 0.5 or (fraction == 0.5 and lower % 2))
+
+
 def _single(value):
     """
-    按原版 Unity 单精度运算取值。
+    按单精度的 24 位有效数字和最小间距执行中点取偶舍入。
     """
-    return unpack("f", pack("f", value))[0]
+    _, exponent = math.frexp(value)
+    step_exponent = max(exponent - 24, -149)
+    return math.ldexp(_round_even(math.ldexp(value, -step_exponent)), step_exponent)
 
 
 DESKTOP_BPM = 130
@@ -67,15 +77,6 @@ def _deviation(offsets):
     """
     mean = sum(offsets) / len(offsets)
     return math.sqrt(sum((offset - mean) ** 2 for offset in offsets) / len(offsets))
-
-
-def _round_even(value):
-    """
-    复现 Math.Round 和 Mathf.RoundToInt 的中点取偶行为。
-    """
-    lower = int(math.floor(value))
-    fraction = value - lower
-    return lower + int(fraction > 0.5 or (fraction == 0.5 and lower % 2))
 
 
 class CalibrationRun(object):
