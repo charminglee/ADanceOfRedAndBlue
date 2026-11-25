@@ -83,12 +83,20 @@ class ArcadeClient(BaseClient):
         data.update({'action': action, 'screen': self.active})
         self.NotifyToServer(ClientEvent.AdrbArcadeAction, data)
 
+    @staticmethod
+    def _face_screen(view):
+        """
+        将独立相机对准街机屏幕中心。
+        """
+        # 独立相机的零偏航与世界玩家视角相差 180 度。
+        LvComp.Camera.SetCameraRotation((0.0, float(view.yaw + 180), 0.0))
+
     def _begin(self, screen_id, view):
         """
         进入固定机位并暂时关闭 Minecraft 的操作和界面。
         """
         x, y, z = view.center
-        nx, nz, yaw = ORIENTATIONS[view.orientation]
+        nx, nz, _ = ORIENTATIONS[view.orientation]
         camera_pos = (x + nx * 2.15, y, z + nz * 2.15)
         camera = LvComp.Camera
         camera.DepartCamera()
@@ -99,8 +107,7 @@ class ArcadeClient(BaseClient):
             self.active = ""
             return
 
-        # 独立相机的零偏航与世界玩家视角相差 180 度。
-        camera.SetCameraRotation((0.0, float(yaw + 180), 0.0))
+        self._face_screen(view)
         self.active = screen_id
         self.input_offset_ms = nyl.read_setting(Data.CALIBRATION_STORE, {'input': 0}, True)['input']
         self.last_run = nyl.read_setting(Data.LAST_RUN_STORE, {}, True)
@@ -522,7 +529,8 @@ class ArcadeClient(BaseClient):
         now = time.time()
         if self.active:
             view = self.screens[self.active]
-            if view.state['mode'] == ScreenMode.CALIBRATION:
+            mode = view.state['mode']
+            if mode == ScreenMode.CALIBRATION:
                 self._update_calibration(view, now)
             inputs, self.inputs = self.inputs, []
             presses = sum(pressed for _, _, pressed in inputs)
@@ -533,9 +541,10 @@ class ArcadeClient(BaseClient):
                 self._judge(view, at, key, pressed, not pressed, remaining, presses == 1, pressed_keys)
             self._judge(view, now)
             if self.crosshair:
-                mode = PlrComp.PlayerView.GetToggleOption(OptionId.INPUT_MODE)
+                input_mode = PlrComp.PlayerView.GetToggleOption(OptionId.INPUT_MODE)
                 visible = (
-                    mode in (InputMode.Mouse, InputMode.GamePad)
+                    mode != ScreenMode.PLAY
+                    and input_mode in (InputMode.Mouse, InputMode.GamePad)
                     and not (self.is_windows and client_api.IsTouchWithMouse())
                 )
                 if visible != self.crosshair_visible:
@@ -628,6 +637,7 @@ class ArcadeClient(BaseClient):
             self._clear_calibration()
         if state['mode'] == ScreenMode.PLAY:
             if state['run'] != prior_run or not self.local_run:
+                self._face_screen(view)
                 del self.inputs[:]
                 self.local_run = RhythmRun(view.chart, state['first_step'], self.input_offset_ms / 1000.0)
                 self._publish_local_judgment(state['run'])
