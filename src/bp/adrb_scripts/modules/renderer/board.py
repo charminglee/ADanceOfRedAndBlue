@@ -11,7 +11,8 @@
 import math
 
 from ...lib.chart import START_LEAD
-from .planets import PlanetMotion, REVOLUTION, SMOKE_LIFETIME, opening_radius
+from .packing import WORD_BASE, pack_render_word
+from .planets import PlanetMotion, opening_radius
 
 
 CAMERA_FOLLOW_RATE = 16.0
@@ -19,40 +20,7 @@ WRONG_INPUT_DURATION = 0.42
 TEMPO_ICON_FPS = 5
 TEMPO_ICON_LOOP_FRAMES = 20
 ANGLE_TICKS = 1020
-WORD_BASE = 1024
-MANTISSA_SIZE = 1 << 23
 MARK_BASE = 8
-
-
-def pack_render_word(values):
-    """
-    用三个十位整数写入 float32 的尾数与指数。
-    """
-    number = 0
-    for value in reversed(values):
-        number = number * WORD_BASE + value
-    exponent, mantissa = divmod(number, MANTISSA_SIZE)
-    return math.ldexp(1.0 + float(mantissa) / MANTISSA_SIZE, exponent)
-
-
-def pack_opening_trail(elapsed, duration, heading_before):
-    """
-    用负值编码展开路径的末端方向、中段方向及展开或消散进度。
-    """
-    flight_time = min(elapsed, duration)
-    age = (elapsed - flight_time) / SMOKE_LIFETIME
-    if elapsed <= 0.0 or age >= 1.0:
-        return 0.0
-
-    head = heading_before(elapsed - flight_time) % REVOLUTION
-    middle = heading_before(elapsed - flight_time * 0.5) % REVOLUTION
-    precision = WORD_BASE - 1
-    # 进度 0 到 1 对应飞行，1 到 2 对应入轨后的消散。
-    return -pack_render_word((
-        int(round(head * precision / REVOLUTION)),
-        int(round(middle * precision / REVOLUTION)),
-        int(round((flight_time / duration + age) * 0.5 * precision)),
-    ))
 
 
 def _track_window(directions, markers, tile):
@@ -101,7 +69,7 @@ def _orbit_heading(arc, song_time, count_in):
         heading = arc.heading - degrees / arc.initial_beat * 180.0 * arc.clockwise
     else:
         heading, _ = arc.phase(song_time)
-    return math.radians(heading % 360.0)
+    return math.radians(heading)
 
 
 class BoardChart(object):
@@ -149,29 +117,23 @@ class BoardLayer(object):
         else:
             heading = math.radians((self.chart.directions[-1] + 180.0) % 360.0)
 
-        trail_span, old_heading, old_span, old_age = (0.0, 0.0, 0.0, 0.0)
-        opening_trail = 0.0
-        orbiting = playing and step < self.chart.length
-        if orbiting:
-            def heading_before(duration):
-                """
-                取当前弧段上给定回溯时刻的球位方向。
-                """
-                return _orbit_heading(arc, song_time - duration, count_in)
-
-            trail_span, old_heading, old_span, old_age = self.planets.smoke.frame(
-                step, now, heading, arc.clockwise, arc.beat, heading_before, moving_radius,
-                time_past_target=max(0.0, song_time - arc.target),
-            )
-            if opening:
-                opening_elapsed, opening_duration = opening
-                opening_trail = pack_opening_trail(opening_elapsed, opening_duration, heading_before)
-
         x, y = self.chart.tiles[step]
+        anchor_color = step % 2
+        orbiting = playing and step < self.chart.length
+        position_before = None
+        if orbiting:
+            def position_before(duration):
+                """
+                回溯当前弧段上的实际转角和展开半径。
+                """
+                radius = opening_radius(opening[0] - duration, opening[1]) if opening else 1.0
+                return _orbit_heading(arc, song_time - duration, count_in), radius
+
+        trail = self.planets.smoke.frame(step, now, (x, y), 1 - anchor_color, position_before)
+
         next_x, next_y = self.chart.tiles[min(step + 1, self.chart.length)]
         focus_x = x + 0.6 * (next_x - x)
         focus_y = y + 0.6 * (next_y - y)
-        anchor_color = step % 2
         dash_direction = 0
         if orbiting and (song_time >= arc.motion_start or arc.start == arc.motion_start):
             dash_direction = arc.clockwise
@@ -219,4 +181,4 @@ class BoardLayer(object):
             math.cos(heading) * moving_extent, math.sin(heading) * moving_extent, focus_x - x, focus_y - y,
         ))
         track = self.chart.windows[step]
-        return track, orbit, anchor_color, trail_span, opening_trail or old_heading, old_span, old_age, wrong_marker
+        return track, orbit, anchor_color, trail, wrong_marker

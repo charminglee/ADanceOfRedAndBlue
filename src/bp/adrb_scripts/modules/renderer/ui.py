@@ -12,13 +12,14 @@ import math
 
 from ...common.constant import ScreenMode
 from ..arcade.calibration import CalibrationPhase, TAU
+from .packing import pack_screen_word
 
 
 def calibration_frame(notice, active, input_offset_ms, calibration):
     """
     把校准页面与最多十五个取样点编码为渲染参数。
     """
-    session = (2.0, float(ScreenMode.CALIBRATION), notice, 0.0)
+    session = (pack_screen_word(ScreenMode.CALIBRATION), 0.0, notice, 0.0)
     if not active:
         return session, (float(CalibrationPhase.OBSERVING), 0.0, 0.0, 0.0)
     if not calibration:

@@ -5,7 +5,7 @@ LAYOUT_BINDING(0) uniform sampler2D TEXTURE_0;
 LAYOUT_BINDING(1) uniform sampler2D TEXTURE_1;
 LAYOUT_BINDING(2) uniform sampler2D TEXTURE_2;
 varying vec4 fogColor;
-uniform vec4 EXTRA_ACTOR_UNIFORM1;
+uniform highp vec4 EXTRA_ACTOR_UNIFORM1;
 uniform highp vec4 EXTRA_ACTOR_UNIFORM2;
 uniform highp vec4 EXTRA_ACTOR_UNIFORM3;
 uniform highp vec4 EXTRA_ACTOR_UNIFORM4;
@@ -200,15 +200,14 @@ vec2 boardPoint(vec2 p, vec2 focus) {
     return (p - BOARD_ORIGIN) / BOARD_GRID_SCALE + focus;
 }
 
-vec3 drawBoard(vec3 color, vec2 p, vec4 session, vec4 orbit, highp vec4 feedback, float tempoFrame) {
+vec3 drawBoard(vec3 color, vec2 p, highp vec3 screen, vec4 orbit, highp vec4 history, float tempoFrame) {
     if (!contains(p, BOARD)) {
         return color;
     }
     vec2 gridPoint = boardPoint(p, orbit.zw);
     highp vec4 track = EXTRA_ACTOR_UNIFORM3;
     color = drawTrack(color, gridPoint, track, tempoFrame);
-    vec2 previousPivot = -directionVector(decodeRenderWord(track.x).x);
-    return drawBoardPlanets(color, gridPoint, session, orbit.xy, feedback, previousPivot);
+    return drawPlanets(color, gridPoint, orbit.xy, screen, history);
 }
 
 float gradeRow(float grade) {
@@ -320,14 +319,13 @@ vec3 drawTitleFloor(vec2 pixel, vec2 tile, vec2 cell, bool showTile) {
     return titleSample(pixel);
 }
 
-vec3 drawTitleScreen(vec2 p, vec4 session, highp float openingTrail) {
+vec3 drawTitleScreen(vec2 p, highp vec4 session, highp vec3 screen, highp vec2 smoke) {
     vec2 pixel = p * TITLE_SIZE;
     vec2 grid = (p - START_MAP_ORIGIN) / BOARD_GRID_SCALE;
     vec2 tile = floor(grid + 0.5);
     vec3 color = drawTitleSparks(drawTitleFloor(pixel, tile, grid - tile, true), pixel, 1.0);
-    return drawMenuPlanets(
-        color, grid, session, true, mod(session.z, 2.0), (session.y - 1.0) * 8.0, vec2(0.0), vec3(0.0), openingTrail
-    );
+    vec2 orbit = planetOrbit(screen.y, mod(session.z, 2.0));
+    return drawPlanets(color, grid, orbit, screen, vec4(session.y, session.w, smoke));
 }
 
 vec3 mapLabel(vec3 color, vec2 p, vec2 center, float height, float row, vec3 ink) {
@@ -388,11 +386,12 @@ vec2 mapCell(float index) {
     return vec2(mod(index, MAP_WIDTH), floor(index / MAP_WIDTH));
 }
 
-vec3 drawMenuMap(vec2 p, vec4 session, highp vec4 mapView, highp vec4 lower, highp vec4 upper) {
+vec3 drawMenuMap(vec2 p, highp vec4 session, highp vec3 screen, highp vec4 mapView, highp vec4 lower, highp vec4 upper) {
     float reveal = mod(session.z, 2.0);
     float unfold = smoothstep(0.0, 1.0, reveal);
-    highp float cameraY = floor(mapView.z * 0.25);
-    float extent = mapView.z - cameraY * 4.0;
+    highp vec3 mapState = decodeRenderWord(mapView.w);
+    highp float cameraY = floor(mapState.y / 128.0) + 8.0 * mod(mapState.z, 8.0) - 32.0;
+    float extent = mapState.x / 511.0;
     highp vec2 camera = vec2(mapView.x, cameraY);
     highp vec2 firstTile = floor(camera) - vec2(5.0, 3.0);
     vec2 pixel = p * TITLE_SIZE;
@@ -404,11 +403,8 @@ vec3 drawMenuMap(vec2 p, vec4 session, highp vec4 mapView, highp vec4 lower, hig
     highp vec2 tile = floor(grid + 0.5);
     vec2 cell = grid - tile;
     vec2 mapTile = tile - firstTile;
-    highp float menuCode = floor(mapView.w / 8.0);
-    highp vec2 menuTile = firstTile + mapCell(mod(menuCode, MAP_CELLS));
-    bool swapped = mod(mapView.w, 2.0) > 0.5;
-    float direction = floor(mod(mapView.w, 8.0) * 0.5);
-    float resumeWorld = floor(menuCode / MAP_CELLS);
+    highp vec2 menuTile = firstTile + mapCell(mod(mapState.y, 128.0));
+    float resumeWorld = floor(mapState.z / 8.0);
     float resumeIndex = mod(upper.w, MAP_SPECIAL_BASE);
     float calibrationIndex = floor(upper.w / MAP_SPECIAL_BASE);
     highp vec2 resumeTile = firstTile + mapCell(resumeIndex - 1.0);
@@ -444,15 +440,11 @@ vec3 drawMenuMap(vec2 p, vec4 session, highp vec4 mapView, highp vec4 lower, hig
         }
     }
     vec2 point = grid - menuTile;
-    float span = (session.y - 2.0) * 8.0;
-    vec2 previousPivot = -directionVector(1.0 + direction * 255.0);
-    vec3 previousTrail = vec3(0.0);
-    if (mapView.y > 0.0) {
-        previousTrail = decodeRenderWord(mapView.y) * (vec3(6.2831853, -2.6, 1.0) / 1023.0);
-    }
+    vec2 orbit = planetOrbit(screen.y, extent);
+    highp vec4 history = vec4(session.y, session.w, mapView.yz);
 
     if (unfold == 0.0 || !insideMap) {
-        return drawMenuPlanets(color, point, session, !swapped, extent, span, previousPivot, previousTrail, mapView.y);
+        return drawPlanets(color, point, orbit, screen, history);
     }
     vec3 floorColor = color;
     float pitchX = TITLE_GRID_SCALE.x;
@@ -506,7 +498,7 @@ vec3 drawMenuMap(vec2 p, vec4 session, highp vec4 mapView, highp vec4 lower, hig
     }
 
     color = mix(floorColor, color, unfold);
-    return drawMenuPlanets(color, point, session, !swapped, extent, span, previousPivot, previousTrail, mapView.y);
+    return drawPlanets(color, point, orbit, screen, history);
 }
 
 vec3 songLabel(vec3 color, vec2 p, vec2 center, highp float row, highp float rowSize, vec3 tint) {
@@ -610,7 +602,7 @@ vec3 calibrationMarkers(vec3 color, vec2 p, highp vec4 marks, float count) {
 }
 
 vec3 drawCalibration(
-    vec3 color, vec2 p, vec4 session, highp vec4 status, highp vec4 firstMarks, highp vec4 lastMarks
+    vec3 color, vec2 p, float heading, highp vec4 status, highp vec4 firstMarks, highp vec4 lastMarks
 ) {
     float phase = status.x;
     color = mapLabel(color, p, vec2(0.5, 0.155), 0.084, 2.0, BLUE);
@@ -632,7 +624,7 @@ vec3 drawCalibration(
             float axis = 1.0 - smoothstep(0.0, 0.022, abs(dot(normal, point)));
             color = mix(color, TEAL, axis * (1.0 - smoothstep(0.95, 1.15, radius)) * 0.56);
         }
-        color = drawMenuPlanets(color, point, session, true, 1.0, -0.78, vec2(0.0), vec3(0.0), 0.0);
+        color = drawCalibrationPlanets(color, point, heading);
         if (abs(radius - 1.0) < 0.075) {
             color = calibrationMarkers(color, point, firstMarks, status.z);
             color = calibrationMarkers(color, point, lastMarks, status.z - 8.0);
@@ -659,30 +651,32 @@ vec3 drawCalibration(
 }
 
 void main() {
-    vec4 session = EXTRA_ACTOR_UNIFORM1;
-    if (session.x < 2.0 || session.x > 2.5) {
+    highp vec4 session = EXTRA_ACTOR_UNIFORM1;
+    if (session.x >= 0.0) {
         discard;
     }
 
     vec2 p = uv;
+    highp vec3 screen = decodeRenderWord(session.x);
+    float mode = mod(screen.z, 8.0);
     highp vec4 feedback = EXTRA_ACTOR_UNIFORM2;
-    float tempoFrame = floor(feedback.x / TEMPO_FRAME_STRIDE);
-    feedback.x -= tempoFrame * TEMPO_FRAME_STRIDE;
-    float openingStage = floor(feedback.x / 16.0);
-    feedback.x -= openingStage * 16.0;
-    float mode = session.y;
     vec3 color = PANEL_BACKGROUND;
 
     if (mode < 1.5) {
-        color = drawTitleScreen(p, session, feedback.w);
+        color = drawTitleScreen(p, session, screen, feedback.zw);
     } else if (mode < 2.5) {
-        color = drawMenuMap(p, session, EXTRA_ACTOR_UNIFORM2, EXTRA_ACTOR_UNIFORM3, EXTRA_ACTOR_UNIFORM4);
+        color = drawMenuMap(p, session, screen, feedback, EXTRA_ACTOR_UNIFORM3, EXTRA_ACTOR_UNIFORM4);
     } else if (mode > 6.5) {
-        color = drawCalibration(color, p, session, EXTRA_ACTOR_UNIFORM2, EXTRA_ACTOR_UNIFORM3, EXTRA_ACTOR_UNIFORM4);
+        color = drawCalibration(color, p, session.w, feedback, EXTRA_ACTOR_UNIFORM3, EXTRA_ACTOR_UNIFORM4);
     } else if (mode > 5.5) {
-        color = drawSongList(color, p, EXTRA_ACTOR_UNIFORM2, EXTRA_ACTOR_UNIFORM3);
+        color = drawSongList(color, p, feedback, EXTRA_ACTOR_UNIFORM3);
     } else {
-        color = drawBoard(color, p, session, EXTRA_ACTOR_UNIFORM4, feedback, tempoFrame);
+        float tempoFrame = floor(feedback.x / TEMPO_FRAME_STRIDE);
+        feedback.x -= tempoFrame * TEMPO_FRAME_STRIDE;
+        float openingStage = floor(feedback.x / 16.0);
+        feedback.x -= openingStage * 16.0;
+        highp vec4 history = mode < 3.5 ? vec4(session.y, session.w, feedback.w, feedback.y) : vec4(1.0);
+        color = drawBoard(color, p, screen, EXTRA_ACTOR_UNIFORM4, history, tempoFrame);
         float gradeOpacity = 0.0;
         if (mode < 3.5) {
             if (openingStage > 0.5) {
@@ -690,7 +684,7 @@ void main() {
                 float row = start ? 28.0 : 26.0 - openingStage;
                 color = label(color, p, COUNTDOWN_LABEL, row, start ? TEAL : INK);
             }
-            gradeOpacity = feedback.y;
+            gradeOpacity = screen.y / 1023.0;
         } else {
             color = mix(color, vec3(0.027, 0.034, 0.045), 0.73);
             bool clear = mode < 4.5;

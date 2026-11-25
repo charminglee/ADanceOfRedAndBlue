@@ -10,14 +10,20 @@
 
 import math
 
+from .packing import pack_render_word
+
 
 # 虚线分段数与 adrb_planets.h 一致，整体每秒转动 30 度。
 ORBIT_DASH_COUNT = 20
 ORBIT_DASHES_PER_SECOND = 30.0 * ORBIT_DASH_COUNT / 360.0
 ORBIT_HANDOFF_DURATION = 0.1
-SMOKE_LIFETIME = 0.42
-SMOKE_ARC_LIMIT = 2.6
 REVOLUTION = 2.0 * math.pi
+SMOKE_LIFETIME = 0.42
+SMOKE_SAMPLES = 8
+SMOKE_PERIOD = SMOKE_LIFETIME / SMOKE_SAMPLES
+SMOKE_COORD_SCALE = 8
+SMOKE_COORD_BASE = 64
+SMOKE_SAMPLE_BASE = 1 << 15
 
 
 def opening_radius(elapsed, duration):
@@ -28,13 +34,16 @@ def opening_radius(elapsed, duration):
     return progress * progress * (3.0 - 2.0 * progress)
 
 
-def _trim_trail(heading, span, landing_heading, excess):
+def _smoke_link(heading, radius, previous_heading, previous_radius):
     """
-    截去拖尾越过落点的部分，保留尾端与弧长方向。
+    用两位数表示相邻采样之间的直线或顺、逆时针短弧。
     """
-    if excess > 0.0:
-        return landing_heading, math.copysign(max(0.0, abs(span) - excess), span)
-    return heading, span
+    if min(radius, previous_radius) < 1.0:
+        return 1
+    turn = heading - previous_heading
+    if abs(turn) > math.pi:
+        return 0
+    return 2 if turn < 0.0 else 3
 
 
 class OrbitHandoff(object):
@@ -65,59 +74,81 @@ class OrbitHandoff(object):
 
 class SmokeTrail(object):
     """
-    记录当前公转的拖尾，并在换位后让旧拖尾留在原支点消散。
+    在谱面坐标记录固定时刻的球位与球色，供着色器绘制寿命各自独立的烟尘。
     """
     def __init__(self):
         self.clear()
 
     def clear(self):
         """
-        清除当前拖尾和上一支点的残影。
+        清除存活粒子并重置发射时钟。
         """
-        self.current = ()
-        self.departing = ()
+        self.samples = [()] * SMOKE_SAMPLES
+        self.last_frame = ()
 
-    def frame(
-        self, step, now, heading, clockwise, beat, heading_before, moving_radius,
-        time_past_target=0.0, landing_heading=None,
-    ):
+    def frame(self, step, now, pivot, color, position_before):
         """
-        从入轨开始积累拖尾，并在换位时返回上一个支点的残影。
+        返回从旧到新的粒子数据、寿命时钟和最新一段的曲线类型。
         """
-        if moving_radius < 1.0:
-            return 0.0, 0.0, 0.0, 0.0
+        if not self.last_frame or now < self.last_frame[2]:
+            self.clear()
+            self.clock_start = now
+            self.step_start = now
+            self.last_frame = (step, 0, now)
+        last_step, last_tick, _ = self.last_frame
+        cursor = (now - self.clock_start) / SMOKE_PERIOD
+        tick = int(cursor)
+        link = 0
 
-        if self.current and self.current[0] == step:
-            started_at = self.current[1]
+        # 换位时只中断发射路径，保留已有粒子的坐标和出生时刻。
+        if position_before is None or last_step != step:
+            self.step_start = now
         else:
-            started_at = now
-            self.departing = self.current[2:] if self.current and self.current[0] == step - 1 else ()
-            # 地图在换位时才知道落点，按新位置的入段方向截住旧拖尾。
-            if self.departing and landing_heading is not None:
-                stopped_at, old_heading, old_span = self.departing
-                excess = (clockwise * (landing_heading - old_heading) + math.pi) % REVOLUTION - math.pi
-                old_heading, old_span = _trim_trail(old_heading, old_span, landing_heading, excess)
-                self.departing = stopped_at, old_heading, old_span
+            first_tick = max(last_tick + 1, tick - SMOKE_SAMPLES + 1)
+            for sample_tick in range(first_tick, tick + 1):
+                elapsed = (cursor - sample_tick) * SMOKE_PERIOD
+                heading, radius = position_before(elapsed)
+                before = min(elapsed + SMOKE_PERIOD, now - self.step_start)
+                previous_heading, previous_radius = position_before(before)
+                travel = abs(radius - previous_radius) + radius * abs(heading - previous_heading)
+                if travel < 0.015:
+                    continue
 
-        # 按实际经过的角度绘制，停顿和变速也沿用各自的运动相位。
-        duration = min(SMOKE_LIFETIME, now - started_at, SMOKE_ARC_LIMIT * beat / math.pi)
-        past = heading_before(duration)
-        span = -clockwise * min(SMOKE_ARC_LIMIT, (clockwise * (past - heading)) % REVOLUTION)
+                neighbor = self.samples[(sample_tick - 1) % SMOKE_SAMPLES]
+                sample_link = 0
+                if neighbor and neighbor[:2] == (sample_tick - 1, step):
+                    sample_link = _smoke_link(heading, radius, neighbor[2], neighbor[3])
+                x = pivot[0] + math.cos(heading) * radius
+                y = pivot[1] + math.sin(heading) * radius
+                self.samples[sample_tick % SMOKE_SAMPLES] = (
+                    sample_tick, step, heading, radius, x, y, color, sample_link,
+                )
 
-        # 关卡预先知道落拍时刻，可按实际转过的弧长截取残影。
-        departing_heading, departing_span = heading, span
-        if time_past_target > 0.0:
-            departing_heading, departing_span = _trim_trail(
-                heading, span, heading_before(time_past_target), time_past_target * math.pi / beat,
-            )
-        self.current = (step, started_at, now, departing_heading, departing_span)
-        if self.departing:
-            stopped_at, old_heading, old_span = self.departing
-            old_age = (now - stopped_at) / SMOKE_LIFETIME
-            if old_age < 1.0:
-                return span, old_heading, old_span, old_age
-            self.departing = ()
-        return span, 0.0, 0.0, 0.0
+            newest = self.samples[tick % SMOKE_SAMPLES]
+            if newest and newest[:2] == (tick, step):
+                heading, radius = position_before(0.0)
+                link = _smoke_link(heading, radius, newest[2], newest[3])
+
+        self.last_frame = (step if position_before is not None else None, tick, now)
+
+        # 每点使用两组六位坐标、球色和曲线类型，两个点占一个 float32。
+        codes = []
+        half = SMOKE_COORD_BASE // 2
+        for sample_tick in range(tick - SMOKE_SAMPLES + 1, tick + 1):
+            sample = self.samples[sample_tick % SMOKE_SAMPLES]
+            code = 0
+            if sample and sample[0] == sample_tick:
+                _, _, _, _, x, y, sample_color, sample_link = sample
+                x = int(round((x - pivot[0]) * SMOKE_COORD_SCALE)) + half
+                y = int(round((y - pivot[1]) * SMOKE_COORD_SCALE)) + half
+                if 0 < x < SMOKE_COORD_BASE and 0 < y < SMOKE_COORD_BASE:
+                    code = x + SMOKE_COORD_BASE * (y + SMOKE_COORD_BASE * (sample_color + 2 * sample_link))
+            codes.append(code)
+        words = tuple(
+            pack_render_word(codes[i:i + 2], SMOKE_SAMPLE_BASE) for i in range(0, SMOKE_SAMPLES, 2)
+        )
+        clock = tick % SMOKE_SAMPLES * SMOKE_SAMPLES + int((cursor - tick) * SMOKE_SAMPLES)
+        return words, clock, link
 
 
 class PlanetMotion(object):

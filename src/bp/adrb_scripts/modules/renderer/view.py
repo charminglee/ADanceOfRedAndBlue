@@ -15,16 +15,10 @@ from ...common.worlds import SONG_LABEL_INDEX, SONG_LABEL_ROWS, WORLD_CHARTS
 from ..arcade.config import SONG_PAGE_SIZE
 from ..arcade.menu import DIRECTIONS, INTRO_DURATION, ORBIT_PERIOD, orbit_heading, title_heading
 from .background import BackgroundLayer
-from .board import (
-    BoardLayer,
-    TEMPO_ICON_FPS,
-    TEMPO_ICON_LOOP_FRAMES,
-    WORD_BASE,
-    pack_opening_trail,
-    pack_render_word,
-)
+from .board import BoardLayer, TEMPO_ICON_FPS, TEMPO_ICON_LOOP_FRAMES
 from .map_layout import MAP_HEIGHT, MAP_WIDTH, map_uniforms
-from .planets import PlanetMotion, REVOLUTION, SMOKE_ARC_LIMIT, opening_radius
+from .packing import WORD_BASE, pack_render_word, pack_screen_word
+from .planets import PlanetMotion, REVOLUTION, opening_radius
 from .ui import calibration_frame, overlay_frame
 
 
@@ -102,7 +96,7 @@ class ScreenView(object):
                 for name, _ in songs[first:first + SONG_PAGE_SIZE]
             )
             return (
-                (2.0, float(mode), progress_notice, 0.0),
+                (pack_screen_word(mode), 0.0, progress_notice, 0.0),
                 (1.0 / SONG_LABEL_ROWS, float(page > 0), float(first + SONG_PAGE_SIZE < len(songs)),
                  float(state['song_error'])),
                 labels + (0.0,) * (SONG_PAGE_SIZE - len(labels)),
@@ -125,7 +119,7 @@ class ScreenView(object):
         # 公转和判定使用同一个输入偏移，反馈时间仍以本局起点为基准。
         input_offset = input_offset_ms / 1000.0
         origin = self.origin - input_offset
-        track, orbit, color, span, trail_head, old_span, old_age, wrong = self.board.frame(
+        track, orbit, color, trail, wrong = self.board.frame(
             now, step, first_step, elapsed, origin, self.start, playing and not finished, wrong_input,
         )
         chart = self.board.chart
@@ -135,16 +129,21 @@ class ScreenView(object):
             mode, elapsed + origin, opening, chart.count_in, arc, now, grade, feedback_at, state['x_score'],
         )
         tempo_frame = int(max(0.0, elapsed - input_offset) * TEMPO_ICON_FPS) % TEMPO_ICON_LOOP_FRAMES
+        smoke, clock, link = trail
+        # 游玩时判定亮度和粒子时钟写入屏幕头部，分数和检查点仍由结算页面读取。
+        screen = pack_screen_word(
+            mode, self.board.planets.dash_phase, color, feedback if playing else 0.0, clock, link,
+        )
         return (
             (
-                2.0 + self.board.planets.dash_phase * 0.5,
-                float(mode) + span * 0.125,
+                screen,
+                smoke[0],
                 float(step) / self.board.chart.length + progress_notice,
-                color + old_span * 0.125,
+                smoke[1],
             ),
             (
-                ui_grade + TEMPO_FRAME_STRIDE * tempo_frame, feedback, wrong or -old_age,
-                trail_head if playing else float(state['checkpoint'] >= 0),
+                ui_grade + TEMPO_FRAME_STRIDE * tempo_frame, smoke[3] if playing else feedback, wrong,
+                smoke[2] if playing else float(state['checkpoint'] >= 0),
             ),
             track,
             orbit,
@@ -159,36 +158,35 @@ class ScreenView(object):
         x, y, direction, turn = state['menu']
         idle = mode == ScreenMode.IDLE
         elapsed = max(0.0, now - self.menu_at)
-        heading = title_heading(now) if idle else orbit_heading(direction, elapsed)
-        heading %= REVOLUTION
         color = turn % 2
 
-        def heading_before(duration):
-            """
-            按开始地图的固定角速度回溯球位方向。
-            """
-            return heading + REVOLUTION * duration / ORBIT_PERIOD
-
-        # 初次显示时从中心展开，标题进入地图的首步继续交接现有双球。
+        # 保留未取模的转角，采样跨过零度时仍可比较转动方向。
         launch_turn, launch_at = self.menu_launch
-        radius = 1.0
-        opening_trail = 0.0
-        if turn == launch_turn:
-            launch_elapsed = now - launch_at
-            duration = ORBIT_PERIOD * 0.25
-            radius = opening_radius(launch_elapsed, duration)
-            opening_trail = pack_opening_trail(launch_elapsed, duration, heading_before)
-        extent = self.menu_planets.extent(color, now, radius, 1)
-        span, old_heading, old_span, old_age = self.menu_planets.smoke.frame(
-            turn, now, heading, 1, ORBIT_PERIOD * 0.5, heading_before,
-            radius, landing_heading=None if idle else direction * math.pi * 0.5,
+        speed = REVOLUTION / ORBIT_PERIOD
+        heading = (
+            title_heading(launch_at) - speed * (now - launch_at)
+            if idle else orbit_heading(direction, 0.0) - speed * elapsed
         )
-        dash_word = 2.0 + self.menu_planets.dash_phase * 0.5
-        mode_word = float(mode) + span * 0.125
+        launch_elapsed = now - launch_at
+        duration = ORBIT_PERIOD * 0.25
+
+        def position_before(age):
+            """
+            回溯菜单球位的转角和展开半径。
+            """
+            radius = opening_radius(launch_elapsed - age, duration) if turn == launch_turn else 1.0
+            return heading + speed * age, radius
+
+        _, radius = position_before(0.0)
+        extent = self.menu_planets.extent(color, now, radius, 1)
+        smoke, clock, link = self.menu_planets.smoke.frame(turn, now, (x, y), 1 - color, position_before)
+        screen = pack_screen_word(
+            mode, self.menu_planets.dash_phase, color, heading % REVOLUTION / REVOLUTION, clock, link,
+        )
         if idle:
-            return (dash_word, mode_word, progress_notice + extent, heading), (0.0, 0.0, 0.0, opening_trail)
+            return (screen, smoke[0], progress_notice + extent, smoke[1]), (0.0, 0.0, smoke[2], smoke[3])
         reveal = min(1.0, elapsed / INTRO_DURATION) if state['menu_intro'] else 1.0
-        session = (dash_word, mode_word, progress_notice + reveal, heading)
+        session = (screen, smoke[0], progress_notice + reveal, smoke[1])
 
         # 镜头横坐标保留四位小数，让窗口与着色器在同一列切换。
         travel = min(1.0, elapsed / 0.18)
@@ -200,14 +198,12 @@ class ScreenView(object):
         first_row = camera_y - MAP_HEIGHT // 2
         lower_rows, upper_rows = map_uniforms(first_column, first_row)
 
-        # 展开拖尾与上一支点的拖尾共用一个浮点数，入段方向可定位旧支点。
+        # 绕行距离占十位，菜单格占七位，镜头行占六位，世界编号占七位。
         menu_cell = (y - first_row) * MAP_WIDTH + x - first_column
-        menu = 8 * (menu_cell + MAP_HEIGHT * MAP_WIDTH * state['resume_world']) + 2 * direction + color
-        precision = WORD_BASE - 1
-        trail_word = opening_trail or pack_render_word((
-            int(round(old_heading * precision / REVOLUTION)),
-            int(round(-old_span * precision / SMOKE_ARC_LIMIT)),
-            int(round(old_age * precision)),
+        location = menu_cell + 128 * (camera_y + 32)
+        menu = pack_render_word((
+            int(round(extent * 511.0)),
+            location % WORD_BASE,
+            location // WORD_BASE + 8 * state['resume_world'],
         ))
-        # 用四个单位隔开镜头行，为 0 至 2 的绕行距离留出空间。
-        return session, (camera_x, trail_word, 4.0 * camera_y + extent, float(menu)), lower_rows, upper_rows
+        return session, (camera_x, smoke[2], smoke[3], menu), lower_rows, upper_rows
