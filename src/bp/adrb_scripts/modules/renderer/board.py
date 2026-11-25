@@ -107,7 +107,7 @@ class SmokeTrail(object):
         self.current = ()
         self.departing = ()
 
-    def frame(self, step, now, heading, clockwise, beat, heading_before):
+    def frame(self, step, now, heading, clockwise, beat, heading_before, time_past_target=0.0):
         """
         用当前支点的相位计算拖尾，并返回旧拖尾的角度、弧长和消散进度。
         """
@@ -121,7 +121,13 @@ class SmokeTrail(object):
         duration = min(SMOKE_LIFETIME, now - started_at, SMOKE_ARC_LIMIT * beat / math.pi)
         past = heading_before(duration)
         span = -clockwise * min(SMOKE_ARC_LIMIT, (clockwise * (past - heading)) % (2.0 * math.pi))
-        self.current = (step, started_at, now, heading, span)
+
+        # 换位残影只保留到地砖落点，当前拖尾仍随绕行球转动。
+        departing_heading, departing_span = heading, span
+        if time_past_target > 0.0:
+            departing_heading = heading_before(time_past_target)
+            departing_span = -clockwise * max(0.0, abs(span) - time_past_target * math.pi / beat)
+        self.current = (step, started_at, now, departing_heading, departing_span)
         if self.departing:
             stopped_at, old_heading, old_span = self.departing
             old_age = (now - stopped_at) / SMOKE_LIFETIME
@@ -179,6 +185,7 @@ class BoardLayer(object):
             trail_span, old_heading, old_span, old_age = self.smoke.frame(
                 step, now, heading, arc.clockwise, arc.beat,
                 lambda duration: _orbit_heading(arc, song_time - duration, count_in),
+                time_past_target=max(0.0, song_time - arc.target),
             )
 
         x, y = self.chart.tiles[step]
