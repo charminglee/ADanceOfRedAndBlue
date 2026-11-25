@@ -56,6 +56,11 @@ class ScreenView(object):
             self.board = BoardLayer(chart) if chart else None
             self.launch_at = screen['start'] - START_LEAD
             self.local = ()
+        elif (
+            'launch_preview' in self.state and 'launch_preview' not in state
+            and state['mode'] == ScreenMode.PLAY
+        ):
+            self.board.launch_sync = (now - screen['start'], screen['start'] - self.start)
         if state['grade']:
             self.feedback_at = now
         mode = state['mode']
@@ -127,14 +132,9 @@ class ScreenView(object):
         # 公转和判定使用同一个输入偏移，反馈时间仍以本局起点为基准。
         input_offset = input_offset_ms / 1000.0
         origin = self.origin - input_offset
-        launch_lead = self.start - self.launch_at
-        if launch_pending:
-            # 确认前沿预备相位向外飞，确认后从同一方向开始公转。
-            elapsed = -START_LEAD
-            launch_lead = now - self.launch_at + START_LEAD
         track, orbit, color, trail, wrong = self.board.frame(
             now, step, first_step, elapsed, origin, self.start, playing and not finished, wrong_input,
-            launch_lead=launch_lead,
+            launch_lead=self.start - self.launch_at,
         )
         chart = self.board.chart
         # 倒数画面跟随已确认的歌曲时钟。

@@ -12,7 +12,7 @@ import math
 
 from ...lib.chart import START_LEAD
 from .packing import WORD_BASE, pack_render_word
-from .planets import PlanetMotion, opening_radius
+from .planets import PlanetMotion, REVOLUTION
 
 
 CAMERA_FOLLOW_RATE = 16.0
@@ -39,18 +39,19 @@ def _track_window(directions, markers, tile):
     )
 
 
-def _opening_clock(arc, elapsed, launch_lead):
+def _opening_radius(elapsed, duration):
     """
-    返回从发射开始经过的时间，以及最长半拍的展开时长。
+    按 OnMusicScheduled 使用的 DOTween 默认 OutQuad 展开半径。
     """
-    return elapsed + launch_lead, min(arc.initial_beat * 0.5, START_LEAD)
+    progress = min(1.0, max(0.0, elapsed / duration))
+    return progress * (2.0 - progress)
 
 
-def _orbit_heading(arc, song_time, count_in):
+def _orbit_heading(arc, song_time, opening):
     """
-    从开场缓冲起沿倒数相位绕行，进入正谱后读取停顿与分段角速度。
+    开场从第一段入段相位按拍回推，正谱取分段角速度。
     """
-    if count_in and arc.start == arc.motion_start and arc.hold is None and song_time < arc.motion_start:
+    if opening and song_time < arc.motion_start:
         beats = (song_time - arc.motion_start) / arc.initial_beat
         heading = arc.heading - beats * 180.0 * arc.clockwise
     else:
@@ -68,6 +69,8 @@ class BoardChart(object):
         self.arcs = chart.arcs
         self.length = chart.length
         self.count_in = chart.count_in
+        # OnMusicScheduled 用曲目 BPM 计算 50 / BPM，最长半秒。
+        self.launch_duration = min(chart.base_beat * (5.0 / 6.0), 0.5)
         codes = [1 + int(round(angle * ANGLE_TICKS / 360.0)) % ANGLE_TICKS for angle in self.directions]
         markers = tuple(chart.marks.get(tile, 0) for tile in range(self.length + 1))
         self.windows = tuple(
@@ -84,7 +87,27 @@ class BoardLayer(object):
         self.focus = ()
         self.focus_velocity = (0.0, 0.0)
         self.planets = PlanetMotion()
+        self.launch_sync = ()
         self.drawn_at = 0.0
+
+    def _heading_at(self, arc, elapsed, origin, opening):
+        """
+        回包后沿原方向转到歌曲时钟的相位，旧拖尾仍按按键时钟取样。
+        """
+        if opening and self.launch_sync:
+            confirmed, delay = self.launch_sync
+            if elapsed < confirmed:
+                return _orbit_heading(arc, elapsed + origin + delay, True)
+            join = 0.0 if confirmed < 0.0 else confirmed + arc.initial_beat
+            if elapsed < join:
+                prior = _orbit_heading(arc, confirmed + origin + delay, True)
+                target = _orbit_heading(arc, join + origin, True)
+                rotation = (prior - target) * arc.clockwise
+                if rotation <= 0.0:
+                    rotation = rotation % REVOLUTION or REVOLUTION
+                progress = (elapsed - confirmed) / (join - confirmed)
+                return prior - arc.clockwise * rotation * progress
+        return _orbit_heading(arc, elapsed + origin, opening)
 
     def frame(
         self, now, step, first_step, elapsed, origin, start, playing, wrong_input,
@@ -94,15 +117,15 @@ class BoardLayer(object):
         计算镜头、轨道窗口、球的位置和轨迹。
         """
         song_time = elapsed + origin
-        count_in = self.chart.count_in if step == first_step else 0
-        opening = ()
+        opening = step == first_step
+        launch_elapsed = elapsed + launch_lead
+        launch_duration = self.chart.launch_duration
         moving_radius = 1.0
         if step < self.chart.length:
             arc = self.chart.arcs[step]
-            heading = _orbit_heading(arc, song_time, count_in)
-            if step == first_step:
-                opening = _opening_clock(arc, elapsed, launch_lead)
-                moving_radius = opening_radius(*opening)
+            heading = self._heading_at(arc, elapsed, origin, opening)
+            if opening:
+                moving_radius = _opening_radius(launch_elapsed, launch_duration)
         else:
             heading = math.radians((self.chart.directions[-1] + 180.0) % 360.0)
 
@@ -115,12 +138,8 @@ class BoardLayer(object):
                 """
                 回溯当前弧段上的实际转角和展开半径。
                 """
-                sample_time = song_time - duration
-                radius = 1.0
-                if opening:
-                    radius = opening_radius(opening[0] - duration, opening[1])
-                    sample_time = max(sample_time, origin - START_LEAD)
-                return _orbit_heading(arc, sample_time, count_in), radius
+                radius = _opening_radius(launch_elapsed - duration, launch_duration) if opening else 1.0
+                return self._heading_at(arc, elapsed - duration, origin, opening), radius
 
         trail = self.planets.smoke.frame(step, now, (x, y), 1 - anchor_color, position_before)
 
@@ -128,7 +147,7 @@ class BoardLayer(object):
         focus_x = x + 0.6 * (next_x - x)
         focus_y = y + 0.6 * (next_y - y)
         dash_direction = 0
-        if orbiting and (song_time >= arc.motion_start or arc.start == arc.motion_start):
+        if orbiting and (opening or song_time >= arc.motion_start or arc.start == arc.motion_start):
             dash_direction = arc.clockwise
         moving_extent = self.planets.extent(anchor_color, now, moving_radius, dash_direction)
         if self.focus:
@@ -156,13 +175,12 @@ class BoardLayer(object):
             age = max(0.0, now - start - wrong_elapsed) / WRONG_INPUT_DURATION
             if age < 1.0:
                 wrong_x, wrong_y = self.chart.tiles[wrong_step]
-                wrong_count = self.chart.count_in if wrong_step == first_step else 0
+                wrong_opening = wrong_step == first_step
                 wrong_arc = self.chart.arcs[wrong_step]
-                wrong_time = wrong_elapsed + origin
-                wrong_heading = _orbit_heading(wrong_arc, wrong_time, wrong_count)
+                wrong_heading = self._heading_at(wrong_arc, wrong_elapsed, origin, wrong_opening)
                 wrong_radius = 1.0
-                if wrong_step == first_step:
-                    wrong_radius = opening_radius(*_opening_clock(wrong_arc, wrong_elapsed, launch_lead))
+                if wrong_opening:
+                    wrong_radius = _opening_radius(wrong_elapsed + launch_lead, launch_duration)
                 local_x = wrong_x - x + math.cos(wrong_heading) * wrong_radius
                 local_y = wrong_y - y + math.sin(wrong_heading) * wrong_radius
                 if abs(local_x) <= 6.0 and abs(local_y) <= 6.0:

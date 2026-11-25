@@ -118,14 +118,22 @@ def run_map_planet_cases():
 
 def run_planet_opening_cases():
     """
-    开发期自检：验证按下即发射、服务端确认时的展开进度和首个落点。
+    开发期自检：验证半径展开、回包前后持续公转、拖尾和首个落点。
     """
+    cases_by_tempo = (
+        (0, 120, 5.0 / 12.0, ()),
+        (1, 120, 5.0 / 12.0, ({'floor': 0, 'event_type': "Hold", 'duration': 1},)),
+        (4, 80, 0.5, (
+            {'floor': 0, 'event_type': "Twirl"},
+            {'floor': 0, 'event_type': "Pause", 'duration': 1},
+        )),
+    )
     cases = 0
-    for count_in in (0, 1, 4):
+    for count_in, bpm, duration, actions in cases_by_tempo:
         chart = Chart(__name__, {
             'angle_data': (0, 0, 0),
-            'settings': {'bpm': 120, 'countdown_ticks': count_in, 'song_filename': "map_planet_cases.ogg"},
-            'actions': ({'floor': 1, 'event_type': "Checkpoint"},),
+            'settings': {'bpm': bpm, 'countdown_ticks': count_in, 'song_filename': "map_planet_cases.ogg"},
+            'actions': actions + ({'floor': 1, 'event_type': "Checkpoint"},),
         })
         cached = BoardChart(chart)
         for first_step in (chart.first_step, 1):
@@ -144,27 +152,42 @@ def run_planet_opening_cases():
             }
             predicted = dict(state, launch_preview=True)
 
-            # 下一帧已移动，回包修正歌曲时钟时延续本次发射。
-            for offset in (-120, 120):
+            # 预览按节拍转动，普通和较晚的回包都接续当前方向。
+            for offset, delay in ((-120, 0.18), (120, 0.65)):
                 preview = ScreenView(predicted, clock, cached, pressed_at)
                 preview_board = preview.board
-                orbit = preview.frame(pressed_at + 0.025, True, 0, offset, ())[3]
-                assert abs(math.hypot(*orbit[:2]) - 0.028) < 1e-4
+                early = preview.frame(pressed_at + duration * 0.1, True, 0, offset, ())[3]
+                later = preview.frame(pressed_at + duration * 0.25, True, 0, offset, ())[3]
+                assert abs(math.hypot(*early[:2]) - 0.19) < 1e-4
+                assert abs(math.hypot(*later[:2]) - 0.4375) < 1e-4
+                turn = (math.atan2(early[1], early[0]) - math.atan2(later[1], later[0])) * arc.clockwise
+                expected = duration * 0.15 / arc.initial_beat * math.pi
+                assert abs(turn % REVOLUTION - expected) < 0.001
 
-                received_at = pressed_at + 0.125
+                received_at = pressed_at + delay
                 before_reply = preview.frame(received_at, True, 0, offset, ())[3]
-                assert abs(math.hypot(*before_reply[:2]) - 0.5) < 1e-4
-                confirmed_start = start + 0.125
+                confirmed_start = start + delay
                 preview.apply(dict(state), cached, dict(clock, start=confirmed_start), received_at)
                 assert preview.board is preview_board and preview.start == confirmed_start
                 assert preview.frame(received_at, True, 0, offset, ())[3] == before_reply
+                heading = math.atan2(before_reply[1], before_reply[0])
+                for frame in range(1, 13):
+                    at = received_at + frame * START_LEAD / 12.0
+                    orbit = preview.frame(at, True, 0, offset, ())[3]
+                    following = math.atan2(orbit[1], orbit[0])
+                    turn = (heading - following) * arc.clockwise % REVOLUTION
+                    assert 0.0 < turn < math.pi
+                    heading = following
+                synced = ScreenView(state, dict(clock, start=confirmed_start), cached, confirmed_start)
+                orbit = synced.frame(confirmed_start, True, 0, offset, ())[3]
+                assert abs((heading - math.atan2(orbit[1], orbit[0]) + math.pi) % REVOLUTION - math.pi) < 0.001
 
             if count_in:
                 delayed = ScreenView(predicted, clock, cached, pressed_at)
                 frame = delayed.frame(start + 0.125, True, 0, 0, ())
                 assert frame[1][0] % TEMPO_FRAME_STRIDE == BeatGrade.NONE
 
-            for delta, expected_radius in ((-0.01, 0.0), (0.0, 0.0), (0.125, 0.5), (0.251, 1.0)):
+            for delta, expected_radius in ((-0.01, 0.0), (0.0, 0.0), (duration * 0.5, 0.75), (duration, 1.0)):
                 elapsed = launch + delta
                 _, orbit, color, trail, _ = board.frame(
                     start + elapsed, first_step, first_step, elapsed, origin, start, True, (),
@@ -172,8 +195,14 @@ def run_planet_opening_cases():
                 points = unpack_smoke(trail[0])
                 assert abs(math.hypot(*orbit[:2]) - expected_radius) < 1e-4
                 assert color == first_step % 2 and bool(points) == (delta > 0.0)
+                if expected_radius == 0.75:
+                    head = math.atan2(orbit[1], orbit[0])
+                    assert any(
+                        0.12 < (math.atan2(y, x) - head) * arc.clockwise % REVOLUTION < math.pi
+                        for x, y, _, _ in points if math.hypot(x, y) > 0.2
+                    )
 
-            elapsed = launch + 0.28
+            elapsed = launch + duration + 0.025
             _, _, _, trail, _ = board.frame(
                 start + elapsed, first_step, first_step, elapsed, origin, start, True, (),
             )
