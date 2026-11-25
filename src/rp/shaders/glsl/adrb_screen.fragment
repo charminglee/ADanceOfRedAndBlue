@@ -166,6 +166,8 @@ vec3 drawTrack(vec3 color, vec2 p, highp vec4 track, float tempoFrame) {
     vec3 nearCodes = decodeRenderWord(track.y);
     vec3 farCodes = decodeRenderWord(track.z);
     vec3 tail = decodeRenderWord(track.w);
+    // 镜头离开当前支点时，轨道窗口改挂到镜头附近的砖。
+    float windowSide = track.z < 0.0 ? -1.0 : (track.w < 0.0 ? 2.0 : 0.0);
     highp float markers = tail.z + (track.x < 0.0 ? 1024.0 : 0.0) + (track.y < 0.0 ? 2048.0 : 0.0);
     vec2 ahead = directionVector(takeDirection(nearCodes));
     vec4 upcoming[8];
@@ -188,36 +190,61 @@ vec3 drawTrack(vec3 color, vec2 p, highp vec4 track, float tempoFrame) {
         float marker = i < 3
             ? mod(floor(markers / exp2(3.0 * float(i + 1))), TILE_MARK_BASE)
             : 0.0;
-        color = drawTrackTile(color, TEXTURE_0, p - tile.xy, -tile.zw, ahead, float(i + 1), marker, tempoFrame);
+        float index = windowSide == 0.0 ? float(i + 1) : windowSide;
+        color = drawTrackTile(color, TEXTURE_0, p - tile.xy, -tile.zw, ahead, index, marker, tempoFrame);
         ahead = tile.zw;
     }
 
     vec3 past = decodeRenderWord(track.x);
     vec2 back = directionVector(takeDirection(past));
-    color = drawTrackTile(color, TEXTURE_0, p, -back, ahead, 0.0, mod(markers, TILE_MARK_BASE), tempoFrame);
+    color = drawTrackTile(color, TEXTURE_0, p, -back, ahead, windowSide, mod(markers, TILE_MARK_BASE), tempoFrame);
     center = vec2(0.0);
     for (int i = 0; i < 3; ++i) {
         if (dot(back, back) < 0.5) break;
         center -= back;
         vec2 entry = directionVector(takeDirection(past));
-        color = drawTrackTile(color, TEXTURE_0, p - center, -entry, back, -1.0, 0.0, tempoFrame);
+        float index = windowSide > 0.0 ? windowSide : -1.0;
+        color = drawTrackTile(color, TEXTURE_0, p - center, -entry, back, index, 0.0, tempoFrame);
         back = entry;
     }
     return color;
 }
 
-vec2 boardPoint(vec2 p, vec2 focus) {
-    return (p - BOARD_ORIGIN) / BOARD_GRID_SCALE + focus;
+struct BoardView {
+    highp vec2 focus;
+    vec2 origin;
+    vec2 axis;
+    highp float zoom;
+};
+
+BoardView decodeBoardView(highp vec3 word, highp vec2 focus) {
+    highp float angle = (word.x + mod(word.y, 16.0) * 1024.0) * (6.283185307179586 / 16384.0);
+    highp float scale = floor(word.y / 16.0) + 64.0 * mod(word.z, 128.0);
+    highp float zoom = scale > 0.0 ? (1.0 + mod(scale, 256.0) / 256.0) * exp2(floor(scale / 256.0) - 16.0) : 0.0;
+    bool authored = mod(floor(word.z / 128.0), 2.0) > 0.0;
+    vec2 origin = authored ? (BOARD.xy + BOARD.zw) * 0.5 : BOARD_ORIGIN;
+    return BoardView(focus, origin, vec2(cos(angle), sin(angle)), zoom);
 }
 
-vec3 drawBoard(vec3 color, vec2 p, highp vec3 screen, vec4 orbit, highp vec4 history, float tempoFrame) {
-    if (!contains(p, BOARD)) {
+highp vec2 boardPoint(vec2 p, BoardView view) {
+    highp vec2 local = (p - view.origin) / BOARD_GRID_SCALE * view.zoom;
+    highp mat2 rotate = mat2(view.axis, vec2(-view.axis.y, view.axis.x));
+    return rotate * local + view.focus;
+}
+
+vec2 boardUV(vec2 tile, BoardView view) {
+    highp mat2 inverseRotate = mat2(vec2(view.axis.x, -view.axis.y), view.axis.yx);
+    return view.origin + (inverseRotate * (tile - view.focus)) / view.zoom * BOARD_GRID_SCALE;
+}
+
+vec3 drawBoard(vec3 color, vec2 p, BoardView view, highp vec3 screen, vec2 orbit, highp vec4 history, float tempoFrame) {
+    if (view.zoom <= 0.0 || !contains(p, BOARD)) {
         return color;
     }
-    vec2 gridPoint = boardPoint(p, orbit.zw);
+    highp vec2 gridPoint = boardPoint(p, view);
     highp vec4 track = EXTRA_ACTOR_UNIFORM3;
     color = drawTrack(color, gridPoint, track, tempoFrame);
-    return drawPlanets(color, gridPoint, orbit.xy, screen, history);
+    return track.z > 0.0 && track.w > 0.0 ? drawPlanets(color, gridPoint, orbit, screen, history) : color;
 }
 
 float gradeRow(float grade) {
@@ -237,10 +264,10 @@ vec3 gradeTint(float grade) {
     return vec3(96.0, 255.0, 78.0) / 255.0;
 }
 
-vec3 drawGrade(vec3 color, vec2 p, float grade, float opacity, float openingStage) {
+vec3 drawGrade(vec3 color, vec2 p, BoardView view, float grade, float opacity, float openingStage) {
     bool hit = (grade > 1.5 && grade < 8.5) || grade > 11.5;
     vec2 tile = hit ? vec2(0.0) : directionVector(decodeRenderWord(EXTRA_ACTOR_UNIFORM3.y).x);
-    vec2 center = BOARD_ORIGIN + (tile - EXTRA_ACTOR_UNIFORM4.zw) * BOARD_GRID_SCALE - vec2(0.0, 0.086);
+    vec2 center = boardUV(tile, view) - vec2(0.0, 0.086);
     // 保留原有字宽，在 3:2 面板上等比绘制 8:1 的字图行。
     const float labelHalfWidth = 0.19;
     vec2 halfSize = vec2(labelHalfWidth, labelHalfWidth * 1.5 / 8.0) * GRADE_SCALE;
@@ -675,6 +702,7 @@ void main() {
     float mode = mod(screen.z, 8.0);
     highp vec4 feedback = EXTRA_ACTOR_UNIFORM2;
     vec3 color = PANEL_BACKGROUND;
+    float reloadStatus = floor(session.z / 2.0);
 
     if (mode < 1.5) {
         color = drawTitleScreen(p, session, screen, feedback.zw);
@@ -690,7 +718,11 @@ void main() {
         float openingStage = floor(feedback.x / 16.0);
         feedback.x -= openingStage * 16.0;
         highp vec4 history = mode < 3.5 ? vec4(session.y, session.w, feedback.w, feedback.y) : vec4(1.0);
-        color = drawBoard(color, p, screen, EXTRA_ACTOR_UNIFORM4, history, tempoFrame);
+        highp vec3 cameraWord = decodeRenderWord(session.z);
+        reloadStatus = floor(cameraWord.z / 256.0);
+        BoardView view = decodeBoardView(cameraWord, EXTRA_ACTOR_UNIFORM4.zw);
+        bool playerInWindow = EXTRA_ACTOR_UNIFORM3.z > 0.0 && EXTRA_ACTOR_UNIFORM3.w > 0.0;
+        color = drawBoard(color, p, view, screen, EXTRA_ACTOR_UNIFORM4.xy, history, tempoFrame);
         float gradeOpacity = 0.0;
         if (mode < 3.5) {
             if (openingStage > 0.5) {
@@ -713,14 +745,14 @@ void main() {
                 color = button(color, p, RESTART_BUTTON, RESTART_BUTTON, 12.0, MUTED);
             }
         }
-        if (feedback.z > 0.0 && contains(p, BOARD)) {
+        if (playerInWindow && view.zoom > 0.0 && feedback.z > 0.0 && contains(p, BOARD)) {
             highp float code = floor(feedback.z / 256.0);
             vec2 center = vec2(mod(feedback.z, 256.0), mod(code, 256.0)) * (12.0 / 255.0) - 6.0;
             float opacity = floor(code / 256.0) / 255.0;
-            color = drawWrongInput(color, boardPoint(p, EXTRA_ACTOR_UNIFORM4.zw), center, opacity);
+            color = drawWrongInput(color, boardPoint(p, view), center, opacity);
         }
-        if (feedback.x > 0.5 && gradeOpacity > 0.0) {
-            color = drawGrade(color, p, feedback.x, gradeOpacity, openingStage);
+        if (playerInWindow && view.zoom > 0.0 && feedback.x > 0.5 && gradeOpacity > 0.0) {
+            color = drawGrade(color, p, view, feedback.x, gradeOpacity, openingStage);
         }
     }
 
@@ -733,7 +765,6 @@ void main() {
         color = mapLabel(color, p, (MAP_BUTTON.xy + MAP_BUTTON.zw) * 0.5, 0.064, 4.0, INK);
     }
 
-    float reloadStatus = floor(session.z / 2.0);
     if (reloadStatus > 0.0 && contains(p, RELOAD_LABEL)) {
         vec2 local = (p - RELOAD_LABEL.xy) / (RELOAD_LABEL.zw - RELOAD_LABEL.xy);
         vec2 stamp = vec2(384.0, 1856.0 + (reloadStatus - 1.0) * 24.0);

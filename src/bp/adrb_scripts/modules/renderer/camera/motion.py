@@ -1,0 +1,344 @@
+# -*- coding: utf-8 -*-
+# =================================================
+#  ⠀
+#   Author: Nuoyan <https://github.com/charminglee>
+#   Email : 1279735247@qq.com
+#   Date  : 2026-11-26
+#  ⠀
+# =================================================
+
+
+from bisect import bisect_right
+from heapq import heappop, heappush
+import math
+import random
+
+from .cues import LAST_REFERENCES, CameraCue
+from .easing import ease_value
+
+
+CAMERA_FOLLOW_RATE = 16.0
+PULSE_DEPTH = 0.2 / 5.0
+PULSE_DURATION = 1.0
+ZERO = (0.0, 0.0)
+NO_TIME = float("-inf")
+
+
+def _lerp(start, end, ratio):
+    """
+    在两个值之间插值，允许缓动曲线越过端点。
+    """
+    return start + (end - start) * ratio
+
+
+class Tween(object):
+    """
+    保存一个可按歌曲时刻取样的标量通道。
+    """
+    __slots__ = ('start', 'end', 'at', 'duration', 'ease')
+
+    def __init__(self, start, end, at=NO_TIME, duration=0.0, ease="Linear"):
+        self.start = start
+        self.end = end
+        self.at = at
+        self.duration = duration
+        self.ease = ease
+
+    def value(self, at):
+        """
+        返回当前值，零时长的事件立即到达终点。
+        """
+        if not self.duration or at >= self.at + self.duration:
+            return self.end
+        return _lerp(self.start, self.end, ease_value(self.ease, (at - self.at) / self.duration))
+
+
+class FollowCamera(object):
+    """
+    为未编排镜头的曲目提供街机原有的临界阻尼跟随。
+    """
+    def __init__(self):
+        self.reset()
+
+    def reset(self):
+        """
+        下次显示时对准当前砖。
+        """
+        self.focus = ()
+        self.velocity = ZERO
+        self.at = 0.0
+
+    def frame(self, now, tile, next_tile):
+        """
+        用分帧时间推进跟随，限制卡帧时的追赶量。
+        """
+        target = tuple(_lerp(a, b, 0.6) for a, b in zip(tile, next_tile))
+        if self.focus:
+            dt = min(0.05, max(0.0, now - self.at))
+            decay = math.exp(-CAMERA_FOLLOW_RATE * dt)
+            focus, velocity = [], []
+            for end, start, speed in zip(target, self.focus, self.velocity):
+                offset = start - end
+                travel = (speed + CAMERA_FOLLOW_RATE * offset) * dt
+                focus.append(end + (offset + travel) * decay)
+                velocity.append((speed - CAMERA_FOLLOW_RATE * travel) * decay)
+            self.focus, self.velocity = tuple(focus), tuple(velocity)
+        else:
+            self.focus = target
+        self.at = now
+        return self.focus
+
+
+class _Shake(object):
+    """
+    在可重放的随机方向上插值，并按强度、频率和曲线衰减。
+    """
+    def __init__(self, cue, at, tile_size, rng):
+        self.at = at
+        self.duration = cue.duration
+        self.ease = cue.ease
+        action = cue.action
+        count = max(2, int(round(20.0 * action['intensity']) * cue.duration))
+        strength = action['strength'] / tile_size
+        fade = action['fade_out']
+        direction = rng.uniform(0.0, 360.0)
+        self.points = [ZERO]
+        self.times = [0.0]
+        for index in range(1, count + 1):
+            if index == count:
+                self.points.append(ZERO)
+            else:
+                radians = math.radians(direction)
+                yaw = math.radians(rng.uniform(-90.0, 90.0))
+                size = strength * (1.0 - (index - 1.0) / count) if fade else strength
+                self.points.append((math.cos(radians) * math.cos(yaw) * size, math.sin(radians) * size))
+                direction += rng.uniform(90.0, 270.0)
+            self.times.append(index * (index + 1.0) / (count * (count + 1.0)) if fade else index / float(count))
+
+    def value(self, at):
+        """
+        按段插值抖动路径，并施加全局进入、退出或先入后出的包络。
+        """
+        progress = (at - self.at) / self.duration
+        if progress <= 0.0 or progress >= 1.0:
+            return ZERO
+        index = bisect_right(self.times, progress) - 1
+        fraction = (progress - self.times[index]) / (self.times[index + 1] - self.times[index])
+        weight = ease_value("OutQuad", fraction)
+        envelope = 1.0
+        if self.ease != "Linear":
+            eased = ease_value(self.ease, progress)
+            if self.ease.startswith("InOut"):
+                envelope = 1.0 - abs(1.0 - 2.0 * eased)
+            elif self.ease.startswith("Out"):
+                envelope = 1.0 - eased
+            else:
+                envelope = eased
+        return tuple(
+            _lerp(a, b, weight) * envelope for a, b in zip(self.points[index], self.points[index + 1])
+        )
+
+
+class CameraMotion(object):
+    """
+    以同一歌曲时钟推进跟随、四条镜头通道和震动。
+    """
+    def __init__(self, track, first_step, minimum_vfx=False, hitboxes=None):
+        self.track = track
+        self.minimum_vfx = minimum_vfx
+        self.hitboxes = hitboxes
+        self.following = True
+        self.reference = "Player"
+        self.tile_floor = 0
+        self.relative_position = ZERO
+        self.parent = [Tween(0.0, 0.0), Tween(0.0, 0.0)]
+        self.rotation = Tween(0.0, 0.0)
+        self.zoom = Tween(1.0, 1.0)
+        self.shake = None
+        self.rng = random.Random(0)
+        self.next_cue = 0
+        self.pending = []
+        self.sequence = 0
+        self.step = track.first_step
+        self.player = track.tiles[self.step]
+        self.follow = tuple(Tween(axis, axis) for axis in self.player)
+        self.landings = {}
+        self.pulse_at = NO_TIME
+        self.at = NO_TIME
+        self._start_effect(CameraCue(NO_TIME, 0, 0.0, 0.0, "Linear", track.initial), NO_TIME)
+
+        # 续玩先把旧事件推进至检查点，再把跟随对象定位到恢复砖。
+        if first_step != track.first_step:
+            checkpoint = track.checkpoints[first_step]
+            self._advance(checkpoint, first_step)
+            self.follow = tuple(Tween(axis, axis) for axis in self.player)
+            self.pulse_at = NO_TIME
+            for cue in track.checkpoint_effects(first_step):
+                self._start_effect(cue, checkpoint)
+
+    def _landing(self, step, at):
+        """
+        换支点时从当前跟随位置向新的落点追赶两拍。
+        """
+        self.step = step
+        self.player = self.track.tiles[step]
+        if self.following:
+            duration = 2.0 * self.track.beats[step]
+            self.follow = tuple(
+                Tween(channel.value(at), target, at, duration) for channel, target in zip(self.follow, self.player)
+            )
+        if self.track.pulse and not self.minimum_vfx:
+            self.pulse_at = at
+
+    def _start_effect(self, cue, at, scheduled=True):
+        """
+        在给定时刻启动一条镜头、震动或碰撞体动画事件。
+        """
+        action = cue.action
+        kind = action['event_type']
+        if kind == "MoveCamera":
+            min_only = action['min_vfx_only']
+            allowed = (min_only or action['dont_disable']) if self.minimum_vfx else not min_only
+            if allowed or not scheduled:
+                self._move(cue, at)
+        elif kind == "ShakeScreen":
+            if not self.minimum_vfx and cue.duration:
+                self.shake = _Shake(cue, at, self.track.tile_size, self.rng)
+        elif self.hitboxes:
+            self.hitboxes.move(cue, at)
+
+    def _move(self, cue, at):
+        """
+        根据参照系与启用的分量建立独立补间。
+        """
+        action = cue.action
+        placement = action.get('relative_to')
+        position = action.get('position')
+        if (
+            placement == self.reference and placement in ("Player", "Tile") and position is not None
+            and None in position and (placement != "Tile" or cue.floor == self.tile_floor)
+        ):
+            placement = None
+
+        # 同一通道被覆盖时，先完成前一条补间。未被写入的另一轴仍按原曲线运动。
+        has_position = position is not None
+        axes = tuple(bool(placement) or value is not None for value in (position if has_position else (None, None)))
+        parent = tuple(channel.end if used else channel.value(at) for channel, used in zip(self.parent, axes))
+        rotate = 'rotation' in action or placement in LAST_REFERENCES
+        angle = self.rotation.end if rotate else self.rotation.value(at)
+        reference = placement or self.reference
+        if placement and has_position:
+            position = tuple(0.0 if value is None else value for value in position)
+
+        legacy = self.track.legacy and not placement
+        if legacy or reference in LAST_REFERENCES:
+            origin = parent
+            offset = position if has_position else ZERO
+        else:
+            offset = position if has_position else tuple(a - b for a, b in zip(self.relative_position, parent))
+            if reference == "Player":
+                if not self.following:
+                    parent = tuple(value - axis for value, axis in zip(parent, self.player))
+                    self.follow = tuple(Tween(axis, axis) for axis in self.player)
+                    self.following = True
+                origin = ZERO
+            else:
+                if self.following:
+                    parent = tuple(value + channel.value(at) for value, channel in zip(parent, self.follow))
+                    self.following = False
+                origin = self.track.tiles[cue.floor] if reference == "Tile" else ZERO
+                self.relative_position = origin
+                if reference == "Tile":
+                    self.tile_floor = cue.floor
+
+        if placement:
+            self.reference = placement
+        for index, used in enumerate(axes):
+            if used:
+                end = origin[index] + offset[index]
+                self.parent[index] = Tween(parent[index], end, at, cue.duration, cue.ease)
+        if rotate:
+            relative = angle if reference == "LastPosition" and not legacy else 0.0
+            self.rotation = Tween(angle, relative + action.get('rotation', 0.0), at, cue.duration, cue.ease)
+        if 'zoom' in action:
+            self.zoom = Tween(self.zoom.end, action['zoom'], at, cue.duration, cue.ease)
+
+    def _advance(self, at, step):
+        """
+        将落砖、自动动作及手动动作按时刻合并。落砖先于同刻的镜头动作。
+        """
+        automatic = self.track.automatic
+        while True:
+            cue = automatic[self.next_cue] if self.next_cue < len(automatic) else None
+            landing = float("inf")
+            if self.step < step:
+                next_step = self.step + 1
+                landing = min(at, self.landings.get(next_step, self.track.entries[next_step]))
+            scheduled = cue.at if cue else float("inf")
+            manual = self.pending[0][0] if self.pending else float("inf")
+            next_at = min(landing, scheduled, manual)
+            if next_at > at:
+                break
+            when = max(self.at, next_at)
+            if next_at == landing:
+                self._landing(next_step, when)
+                self.landings.pop(next_step, None)
+            elif next_at == scheduled:
+                self.next_cue += 1
+                self._start_effect(cue, when)
+            else:
+                _, _, effect = heappop(self.pending)
+                self._start_effect(effect, when, scheduled=False)
+        self.at = at
+
+    def trigger(self, cues, at, use_offset=True):
+        """
+        将手动触发的效果安排到歌曲时钟，保持同刻的声明顺序。
+        """
+        for cue in cues:
+            self.sequence += 1
+            heappush(self.pending, (at + cue.delay if use_offset else at, self.sequence, cue))
+
+    def judgment(self, previous, step, condition, at):
+        """
+        用实际按键时刻推进随动，并调度对应判定的镜头标签。
+        """
+        if step > previous and step > self.step:
+            for floor in range(max(self.step, previous) + 1, step + 1):
+                self.landings[floor] = at
+        if condition >= 0:
+            self.trigger(self.track.judgment_effects(step, condition), at, use_offset=condition < 5)
+
+    def input(self, state, targets, at):
+        """
+        处理当前绑定的输入标签，返回是否触发或取消打拍。
+        """
+        effects, matched, ignore = self.track.input_effects(at, state, targets)
+        self.trigger(effects, at)
+        return matched, ignore
+
+    def frame(self, song_time, step, playing, planets):
+        """
+        取样本帧镜头中心、角度和正交视野倍率。
+        """
+        at = max(self.at, song_time)
+        self._advance(at, step)
+        pose = self._pose(at)
+        if self.hitboxes and playing:
+            for tags in self.hitboxes.contacts(at, planets, pose, step % 2):
+                # 同一个效果有多个配对标签时，按谱面展开顺序只执行一次。
+                effects = {id(cue) for tag in tags for cue in self.track.tagged.get(tag, ())}
+                self.trigger((cue for cue in self.track.tagged_order if id(cue) in effects), at)
+            self._advance(at, step)
+            pose = self._pose(at)
+        return pose
+
+    def _pose(self, at):
+        """
+        合成镜头父节点、跟随分量、震动与命中脉冲。
+        """
+        shake = self.shake.value(at) if self.shake else ZERO
+        follow = tuple(channel.value(at) for channel in self.follow) if self.following else ZERO
+        focus = tuple(channel.value(at) + axis + shift for channel, axis, shift in zip(self.parent, follow, shake))
+        pulse = max(0.0, 1.0 - (at - self.pulse_at) / PULSE_DURATION)
+        return focus, self.rotation.value(at), self.zoom.value(at) * (1.0 - pulse * PULSE_DEPTH)

@@ -18,7 +18,7 @@ from ..arcade.menu import DIRECTIONS, INTRO_DURATION, ORBIT_PERIOD, orbit_headin
 from .background import BackgroundLayer
 from .board import BoardLayer, TEMPO_ICON_FPS, TEMPO_ICON_LOOP_FRAMES
 from .map_layout import MAP_HEIGHT, MAP_WIDTH, map_uniforms
-from .packing import WORD_BASE, pack_render_word, pack_screen_word
+from .packing import WORD_BASE, pack_camera_word, pack_render_word, pack_screen_word
 from .planets import PlanetMotion, REVOLUTION, opening_radius
 from .ui import calibration_frame, overlay_frame
 
@@ -32,7 +32,7 @@ class ScreenView(object):
     """
     def __init__(self, state, screen, chart, now):
         self.background = BackgroundLayer(state['anchor'], screen['center'], state['dimension'], screen['yaw'])
-        self.board = BoardLayer(chart) if chart else None
+        self.board = BoardLayer(chart, state['first_step']) if chart else None
         self.state = state
         self.start = screen['start']
         self.launch_at = self.start - START_LEAD
@@ -53,7 +53,7 @@ class ScreenView(object):
             state['run'] != self.state['run'] or chart != previous_chart
             or (state['mode'] == ScreenMode.PLAY and state['first_step'] != self.state['first_step'])
         ):
-            self.board = BoardLayer(chart) if chart else None
+            self.board = BoardLayer(chart, state['first_step']) if chart else None
             self.launch_at = screen['start'] - START_LEAD
             self.local = ()
         elif (
@@ -89,7 +89,8 @@ class ScreenView(object):
         """
         self.menu_planets.clear()
         if self.board:
-            self.board.focus = ()
+            if self.board.follow_camera:
+                self.board.follow_camera.reset()
             self.board.planets.clear()
 
     def frame(self, now, active, reload_status, visual_lead, calibration):
@@ -153,11 +154,12 @@ class ScreenView(object):
         screen = pack_screen_word(
             mode, self.board.planets.dash_phase, color, feedback if playing else 0.0, clock, link,
         )
+        rotation, zoom = self.board.projection
         return (
             (
                 screen,
                 smoke[0],
-                float(step) / self.board.chart.length + progress_notice,
+                pack_camera_word(rotation, zoom, bool(self.board.camera), reload_status),
                 smoke[1],
             ),
             (

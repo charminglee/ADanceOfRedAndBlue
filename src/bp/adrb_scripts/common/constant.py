@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-25
+#   Date  : 2026-11-26
 #  ⠀
 # =================================================
 
@@ -43,6 +43,8 @@ class ClientEvent(StrEnum):
     AdrbRenderScreen        = auto()
     AdrbRenderScreenRemoved = auto()
     AdrbLocalJudgment       = auto()
+    AdrbCameraInput         = auto()
+    AdrbCameraJudgment      = auto()
     AdrbRenderFrame         = auto()
     AdrbVisibleScreens      = auto()
 

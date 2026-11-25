@@ -47,6 +47,27 @@ TOUCH_INPUT = "touch"
 ESCAPE_KEY = str(KeyBoardType.KEY_ESCAPE)
 FINE_OFFSET_KEY = str(KeyBoardType.KEY_LSHIFT)
 
+# 原作的 Action1、Action2 分别对应左右手键区，回车也属于 Confirm。
+CAMERA_INPUT_TARGETS = {str(ord(key)): ("Action1",) for key in "QWERTASDFGZXCVB"}
+CAMERA_INPUT_TARGETS.update({str(ord(key)): ("Action2",) for key in "YUIOPHJKLMN"})
+CAMERA_INPUT_TARGETS.update({
+    str(KeyBoardType.KEY_CAPS_LOCK): ("Action1",),
+    FINE_OFFSET_KEY: ("Action1",),
+    str(KeyBoardType.KEY_LBRACKET): ("Action2",),
+    str(KeyBoardType.KEY_RBRACKET): ("Action2",),
+    str(KeyBoardType.KEY_SEMICOLON): ("Action2",),
+    str(KeyBoardType.KEY_APOSTRAPHE): ("Action2",),
+    str(KeyBoardType.KEY_COMMA): ("Action2",),
+    str(KeyBoardType.KEY_PERIOD): ("Action2",),
+    str(KeyBoardType.KEY_SLASH): ("Action2",),
+    str(KeyBoardType.KEY_RETURN): ("Action2", "Confirm"),
+    str(KeyBoardType.KEY_SPACE): ("Confirm",),
+    str(KeyBoardType.KEY_UP): ("Up",),
+    str(KeyBoardType.KEY_DOWN): ("Down",),
+    str(KeyBoardType.KEY_LEFT): ("Left",),
+    str(KeyBoardType.KEY_RIGHT): ("Right",),
+})
+
 
 # region Arcade Client ==================================================
 
@@ -194,15 +215,35 @@ class ArcadeClient(BaseClient):
         if not self.local_run or view.local_failed:
             return
         elapsed = now - view.start
-        grade = self.local_run.update(elapsed, pressed, key, released)
+        run = self.local_run
+        run_id = view.state['run']
+        # 输入镜头标签在打拍前处理，以便谱面的 ignoreInput 消耗这次按下。
+        if (pressed or released) and view.chart.has_camera_input:
+            edge = "Down" if pressed else "Up"
+            targets = CAMERA_INPUT_TARGETS.get(key, ())
+            data = {
+                'id': self.active, 'run': run_id, 'elapsed': elapsed, 'edge': edge,
+                'targets': targets, 'matched': False, 'ignore': False,
+            }
+            self.BroadcastEvent(ClientEvent.AdrbCameraInput, data)
+            if data['matched']:
+                self._send("camera_input", run=run_id, elapsed=elapsed, edge=edge, targets=targets)
+            if data['ignore']:
+                return
+
+        previous = run.step
+        grade = run.update(elapsed, pressed, key, released)
         if grade != BeatGrade.NONE:
-            run = self.local_run
+            if view.chart.has_camera:
+                self.BroadcastEvent(ClientEvent.AdrbCameraJudgment, {
+                    'id': self.active, 'run': run_id, 'result': (previous, run.step, int(grade), elapsed),
+                })
             if grade in FAILED_GRADES:
                 view.local_failed = True
                 view.stop_sound()
-            self._publish_local_judgment(view.state['run'])
+            self._publish_local_judgment(run_id)
             self._send(
-                "judge", run=view.state['run'], step=run.step, grade=int(grade),
+                "judge", run=run_id, step=run.step, grade=int(grade),
                 elapsed=elapsed, pressed=pressed, feedback_grade=int(run.feedback_grade),
             )
 
@@ -671,6 +712,13 @@ class ArcadeClient(BaseClient):
         """
         接收服务端的屏幕和占用状态。
         """
+        if args.kind == "camera_input":
+            if args.id != self.active:
+                self.BroadcastEvent(ClientEvent.AdrbCameraInput, {
+                    'id': args.id, 'run': args.run, 'elapsed': args.elapsed, 'edge': args.edge,
+                    'targets': args.targets, 'matched': False, 'ignore': False,
+                })
+            return
         if args.kind == "busy":
             LvComp.Game.SetTipMessage("游玩中")
             return
@@ -712,6 +760,10 @@ class ArcadeClient(BaseClient):
             ):
                 render_state = dict(state, elapsed=self.local_run.last_feedback_at)
         self._publish_screen(view, render_state, now, view.start, view.origin)
+        if screen_id != self.active and 'camera_judgment' in state:
+            self.BroadcastEvent(ClientEvent.AdrbCameraJudgment, {
+                'id': screen_id, 'run': state['run'], 'result': state['camera_judgment'],
+            })
 
         if state['player'] != PLAYER_ID:
             if self.active == screen_id:

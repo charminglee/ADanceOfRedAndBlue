@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-25
+#   Date  : 2026-11-26
 #  ⠀
 # =================================================
 
@@ -37,3 +37,18 @@ def pack_screen_word(mode, dash_phase=0.0, color=0, phase=0.0, smoke_clock=0, sm
         int(round(phase * (WORD_BASE - 1))),
         int(mode) + 8 * color + 16 * smoke_clock,
     ))
+
+
+def pack_camera_word(rotation, zoom, authored, reload_status):
+    """
+    将整圈角度、正交倍率、居中标志和重载结果写入局内 uniform。
+    """
+    angle = int(round((rotation % 360.0) * (16384.0 / 360.0))) % 16384
+    # 缩放用五位指数和八位有效数字，0 专用于关闭棋盘视图。
+    scale = 0
+    if zoom > 0.0:
+        fraction, exponent = math.frexp(zoom)
+        scale = (exponent + 15) * 256 + int(round((2.0 * fraction - 1.0) * 256.0))
+        scale = min(8191, max(1, scale))
+    flags = int(authored) + 2 * reload_status
+    return pack_render_word((angle % WORD_BASE, angle // WORD_BASE + 16 * (scale % 64), scale // 64 + 128 * flags))

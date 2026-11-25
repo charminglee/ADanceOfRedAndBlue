@@ -23,7 +23,7 @@ from .menu import (
     CALIBRATION_TILE, CONTINUE_TILE, DIRECTIONS, INTRO_DURATION, MAP_TILES, MENU_SPAWN, TITLE_HEADING, WORLD_TILES,
     adjacent_tile, landing_direction,
 )
-from ...lib.chart import load_chart
+from ...lib.chart import START_LEAD, load_chart
 from ...common.worlds import WORLD_CHARTS, WORLD_IDS
 from .config import CLIENT_SYSTEM, SONG_PAGE_SIZE
 from .layout import facing_player, screen_blocks
@@ -83,7 +83,7 @@ class ArcadeServer(BaseServer):
             for screen in self.screens.values()
         ])
 
-    def _publish(self, screen, player_id=""):
+    def _publish(self, screen, player_id="", camera_judgment=()):
         """
         同步屏幕状态和当前乐曲时间。
         """
@@ -96,6 +96,8 @@ class ArcadeServer(BaseServer):
         finished_at = data.pop('finished_at')
         data['mode'] = int(screen['mode'])
         data['grade'] = int(screen['grade'])
+        if camera_judgment:
+            data['camera_judgment'] = camera_judgment
         data['elapsed'] = now - screen['start'] if screen['mode'] == ScreenMode.PLAY else finished_at
         message = {'kind': "state", 'screen': data}
         if player_id:
@@ -285,12 +287,31 @@ class ArcadeServer(BaseServer):
         elif args.action == "audio_failed" and mode == ScreenMode.PLAY and args.run == screen['run']:
             screen['mode'] = ScreenMode.FAIL
             screen['finished_at'] = max(0.0, time.time() - screen['start'])
+        elif args.action == "camera_input" and mode == ScreenMode.PLAY and args.run == screen['run']:
+            if (
+                args.edge in ("Down", "Up") and isinstance(args.elapsed, (int, float))
+                and -START_LEAD <= args.elapsed <= time.time() - screen['start'] + START_LEAD
+                and isinstance(args.targets, (tuple, list)) and len(args.targets) <= 2
+                and all(target in ("Action1", "Action2", "Confirm", "Up", "Down", "Left", "Right") for target in args.targets)
+            ):
+                self.BroadcastToAllClient(ServerEvent.AdrbScreenUpdate, {
+                    'kind': "camera_input", 'id': screen['id'], 'run': screen['run'],
+                    'elapsed': args.elapsed, 'edge': args.edge, 'targets': args.targets,
+                })
+            return
         elif args.action == "judge" and screen['mode'] == ScreenMode.PLAY and args.run == screen['run']:
             chart = load_chart(screen['chart'], server_api.ImportModule)
+            previous = screen['step']
             if not accept_judgment(
                 screen, chart, args.step, args.grade, args.elapsed, args.pressed, args.feedback_grade, time.time(),
             ):
                 return
+            camera_judgment = ()
+            if chart.has_camera and isinstance(args.elapsed, (int, float)):
+                elapsed = min(time.time() - screen['start'], max(-START_LEAD, args.elapsed))
+                camera_judgment = (previous, screen['step'], args.grade, elapsed)
+            self._publish(screen, camera_judgment=camera_judgment)
+            return
         else:
             return
         self._publish(screen)

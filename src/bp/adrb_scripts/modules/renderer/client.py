@@ -13,7 +13,7 @@ from itertools import chain
 import mod.client.extraClientApi as client_api
 
 from ...lib.chart import load_chart
-from ...common.constant import ClientEvent, ClientModule
+from ...common.constant import BeatGrade, ClientEvent, ClientModule
 from ...nuoyanlib import client as nyl
 from .._base.client import BaseClient
 from .board import BoardChart
@@ -21,6 +21,19 @@ from .view import ScreenView
 
 
 arcade_event = nyl.event(sys_name=ClientModule.Arcade.value[0])
+CAMERA_CONDITIONS = {
+    BeatGrade.PERFECT_MINUS: 0,
+    BeatGrade.X_PERFECT: 0,
+    BeatGrade.PERFECT_PLUS: 0,
+    BeatGrade.EARLY_PERFECT: 1,
+    BeatGrade.LATE_PERFECT: 2,
+    BeatGrade.VERY_EARLY: 3,
+    BeatGrade.VERY_LATE: 4,
+    BeatGrade.TOO_EARLY: 5,
+    BeatGrade.TOO_LATE: 6,
+    BeatGrade.MISS: 7,
+    BeatGrade.OVERLOAD: 7,
+}
 
 
 class RendererClient(BaseClient):
@@ -65,6 +78,25 @@ class RendererClient(BaseClient):
         view = self.screens[args.id]
         if view.state['run'] == args.run:
             view.local = args.result
+
+    @arcade_event
+    def AdrbCameraInput(self, args):
+        """
+        在该局的歌曲时钟上触发输入标签，返回是否取消打拍。
+        """
+        view = self.screens.get(args.id)
+        if view and view.state['run'] == args.run and view.board and view.board.camera:
+            args.matched, args.ignore = view.board.camera.input(args.edge, args.targets, args.elapsed + view.origin)
+
+    @arcade_event
+    def AdrbCameraJudgment(self, args):
+        """
+        将真实落砖时刻和判定标签交给该屏幕的镜头。
+        """
+        view = self.screens.get(args.id)
+        if view and view.state['run'] == args.run and view.board and view.board.camera:
+            previous, step, grade, elapsed = args.result
+            view.board.camera.judgment(previous, step, CAMERA_CONDITIONS.get(grade, -1), elapsed + view.origin)
 
     @arcade_event
     def AdrbRenderFrame(self, args):
