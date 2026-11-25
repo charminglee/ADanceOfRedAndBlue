@@ -18,16 +18,13 @@ from ..arcade.menu import DIRECTIONS, INTRO_DURATION, ORBIT_PERIOD, orbit_headin
 from .background import BackgroundLayer
 from .board import (
     BoardLayer,
-    ORBIT_DASHES_PER_SECOND,
-    OrbitHandoff,
-    SMOKE_ARC_LIMIT,
-    SmokeTrail,
     TEMPO_ICON_FPS,
     TEMPO_ICON_LOOP_FRAMES,
     WORD_BASE,
     pack_render_word,
 )
 from .map_layout import MAP_HEIGHT, MAP_WIDTH, map_uniforms
+from .planets import PlanetMotion, REVOLUTION, SMOKE_ARC_LIMIT, opening_radius
 from .ui import calibration_frame, overlay_frame
 
 
@@ -45,8 +42,8 @@ class ScreenView(object):
         self.start = screen['start']
         self.origin = screen['origin']
         self.menu_at = screen['menu_at']
-        self.menu_orbit = OrbitHandoff(state['menu'][3] % 2)
-        self.menu_smoke = SmokeTrail()
+        self.menu_planets = PlanetMotion()
+        self.menu_launch = (state['menu'][3], now if state['mode'] == ScreenMode.IDLE else self.menu_at)
         self.feedback_at = now
         self.local = ()
 
@@ -64,10 +61,12 @@ class ScreenView(object):
         previous_mode = self.state['mode']
         if mode != ScreenMode.PLAY:
             if self.board:
-                self.board.smoke.clear()
+                self.board.planets.smoke.clear()
             self.local = ()
         if mode != previous_mode and (previous_mode, mode) != (ScreenMode.IDLE, ScreenMode.SELECT):
-            self.menu_smoke.clear()
+            self.menu_planets.clear()
+            if mode == ScreenMode.SELECT:
+                self.menu_launch = (state['menu'][3], screen['menu_at'])
         self.state = state
         self.start = screen['start']
         self.origin = screen['origin']
@@ -77,10 +76,10 @@ class ScreenView(object):
         """
         清除不可见屏幕的拖尾历史并重置关卡镜头。
         """
-        self.menu_smoke.clear()
+        self.menu_planets.clear()
         if self.board:
             self.board.focus = ()
-            self.board.smoke.clear()
+            self.board.planets.clear()
 
     def frame(self, now, active, reload_status, input_offset_ms, calibration):
         """
@@ -138,7 +137,7 @@ class ScreenView(object):
         tempo_frame = int(max(0.0, elapsed - input_offset) * TEMPO_ICON_FPS) % TEMPO_ICON_LOOP_FRAMES
         return (
             (
-                2.0 + self.board.orbit_dash_phase * 0.5,
+                2.0 + self.board.planets.dash_phase * 0.5,
                 float(mode) + span * 0.125,
                 float(step) / self.board.chart.length + progress_notice,
                 color + old_span * 0.125,
@@ -161,24 +160,24 @@ class ScreenView(object):
         idle = mode == ScreenMode.IDLE
         elapsed = max(0.0, now - self.menu_at)
         heading = title_heading(now) if idle else orbit_heading(direction, elapsed)
-        revolution = 2.0 * math.pi
-        heading %= revolution
+        heading %= REVOLUTION
         color = turn % 2
 
-        # 用本地绘制帧的时间交接虚线，保留上一帧的拖尾。
-        if self.menu_smoke.current:
-            self.menu_orbit.switch(color, now)
-        else:
-            self.menu_orbit = OrbitHandoff(color)
-        span, old_heading, old_span, old_age = self.menu_smoke.frame(
+        # 初次显示时从中心展开，标题进入地图的首步继续交接现有双球。
+        launch_turn, launch_at = self.menu_launch
+        radius = opening_radius(now - launch_at, ORBIT_PERIOD * 0.25) if turn == launch_turn else 1.0
+        extent = self.menu_planets.extent(color, now, radius, 1)
+        span, old_heading, old_span, old_age = self.menu_planets.smoke.frame(
             turn, now, heading, 1, ORBIT_PERIOD * 0.5,
-            lambda duration: heading + revolution * duration / ORBIT_PERIOD,
+            lambda duration: heading + REVOLUTION * duration / ORBIT_PERIOD,
+            radius, landing_heading=None if idle else direction * math.pi * 0.5,
         )
-        dash_phase = (-now * ORBIT_DASHES_PER_SECOND) % 1.0
-        reveal = min(1.0, elapsed / INTRO_DURATION) if state['menu_intro'] else float(not idle)
-        session = (2.0 + dash_phase * 0.5, float(mode) + span * 0.125, progress_notice + reveal, heading)
+        dash_word = 2.0 + self.menu_planets.dash_phase * 0.5
+        mode_word = float(mode) + span * 0.125
         if idle:
-            return (session,)
+            return ((dash_word, mode_word, progress_notice + extent, heading),)
+        reveal = min(1.0, elapsed / INTRO_DURATION) if state['menu_intro'] else 1.0
+        session = (dash_word, mode_word, progress_notice + reveal, heading)
 
         # 按着色器实际收到的镜头坐标选取窗口。
         travel = min(1.0, elapsed / 0.18)
@@ -196,9 +195,9 @@ class ScreenView(object):
         menu = 8 * (menu_cell + MAP_HEIGHT * MAP_WIDTH * state['resume_world']) + 2 * direction + color
         precision = WORD_BASE - 1
         old_trail = pack_render_word((
-            int(round(old_heading * precision / revolution)),
+            int(round(old_heading * precision / REVOLUTION)),
             int(round(-old_span * precision / SMOKE_ARC_LIMIT)),
             int(round(old_age * precision)),
         ))
-        departing = 1.0 - self.menu_orbit.radius(now)
-        return session, (camera_x, old_trail, 2.0 * camera_y + departing, float(menu)), lower_rows, upper_rows
+        # 用四个单位隔开镜头行，为 0 至 2 的绕行距离留出空间。
+        return session, (camera_x, old_trail, 4.0 * camera_y + extent, float(menu)), lower_rows, upper_rows

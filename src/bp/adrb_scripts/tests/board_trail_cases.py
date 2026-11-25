@@ -13,7 +13,8 @@ import math
 from ..common.constant import BeatGrade
 from ..lib.chart import Chart
 from ..modules.arcade.rhythm import RhythmRun
-from ..modules.renderer.board import BoardChart, BoardLayer, SMOKE_LIFETIME
+from ..modules.renderer.board import BoardChart, BoardLayer
+from ..modules.renderer.planets import SMOKE_LIFETIME
 
 
 def run_board_trail_cases():

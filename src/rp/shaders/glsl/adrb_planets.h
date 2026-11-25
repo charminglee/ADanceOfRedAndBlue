@@ -117,10 +117,13 @@ vec3 drawBoardPlanets(vec3 color, vec2 gridPoint, vec4 session, vec2 orbit, vec4
     return drawPlanets(color, gridPoint, orbit, redAtCenter, (session.x - 2.0) * 2.0, span, previousPivot, previousTrail);
 }
 
-vec3 drawMenuPlanets(vec3 color, vec2 point, vec4 session, bool swapped, float radius, float span, float departing) {
+vec3 drawMenuPlanets(
+    vec3 color, vec2 point, vec4 session, bool redAtCenter, float extent, float span,
+    vec2 previousPivot, vec3 previousTrail
+) {
     float heading = session.w;
-    vec2 orbit = vec2(cos(heading), sin(heading)) * (1.0 + departing);
-    return drawPlanets(color, point / radius, orbit, !swapped, (session.x - 2.0) * 2.0, span, vec2(0.0), vec3(0.0));
+    vec2 orbit = vec2(cos(heading), sin(heading)) * extent;
+    return drawPlanets(color, point, orbit, redAtCenter, (session.x - 2.0) * 2.0, span, previousPivot, previousTrail);
 }
 
 #endif

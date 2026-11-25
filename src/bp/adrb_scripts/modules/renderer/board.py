@@ -11,15 +11,10 @@
 import math
 
 from ...lib.chart import START_LEAD
+from .planets import PlanetMotion, opening_radius
 
 
 CAMERA_FOLLOW_RATE = 16.0
-# 轨道虚线的转速依据 scrRing.Update，分段数与 adrb_screen.fragment 一致。
-ORBIT_DASH_COUNT = 20
-ORBIT_DASHES_PER_SECOND = 30.0 * ORBIT_DASH_COUNT / 360.0
-ORBIT_HANDOFF_DURATION = 0.1
-SMOKE_LIFETIME = 0.42
-SMOKE_ARC_LIMIT = 2.6
 WRONG_INPUT_DURATION = 0.42
 TEMPO_ICON_FPS = 5
 TEMPO_ICON_LOOP_FRAMES = 20
@@ -73,8 +68,7 @@ def _opening_radius(arc, song_time, origin, count_in):
         origin - START_LEAD,
         min(_opening_time(arc, count_in), arc.target - half_beat - duration),
     )
-    progress = min(1.0, max(0.0, (song_time - launch_at) / duration))
-    return progress * progress * (3.0 - 2.0 * progress)
+    return opening_radius(song_time - launch_at, duration)
 
 
 def _orbit_heading(arc, song_time, count_in):
@@ -88,76 +82,6 @@ def _orbit_heading(arc, song_time, count_in):
     else:
         heading, _ = arc.phase(song_time)
     return math.radians(heading % 360.0)
-
-
-class OrbitHandoff(object):
-    """
-    在两个球的虚线轨道之间线性交接半径。
-    """
-    def __init__(self, color):
-        self.color = color
-        self.started_at = 0.0
-        self.start_radius = 1.0
-
-    def switch(self, color, now):
-        """
-        换位时从新支点原有的虚线半径继续放大。
-        """
-        if color != self.color:
-            self.start_radius = 1.0 - self.radius(now)
-            self.started_at = now
-            self.color = color
-
-    def radius(self, now):
-        """
-        计算新支点虚线的半径比例。
-        """
-        progress = min(1.0, max(0.0, (now - self.started_at) / ORBIT_HANDOFF_DURATION))
-        return self.start_radius + (1.0 - self.start_radius) * progress
-
-
-class SmokeTrail(object):
-    """
-    记录当前公转的拖尾，并在换位后让旧拖尾留在原支点消散。
-    """
-    def __init__(self):
-        self.clear()
-
-    def clear(self):
-        """
-        清除当前拖尾和上一支点的残影。
-        """
-        self.current = ()
-        self.departing = ()
-
-    def frame(self, step, now, heading, clockwise, beat, heading_before, time_past_target=0.0):
-        """
-        用当前支点的相位计算拖尾，并返回旧拖尾的角度、弧长和消散进度。
-        """
-        if self.current and self.current[0] == step:
-            started_at = self.current[1]
-        else:
-            started_at = now
-            self.departing = self.current[2:] if self.current and self.current[0] == step - 1 else ()
-
-        # 按实际经过的角度绘制，停顿和变速也沿用各自的运动相位。
-        duration = min(SMOKE_LIFETIME, now - started_at, SMOKE_ARC_LIMIT * beat / math.pi)
-        past = heading_before(duration)
-        span = -clockwise * min(SMOKE_ARC_LIMIT, (clockwise * (past - heading)) % (2.0 * math.pi))
-
-        # 换位残影只保留到地砖落点，当前拖尾仍随绕行球转动。
-        departing_heading, departing_span = heading, span
-        if time_past_target > 0.0:
-            departing_heading = heading_before(time_past_target)
-            departing_span = -clockwise * max(0.0, abs(span) - time_past_target * math.pi / beat)
-        self.current = (step, started_at, now, departing_heading, departing_span)
-        if self.departing:
-            stopped_at, old_heading, old_span = self.departing
-            old_age = (now - stopped_at) / SMOKE_LIFETIME
-            if old_age < 1.0:
-                return span, old_heading, old_span, old_age
-            self.departing = ()
-        return span, 0.0, 0.0, 0.0
 
 
 class BoardChart(object):
@@ -185,10 +109,8 @@ class BoardLayer(object):
         self.chart = chart
         self.focus = ()
         self.focus_velocity = (0.0, 0.0)
-        self.orbit_dash_phase = 0.0
-        self.orbit_handoff = OrbitHandoff(0)
+        self.planets = PlanetMotion()
         self.drawn_at = 0.0
-        self.smoke = SmokeTrail()
 
     def frame(self, now, step, first_step, elapsed, origin, start, playing, wrong_input):
         """
@@ -207,11 +129,11 @@ class BoardLayer(object):
 
         trail_span, old_heading, old_span, old_age = (0.0, 0.0, 0.0, 0.0)
         orbiting = playing and step < self.chart.length
-        # 展开阶段的路径在虚线环内，从进入公转轨道的帧开始积累拖尾。
-        if orbiting and moving_radius >= 1.0:
-            trail_span, old_heading, old_span, old_age = self.smoke.frame(
+        if orbiting:
+            trail_span, old_heading, old_span, old_age = self.planets.smoke.frame(
                 step, now, heading, arc.clockwise, arc.beat,
                 lambda duration: _orbit_heading(arc, song_time - duration, count_in),
+                moving_radius,
                 time_past_target=max(0.0, song_time - arc.target),
             )
 
@@ -220,15 +142,12 @@ class BoardLayer(object):
         focus_x = x + 0.6 * (next_x - x)
         focus_y = y + 0.6 * (next_y - y)
         anchor_color = step % 2
+        dash_direction = 0
+        if orbiting and (song_time >= arc.motion_start or arc.start == arc.motion_start):
+            dash_direction = arc.clockwise
+        moving_extent = self.planets.extent(anchor_color, now, moving_radius, dash_direction)
         if self.focus:
             elapsed_frame = max(0.0, now - self.drawn_at)
-            # 换向只改变虚线的转速符号，沿用上一帧的相位。
-            if orbiting and (song_time >= arc.motion_start or arc.start == arc.motion_start):
-                dash_delta = elapsed_frame * ORBIT_DASHES_PER_SECOND * arc.clockwise
-                self.orbit_dash_phase = (self.orbit_dash_phase - dash_delta) % 1.0
-
-            self.orbit_handoff.switch(anchor_color, now)
-
             # 临界阻尼保留转向前的速度，卡帧恢复时限制单帧追赶量。
             frame_time = min(0.05, elapsed_frame)
             decay = math.exp(-CAMERA_FOLLOW_RATE * frame_time)
@@ -243,7 +162,6 @@ class BoardLayer(object):
             self.focus_velocity = tuple(velocity)
         else:
             self.focus_velocity = (0.0, 0.0)
-            self.orbit_handoff = OrbitHandoff(anchor_color)
         self.focus = (focus_x, focus_y)
         self.drawn_at = now
 
@@ -267,7 +185,6 @@ class BoardLayer(object):
                     encoded_y = int(round((local_y + 6.0) * 255.0 / 12.0))
                     opacity = max(1, int(round((1.0 - age) * 255.0)))
                     wrong_marker = float(encoded_x + 256 * (encoded_y + 256 * opacity))
-        moving_extent = moving_radius + (1.0 - self.orbit_handoff.radius(now))
         orbit = tuple(round(value, 4) for value in (
             math.cos(heading) * moving_extent, math.sin(heading) * moving_extent, focus_x - x, focus_y - y,
         ))
