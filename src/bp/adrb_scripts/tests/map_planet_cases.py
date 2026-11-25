@@ -33,14 +33,14 @@ def run_map_planet_cases():
 
     for direction, (dx, dy) in enumerate(DIRECTIONS):
         view = ScreenView(idle, clock, None, started_at)
-        assert view.frame(started_at, True, 0, (0, 0), ())[0][1] == ScreenMode.IDLE
-        before, = view.frame(move_at - 0.01, True, 0, (0, 0), ())
+        assert view.frame(started_at, True, 0, 0, ())[0][1] == ScreenMode.IDLE
+        before, = view.frame(move_at - 0.01, True, 0, 0, ())
         assert before[1] < ScreenMode.IDLE
 
         # 首帧的当前拖尾从零生长，旧角度和弧长仍在原地消散。
         state = dict(idle, mode=ScreenMode.SELECT, menu=(dx, dy, direction, 1), menu_intro=True, resume_world=1)
         view.apply(state, None, dict(clock, menu_at=move_at), move_at)
-        session, map_view, _, _ = view.frame(move_at, True, 2, (0, 0), ())
+        session, map_view, _, _ = view.frame(move_at, True, 2, 0, ())
         assert session[1] == ScreenMode.SELECT and session[2] == 4.0
         assert map_view[2] == 1.0 and int(map_view[3]) % 8 == 2 * direction + 1
         assert abs(math.cos(session[3]) + dx) < 1e-9 and abs(math.sin(session[3]) + dy) < 1e-9
@@ -59,24 +59,24 @@ def run_map_planet_cases():
         board.frame(move_at - 0.01, 0, 0, -0.01, 0.0, move_at, True, ())
         board.frame(move_at, 1, 0, 0.0, 0.0, move_at, True, ())
         _, orbit, color, span, _, _, _, _ = board.frame(move_at + 0.05, 1, 0, 0.05, 0.0, move_at, True, ())
-        session, map_view, _, _ = view.frame(move_at + 0.05, True, 0, (0, 0), ())
+        session, map_view, _, _ = view.frame(move_at + 0.05, True, 0, 0, ())
         assert color == 1 and abs((session[1] - 2.0) * 8.0 - span) < 1e-9
         assert abs(math.hypot(*orbit[:2]) - 1.0 - map_view[2]) < 1e-4
         assert abs((session[3] - math.atan2(orbit[1], orbit[0]) + math.pi) % revolution - math.pi) < 1e-4
 
         # 第二次移动同样保留原拖尾并交换球色，隐去屏幕后清空历史。
         ready_at = move_at + 0.5
-        session, map_view, _, _ = view.frame(ready_at, True, 2, (0, 0), ())
+        session, map_view, _, _ = view.frame(ready_at, True, 2, 0, ())
         assert session[1] < ScreenMode.SELECT and session[2] == 5.0
         assert map_view[1] == 1.0 and map_view[2] == 0.0
         back = (direction + 2) % 4
         state = dict(state, menu=(0, 0, back, 2), menu_intro=False)
         view.apply(state, None, dict(clock, menu_at=ready_at), ready_at)
-        session, map_view, _, _ = view.frame(ready_at, True, 0, (0, 0), ())
+        session, map_view, _, _ = view.frame(ready_at, True, 0, 0, ())
         assert session[1] == ScreenMode.SELECT and map_view[1] > 1.0
         assert map_view[2] == 1.0 and int(map_view[3]) % 8 == 2 * back
         view.hide()
-        session, map_view, _, _ = view.frame(ready_at + 0.02, True, 0, (0, 0), ())
+        session, map_view, _, _ = view.frame(ready_at + 0.02, True, 0, 0, ())
         assert session[1] == ScreenMode.SELECT and map_view[1:3] == (1.0, 0.0)
 
     return {'ok': True, 'directions': len(DIRECTIONS), 'handoffs': 2 * len(DIRECTIONS)}

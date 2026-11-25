@@ -82,7 +82,7 @@ class ScreenView(object):
             self.board.focus = ()
             self.board.smoke.clear()
 
-    def frame(self, now, active, reload_status, offsets, calibration):
+    def frame(self, now, active, reload_status, input_offset_ms, calibration):
         """
         将谱面位置与 UI 状态编码为现有的四组 uniform。
         """
@@ -90,7 +90,7 @@ class ScreenView(object):
         mode = state['mode']
         progress_notice = 2.0 * reload_status
         if mode == ScreenMode.CALIBRATION:
-            return calibration_frame(progress_notice, active, offsets, calibration)
+            return calibration_frame(progress_notice, active, input_offset_ms, calibration)
         if mode <= ScreenMode.SELECT:
             return self._menu_frame(now, progress_notice)
 
@@ -123,19 +123,19 @@ class ScreenView(object):
                 elapsed = last_feedback_at
 
         first_step = state['first_step']
-        input_offset, visual_offset = (offset / 1000.0 for offset in offsets)
+        # 公转和判定使用同一个输入偏移，反馈时间仍以本局起点为基准。
+        input_offset = input_offset_ms / 1000.0
+        origin = self.origin - input_offset
         track, orbit, color, span, old_heading, old_span, old_age, wrong = self.board.frame(
-            now, step, first_step, elapsed, self.origin - visual_offset, self.start, playing and not finished,
-            wrong_input,
+            now, step, first_step, elapsed, origin, self.start, playing and not finished, wrong_input,
         )
         chart = self.board.chart
         opening = chart.arcs[first_step] if step == first_step and chart.count_in else None
         arc = chart.arcs[step] if step < chart.length else None
         ui_grade, feedback = overlay_frame(
-            mode, elapsed + self.origin - input_offset, opening, chart.count_in, arc, now, grade, feedback_at,
-            state['x_score'],
+            mode, elapsed + origin, opening, chart.count_in, arc, now, grade, feedback_at, state['x_score'],
         )
-        tempo_frame = int(max(0.0, elapsed - visual_offset) * TEMPO_ICON_FPS) % TEMPO_ICON_LOOP_FRAMES
+        tempo_frame = int(max(0.0, elapsed - input_offset) * TEMPO_ICON_FPS) % TEMPO_ICON_LOOP_FRAMES
         return (
             (
                 2.0 + self.board.orbit_dash_phase * 0.5,

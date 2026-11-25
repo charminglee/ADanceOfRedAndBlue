@@ -130,8 +130,8 @@ class RhythmRun(object):
         arc = self.chart.arcs[self.step]
         next_step = self.chart.next_steps[self.step]
         next_is_hold = next_step < self.chart.length and self.chart.arcs[next_step].hold is not None
-        # 输入校准只移动判定时间，反馈和联机事件仍使用实际经过的时间。
-        song_time = elapsed + self.origin - self.input_offset
+        # 判定使用校准后的谱面时间，联机反馈记录本局实际经过的时间。
+        song_time = elapsed + (self.origin - self.input_offset)
         error = song_time - arc.target
         counted = max(0.065, arc.beat / 3.0)
         hold_release = released and key in self.hold_keys

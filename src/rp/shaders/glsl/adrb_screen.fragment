@@ -587,13 +587,6 @@ vec3 calibrationOffsetButton(vec3 color, vec2 p, vec2 center, bool increase) {
     return horizontal || vertical ? INK : color;
 }
 
-vec3 calibrationSetting(vec3 color, vec2 p, float y, float row, highp float offset) {
-    color = calibrationLabel(color, p, vec2(0.30, y), 0.070, row, MUTED);
-    color = calibrationMilliseconds(color, p, vec2(0.61, y), offset);
-    color = calibrationOffsetButton(color, p, vec2(0.46, y), false);
-    return calibrationOffsetButton(color, p, vec2(0.76, y), true);
-}
-
 vec3 calibrationMarker(vec3 color, vec2 p, highp float code) {
     float heading = mod(code, 1024.0) * (6.2831853 / 1024.0);
     vec2 distance = abs(p - vec2(cos(heading), sin(heading)));
@@ -619,9 +612,11 @@ vec3 drawCalibration(
     color = mapLabel(color, p, vec2(0.5, 0.155), 0.084, 2.0, BLUE);
     if (phase < 0.5) {
         color = calibrationLabel(color, p, vec2(0.5, 0.291), 0.078, 0.0, INK);
-        color = calibrationSetting(color, p, 0.46, 6.0, status.y);
-        color = calibrationSetting(color, p, 0.60, 7.0, status.z);
-        return calibrationLabel(color, p, vec2(0.61, 0.715), 0.050, 8.0, MUTED);
+        color = calibrationLabel(color, p, vec2(0.30, 0.46), 0.070, 6.0, MUTED);
+        color = calibrationMilliseconds(color, p, vec2(0.61, 0.46), status.y);
+        color = calibrationOffsetButton(color, p, vec2(0.46, 0.46), false);
+        color = calibrationOffsetButton(color, p, vec2(0.76, 0.46), true);
+        return calibrationLabel(color, p, vec2(0.61, 0.57), 0.050, 8.0, MUTED);
     }
     if (phase < 1.5) {
         color = calibrationLabel(color, p, vec2(0.5, 0.265), 0.065, 1.0, INK);

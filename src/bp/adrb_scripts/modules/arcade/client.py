@@ -66,7 +66,7 @@ class ArcadeClient(BaseClient):
         self.calibration = None
         self.calibration_pressed = False
         self.calibration_audio = ""
-        self.calibration_settings = {'input': 0, 'visual': 0}
+        self.input_offset_ms = 0
         self.last_run = {}
         self.controls = ()
         self.hud_hidden = False
@@ -102,7 +102,7 @@ class ArcadeClient(BaseClient):
         # 独立相机的零偏航与世界玩家视角相差 180 度。
         camera.SetCameraRotation((0.0, float(yaw + 180), 0.0))
         self.active = screen_id
-        self.calibration_settings = nyl.read_setting(Data.CALIBRATION_STORE, self.calibration_settings, True)
+        self.input_offset_ms = nyl.read_setting(Data.CALIBRATION_STORE, {'input': 0}, True)['input']
         self.last_run = nyl.read_setting(Data.LAST_RUN_STORE, {}, True)
         if not self.last_run:
             progress = nyl.read_setting(Data.PROGRESS_STORE, {}, True)
@@ -216,6 +216,13 @@ class ArcadeClient(BaseClient):
         self.calibration = None
         self.calibration_pressed = False
 
+    def _save_input_offset(self, milliseconds):
+        """
+        更新正在使用的输入偏移并写入本机全局存档。
+        """
+        self.input_offset_ms = milliseconds
+        nyl.save_setting(Data.CALIBRATION_STORE, {'input': milliseconds}, True)
+
     def _update_calibration(self, view, now):
         """
         使用本机时钟播放节拍、逐帧采样，并保存成功的结果。
@@ -251,8 +258,7 @@ class ArcadeClient(BaseClient):
         if run.phase != CalibrationPhase.SAMPLING and self.calibration_audio:
             audio.StopCustomMusicById(self.calibration_audio, 3.0)
         if run.phase == CalibrationPhase.COMPLETE:
-            self.calibration_settings['input'] = run.milliseconds(saved=True)
-            nyl.save_setting(Data.CALIBRATION_STORE, self.calibration_settings, True)
+            self._save_input_offset(run.milliseconds(saved=True))
             if run.rank >= CalibrationRank.A:
                 audio.PlayCustomMusic("random.levelup", view.center)
             audio.PlayCustomMusic("random.orb", view.center)
@@ -297,9 +303,9 @@ class ArcadeClient(BaseClient):
         if mode != ScreenMode.SELECT and inside_button(uv, MAP_BUTTON):
             return "map", {}
         if mode == ScreenMode.CALIBRATION and not self.calibration:
-            for setting, direction, bounds in CALIBRATION_OFFSET_BUTTONS:
+            for direction, bounds in CALIBRATION_OFFSET_BUTTONS:
                 if inside_button(uv, bounds):
-                    return "calibration_offset", {'setting': setting, 'direction': direction}
+                    return "calibration_offset", {'direction': direction}
         if mode in (ScreenMode.CLEAR, ScreenMode.FAIL) and inside_button(uv, START_BUTTON):
             return "start", {}
         if mode == ScreenMode.FAIL and view.state['checkpoint'] >= 0 and inside_button(uv, RESTART_BUTTON):
@@ -341,8 +347,7 @@ class ArcadeClient(BaseClient):
             self._send("map", resume_world=self.last_run.get('world', ""))
         elif action == "calibration_offset":
             amount = 1 if FINE_OFFSET_KEY in self.keys_down else 10
-            self.calibration_settings[data['setting']] += data['direction'] * amount
-            nyl.save_setting(Data.CALIBRATION_STORE, self.calibration_settings, True)
+            self._save_input_offset(self.input_offset_ms + data['direction'] * amount)
         elif action:
             self._send(action, **data)
         elif mode == ScreenMode.IDLE:
@@ -549,7 +554,7 @@ class ArcadeClient(BaseClient):
                 reload_status = 0
             self.BroadcastEvent(ClientEvent.AdrbRenderFrame, {
                 'pos': pos, 'dimension': dimension, 'now': now, 'active': self.active, 'reload_status': reload_status,
-                'offsets': (self.calibration_settings['input'], self.calibration_settings['visual']),
+                'input_offset_ms': self.input_offset_ms,
                 'calibration': self._calibration_frame(now),
             })
             for screen_id in self.audible_screens:
@@ -624,7 +629,7 @@ class ArcadeClient(BaseClient):
         if state['mode'] == ScreenMode.PLAY:
             if state['run'] != prior_run or not self.local_run:
                 del self.inputs[:]
-                self.local_run = RhythmRun(view.chart, state['first_step'], self.calibration_settings['input'] / 1000.0)
+                self.local_run = RhythmRun(view.chart, state['first_step'], self.input_offset_ms / 1000.0)
                 self._publish_local_judgment(state['run'])
         else:
             del self.inputs[:]

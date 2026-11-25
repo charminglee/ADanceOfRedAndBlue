@@ -8,17 +8,22 @@
 # =================================================
 
 
+import math
+
 from .chart_cases import FIXTURE
 from ..common.constant import BeatGrade
 from ..lib.chart import Chart
 from ..modules.arcade.calibration import BEAT, CalibrationPhase, CalibrationRank, CalibrationRun, _round_even
 from ..modules.arcade.rhythm import RhythmRun
+from ..modules.arcade.session import initial_run, start_run
+from ..modules.renderer.board import BoardChart
 from ..modules.renderer.ui import calibration_frame
+from ..modules.renderer.view import ScreenView
 
 
 def run_calibration_cases():
     """
-    开发期自检：验证桌面校准的边界、退出条件和判定偏移。
+    开发期自检：验证桌面校准的边界、退出条件与判定和小球的同步。
     """
     # 十一个稳定输入直接完成，D 档等到第十五个输入。
     fast = CalibrationRun(0.0)
@@ -54,7 +59,7 @@ def run_calibration_cases():
         median.update(median.start + beat * BEAT + offset, True)
     assert median.milliseconds() == 230 and median.outliers == {0, 2}
     marks = tuple((heading, i in median.outliers) for i, (heading, _) in enumerate(median.samples))
-    frame = calibration_frame(0.0, True, (0, 0), (int(median.phase), 230, int(median.rank), 0.0, 0.0, marks))
+    frame = calibration_frame(0.0, True, 0, (int(median.phase), 230, int(median.rank), 0.0, 0.0, marks))
     assert frame[1][2] == 4.0 and all(word % 2048 >= 1024 for word in frame[2][:2])
     assert all(word // 2048 < 1024 for word in frame[2][:2])
 
@@ -78,12 +83,32 @@ def run_calibration_cases():
         assert rounding.milliseconds(saved=True) == sign * 12
         assert rounding.milliseconds() == sign * 13
 
-    # 偏移移动命中窗口，同时保留反馈用于联机同步的实际时刻。
+    # 同一帧里校准后的命中窗口和小球落点要重合。
     chart = Chart("adrb_scripts.tests.calibration_cases", FIXTURE)
-    for offset in (-0.12, 0.12):
-        run = RhythmRun(chart, 0, offset)
-        elapsed = chart.arcs[0].target - run.origin + offset
+    state = initial_run()
+    state.update({'anchor': (0, 0, 0), 'dimension': 0})
+    start_run(state, chart, True, 0.0)
+    first_step = state['first_step']
+    arc = chart.arcs[first_step]
+    clock = {
+        'center': (0.0, 0.0, 0.0), 'yaw': 0.0, 'start': state['start'],
+        'origin': chart.song_origin(first_step), 'menu_at': 0.0,
+    }
+    board = BoardChart(chart)
+    heading = math.radians(arc.exit_angle)
+    landing = (round(math.cos(heading), 4), round(math.sin(heading), 4))
+    for milliseconds in (-120, 120):
+        offset = milliseconds / 1000.0
+        run = RhythmRun(chart, first_step, offset)
+        elapsed = arc.target - run.origin + offset
         assert run.update(elapsed, True) == BeatGrade.X_PERFECT
         assert run.last_feedback_at == elapsed
-        assert RhythmRun(chart, 0).update(elapsed, True) != BeatGrade.X_PERFECT
-    return {'ok': True, 'fast_ms': fast.milliseconds(), 'long_rank': steady.rank.name, 'wrapped_ms': -113}
+        assert RhythmRun(chart, first_step).update(elapsed, True) != BeatGrade.X_PERFECT
+        now = clock['start'] + elapsed
+        view = ScreenView(state, clock, board, now)
+        assert view.frame(now, True, 0, milliseconds, ())[3][:2] == landing
+        assert view.frame(now, True, 0, 0, ())[3][:2] != landing
+    return {
+        'ok': True, 'fast_ms': fast.milliseconds(), 'long_rank': steady.rank.name, 'wrapped_ms': -113,
+        'aligned_offsets_ms': [-120, 120],
+    }

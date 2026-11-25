@@ -78,7 +78,7 @@ class RendererClient(BaseClient):
                 active = screen_id == args.active
                 frame = view.frame(
                     args.now, active, args.reload_status if active else 0,
-                    args.offsets if active else (0, 0), args.calibration if active else (),
+                    args.input_offset_ms if active else 0, args.calibration if active else (),
                 )
                 view.background.draw(frame)
             elif screen_id in self.visible:

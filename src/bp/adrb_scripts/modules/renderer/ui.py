@@ -14,7 +14,7 @@ from ...common.constant import ScreenMode
 from ..arcade.calibration import CalibrationPhase, TAU
 
 
-def calibration_frame(notice, active, offsets, calibration):
+def calibration_frame(notice, active, input_offset_ms, calibration):
     """
     把校准页面与最多十五个取样点编码为渲染参数。
     """
@@ -22,7 +22,7 @@ def calibration_frame(notice, active, offsets, calibration):
     if not active:
         return session, (float(CalibrationPhase.OBSERVING), 0.0, 0.0, 0.0)
     if not calibration:
-        return session, (float(CalibrationPhase.READY), float(offsets[0]), float(offsets[1]), 0.0)
+        return session, (float(CalibrationPhase.READY), float(input_offset_ms), 0.0, 0.0)
 
     phase, milliseconds, rank, heading, mean_heading, samples = calibration
     if phase != CalibrationPhase.SAMPLING:
