@@ -163,18 +163,39 @@ vec2 directionVector(float code) {
 }
 
 vec3 drawTrack(vec3 color, vec2 p, highp vec4 track, float tempoFrame) {
-    vec3 past = decodeRenderWord(track.x);
     vec3 nearCodes = decodeRenderWord(track.y);
     vec3 farCodes = decodeRenderWord(track.z);
     vec3 tail = decodeRenderWord(track.w);
     highp float markers = tail.z + (track.x < 0.0 ? 1024.0 : 0.0) + (track.y < 0.0 ? 2048.0 : 0.0);
-    vec2 back = directionVector(takeDirection(past));
     vec2 ahead = directionVector(takeDirection(nearCodes));
-    vec2 entryDirection = back;
-    vec2 exitDirection = ahead;
-    float currentMarker = mod(markers, TILE_MARK_BASE);
-
+    vec4 upcoming[8];
+    int upcomingCount = 0;
     vec2 center = vec2(0.0);
+    for (int i = 0; i < 8; ++i) {
+        if (dot(ahead, ahead) < 0.5) break;
+        center += ahead;
+        upcoming[i] = vec4(center, ahead);
+        ++upcomingCount;
+        if (i == 2) nearCodes = farCodes;
+        if (i == 5) nearCodes = vec3(tail.xy, 0.0);
+        ahead = directionVector(takeDirection(nearCodes));
+    }
+
+    // 从时间轴末端向前叠绘，较早的地砖盖住较晚的地砖。
+    for (int i = 7; i >= 0; --i) {
+        if (i >= upcomingCount) continue;
+        vec4 tile = upcoming[i];
+        float marker = i < 3
+            ? mod(floor(markers / exp2(3.0 * float(i + 1))), TILE_MARK_BASE)
+            : 0.0;
+        color = drawTrackTile(color, TEXTURE_0, p - tile.xy, -tile.zw, ahead, float(i + 1), marker, tempoFrame);
+        ahead = tile.zw;
+    }
+
+    vec3 past = decodeRenderWord(track.x);
+    vec2 back = directionVector(takeDirection(past));
+    color = drawTrackTile(color, TEXTURE_0, p, -back, ahead, 0.0, mod(markers, TILE_MARK_BASE), tempoFrame);
+    center = vec2(0.0);
     for (int i = 0; i < 3; ++i) {
         if (dot(back, back) < 0.5) break;
         center -= back;
@@ -182,19 +203,7 @@ vec3 drawTrack(vec3 color, vec2 p, highp vec4 track, float tempoFrame) {
         color = drawTrackTile(color, TEXTURE_0, p - center, -entry, back, -1.0, 0.0, tempoFrame);
         back = entry;
     }
-
-    center = vec2(0.0);
-    for (int i = 0; i < 8; ++i) {
-        if (dot(ahead, ahead) < 0.5) break;
-        center += ahead;
-        if (i == 2) nearCodes = farCodes;
-        if (i == 5) nearCodes = vec3(tail.xy, 0.0);
-        vec2 exit = directionVector(takeDirection(nearCodes));
-        markers = floor(markers / TILE_MARK_BASE);
-        color = drawTrackTile(color, TEXTURE_0, p - center, -ahead, exit, float(i + 1), mod(markers, TILE_MARK_BASE), tempoFrame);
-        ahead = exit;
-    }
-    return drawTrackTile(color, TEXTURE_0, p, -entryDirection, exitDirection, 0.0, currentMarker, tempoFrame);
+    return color;
 }
 
 vec2 boardPoint(vec2 p, vec2 focus) {
