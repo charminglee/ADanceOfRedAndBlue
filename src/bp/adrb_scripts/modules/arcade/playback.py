@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-25
+#   Date  : 2026-11-26
 #  ⠀
 # =================================================
 
@@ -41,12 +41,16 @@ class ScreenPlayback(object):
         self.music_times = ()
         self.music_sounds = ()
         self.count_times = ()
+        self.resume_sound = ""
+        self.resume_started = False
         self.last_music = -1
         self.last_count = -1
         self.local_failed = False
         if self.chart:
             first_step = state['first_step']
             self.origin = self.chart.song_origin(first_step)
+            if self.chart.resume_audio:
+                self.resume_sound = "adrb.resume.{0}.{1}".format(self.chart.id, first_step)
             self.music_times, self.music_sounds = zip(*self.chart.music_cues(first_step))
             self.count_times = self.chart.count_in_cues(first_step)
 
@@ -95,6 +99,20 @@ class ScreenPlayback(object):
             self.last_count = count
             if song_time - self.count_times[count] <= 0.14:
                 self.count_sound = self._play_cue(COUNT_SOUND, self.count_sound)
+
+    def play_resume_audio(self, now):
+        """
+        到达开局时播放一次续播音频，返回本次播放是否可继续。
+        """
+        if (
+            self.state['mode'] != ScreenMode.PLAY or self.local_failed
+            or self.resume_started or now < self.start
+        ):
+            return True
+        self.resume_started = True
+        self.sound = self._play_cue(self.resume_sound, self.sound)
+        self.local_failed = not self.sound
+        return not self.local_failed
 
     def _play_cue(self, name, prior):
         """

@@ -23,6 +23,7 @@ CHART = {
         'bpm': 170,
         'offset': 176,
         'countdown_ticks': 4,
+        'resume_audio': True,
         'audio_segment_timing': "entry",
         'audio_segments': (
             (0, "adrb.chart.test_chart.0"),

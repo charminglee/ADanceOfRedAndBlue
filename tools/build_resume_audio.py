@@ -91,7 +91,7 @@ def build_audio(ffmpeg, source, chart, destination):
     music_times = {step: at for step, at, _ in chart.music}
     for step in sorted(chart.checkpoints | {chart.first_step}):
         cues = chart.count_in_cues(step)
-        origin_sample = round(min((chart.song_origin(step),) + cues) * SAMPLE_RATE)
+        origin_sample = round(chart.song_origin(step, resume=True) * SAMPLE_RATE)
         music_sample = round(music_times[step] * SAMPLE_RATE)
         cue_samples = tuple(sorted({round(at * SAMPLE_RATE) - origin_sample for at in cues}))
         # 负入点仍在谱面的指定时间发声，内容从原曲第一个样本开始。
@@ -181,6 +181,8 @@ def main():
         parser.error("谱面 {0} 读取或校验失败（{1}）".format(args.chart, error))
 
     destination = SOUNDS / args.song
+    if chart.resume_audio:
+        destination /= "resume"
     try:
         count = build_audio(ffmpeg, args.audio, chart, destination)
     except subprocess.CalledProcessError as error:

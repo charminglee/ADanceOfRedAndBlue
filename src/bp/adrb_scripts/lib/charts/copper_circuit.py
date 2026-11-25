@@ -21,6 +21,7 @@ CHART = {
     ),
     'settings': {
         'bpm': 150,
+        'resume_audio': True,
         'audio_segments': (
             (0, "adrb.chart.copper_circuit.0"),
             (12, "adrb.chart.copper_circuit.12"),

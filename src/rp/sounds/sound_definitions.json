@@ -165,6 +165,105 @@
                     "stream": false
                 }
             ]
+        },
+        "adrb.resume.copper_circuit.0": {
+            "category": "record",
+            "min_distance": 1,
+            "max_distance": 16,
+            "sounds": [
+                {
+                    "name": "sounds/adrb/copper_circuit/resume/0",
+                    "stream": false
+                }
+            ]
+        },
+        "adrb.resume.copper_circuit.24": {
+            "category": "record",
+            "min_distance": 1,
+            "max_distance": 16,
+            "sounds": [
+                {
+                    "name": "sounds/adrb/copper_circuit/resume/24",
+                    "stream": false
+                }
+            ]
+        },
+        "adrb.resume.copper_circuit.48": {
+            "category": "record",
+            "min_distance": 1,
+            "max_distance": 16,
+            "sounds": [
+                {
+                    "name": "sounds/adrb/copper_circuit/resume/48",
+                    "stream": false
+                }
+            ]
+        },
+        "adrb.resume.copper_circuit.72": {
+            "category": "record",
+            "min_distance": 1,
+            "max_distance": 16,
+            "sounds": [
+                {
+                    "name": "sounds/adrb/copper_circuit/resume/72",
+                    "stream": false
+                }
+            ]
+        },
+        "adrb.resume.test_chart.0": {
+            "category": "record",
+            "min_distance": 1,
+            "max_distance": 16,
+            "sounds": [
+                {
+                    "name": "sounds/adrb/test_chart/resume/0",
+                    "stream": false
+                }
+            ]
+        },
+        "adrb.resume.test_chart.96": {
+            "category": "record",
+            "min_distance": 1,
+            "max_distance": 16,
+            "sounds": [
+                {
+                    "name": "sounds/adrb/test_chart/resume/96",
+                    "stream": false
+                }
+            ]
+        },
+        "adrb.resume.test_chart2.0": {
+            "category": "record",
+            "min_distance": 1,
+            "max_distance": 16,
+            "sounds": [
+                {
+                    "name": "sounds/adrb/test_chart2/resume/0",
+                    "stream": false
+                }
+            ]
+        },
+        "adrb.resume.test_chart2.69": {
+            "category": "record",
+            "min_distance": 1,
+            "max_distance": 16,
+            "sounds": [
+                {
+                    "name": "sounds/adrb/test_chart2/resume/69",
+                    "stream": false
+                }
+            ]
+        },
+        "adrb.resume.test_chart2.166": {
+            "category": "record",
+            "min_distance": 1,
+            "max_distance": 16,
+            "sounds": [
+                {
+                    "name": "sounds/adrb/test_chart2/resume/166",
+                    "stream": false
+                }
+            ]
         }
     }
 }

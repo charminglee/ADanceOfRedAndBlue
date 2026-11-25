@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-25
+#   Date  : 2026-11-26
 #  ⠀
 # =================================================
 
@@ -223,6 +223,9 @@ class Chart(object):
         starts = [step for step, _, _ in self.music]
         if starts != sorted(set(starts)) or any(step not in starts for step in self.checkpoints | {self.first_step}):
             raise ValueError("audio segments must be ordered and include the start and every checkpoint")
+        self.resume_audio = settings.get('resume_audio', False)
+        if type(self.resume_audio) is not bool:
+            raise ValueError("settings.resume_audio must be a boolean")
 
     @staticmethod
     def _speed_changes(actions, floor, turn, bpm):
@@ -271,14 +274,17 @@ class Chart(object):
             music.append((step, at, sound))
         return tuple(music)
 
-    def song_origin(self, first_step):
+    def song_origin(self, first_step, resume=False):
         """
-        返回本次开场的谱面时刻，允许音乐先于倒数开播。
+        返回本次开场的谱面时刻，续播文件以最早的倒数或音乐为起点。
         """
         arc = self.arcs[first_step]
         opening = arc.target - self.count_in * arc.initial_beat
         start = next(at for step, at, _ in self.music if step == first_step)
-        return min(opening, start)
+        origin = min(opening, start)
+        if resume or self.resume_audio:
+            origin = min((origin,) + self.count_in_cues(first_step))
+        return origin
 
     def count_in_cues(self, first_step):
         """

@@ -282,6 +282,9 @@ class ArcadeServer(BaseServer):
         elif args.action == "restart" and screen['mode'] == ScreenMode.FAIL:
             chart = load_chart(screen['chart'], server_api.ImportModule)
             start_run(screen, chart, from_beginning=True, now=time.time())
+        elif args.action == "audio_failed" and mode == ScreenMode.PLAY and args.run == screen['run']:
+            screen['mode'] = ScreenMode.FAIL
+            screen['finished_at'] = max(0.0, time.time() - screen['start'])
         elif args.action == "judge" and screen['mode'] == ScreenMode.PLAY and args.run == screen['run']:
             chart = load_chart(screen['chart'], server_api.ImportModule)
             if not accept_judgment(

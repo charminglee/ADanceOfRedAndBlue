@@ -161,6 +161,7 @@ class ArcadeClient(BaseClient):
         """
         if not self.active:
             return
+        self.screens[self.active].stop_sound()
         self.active = ""
         self.local_run = None
         self.pending_start = False
@@ -187,7 +188,7 @@ class ArcadeClient(BaseClient):
         """
         按本地时间判定节拍，向旁观客户端同步进度。
         """
-        if not self.local_run:
+        if not self.local_run or view.local_failed:
             return
         elapsed = now - view.start
         grade = self.local_run.update(
@@ -604,6 +605,13 @@ class ArcadeClient(BaseClient):
         pos = PlrComp.Pos.GetPos()
         if pos:
             dimension = LvComp.Game.GetCurrentDimension()
+            # 游玩中的完整续播在绘制前提交，跟随对局生命周期。
+            if self.active and view.resume_sound:
+                if dimension != view.state['dimension']:
+                    view.stop_sound()
+                elif not view.play_resume_audio(time.time()):
+                    LvComp.Game.SetTipMessage("未能播放曲目，请重试")
+                    self._send("audio_failed", run=view.state['run'])
             reload_status, notice_until = self.shader_reload_notice
             if now >= notice_until:
                 reload_status = 0
@@ -613,7 +621,9 @@ class ArcadeClient(BaseClient):
                 'calibration': self._calibration_frame(now),
             })
             for screen_id in self.audible_screens:
-                self.screens[screen_id].play_audio(now)
+                view = self.screens[screen_id]
+                if screen_id != self.active or not view.resume_sound:
+                    view.play_audio(now)
 
     # endregion
 
@@ -626,7 +636,9 @@ class ArcadeClient(BaseClient):
         """
         visible = set(args.ids)
         for screen_id in self.audible_screens - visible:
-            self.screens[screen_id].stop_sound()
+            view = self.screens[screen_id]
+            if screen_id != self.active or not view.resume_sound:
+                view.stop_sound()
         self.audible_screens = visible
 
     @server_event
