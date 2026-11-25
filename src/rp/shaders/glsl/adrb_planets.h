@@ -9,9 +9,7 @@ const float MOVING_BALL_RADIUS = 0.189 * BALL_SCALE;
 vec3 sphere(vec3 color, vec2 p, vec2 center, vec3 accent, float radius) {
     vec2 q = (p - center) / radius;
     float d = length(q);
-    float halo = 1.0 - smoothstep(1.0, 1.56, d);
     float body = 1.0 - smoothstep(0.91, 1.07, d);
-    color = mix(color, accent, halo * 0.25);
     float light = clamp(0.40 + 0.46 * sqrt(max(0.0, 1.0 - d * d)) + 0.18 * (q.y - q.x), 0.32, 1.0);
     return mix(color, accent * light, body);
 }
