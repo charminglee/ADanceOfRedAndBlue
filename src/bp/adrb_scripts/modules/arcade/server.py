@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-25
+#   Date  : 2026-11-26
 #  ⠀
 # =================================================
 
@@ -27,7 +27,7 @@ from ...lib.chart import load_chart
 from ...common.worlds import WORLD_CHARTS, WORLD_IDS
 from .config import CLIENT_SYSTEM, SONG_PAGE_SIZE
 from .layout import facing_player, screen_blocks
-from .session import accept_judgment, initial_run, reset_run, start_run
+from .session import accept_judgment, initial_run, reset_run, start_run, start_saved_run
 
 
 client_event = nyl.event(sys_name=CLIENT_SYSTEM)
@@ -339,15 +339,7 @@ class ArcadeServer(BaseServer):
             return
 
         screen['song_error'] = False
-        if (
-            type(checkpoint) is int and checkpoint in chart.checkpoints and checkpoint > chart.first_step
-            and type(score) is int and 0 <= score <= 2 * sum(not arc.auto for arc in chart.arcs[:checkpoint])
-        ):
-            screen['checkpoint'] = checkpoint
-            screen['checkpoint_score'] = score
-            start_run(screen, chart, from_beginning=False, now=now)
-        else:
-            start_run(screen, chart, from_beginning=True, now=now)
+        start_saved_run(screen, chart, checkpoint, score, now)
 
     def _enter_from_item_use(self, args):
         player = args['__id__']

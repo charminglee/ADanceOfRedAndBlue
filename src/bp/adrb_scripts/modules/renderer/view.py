@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-25
+#   Date  : 2026-11-26
 #  ⠀
 # =================================================
 
@@ -12,6 +12,7 @@ import math
 
 from ...common.constant import ScreenMode
 from ...common.worlds import SONG_LABEL_INDEX, SONG_LABEL_ROWS, WORLD_CHARTS
+from ...lib.chart import START_LEAD
 from ..arcade.config import SONG_PAGE_SIZE
 from ..arcade.menu import DIRECTIONS, INTRO_DURATION, ORBIT_PERIOD, orbit_heading, title_heading
 from .background import BackgroundLayer
@@ -34,6 +35,7 @@ class ScreenView(object):
         self.board = BoardLayer(chart) if chart else None
         self.state = state
         self.start = screen['start']
+        self.launch_at = self.start - START_LEAD
         self.origin = screen['origin']
         self.menu_at = screen['menu_at']
         self.menu_planets = PlanetMotion()
@@ -46,8 +48,13 @@ class ScreenView(object):
         对局切换时重置局内动画，记录同步到的反馈时刻。
         """
         previous_chart = self.board.chart if self.board else None
-        if state['run'] != self.state['run'] or chart != previous_chart:
+        # 同一局的确认保留按下时的发射时刻和拖尾历史。
+        if (
+            state['run'] != self.state['run'] or chart != previous_chart
+            or (state['mode'] == ScreenMode.PLAY and state['first_step'] != self.state['first_step'])
+        ):
             self.board = BoardLayer(chart) if chart else None
+            self.launch_at = screen['start'] - START_LEAD
             self.local = ()
         if state['grade']:
             self.feedback_at = now
@@ -107,6 +114,7 @@ class ScreenView(object):
         wrong_input = state['wrong_input']
         feedback_at = self.feedback_at
         playing = mode == ScreenMode.PLAY
+        launch_pending = 'launch_preview' in state
         elapsed = now - self.start if playing else state['elapsed']
         finished = False
         if playing and active and self.local:
@@ -119,12 +127,19 @@ class ScreenView(object):
         # 公转和判定使用同一个输入偏移，反馈时间仍以本局起点为基准。
         input_offset = input_offset_ms / 1000.0
         origin = self.origin - input_offset
+        launch_lead = self.start - self.launch_at
+        if launch_pending:
+            # 确认前沿预备相位向外飞，确认后从同一方向开始公转。
+            elapsed = -START_LEAD
+            launch_lead = now - self.launch_at + START_LEAD
         track, orbit, color, trail, wrong = self.board.frame(
             now, step, first_step, elapsed, origin, self.start, playing and not finished, wrong_input,
+            launch_lead=launch_lead,
         )
         chart = self.board.chart
-        opening = chart.arcs[first_step] if step == first_step and chart.count_in else None
-        arc = chart.arcs[step] if step < chart.length else None
+        # 倒数画面跟随已确认的歌曲时钟。
+        arc = chart.arcs[step] if step < chart.length and not launch_pending else None
+        opening = arc if step == first_step and chart.count_in else None
         ui_grade, feedback = overlay_frame(
             mode, elapsed + origin, opening, chart.count_in, arc, now, grade, feedback_at, state['x_score'],
         )

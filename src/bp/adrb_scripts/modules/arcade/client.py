@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-25
+#   Date  : 2026-11-26
 #  ⠀
 # =================================================
 
@@ -22,7 +22,7 @@ from .menu import (
     CONTINUE_TILE, INTRO_DURATION, MAP_TILES, adjacent_tile, landing_direction, orbit_heading, title_heading,
 )
 from ...lib.chart import load_chart
-from ...common.worlds import WORLD_CHARTS
+from ...common.worlds import WORLD_CHARTS, WORLD_IDS
 from .calibration import BEAT, PI, TAU, CalibrationPhase, CalibrationRank, CalibrationRun
 from .config import (
     CALIBRATION_OFFSET_BUTTONS, CALIBRATION_SOUND, EXIT_BUTTON, MAP_BUTTON, RESTART_BUTTON, SERVER_SYSTEM,
@@ -31,6 +31,7 @@ from .config import (
 from .layout import ORIENTATIONS, block_hit_uv, inside_button, screen_blocks
 from .playback import ScreenPlayback
 from .rhythm import RhythmRun
+from .session import start_run, start_saved_run
 
 
 server_event = nyl.event(sys_name=SERVER_SYSTEM)
@@ -63,6 +64,7 @@ class ArcadeClient(BaseClient):
         self.last_render_at = time.time()
         self.average_frame_time = 0.0
         self.local_run = None
+        self.pending_start = False
         self.calibration = None
         self.calibration_pressed = False
         self.calibration_audio = ""
@@ -161,6 +163,7 @@ class ArcadeClient(BaseClient):
             return
         self.active = ""
         self.local_run = None
+        self.pending_start = False
         self._clear_calibration()
         self.keys_down.clear()
         del self.inputs[:]
@@ -212,6 +215,38 @@ class ArcadeClient(BaseClient):
             'run': run_id,
             'result': (run.step, int(run.feedback_grade), run.wrong_input, run.last_feedback_at, run.finished),
         })
+
+    def _publish_screen(self, view, state, now, start, origin):
+        """
+        把屏幕状态和时钟交给本地渲染器。
+        """
+        self.BroadcastEvent(ClientEvent.AdrbRenderScreen, {
+            'state': state, 'now': now, 'start': start, 'origin': origin,
+            'center': view.center, 'yaw': view.yaw, 'menu_at': view.menu_at,
+        })
+
+    def _preview_start(self, view, path, now, from_beginning=True, saved_run=()):
+        """
+        从本次按下的时刻渲染开局，服务端确认后建立播放与判定状态。
+        """
+        if self.pending_start:
+            return
+        try:
+            chart = load_chart(path, client_api.ImportModule)
+        except (ImportError, SyntaxError, ValueError):
+            # 留在选曲页，由接下来的服务端响应显示谱面加载错误。
+            return
+
+        state = dict(view.state, launch_preview=True)
+        if saved_run:
+            checkpoint, score = saved_run
+            start_saved_run(state, chart, checkpoint, score, now)
+        else:
+            start_run(state, chart, from_beginning, now)
+        self.pending_start = True
+        self._face_screen(view)
+        origin = chart.song_origin(state['first_step'])
+        self._publish_screen(view, state, now, state['start'], origin)
 
     def _clear_calibration(self):
         """
@@ -356,6 +391,12 @@ class ArcadeClient(BaseClient):
             amount = 1 if FINE_OFFSET_KEY in self.keys_down else 10
             self._save_input_offset(self.input_offset_ms + data['direction'] * amount)
         elif action:
+            if action == "song":
+                path = WORLD_CHARTS[view.state['world']][data['index']][1]
+                self._preview_start(view, path, now)
+            elif action in ("start", "restart"):
+                from_beginning = action == "restart" or mode == ScreenMode.CLEAR
+                self._preview_start(view, view.chart.path, now, from_beginning=from_beginning)
             self._send(action, **data)
         elif mode == ScreenMode.IDLE:
             self._send("reveal", heading=title_heading(now), resume_world=self.last_run.get('world', ""))
@@ -377,11 +418,15 @@ class ArcadeClient(BaseClient):
             return
         data = {'direction': direction, 'turn': menu[3]}
         if tile == CONTINUE_TILE and view.state['resume_world']:
+            path = self.last_run.get('chart', "")
             data.update({
-                'chart': self.last_run.get('chart', ""),
+                'chart': path,
                 'checkpoint': self.last_run['checkpoint'],
                 'score': self.last_run['score'],
             })
+            world = WORLD_IDS[view.state['resume_world'] - 1]
+            if any(song_path == path for _, song_path in WORLD_CHARTS[world]):
+                self._preview_start(view, path, now, saved_run=(data['checkpoint'], data['score']))
         self._send("move", **data)
 
     def _reload_shaders(self):
@@ -544,6 +589,7 @@ class ArcadeClient(BaseClient):
                 input_mode = PlrComp.PlayerView.GetToggleOption(OptionId.INPUT_MODE)
                 visible = (
                     mode != ScreenMode.PLAY
+                    and not self.pending_start
                     and input_mode in (InputMode.Mouse, InputMode.GamePad)
                     and not (self.is_windows and client_api.IsTouchWithMouse())
                 )
@@ -620,10 +666,9 @@ class ArcadeClient(BaseClient):
             prior_run = 0
             prior_checkpoint = -1
 
-        self.BroadcastEvent(ClientEvent.AdrbRenderScreen, {
-            'state': state, 'now': now, 'start': view.start, 'origin': view.origin,
-            'center': view.center, 'yaw': view.yaw, 'menu_at': view.menu_at,
-        })
+        if self.active == screen_id:
+            self.pending_start = False
+        self._publish_screen(view, state, now, view.start, view.origin)
 
         if state['player'] != PLAYER_ID:
             if self.active == screen_id:

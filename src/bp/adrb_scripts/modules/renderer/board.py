@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-25
+#   Date  : 2026-11-26
 #  ⠀
 # =================================================
 
@@ -39,34 +39,20 @@ def _track_window(directions, markers, tile):
     )
 
 
-def _opening_time(arc, count_in):
+def _opening_clock(arc, elapsed, launch_lead):
     """
-    取开场倒数与正式公转中较早的起始时刻。
+    返回从发射开始经过的时间，以及最长半拍的展开时长。
     """
-    return min(arc.motion_start, arc.target - count_in * arc.initial_beat)
-
-
-def _opening_clock(arc, song_time, origin, count_in):
-    """
-    返回展开经过的时间和持续时间。预备拍不足时提前使用开播缓冲。
-    """
-    half_beat = arc.initial_beat * 0.5
-    duration = min(half_beat, START_LEAD)
-    launch_at = max(
-        origin - START_LEAD,
-        min(_opening_time(arc, count_in), arc.target - half_beat - duration),
-    )
-    return song_time - launch_at, duration
+    return elapsed + launch_lead, min(arc.initial_beat * 0.5, START_LEAD)
 
 
 def _orbit_heading(arc, song_time, count_in):
     """
-    开场倒数期间绕行，进入正谱后读取解析器的停顿与分段角速度。
+    从开场缓冲起沿倒数相位绕行，进入正谱后读取停顿与分段角速度。
     """
     if count_in and arc.start == arc.motion_start and arc.hold is None and song_time < arc.motion_start:
-        opening = _opening_time(arc, count_in)
-        degrees = max(song_time, opening) - arc.motion_start
-        heading = arc.heading - degrees / arc.initial_beat * 180.0 * arc.clockwise
+        beats = (song_time - arc.motion_start) / arc.initial_beat
+        heading = arc.heading - beats * 180.0 * arc.clockwise
     else:
         heading, _ = arc.phase(song_time)
     return math.radians(heading)
@@ -100,7 +86,10 @@ class BoardLayer(object):
         self.planets = PlanetMotion()
         self.drawn_at = 0.0
 
-    def frame(self, now, step, first_step, elapsed, origin, start, playing, wrong_input):
+    def frame(
+        self, now, step, first_step, elapsed, origin, start, playing, wrong_input,
+        launch_lead=START_LEAD,
+    ):
         """
         计算镜头、轨道窗口、球的位置和轨迹。
         """
@@ -112,7 +101,7 @@ class BoardLayer(object):
             arc = self.chart.arcs[step]
             heading = _orbit_heading(arc, song_time, count_in)
             if step == first_step:
-                opening = _opening_clock(arc, song_time, origin, count_in)
+                opening = _opening_clock(arc, elapsed, launch_lead)
                 moving_radius = opening_radius(*opening)
         else:
             heading = math.radians((self.chart.directions[-1] + 180.0) % 360.0)
@@ -126,8 +115,12 @@ class BoardLayer(object):
                 """
                 回溯当前弧段上的实际转角和展开半径。
                 """
-                radius = opening_radius(opening[0] - duration, opening[1]) if opening else 1.0
-                return _orbit_heading(arc, song_time - duration, count_in), radius
+                sample_time = song_time - duration
+                radius = 1.0
+                if opening:
+                    radius = opening_radius(opening[0] - duration, opening[1])
+                    sample_time = max(sample_time, origin - START_LEAD)
+                return _orbit_heading(arc, sample_time, count_in), radius
 
         trail = self.planets.smoke.frame(step, now, (x, y), 1 - anchor_color, position_before)
 
@@ -169,7 +162,7 @@ class BoardLayer(object):
                 wrong_heading = _orbit_heading(wrong_arc, wrong_time, wrong_count)
                 wrong_radius = 1.0
                 if wrong_step == first_step:
-                    wrong_radius = opening_radius(*_opening_clock(wrong_arc, wrong_time, origin, wrong_count))
+                    wrong_radius = opening_radius(*_opening_clock(wrong_arc, wrong_elapsed, launch_lead))
                 local_x = wrong_x - x + math.cos(wrong_heading) * wrong_radius
                 local_y = wrong_y - y + math.sin(wrong_heading) * wrong_radius
                 if abs(local_x) <= 6.0 and abs(local_y) <= 6.0:

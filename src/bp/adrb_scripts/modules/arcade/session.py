@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-25
+#   Date  : 2026-11-26
 #  ⠀
 # =================================================
 
@@ -71,6 +71,21 @@ def start_run(screen, chart, from_beginning, now):
     screen['grade'] = BeatGrade.NONE
     screen['wrong_input'] = ()
     screen['finished_at'] = 0.0
+
+
+def start_saved_run(screen, chart, checkpoint, score, now):
+    """
+    从有效的存档点续玩，存档与当前谱面不符时从头开始。
+    """
+    if (
+        type(checkpoint) is int and checkpoint in chart.checkpoints and checkpoint > chart.first_step
+        and type(score) is int and 0 <= score <= 2 * sum(not arc.auto for arc in chart.arcs[:checkpoint])
+    ):
+        screen['checkpoint'] = checkpoint
+        screen['checkpoint_score'] = score
+        start_run(screen, chart, from_beginning=False, now=now)
+    else:
+        start_run(screen, chart, from_beginning=True, now=now)
 
 
 def accept_judgment(screen, chart, step, grade, elapsed, pressed, feedback_grade, now):

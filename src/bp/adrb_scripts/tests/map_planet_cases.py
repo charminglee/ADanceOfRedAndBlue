@@ -14,10 +14,11 @@ from ..common.constant import BeatGrade, ScreenMode
 from ..lib.chart import Chart, START_LEAD
 from ..modules.arcade.menu import DIRECTIONS, MENU_SPAWN, ORBIT_PERIOD, TITLE_HEADING
 from ..modules.arcade.rhythm import RhythmRun
+from ..modules.arcade.session import initial_run, start_run
 from ..modules.renderer.board import BoardChart, BoardLayer
 from ..modules.renderer.packing import DASH_PHASE_STEPS, WORD_BASE
 from ..modules.renderer.planets import REVOLUTION
-from ..modules.renderer.view import ScreenView
+from ..modules.renderer.view import ScreenView, TEMPO_FRAME_STRIDE
 from .board_trail_cases import unpack_smoke, unpack_word
 
 
@@ -117,7 +118,7 @@ def run_map_planet_cases():
 
 def run_planet_opening_cases():
     """
-    开发期自检：验证从中心发射拖尾、进入整圆后继续消散和首个落点。
+    开发期自检：验证按下即发射、服务端确认时的展开进度和首个落点。
     """
     cases = 0
     for count_in in (0, 1, 4):
@@ -132,7 +133,36 @@ def run_planet_opening_cases():
             start = 100.0
             arc = chart.arcs[first_step]
             origin = chart.song_origin(first_step)
-            launch = -START_LEAD if count_in == 0 and first_step == chart.first_step else 0.0
+            launch = -START_LEAD
+            pressed_at = start + launch
+            state = initial_run()
+            state.update({'anchor': (0, 0, 0), 'dimension': 0, 'checkpoint': first_step})
+            start_run(state, chart, False, pressed_at)
+            clock = {
+                'center': (0.0, 0.0, 0.0), 'yaw': 0, 'start': start,
+                'origin': origin, 'menu_at': pressed_at,
+            }
+            predicted = dict(state, launch_preview=True)
+
+            # 下一帧已移动，回包修正歌曲时钟时延续本次发射。
+            for offset in (-120, 120):
+                preview = ScreenView(predicted, clock, cached, pressed_at)
+                preview_board = preview.board
+                orbit = preview.frame(pressed_at + 0.025, True, 0, offset, ())[3]
+                assert abs(math.hypot(*orbit[:2]) - 0.028) < 1e-4
+
+                received_at = pressed_at + 0.125
+                before_reply = preview.frame(received_at, True, 0, offset, ())[3]
+                assert abs(math.hypot(*before_reply[:2]) - 0.5) < 1e-4
+                confirmed_start = start + 0.125
+                preview.apply(dict(state), cached, dict(clock, start=confirmed_start), received_at)
+                assert preview.board is preview_board and preview.start == confirmed_start
+                assert preview.frame(received_at, True, 0, offset, ())[3] == before_reply
+
+            if count_in:
+                delayed = ScreenView(predicted, clock, cached, pressed_at)
+                frame = delayed.frame(start + 0.125, True, 0, 0, ())
+                assert frame[1][0] % TEMPO_FRAME_STRIDE == BeatGrade.NONE
 
             for delta, expected_radius in ((-0.01, 0.0), (0.0, 0.0), (0.125, 0.5), (0.251, 1.0)):
                 elapsed = launch + delta
