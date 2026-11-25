@@ -18,6 +18,7 @@ from ..modules.renderer.packing import MANTISSA_SIZE
 from ..modules.renderer.planets import (
     SMOKE_COORD_BASE,
     SMOKE_COORD_SCALE,
+    SMOKE_LAUNCH_SCALE,
     SMOKE_LIFETIME,
     SMOKE_PERIOD,
     SMOKE_SAMPLE_BASE,
@@ -32,6 +33,7 @@ def unpack_word(word):
 def unpack_smoke(words):
     points = []
     for word in words:
+        scale = float(SMOKE_LAUNCH_SCALE if word < 0.0 else SMOKE_COORD_SCALE)
         number = unpack_word(word)
         for code in (number % SMOKE_SAMPLE_BASE, number // SMOKE_SAMPLE_BASE):
             if not code:
@@ -40,8 +42,8 @@ def unpack_smoke(words):
             y, flags = rest % SMOKE_COORD_BASE, rest // SMOKE_COORD_BASE
             half = SMOKE_COORD_BASE // 2
             points.append((
-                (x - half) / float(SMOKE_COORD_SCALE),
-                (y - half) / float(SMOKE_COORD_SCALE),
+                (x - half) / scale,
+                (y - half) / scale,
                 flags % 2,
                 flags // 2,
             ))
@@ -79,6 +81,7 @@ def run_board_trail_cases():
             )
             points = unpack_smoke(trail[0])
             assert color == 0 and points and all(point[2] == 1 for point in points)
+            history = sorted(sample for sample in board.planets.smoke.samples if sample)
             if delay > 0.0:
                 # 最晚出生的蓝色粒子已超出落点，吸附时仍保留在原位置。
                 x, y = points[-1][:2]
@@ -91,7 +94,11 @@ def run_board_trail_cases():
                 start + elapsed, run.step, run.first_step, elapsed, run.origin, start, True, (),
             )
             assert color == 1 and trail[2] == 0
-            assert unpack_smoke(trail[0]) == [(x - 1.0, y, c, link) for x, y, c, link in points]
+            scale = float(SMOKE_COORD_SCALE)
+            assert unpack_smoke(trail[0]) == [
+                (round((x - 1.0) * scale) / scale, round(y * scale) / scale, c, link)
+                for _, _, _, _, x, y, c, link in history
+            ]
 
     chart = Chart(__name__, {
         'angle_data': (0,) * 8,

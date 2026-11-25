@@ -17,7 +17,7 @@ from ..modules.arcade.rhythm import RhythmRun
 from ..modules.arcade.session import initial_run, start_run
 from ..modules.renderer.board import BoardChart, BoardLayer
 from ..modules.renderer.packing import DASH_PHASE_STEPS, WORD_BASE
-from ..modules.renderer.planets import REVOLUTION
+from ..modules.renderer.planets import REVOLUTION, SMOKE_LAUNCH_SCALE
 from ..modules.renderer.view import ScreenView, TEMPO_FRAME_STRIDE
 from .board_trail_cases import unpack_smoke, unpack_word
 
@@ -170,16 +170,28 @@ def run_planet_opening_cases():
                 preview.apply(dict(state), cached, dict(clock, start=confirmed_start), received_at)
                 assert preview.board is preview_board and preview.start == confirmed_start
                 assert preview.frame(received_at, True, 0, offset, ())[3] == before_reply
+
+                if delay < duration:
+                    reference = ScreenView(predicted, clock, cached, pressed_at)
+                    unchanged_ages = (delay + 0.025, duration) if count_in else (delay + 0.025,)
+                    for age in unchanged_ages:
+                        at = pressed_at + age
+                        orbit = preview.frame(at, True, 0, offset, ())[3]
+                        assert orbit == reference.frame(at, True, 0, offset, ())[3]
+
+                target = confirmed_start + arc.target - origin + offset / 1000.0
+                joined_at = min(target, max(pressed_at + duration, received_at) + arc.initial_beat)
+                frames = int(math.ceil((joined_at - received_at) / 0.02))
                 heading = math.atan2(before_reply[1], before_reply[0])
-                for frame in range(1, 13):
-                    at = received_at + frame * START_LEAD / 12.0
+                for frame in range(1, frames + 1):
+                    at = received_at + (joined_at - received_at) * frame / frames
                     orbit = preview.frame(at, True, 0, offset, ())[3]
                     following = math.atan2(orbit[1], orbit[0])
                     turn = (heading - following) * arc.clockwise % REVOLUTION
                     assert 0.0 < turn < math.pi
                     heading = following
-                synced = ScreenView(state, dict(clock, start=confirmed_start), cached, confirmed_start)
-                orbit = synced.frame(confirmed_start, True, 0, offset, ())[3]
+                synced = ScreenView(state, dict(clock, start=confirmed_start), cached, joined_at)
+                orbit = synced.frame(joined_at, True, 0, offset, ())[3]
                 assert abs((heading - math.atan2(orbit[1], orbit[0]) + math.pi) % REVOLUTION - math.pi) < 0.001
 
             if count_in:
@@ -196,6 +208,12 @@ def run_planet_opening_cases():
                 assert abs(math.hypot(*orbit[:2]) - expected_radius) < 1e-4
                 assert color == first_step % 2 and bool(points) == (delta > 0.0)
                 if expected_radius == 0.75:
+                    accuracy = math.sqrt(0.5) / SMOKE_LAUNCH_SCALE
+                    history = sorted(sample for sample in board.planets.smoke.samples if sample)
+                    pivot_x, pivot_y = chart.tiles[first_step]
+                    assert len(points) == len(history)
+                    for point, sample in zip(points, history):
+                        assert math.hypot(point[0] + pivot_x - sample[4], point[1] + pivot_y - sample[5]) <= accuracy
                     head = math.atan2(orbit[1], orbit[0])
                     assert any(
                         0.12 < (math.atan2(y, x) - head) * arc.clockwise % REVOLUTION < math.pi

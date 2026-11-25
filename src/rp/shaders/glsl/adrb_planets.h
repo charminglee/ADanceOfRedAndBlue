@@ -82,8 +82,35 @@ vec2 smokeCoverage(vec2 offset, float age, float clock) {
     return vec2(opacity, opacity * mix(0.89, 0.49, age));
 }
 
+vec4 spiralSample(vec2 direction, vec2 remaining, float sweep, float progress) {
+    float turn = sweep * progress;
+    vec2 perpendicular = vec2(-direction.y, direction.x);
+    vec2 radial = direction * cos(turn) + perpendicular * sin(turn);
+    float distanceToEnd = mix(remaining.x, remaining.y, progress);
+    float radius = 1.0 - distanceToEnd * distanceToEnd;
+    vec2 tangent = vec2(-radial.y, radial.x) * (radius * sweep)
+        + radial * (-2.0 * distanceToEnd * (remaining.y - remaining.x));
+    return vec4(radial * radius, tangent);
+}
+
+vec2 spiralCenter(vec2 point, vec2 from, vec2 to, inout float progress) {
+    vec2 radii = vec2(length(from), length(to));
+    if (min(radii.x, radii.y) < 0.001) {
+        return mix(from, to, progress);
+    }
+
+    // OutQuad 的 sqrt(1 - 半径) 随发射相位线性减小。
+    vec2 remaining = sqrt(max(vec2(0.0), 1.0 - radii));
+    float sweep = atan(from.x * to.y - from.y * to.x, dot(from, to));
+    vec2 direction = from / radii.x;
+    vec4 samplePoint = spiralSample(direction, remaining, sweep, progress);
+    float tangentSquared = dot(samplePoint.zw, samplePoint.zw);
+    progress = clamp(progress + dot(point - samplePoint.xy, samplePoint.zw) / max(0.000001, tangentSquared), 0.0, 1.0);
+    return spiralSample(direction, remaining, sweep, progress).xy;
+}
+
 vec2 smokeSegment(
-    vec2 point, vec2 from, vec2 to, float link, vec2 pivot, float age, float interval, float clock
+    vec2 point, vec2 from, vec2 to, float link, vec2 pivot, float age, float interval, float clock, bool spiral
 ) {
     vec2 radial = point - pivot;
     float radiusSquared = dot(radial, radial);
@@ -107,6 +134,10 @@ vec2 smokeSegment(
     vec2 tangent = chord / chordLength;
     float along = dot(offset, tangent);
     float progress = clamp(0.5 + along / chordLength, 0.0, 1.0);
+    if (spiral) {
+        vec2 center = spiralCenter(point, from, to, progress);
+        return smokeCoverage(point - center, age + (1.0 - progress) * interval, clock);
+    }
     if (link > 1.5) {
         // 走向保留半圈弧的方向，极短段的量化误差则可能使两端次序互换。
         vec2 outward = vec2(-tangent.y, tangent.x) * (link < 2.5 ? 1.0 : -1.0);
@@ -137,9 +168,12 @@ vec3 smokePivotFit(vec2 from, vec2 to, float link) {
 vec3 drawSmoke(
     vec3 color, vec2 point, vec2 movingCenter, highp vec4 history, float clock, float liveLink
 ) {
+    bool opening = history.x < 0.0;
+    history = abs(history);
     if (all(equal(history, vec4(1.0)))) {
         return color;
     }
+    float coordinateScale = opening ? 31.0 : 8.0;
     vec4 samples[8];
     // 当前圆弧用球的实际支点。旧圆弧用同一组采样估算共享圆心，避免在格点处折转。
     vec4 arcFits[8];
@@ -157,7 +191,7 @@ vec3 drawSmoke(
         for (int j = 1; j >= 0; --j) {
             highp float code = codes[j];
             highp float flags = floor(code / 4096.0);
-            vec2 center = (vec2(mod(code, 64.0), mod(floor(code / 64.0), 64.0)) - 32.0) * 0.125;
+            vec2 center = (vec2(mod(code, 64.0), mod(floor(code / 64.0), 64.0)) - 32.0) / coordinateScale;
             float link = code < 0.5 ? -1.0 : floor(flags * 0.5);
             if (link < 0.0 || next.z < 1.5) {
                 fit = vec3(0.0);
@@ -212,7 +246,9 @@ vec3 drawSmoke(
         // 同一段取最大覆盖率，避免采样交接处因重复混色叠出亮斑。
         if (previousAlive && sampleData.z > 0.5) {
             float link = onArc ? sampleData.z : 1.0;
-            coverage = max(coverage, smokeSegment(point, previousPoint, center, link, pivot, age, interval, cycle));
+            coverage = max(coverage, smokeSegment(
+                point, previousPoint, center, link, pivot, age, interval, cycle, opening && sampleData.z < 1.5
+            ));
         } else {
             color = color * (1.0 - coverage.x) + accent * coverage.y;
             accent = sampleData.w < 0.5 ? RED : BLUE;
@@ -223,7 +259,8 @@ vec3 drawSmoke(
     }
     if (previousAlive && liveLink > 0.5) {
         coverage = max(coverage, smokeSegment(
-            point, previousPoint, movingCenter, liveLink, vec2(0.0), 0.0, phase * interval, cycle
+            point, previousPoint, movingCenter, liveLink, vec2(0.0), 0.0, phase * interval, cycle,
+            opening && liveLink < 1.5
         ));
     }
     return color * (1.0 - coverage.x) + accent * coverage.y;

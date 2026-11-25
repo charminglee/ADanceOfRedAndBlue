@@ -12,7 +12,7 @@ import math
 
 from ...lib.chart import START_LEAD
 from .packing import WORD_BASE, pack_render_word
-from .planets import PlanetMotion, REVOLUTION
+from .planets import PlanetMotion, REVOLUTION, SMOKE_LIFETIME
 
 
 CAMERA_FOLLOW_RATE = 16.0
@@ -59,6 +59,16 @@ def _orbit_heading(arc, song_time, opening):
     return math.radians(heading)
 
 
+def _orbit_speed(arc, song_time):
+    """
+    取第一段指定相位处的角速度大小，单位为弧度每秒。
+    """
+    for at, _, speed in reversed(arc.speed_parts):
+        if song_time >= at:
+            return math.radians(speed)
+    return math.pi / arc.initial_beat
+
+
 class BoardChart(object):
     """
     缓存谱面的几何数据及着色器使用的轨道窗口。
@@ -90,23 +100,42 @@ class BoardLayer(object):
         self.launch_sync = ()
         self.drawn_at = 0.0
 
-    def _heading_at(self, arc, elapsed, origin, opening):
+    def _heading_at(self, arc, elapsed, origin, opening, launch_lead):
         """
-        回包后沿原方向转到歌曲时钟的相位，旧拖尾仍按按键时钟取样。
+        沿按键时钟展开，接轨时匹配两端的相位和角速度。
         """
         if opening and self.launch_sync:
             confirmed, delay = self.launch_sync
-            if elapsed < confirmed:
+            launch_end = self.chart.launch_duration - launch_lead
+            first_target = arc.target - origin
+            # 同速段的相位修正峰值为 1.5 倍平均值，首拍前预留对应时长。
+            correction_time = min(arc.initial_beat, 1.5 * abs(delay))
+            handoff = max(confirmed, min(launch_end, first_target - correction_time))
+            if elapsed < handoff:
                 return _orbit_heading(arc, elapsed + origin + delay, True)
-            join = 0.0 if confirmed < 0.0 else confirmed + arc.initial_beat
-            if elapsed < join:
-                prior = _orbit_heading(arc, confirmed + origin + delay, True)
-                target = _orbit_heading(arc, join + origin, True)
-                rotation = (prior - target) * arc.clockwise
-                if rotation <= 0.0:
-                    rotation = rotation % REVOLUTION or REVOLUTION
-                progress = (elapsed - confirmed) / (join - confirmed)
-                return prior - arc.clockwise * rotation * progress
+            join = handoff + arc.initial_beat
+            if first_target > handoff:
+                join = min(join, first_target)
+            prior_time = handoff + origin + delay
+            target_time = join + origin
+            prior = _orbit_heading(arc, prior_time, True)
+            target = _orbit_heading(arc, target_time, True)
+            rotation = (prior - target) * arc.clockwise
+            duration = join - handoff
+            entry_tangent = _orbit_speed(arc, prior_time) * duration
+            exit_tangent = _orbit_speed(arc, target_time) * duration
+            # 三次 Hermite 保持两端角速度。选取同方向的整圈来避免中途反转。
+            minimum = max(entry_tangent, exit_tangent) / 3.0
+            extra_rotation = REVOLUTION * max(0.0, math.ceil((minimum - rotation) / REVOLUTION))
+            if elapsed >= join:
+                return _orbit_heading(arc, elapsed + origin, True) - arc.clockwise * extra_rotation
+            progress = (elapsed - handoff) / duration
+            left = 1.0 - progress
+            moved = progress * (
+                (rotation + extra_rotation) * progress * (3.0 - 2.0 * progress)
+                + left * (entry_tangent * left - exit_tangent * progress)
+            )
+            return prior - arc.clockwise * moved
         return _orbit_heading(arc, elapsed + origin, opening)
 
     def frame(
@@ -123,7 +152,7 @@ class BoardLayer(object):
         moving_radius = 1.0
         if step < self.chart.length:
             arc = self.chart.arcs[step]
-            heading = self._heading_at(arc, elapsed, origin, opening)
+            heading = self._heading_at(arc, elapsed, origin, opening, launch_lead)
             if opening:
                 moving_radius = _opening_radius(launch_elapsed, launch_duration)
         else:
@@ -139,9 +168,11 @@ class BoardLayer(object):
                 回溯当前弧段上的实际转角和展开半径。
                 """
                 radius = _opening_radius(launch_elapsed - duration, launch_duration) if opening else 1.0
-                return self._heading_at(arc, elapsed - duration, origin, opening), radius
+                heading = self._heading_at(arc, elapsed - duration, origin, opening, launch_lead)
+                return heading, radius
 
-        trail = self.planets.smoke.frame(step, now, (x, y), 1 - anchor_color, position_before)
+        launch_trail = opening and launch_elapsed < launch_duration + SMOKE_LIFETIME
+        trail = self.planets.smoke.frame(step, now, (x, y), 1 - anchor_color, position_before, launch_trail)
 
         next_x, next_y = self.chart.tiles[min(step + 1, self.chart.length)]
         focus_x = x + 0.6 * (next_x - x)
@@ -177,7 +208,7 @@ class BoardLayer(object):
                 wrong_x, wrong_y = self.chart.tiles[wrong_step]
                 wrong_opening = wrong_step == first_step
                 wrong_arc = self.chart.arcs[wrong_step]
-                wrong_heading = self._heading_at(wrong_arc, wrong_elapsed, origin, wrong_opening)
+                wrong_heading = self._heading_at(wrong_arc, wrong_elapsed, origin, wrong_opening, launch_lead)
                 wrong_radius = 1.0
                 if wrong_opening:
                     wrong_radius = _opening_radius(wrong_elapsed + launch_lead, launch_duration)

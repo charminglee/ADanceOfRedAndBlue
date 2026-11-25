@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-25
+#   Date  : 2026-11-26
 #  ⠀
 # =================================================
 
@@ -23,6 +23,7 @@ SMOKE_SAMPLES = 8
 SMOKE_PERIOD = SMOKE_LIFETIME / SMOKE_SAMPLES
 SMOKE_COORD_SCALE = 8
 SMOKE_COORD_BASE = 64
+SMOKE_LAUNCH_SCALE = SMOKE_COORD_BASE // 2 - 1
 SMOKE_SAMPLE_BASE = 1 << 15
 
 
@@ -38,11 +39,11 @@ def _smoke_link(heading, radius, previous_heading, previous_radius):
     """
     用两位数表示相邻采样之间的直线或顺、逆时针短弧。
     """
-    if min(radius, previous_radius) < 1.0:
-        return 1
     turn = heading - previous_heading
     if abs(turn) > math.pi:
         return 0
+    if min(radius, previous_radius) < 1.0:
+        return 1
     return 2 if turn < 0.0 else 3
 
 
@@ -86,7 +87,7 @@ class SmokeTrail(object):
         self.samples = [()] * SMOKE_SAMPLES
         self.last_frame = ()
 
-    def frame(self, step, now, pivot, color, position_before):
+    def frame(self, step, now, pivot, color, position_before, launch=False):
         """
         返回从旧到新的粒子数据、寿命时钟和最新一段的曲线类型。
         """
@@ -134,18 +135,21 @@ class SmokeTrail(object):
         # 每点使用两组六位坐标、球色和曲线类型，两个点占一个 float32。
         codes = []
         half = SMOKE_COORD_BASE // 2
+        scale = SMOKE_LAUNCH_SCALE if launch else SMOKE_COORD_SCALE
         for sample_tick in range(tick - SMOKE_SAMPLES + 1, tick + 1):
             sample = self.samples[sample_tick % SMOKE_SAMPLES]
             code = 0
             if sample and sample[0] == sample_tick:
                 _, _, _, _, x, y, sample_color, sample_link = sample
-                x = int(round((x - pivot[0]) * SMOKE_COORD_SCALE)) + half
-                y = int(round((y - pivot[1]) * SMOKE_COORD_SCALE)) + half
+                x = int(round((x - pivot[0]) * scale)) + half
+                y = int(round((y - pivot[1]) * scale)) + half
                 if 0 < x < SMOKE_COORD_BASE and 0 < y < SMOKE_COORD_BASE:
                     code = x + SMOKE_COORD_BASE * (y + SMOKE_COORD_BASE * (sample_color + 2 * sample_link))
             codes.append(code)
+        # 发射的采样点都在一格内，负号标记更细的坐标与变半径曲线。
+        sign = -1.0 if launch else 1.0
         words = tuple(
-            pack_render_word(codes[i:i + 2], SMOKE_SAMPLE_BASE) for i in range(0, SMOKE_SAMPLES, 2)
+            sign * pack_render_word(codes[i:i + 2], SMOKE_SAMPLE_BASE) for i in range(0, SMOKE_SAMPLES, 2)
         )
         clock = tick % SMOKE_SAMPLES * SMOKE_SAMPLES + int((cursor - tick) * SMOKE_SAMPLES)
         return words, clock, link
