@@ -82,14 +82,22 @@ vec2 smokeCoverage(vec2 offset, float age, float clock) {
     return vec2(opacity, opacity * mix(0.89, 0.49, age));
 }
 
-vec2 smokeSegment(vec2 point, vec2 from, vec2 to, float link, float age, float interval, float clock) {
+vec2 smokeSegment(
+    vec2 point, vec2 from, vec2 to, float link, vec2 pivot, float age, float interval, float clock
+) {
+    vec2 radial = point - pivot;
+    float radiusSquared = dot(radial, radial);
+    if (link > 1.5 && (radiusSquared < (1.0 - SMOKE_MAX_RADIUS) * (1.0 - SMOKE_MAX_RADIUS)
+        || radiusSquared > (1.0 + SMOKE_MAX_RADIUS) * (1.0 + SMOKE_MAX_RADIUS))) {
+        return vec2(0.0);
+    }
+
     vec2 chord = to - from;
     float chordLength = length(chord);
     vec2 middle = (from + to) * 0.5;
     vec2 offset = point - middle;
-    float halfChord = chordLength * 0.5;
-    float bounds = halfChord + SMOKE_MAX_RADIUS;
-    if (dot(offset, offset) > bounds * bounds) {
+    float bounds = chordLength * 0.5 + SMOKE_MAX_RADIUS;
+    if (link < 1.5 && dot(offset, offset) > bounds * bounds) {
         return vec2(0.0);
     }
     if (chordLength < 0.001) {
@@ -100,24 +108,30 @@ vec2 smokeSegment(vec2 point, vec2 from, vec2 to, float link, float age, float i
     float along = dot(offset, tangent);
     float progress = clamp(0.5 + along / chordLength, 0.0, 1.0);
     if (link > 1.5) {
-        // 投影落在短弧内时使用径向距离，弧外使用端点距离画出圆头。
+        // 走向保留半圈弧的方向，极短段的量化误差则可能使两端次序互换。
         vec2 outward = vec2(-tangent.y, tangent.x) * (link < 2.5 ? 1.0 : -1.0);
-        float radius = max(1.0, halfChord);
-        float depth = sqrt(max(0.0, 1.0 - halfChord * halfChord));
-        vec2 radial = offset + outward * depth;
-        float radialLength = length(radial);
-        if (dot(radial, outward) * radius >= radialLength * depth) {
-            if (abs(radialLength - radius) >= SMOKE_MAX_RADIUS) {
-                return vec2(0.0);
-            }
-            float scale = radius / radialLength;
+        float depth = dot(middle - pivot, outward);
+        if (depth < 0.0 && chordLength < 1.0) {
+            outward = -outward;
+            depth = -depth;
+        }
+        float radialLength = sqrt(radiusSquared);
+        if (dot(radial, outward) >= radialLength * depth) {
+            float scale = 1.0 / radialLength;
             progress = clamp(0.5 + along * scale / chordLength, 0.0, 1.0);
             return smokeCoverage(radial * (1.0 - scale), age + (1.0 - progress) * interval, clock);
         }
         progress = step(0.0, along);
     }
-
     return smokeCoverage(point - mix(from, to, progress), age + (1.0 - progress) * interval, clock);
+}
+
+vec3 smokePivotFit(vec2 from, vec2 to, float link) {
+    vec2 chord = to - from;
+    float weight = dot(chord, chord);
+    vec2 inward = vec2(chord.y, -chord.x) * (link < 2.5 ? 1.0 : -1.0);
+    vec2 center = (from + to) * (0.5 * weight) + inward * sqrt(weight * max(0.0, 1.0 - 0.25 * weight));
+    return vec3(center, weight);
 }
 
 vec3 drawSmoke(
@@ -126,48 +140,91 @@ vec3 drawSmoke(
     if (all(equal(history, vec4(1.0)))) {
         return color;
     }
+    vec4 samples[8];
+    // 当前圆弧用球的实际支点。旧圆弧用同一组采样估算共享圆心，避免在格点处折转。
+    vec4 arcFits[8];
+    vec3 fit = vec3(0.0);
+    vec3 next = vec3(movingCenter, liveLink);
+    vec2 arcEnd = movingCenter;
+    bool activeArc = liveLink > 1.5;
+    for (int i = 3; i >= 0; --i) {
+        highp vec2 codes = vec2(0.0);
+        if (history[i] > 1.0) {
+            // 两个十五位采样点跨越中间的十位字段。
+            highp vec3 digits = decodeRenderWord(history[i]);
+            codes = vec2(digits.x + 1024.0 * mod(digits.y, 32.0), floor(digits.y / 32.0) + 32.0 * digits.z);
+        }
+        for (int j = 1; j >= 0; --j) {
+            highp float code = codes[j];
+            highp float flags = floor(code / 4096.0);
+            vec2 center = (vec2(mod(code, 64.0), mod(floor(code / 64.0), 64.0)) - 32.0) * 0.125;
+            float link = code < 0.5 ? -1.0 : floor(flags * 0.5);
+            if (link < 0.0 || next.z < 1.5) {
+                fit = vec3(0.0);
+                arcEnd = center;
+                activeArc = false;
+            } else if (!activeArc) {
+                fit += smokePivotFit(center, next.xy, next.z);
+            }
+            vec3 arcFit = fit;
+            if (fit.z > 0.0 && fit.z < 1.0) {
+                // 短距离内优先用跨多个采样的弦，减轻慢速时格点量化造成的圆心偏移。
+                vec2 span = arcEnd - center;
+                float spanSquared = dot(span, span);
+                if (spanSquared >= fit.z && spanSquared <= 1.0) {
+                    arcFit = smokePivotFit(center, arcEnd, next.z);
+                }
+            }
+            samples[i * 2 + j] = vec4(center, link, mod(flags, 2.0));
+            arcFits[i * 2 + j] = vec4(arcFit, activeArc ? 1.0 : 0.0);
+            next = vec3(center, link);
+        }
+    }
+
     const float interval = 0.125;
     float phase = mod(clock, 8.0) * interval;
     float cycle = clock * (1.0 / 64.0);
     vec2 previousPoint = vec2(0.0);
     bool previousAlive = false;
+    bool onArc = false;
+    vec2 pivot = vec2(0.0);
     vec2 coverage = vec2(0.0);
     vec3 accent = RED;
 
-    for (int i = 0; i < 4; ++i) {
-        if (history[i] <= 1.0) {
+    for (int i = 0; i < 8; ++i) {
+        vec4 sampleData = samples[i];
+        if (sampleData.z < 0.0) {
             previousAlive = false;
             continue;
         }
-        // 两个十五位采样点跨越中间的十位字段。
-        highp vec3 digits = decodeRenderWord(history[i]);
-        highp vec2 codes = vec2(digits.x + 1024.0 * mod(digits.y, 32.0), floor(digits.y / 32.0) + 32.0 * digits.z);
-        for (int j = 0; j < 2; ++j) {
-            highp float code = codes[j];
-            if (code < 0.5) {
-                previousAlive = false;
-                continue;
-            }
-            highp float flags = floor(code / 4096.0);
-            vec2 center = (vec2(mod(code, 64.0), mod(floor(code / 64.0), 64.0)) - 32.0) * 0.125;
-            float link = floor(flags * 0.5);
-            float steps = 7.0 - float(i * 2 + j);
-            float age = (steps + phase) * interval;
-
-            // 同一段取连续轮廓的最大覆盖率，避免采样交接处叠出亮斑。
-            if (previousAlive && link > 0.5) {
-                coverage = max(coverage, smokeSegment(point, previousPoint, center, link, age, interval, cycle));
-            } else {
-                color = color * (1.0 - coverage.x) + accent * coverage.y;
-                accent = mod(flags, 2.0) < 0.5 ? RED : BLUE;
-                coverage = smokeCoverage(point - center, age, cycle);
-            }
-            previousPoint = center;
-            previousAlive = true;
+        if (!previousAlive || sampleData.z < 1.5) {
+            vec4 arc = arcFits[i];
+            onArc = arc.w > 0.5 || arc.z > 0.0;
+            pivot = arc.z > 0.0 ? arc.xy / arc.z : vec2(0.0);
         }
+        vec2 center = sampleData.xy;
+        if (onArc) {
+            vec2 radius = center - pivot;
+            center = pivot + radius / max(0.001, length(radius));
+        }
+        float age = (7.0 - float(i) + phase) * interval;
+
+        // 同一段取最大覆盖率，避免采样交接处因重复混色叠出亮斑。
+        if (previousAlive && sampleData.z > 0.5) {
+            float link = onArc ? sampleData.z : 1.0;
+            coverage = max(coverage, smokeSegment(point, previousPoint, center, link, pivot, age, interval, cycle));
+        } else {
+            color = color * (1.0 - coverage.x) + accent * coverage.y;
+            accent = sampleData.w < 0.5 ? RED : BLUE;
+            coverage = smokeCoverage(point - center, age, cycle);
+        }
+        previousPoint = center;
+        previousAlive = true;
     }
     if (previousAlive && liveLink > 0.5) {
-        coverage = max(coverage, smokeSegment(point, previousPoint, movingCenter, liveLink, 0.0, phase * interval, cycle));
+        coverage = max(coverage, smokeSegment(
+            point, previousPoint, movingCenter, liveLink, vec2(0.0), 0.0, phase * interval, cycle
+        ));
     }
     return color * (1.0 - coverage.x) + accent * coverage.y;
 }
