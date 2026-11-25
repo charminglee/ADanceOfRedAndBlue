@@ -5,7 +5,9 @@ const float ORBIT_DASH_COUNT = 20.0;
 const float BALL_SCALE = 1.2;
 const float ANCHOR_BALL_RADIUS = 0.218 * BALL_SCALE;
 const float MOVING_BALL_RADIUS = 0.189 * BALL_SCALE;
-const float SMOKE_MAX_RADIUS = 0.35;
+const float SMOKE_RADIUS = 0.31;
+const float SMOKE_ROUGHNESS = 0.12;
+const float SMOKE_MAX_RADIUS = SMOKE_RADIUS * (1.0 + SMOKE_ROUGHNESS);
 
 vec3 sphere(vec3 color, vec2 p, vec2 center, vec3 accent, float radius) {
     vec2 q = (p - center) / radius;
@@ -60,16 +62,27 @@ vec3 smokeTrail(vec3 color, vec2 p, vec2 pivot, vec3 accent, float heading, floa
     return shadeSmoke(color, accent, age, radialDist, puffA, puffB);
 }
 
-vec2 smokeCoverage(float distanceSquared, float age) {
-    // 从球面平滑展开，随寿命收窄并消散。
-    float radius = mix(MOVING_BALL_RADIUS, SMOKE_MAX_RADIUS, smoothstep(0.0, 0.14, age)) * (1.0 - 0.48 * age);
+vec2 smokeCoverage(vec2 offset, float age, float clock) {
+    float radius = mix(MOVING_BALL_RADIUS, SMOKE_RADIUS, smoothstep(0.0, 0.14, age)) * (1.0 - 0.48 * age);
+    float bounds = radius * (1.0 + SMOKE_ROUGHNESS);
+    float distanceSquared = dot(offset, offset);
+    if (distanceSquared >= bounds * bounds) {
+        return vec2(0.0);
+    }
+
+    // 用出生相位与离中心线的偏移扰动边缘，让烟纹随拖尾停留并逐渐展开。
+    float phase = (clock - age) * 6.2831853;
+    float wisp = 0.68 * sin(3.0 * phase + dot(offset, vec2(11.0, -18.0)))
+        + 0.32 * cos(7.0 * phase + dot(offset, vec2(29.0, 13.0)));
+    wisp *= smoothstep(0.03, 0.26, age);
+    radius *= 1.0 + SMOKE_ROUGHNESS * wisp;
     float widthSquared = radius * radius;
-    float falloff = 1.0 - smoothstep(0.06 * widthSquared, widthSquared, distanceSquared);
-    float opacity = 0.94 * (1.0 - smoothstep(0.05, 1.0, age)) * falloff;
+    float falloff = 1.0 - smoothstep(0.035 * widthSquared, widthSquared, distanceSquared);
+    float opacity = 0.94 * (1.0 - smoothstep(0.05, 1.0, age)) * falloff * (1.0 + 0.06 * wisp);
     return vec2(opacity, opacity * mix(0.89, 0.49, age));
 }
 
-vec2 smokeSegment(vec2 point, vec2 from, vec2 to, float link, float age, float interval) {
+vec2 smokeSegment(vec2 point, vec2 from, vec2 to, float link, float age, float interval, float clock) {
     vec2 chord = to - from;
     float chordLength = length(chord);
     vec2 middle = (from + to) * 0.5;
@@ -80,7 +93,7 @@ vec2 smokeSegment(vec2 point, vec2 from, vec2 to, float link, float age, float i
         return vec2(0.0);
     }
     if (chordLength < 0.001) {
-        return smokeCoverage(dot(offset, offset), age);
+        return smokeCoverage(offset, age, clock);
     }
 
     vec2 tangent = chord / chordLength;
@@ -94,16 +107,17 @@ vec2 smokeSegment(vec2 point, vec2 from, vec2 to, float link, float age, float i
         vec2 radial = offset + outward * depth;
         float radialLength = length(radial);
         if (dot(radial, outward) * radius >= radialLength * depth) {
-            float projected = along * (radius / max(0.0001, radialLength));
-            progress = clamp(0.5 + projected / chordLength, 0.0, 1.0);
-            float distance = radialLength - radius;
-            return smokeCoverage(distance * distance, age + (1.0 - progress) * interval);
+            if (abs(radialLength - radius) >= SMOKE_MAX_RADIUS) {
+                return vec2(0.0);
+            }
+            float scale = radius / radialLength;
+            progress = clamp(0.5 + along * scale / chordLength, 0.0, 1.0);
+            return smokeCoverage(radial * (1.0 - scale), age + (1.0 - progress) * interval, clock);
         }
         progress = step(0.0, along);
     }
 
-    vec2 delta = point - mix(from, to, progress);
-    return smokeCoverage(dot(delta, delta), age + (1.0 - progress) * interval);
+    return smokeCoverage(point - mix(from, to, progress), age + (1.0 - progress) * interval, clock);
 }
 
 vec3 drawSmoke(
@@ -114,6 +128,7 @@ vec3 drawSmoke(
     }
     const float interval = 0.125;
     float phase = mod(clock, 8.0) * interval;
+    float cycle = clock * (1.0 / 64.0);
     vec2 previousPoint = vec2(0.0);
     bool previousAlive = false;
     vec2 coverage = vec2(0.0);
@@ -141,19 +156,18 @@ vec3 drawSmoke(
 
             // 同一段取连续轮廓的最大覆盖率，避免采样交接处叠出亮斑。
             if (previousAlive && link > 0.5) {
-                coverage = max(coverage, smokeSegment(point, previousPoint, center, link, age, interval));
+                coverage = max(coverage, smokeSegment(point, previousPoint, center, link, age, interval, cycle));
             } else {
                 color = color * (1.0 - coverage.x) + accent * coverage.y;
                 accent = mod(flags, 2.0) < 0.5 ? RED : BLUE;
-                vec2 offset = point - center;
-                coverage = smokeCoverage(dot(offset, offset), age);
+                coverage = smokeCoverage(point - center, age, cycle);
             }
             previousPoint = center;
             previousAlive = true;
         }
     }
     if (previousAlive && liveLink > 0.5) {
-        coverage = max(coverage, smokeSegment(point, previousPoint, movingCenter, liveLink, 0.0, phase * interval));
+        coverage = max(coverage, smokeSegment(point, previousPoint, movingCenter, liveLink, 0.0, phase * interval, cycle));
     }
     return color * (1.0 - coverage.x) + accent * coverage.y;
 }
