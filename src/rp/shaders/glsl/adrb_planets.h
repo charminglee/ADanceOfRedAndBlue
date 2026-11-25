@@ -98,8 +98,8 @@ vec3 drawPlanets(
     color = smokeTrail(color, point, previousPivot, anchor, previousTrail.x, previousTrail.y, previousTrail.z);
     float heading = orbit.x == 0.0 ? sign(orbit.y) * 1.570796 : atan(orbit.y, orbit.x);
     color = smokeTrail(color, point, vec2(0.0), moving, heading, span, 0.0);
-    color = sphere(color, point, vec2(0.0), anchor, ANCHOR_BALL_RADIUS);
-    return sphere(color, point, movingCenter, moving, MOVING_BALL_RADIUS);
+    color = sphere(color, point, movingCenter, moving, MOVING_BALL_RADIUS);
+    return sphere(color, point, vec2(0.0), anchor, ANCHOR_BALL_RADIUS);
 }
 
 vec3 drawBoardPlanets(vec3 color, vec2 gridPoint, vec4 session, vec2 orbit, vec4 feedback, vec2 previousPivot) {

@@ -10,6 +10,8 @@
 
 import math
 
+from ...lib.chart import START_LEAD
+
 
 CAMERA_FOLLOW_RATE = 16.0
 # 轨道虚线的转速依据 scrRing.Update，分段数与 adrb_screen.fragment 一致。
@@ -54,12 +56,33 @@ def _track_window(directions, markers, tile):
     )
 
 
+def _opening_time(arc, count_in):
+    """
+    取开场倒数与正式公转中较早的起始时刻。
+    """
+    return min(arc.motion_start, arc.target - count_in * arc.initial_beat)
+
+
+def _opening_radius(arc, song_time, origin, count_in):
+    """
+    从起始砖中心平滑展开，最长半拍。预备拍不足时提前使用开播缓冲。
+    """
+    half_beat = arc.initial_beat * 0.5
+    duration = min(half_beat, START_LEAD)
+    launch_at = max(
+        origin - START_LEAD,
+        min(_opening_time(arc, count_in), arc.target - half_beat - duration),
+    )
+    progress = min(1.0, max(0.0, (song_time - launch_at) / duration))
+    return progress * progress * (3.0 - 2.0 * progress)
+
+
 def _orbit_heading(arc, song_time, count_in):
     """
     开场倒数期间绕行，进入正谱后读取解析器的停顿与分段角速度。
     """
     if count_in and arc.start == arc.motion_start and arc.hold is None and song_time < arc.motion_start:
-        opening = min(arc.motion_start, arc.target - count_in * arc.initial_beat)
+        opening = _opening_time(arc, count_in)
         degrees = max(song_time, opening) - arc.motion_start
         heading = arc.heading - degrees / arc.initial_beat * 180.0 * arc.clockwise
     else:
@@ -173,15 +196,19 @@ class BoardLayer(object):
         """
         song_time = elapsed + origin
         count_in = self.chart.count_in if step == first_step else 0
+        moving_radius = 1.0
         if step < self.chart.length:
             arc = self.chart.arcs[step]
             heading = _orbit_heading(arc, song_time, count_in)
+            if step == first_step:
+                moving_radius = _opening_radius(arc, song_time, origin, count_in)
         else:
             heading = math.radians((self.chart.directions[-1] + 180.0) % 360.0)
 
         trail_span, old_heading, old_span, old_age = (0.0, 0.0, 0.0, 0.0)
         orbiting = playing and step < self.chart.length
-        if orbiting:
+        # 展开阶段的路径在虚线环内，从进入公转轨道的帧开始积累拖尾。
+        if orbiting and moving_radius >= 1.0:
             trail_span, old_heading, old_span, old_age = self.smoke.frame(
                 step, now, heading, arc.clockwise, arc.beat,
                 lambda duration: _orbit_heading(arc, song_time - duration, count_in),
@@ -227,15 +254,20 @@ class BoardLayer(object):
             if age < 1.0:
                 wrong_x, wrong_y = self.chart.tiles[wrong_step]
                 wrong_count = self.chart.count_in if wrong_step == first_step else 0
-                wrong_heading = _orbit_heading(self.chart.arcs[wrong_step], wrong_elapsed + origin, wrong_count)
-                local_x = wrong_x - x + math.cos(wrong_heading)
-                local_y = wrong_y - y + math.sin(wrong_heading)
+                wrong_arc = self.chart.arcs[wrong_step]
+                wrong_time = wrong_elapsed + origin
+                wrong_heading = _orbit_heading(wrong_arc, wrong_time, wrong_count)
+                wrong_radius = 1.0
+                if wrong_step == first_step:
+                    wrong_radius = _opening_radius(wrong_arc, wrong_time, origin, wrong_count)
+                local_x = wrong_x - x + math.cos(wrong_heading) * wrong_radius
+                local_y = wrong_y - y + math.sin(wrong_heading) * wrong_radius
                 if abs(local_x) <= 6.0 and abs(local_y) <= 6.0:
                     encoded_x = int(round((local_x + 6.0) * 255.0 / 12.0))
                     encoded_y = int(round((local_y + 6.0) * 255.0 / 12.0))
                     opacity = max(1, int(round((1.0 - age) * 255.0)))
                     wrong_marker = float(encoded_x + 256 * (encoded_y + 256 * opacity))
-        moving_extent = 2.0 - self.orbit_handoff.radius(now)
+        moving_extent = moving_radius + (1.0 - self.orbit_handoff.radius(now))
         orbit = tuple(round(value, 4) for value in (
             math.cos(heading) * moving_extent, math.sin(heading) * moving_extent, focus_x - x, focus_y - y,
         ))
