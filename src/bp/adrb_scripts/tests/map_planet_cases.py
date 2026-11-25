@@ -36,13 +36,14 @@ def run_map_planet_cases():
         landing_at = started_at + ORBIT_PERIOD * (1.0 + (TITLE_HEADING - landing_heading) % REVOLUTION / REVOLUTION)
         move_at = landing_at + 0.025
         view = ScreenView(idle, clock, None, started_at)
-        centered, = view.frame(started_at, True, 2, 0, ())
-        half, = view.frame(started_at + 0.125, True, 0, 0, ())
+        centered, centered_trail = view.frame(started_at, True, 2, 0, ())
+        half, half_trail = view.frame(started_at + 0.125, True, 0, 0, ())
         assert centered[1:3] == (ScreenMode.IDLE, 4.0)
         assert half[1:3] == (ScreenMode.IDLE, 0.5)
+        assert centered_trail[3] == 0.0 and half_trail[3] < 0.0
         view.frame(started_at + 0.26, True, 0, 0, ())
-        before, = view.frame(move_at - 0.01, True, 0, 0, ())
-        assert before[1] < ScreenMode.IDLE
+        before, before_trail = view.frame(move_at - 0.01, True, 0, 0, ())
+        assert before[1] < ScreenMode.IDLE and before_trail[3] == 0.0
 
         # 晚按换位时，新拖尾从零生长，旧拖尾只保留到落点。
         state = dict(idle, mode=ScreenMode.SELECT, menu=(dx, dy, direction, 1), menu_intro=True, resume_world=1)
@@ -97,6 +98,7 @@ def run_map_planet_cases():
         for delta, expected in ((0.0, 0.0), (0.125, 0.5), (0.251, 1.0)):
             session, map_view, _, _ = view.frame(reopened_at + delta, True, 0, 0, ())
             assert session[1] == ScreenMode.SELECT and map_view[2] == expected
+            assert (map_view[1] < 0.0) == (delta > 0.0)
 
     return {'ok': True, 'directions': len(DIRECTIONS), 'handoffs': 2 * len(DIRECTIONS)}
 
@@ -122,17 +124,18 @@ def run_planet_opening_cases():
 
             for delta, expected_radius in ((-0.01, 0.0), (0.0, 0.0), (0.125, 0.5), (0.251, 1.0)):
                 elapsed = launch + delta
-                _, orbit, color, span, _, _, _, _ = board.frame(
+                _, orbit, color, span, trail_head, _, _, _ = board.frame(
                     start + elapsed, first_step, first_step, elapsed, origin, start, True, (),
                 )
                 assert abs(math.hypot(*orbit[:2]) - expected_radius) < 1e-4
                 assert color == first_step % 2 and span == 0.0
+                assert (trail_head < 0.0) == (delta > 0.0)
 
             elapsed = launch + 0.28
-            _, _, _, span, _, _, _, _ = board.frame(
+            _, _, _, span, trail_head, _, _, _ = board.frame(
                 start + elapsed, first_step, first_step, elapsed, origin, start, True, (),
             )
-            assert span < 0.0
+            assert span < 0.0 and trail_head < 0.0
             elapsed = arc.target - origin
             _, orbit, _, _, _, _, _, _ = board.frame(
                 start + elapsed, first_step, first_step, elapsed, origin, start, True, (),

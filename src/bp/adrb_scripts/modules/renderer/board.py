@@ -11,7 +11,7 @@
 import math
 
 from ...lib.chart import START_LEAD
-from .planets import PlanetMotion, opening_radius
+from .planets import PlanetMotion, REVOLUTION, SMOKE_LIFETIME, opening_radius
 
 
 CAMERA_FOLLOW_RATE = 16.0
@@ -33,6 +33,26 @@ def pack_render_word(values):
         number = number * WORD_BASE + value
     exponent, mantissa = divmod(number, MANTISSA_SIZE)
     return math.ldexp(1.0 + float(mantissa) / MANTISSA_SIZE, exponent)
+
+
+def pack_opening_trail(elapsed, duration, heading_before):
+    """
+    用负值编码展开路径的末端方向、中段方向及展开或消散进度。
+    """
+    flight_time = min(elapsed, duration)
+    age = (elapsed - flight_time) / SMOKE_LIFETIME
+    if elapsed <= 0.0 or age >= 1.0:
+        return 0.0
+
+    head = heading_before(elapsed - flight_time) % REVOLUTION
+    middle = heading_before(elapsed - flight_time * 0.5) % REVOLUTION
+    precision = WORD_BASE - 1
+    # 进度 0 到 1 对应飞行，1 到 2 对应入轨后的消散。
+    return -pack_render_word((
+        int(round(head * precision / REVOLUTION)),
+        int(round(middle * precision / REVOLUTION)),
+        int(round((flight_time / duration + age) * 0.5 * precision)),
+    ))
 
 
 def _track_window(directions, markers, tile):
@@ -58,9 +78,9 @@ def _opening_time(arc, count_in):
     return min(arc.motion_start, arc.target - count_in * arc.initial_beat)
 
 
-def _opening_radius(arc, song_time, origin, count_in):
+def _opening_clock(arc, song_time, origin, count_in):
     """
-    从起始砖中心平滑展开，最长半拍。预备拍不足时提前使用开播缓冲。
+    返回展开经过的时间和持续时间。预备拍不足时提前使用开播缓冲。
     """
     half_beat = arc.initial_beat * 0.5
     duration = min(half_beat, START_LEAD)
@@ -68,7 +88,7 @@ def _opening_radius(arc, song_time, origin, count_in):
         origin - START_LEAD,
         min(_opening_time(arc, count_in), arc.target - half_beat - duration),
     )
-    return opening_radius(song_time - launch_at, duration)
+    return song_time - launch_at, duration
 
 
 def _orbit_heading(arc, song_time, count_in):
@@ -118,24 +138,34 @@ class BoardLayer(object):
         """
         song_time = elapsed + origin
         count_in = self.chart.count_in if step == first_step else 0
+        opening = ()
         moving_radius = 1.0
         if step < self.chart.length:
             arc = self.chart.arcs[step]
             heading = _orbit_heading(arc, song_time, count_in)
             if step == first_step:
-                moving_radius = _opening_radius(arc, song_time, origin, count_in)
+                opening = _opening_clock(arc, song_time, origin, count_in)
+                moving_radius = opening_radius(*opening)
         else:
             heading = math.radians((self.chart.directions[-1] + 180.0) % 360.0)
 
         trail_span, old_heading, old_span, old_age = (0.0, 0.0, 0.0, 0.0)
+        opening_trail = 0.0
         orbiting = playing and step < self.chart.length
         if orbiting:
+            def heading_before(duration):
+                """
+                取当前弧段上给定回溯时刻的球位方向。
+                """
+                return _orbit_heading(arc, song_time - duration, count_in)
+
             trail_span, old_heading, old_span, old_age = self.planets.smoke.frame(
-                step, now, heading, arc.clockwise, arc.beat,
-                lambda duration: _orbit_heading(arc, song_time - duration, count_in),
-                moving_radius,
+                step, now, heading, arc.clockwise, arc.beat, heading_before, moving_radius,
                 time_past_target=max(0.0, song_time - arc.target),
             )
+            if opening:
+                opening_elapsed, opening_duration = opening
+                opening_trail = pack_opening_trail(opening_elapsed, opening_duration, heading_before)
 
         x, y = self.chart.tiles[step]
         next_x, next_y = self.chart.tiles[min(step + 1, self.chart.length)]
@@ -177,7 +207,7 @@ class BoardLayer(object):
                 wrong_heading = _orbit_heading(wrong_arc, wrong_time, wrong_count)
                 wrong_radius = 1.0
                 if wrong_step == first_step:
-                    wrong_radius = _opening_radius(wrong_arc, wrong_time, origin, wrong_count)
+                    wrong_radius = opening_radius(*_opening_clock(wrong_arc, wrong_time, origin, wrong_count))
                 local_x = wrong_x - x + math.cos(wrong_heading) * wrong_radius
                 local_y = wrong_y - y + math.sin(wrong_heading) * wrong_radius
                 if abs(local_x) <= 6.0 and abs(local_y) <= 6.0:
@@ -189,4 +219,4 @@ class BoardLayer(object):
             math.cos(heading) * moving_extent, math.sin(heading) * moving_extent, focus_x - x, focus_y - y,
         ))
         track = self.chart.windows[step]
-        return track, orbit, anchor_color, trail_span, old_heading, old_span, old_age, wrong_marker
+        return track, orbit, anchor_color, trail_span, opening_trail or old_heading, old_span, old_age, wrong_marker

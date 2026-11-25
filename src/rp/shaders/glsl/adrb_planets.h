@@ -16,6 +16,21 @@ vec3 sphere(vec3 color, vec2 p, vec2 center, vec3 accent, float radius) {
     return mix(color, accent * light, body);
 }
 
+vec3 shadeSmoke(vec3 color, vec3 accent, float age, float distance, float puffA, float puffB) {
+    // 头部略宽于球体，尾端逐渐收尖。
+    float taper = 1.0 - 0.90 * pow(age, 1.25);
+    float halfWidth = 0.26 * taper * (1.0 + 0.10 * puffB * age);
+    if (distance >= halfWidth) {
+        return color;
+    }
+    float radialFalloff = 1.0 - smoothstep(0.05, 1.0, distance / halfWidth);
+    float lifeAlpha = 1.0 - pow(age, 1.35);
+    float density = 0.93 + 0.07 * puffA;
+    vec3 trailColor = mix(accent, accent * 0.45, age);
+    float alpha = clamp(1.14 * radialFalloff * lifeAlpha * density, 0.0, 1.0);
+    return mix(color, trailColor, alpha);
+}
+
 vec3 smokeTrail(vec3 color, vec2 p, vec2 pivot, vec3 accent, float heading, float span, float elapsed) {
     float spanAbs = abs(span);
     vec2 local = p - pivot;
@@ -35,9 +50,6 @@ vec3 smokeTrail(vec3 color, vec2 p, vec2 pivot, vec3 accent, float heading, floa
     if (age >= 1.0) {
         return color;
     }
-    // 模拟原版 Tail 高密度粒子叠加: 头部略宽于球体，中段保持饱满，尾部平滑收尖
-    float taper = 1.0 - 0.90 * pow(age, 1.25);
-    float halfWidth = 0.26 * taper;
     // 叠加多频柔和扰动，还原粒子圆盘发射带来的蓬松边缘质感
     float puffA = sin(angleDiff * 19.0 + heading * 3.0);
     float puffB = cos(angleDiff * 33.0 - heading * 5.0);
@@ -46,17 +58,47 @@ vec3 smokeTrail(vec3 color, vec2 p, vec2 pivot, vec3 accent, float heading, floa
     if (angleDiff < 0.0) {
         radialDist = length(vec2(angleDiff, radialDist));
     }
-    float puffWidth = halfWidth * (1.0 + 0.10 * puffB * age);
-    if (radialDist >= puffWidth) {
+    return shadeSmoke(color, accent, age, radialDist, puffA, puffB);
+}
+
+vec3 openingSmokeTrail(vec3 color, vec2 p, vec2 movingCenter, vec3 accent, highp float word) {
+    if (word >= 0.0 || dot(p, p) > 2.20) {
         return color;
     }
-    float normDist = radialDist / puffWidth;
-    float radialFalloff = 1.0 - smoothstep(0.05, 1.0, normDist);
-    float lifeAlpha = 1.0 - pow(age, 1.35);
-    float puffDensity = 0.93 + 0.07 * puffA;
-    vec3 trailColor = mix(accent, accent * 0.45, age);
-    float alpha = clamp(1.14 * radialFalloff * lifeAlpha * puffDensity, 0.0, 1.0);
-    return mix(color, trailColor, alpha);
+    highp vec3 samples = decodeRenderWord(word);
+    vec2 angles = samples.xy * (6.2831853 / 1023.0);
+    float phase = samples.z * (2.0 / 1023.0);
+    vec2 tip = phase < 1.0 ? movingCenter : vec2(cos(angles.x), sin(angles.x));
+    float middleRadius = smoothstep(0.0, 1.0, min(phase, 1.0) * 0.5);
+    vec2 middle = middleRadius * vec2(cos(angles.y), sin(angles.y));
+    // 二次曲线经过砖心、中段采样点和出场路径的末端。
+    vec2 control = 2.0 * middle - 0.5 * tip;
+
+    vec2 start = tip;
+    float distanceSquared = 2.20;
+    float along = 0.0;
+    for (int i = 1; i <= 4; ++i) {
+        float t = float(i) * 0.25;
+        vec2 end = (1.0 - t) * ((1.0 - t) * tip + 2.0 * t * control);
+        vec2 segment = end - start;
+        float fraction = clamp(dot(p - start, segment) / max(dot(segment, segment), 0.0001), 0.0, 1.0);
+        vec2 offset = p - start - fraction * segment;
+        float candidate = dot(offset, offset);
+        if (candidate < distanceSquared) {
+            distanceSquared = candidate;
+            along = t - (1.0 - fraction) * 0.25;
+        }
+        start = end;
+    }
+
+    float age = along + max(0.0, phase - 1.0);
+    if (age >= 1.0) {
+        return color;
+    }
+    float travel = along * 2.6;
+    float puffA = sin(travel * 19.0 + angles.x * 3.0);
+    float puffB = cos(travel * 33.0 - angles.x * 5.0);
+    return shadeSmoke(color, accent, age, sqrt(distanceSquared), puffA, puffB);
 }
 
 float orbitGuide(vec2 offset, float radius, float phase) {
@@ -83,7 +125,7 @@ vec3 drawOrbitGuides(vec3 color, vec2 point, vec2 movingCenter, vec3 anchor, vec
 
 vec3 drawPlanets(
     vec3 color, vec2 point, vec2 orbit, bool redAtCenter, float dashPhase,
-    float span, vec2 previousPivot, vec3 previousTrail
+    float span, vec2 previousPivot, vec3 previousTrail, highp float openingTrail
 ) {
     // 旧支点可相隔一格，它的拖尾仍需留在裁剪范围内。
     if (dot(point, point) > 6.25) {
@@ -96,34 +138,44 @@ vec3 drawPlanets(
     float departingRadius = clamp(movingExtent - 1.0, 0.0, 1.0);
     color = drawOrbitGuides(color, point, movingCenter, anchor, moving, 1.0, departingRadius, dashPhase);
     color = smokeTrail(color, point, previousPivot, anchor, previousTrail.x, previousTrail.y, previousTrail.z);
+    color = openingSmokeTrail(color, point, movingCenter, moving, openingTrail);
     float heading = orbit.x == 0.0 ? sign(orbit.y) * 1.570796 : atan(orbit.y, orbit.x);
     color = smokeTrail(color, point, vec2(0.0), moving, heading, span, 0.0);
     color = sphere(color, point, movingCenter, moving, MOVING_BALL_RADIUS);
     return sphere(color, point, vec2(0.0), anchor, ANCHOR_BALL_RADIUS);
 }
 
-vec3 drawBoardPlanets(vec3 color, vec2 gridPoint, vec4 session, vec2 orbit, vec4 feedback, vec2 previousPivot) {
+vec3 drawBoardPlanets(vec3 color, vec2 gridPoint, vec4 session, vec2 orbit, highp vec4 feedback, vec2 previousPivot) {
     bool redAtCenter = session.w < 0.5;
     float span = 0.0;
     vec3 previousTrail = vec3(0.0);
+    highp float openingTrail = 0.0;
     if (session.y < 3.5) {
         // 页面编号和球色的偏移分别编码当前拖尾及交接前的带方向弧长。
         span = (session.y - 3.0) * 8.0;
-        if (feedback.z <= 0.0) {
+        if (feedback.w < 0.0) {
+            openingTrail = feedback.w;
+        } else if (feedback.z <= 0.0) {
             float oldSpan = (session.w - (redAtCenter ? 0.0 : 1.0)) * 8.0;
             previousTrail = vec3(feedback.w, oldSpan, -feedback.z);
         }
     }
-    return drawPlanets(color, gridPoint, orbit, redAtCenter, (session.x - 2.0) * 2.0, span, previousPivot, previousTrail);
+    return drawPlanets(
+        color, gridPoint, orbit, redAtCenter, (session.x - 2.0) * 2.0,
+        span, previousPivot, previousTrail, openingTrail
+    );
 }
 
 vec3 drawMenuPlanets(
     vec3 color, vec2 point, vec4 session, bool redAtCenter, float extent, float span,
-    vec2 previousPivot, vec3 previousTrail
+    vec2 previousPivot, vec3 previousTrail, highp float openingTrail
 ) {
     float heading = session.w;
     vec2 orbit = vec2(cos(heading), sin(heading)) * extent;
-    return drawPlanets(color, point, orbit, redAtCenter, (session.x - 2.0) * 2.0, span, previousPivot, previousTrail);
+    return drawPlanets(
+        color, point, orbit, redAtCenter, (session.x - 2.0) * 2.0,
+        span, previousPivot, previousTrail, openingTrail
+    );
 }
 
 #endif
