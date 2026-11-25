@@ -61,6 +61,11 @@ class ScreenView(object):
             and state['mode'] == ScreenMode.PLAY
         ):
             self.board.launch_sync = (now - screen['start'], screen['start'] - self.start)
+        elif self.board and self.board.launch_sync and screen['start'] != self.start:
+            # 音频提交建立实际基准后，把开场过渡换算到同一条歌曲时间轴。
+            shift = screen['start'] - self.start
+            confirmed, delay = self.board.launch_sync
+            self.board.launch_sync = (confirmed - shift, delay + shift)
         if state['grade']:
             self.feedback_at = now
         mode = state['mode']
@@ -87,7 +92,7 @@ class ScreenView(object):
             self.board.focus = ()
             self.board.planets.clear()
 
-    def frame(self, now, active, reload_status, input_offset_ms, calibration):
+    def frame(self, now, active, reload_status, visual_lead, calibration):
         """
         将谱面位置与 UI 状态编码为现有的四组 uniform。
         """
@@ -95,7 +100,7 @@ class ScreenView(object):
         mode = state['mode']
         progress_notice = 2.0 * reload_status
         if mode == ScreenMode.CALIBRATION:
-            return calibration_frame(progress_notice, active, input_offset_ms, calibration)
+            return calibration_frame(progress_notice, active, calibration)
         if mode <= ScreenMode.SELECT:
             return self._menu_frame(now, progress_notice)
 
@@ -129,9 +134,9 @@ class ScreenView(object):
                 elapsed = last_feedback_at
 
         first_step = state['first_step']
-        # 公转和判定使用同一个输入偏移，反馈时间仍以本局起点为基准。
-        input_offset = input_offset_ms / 1000.0
-        origin = self.origin - input_offset
+        # 公转和倒数取预计呈现时刻的相位，发射半径及反馈仍使用实际时间。
+        visual_lead = visual_lead if playing and not finished else 0.0
+        origin = self.origin + visual_lead
         track, orbit, color, trail, wrong = self.board.frame(
             now, step, first_step, elapsed, origin, self.start, playing and not finished, wrong_input,
             launch_lead=self.start - self.launch_at,
@@ -143,7 +148,7 @@ class ScreenView(object):
         ui_grade, feedback = overlay_frame(
             mode, elapsed + origin, opening, chart.count_in, arc, now, grade, feedback_at, state['x_score'],
         )
-        tempo_frame = int(max(0.0, elapsed - input_offset) * TEMPO_ICON_FPS) % TEMPO_ICON_LOOP_FRAMES
+        tempo_frame = int(max(0.0, elapsed + visual_lead) * TEMPO_ICON_FPS) % TEMPO_ICON_LOOP_FRAMES
         smoke, clock, link = trail
         # 游玩时判定亮度和粒子时钟写入屏幕头部，分数和检查点仍由结算页面读取。
         screen = pack_screen_word(

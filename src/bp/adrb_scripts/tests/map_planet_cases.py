@@ -153,7 +153,7 @@ def run_planet_opening_cases():
             predicted = dict(state, launch_preview=True)
 
             # 预览按节拍转动，普通和较晚的回包都接续当前方向。
-            for offset, delay in ((-120, 0.18), (120, 0.65)):
+            for offset, delay in ((-0.120, 0.18), (0.120, 0.65)):
                 preview = ScreenView(predicted, clock, cached, pressed_at)
                 preview_board = preview.board
                 early = preview.frame(pressed_at + duration * 0.1, True, 0, offset, ())[3]
@@ -179,7 +179,7 @@ def run_planet_opening_cases():
                         orbit = preview.frame(at, True, 0, offset, ())[3]
                         assert orbit == reference.frame(at, True, 0, offset, ())[3]
 
-                target = confirmed_start + arc.target - origin + offset / 1000.0
+                target = confirmed_start + arc.target - origin - offset
                 joined_at = min(target, max(pressed_at + duration, received_at) + arc.initial_beat)
                 frames = int(math.ceil((joined_at - received_at) / 0.02))
                 heading = math.atan2(before_reply[1], before_reply[0])

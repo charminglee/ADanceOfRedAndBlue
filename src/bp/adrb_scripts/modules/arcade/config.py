@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-25
+#   Date  : 2026-11-26
 #  ⠀
 # =================================================
 
@@ -25,7 +25,10 @@ SONG_NEXT = (0.40, 0.79, 0.60, 0.90)
 
 
 CALIBRATION_SOUND = "adrb.calibration"
-CALIBRATION_OFFSET_BUTTONS = (
-    (-1, (0.43, 0.42, 0.49, 0.50)),
-    (1, (0.73, 0.42, 0.79, 0.50)),
+CALIBRATION_VERSION = 2
+CALIBRATION_OFFSETS = ("input", "output", "visual")
+CALIBRATION_OFFSET_BUTTONS = tuple(
+    (offset, direction, (x - 0.03, y - 0.04, x + 0.03, y + 0.04))
+    for offset, y in zip(CALIBRATION_OFFSETS, (0.43, 0.55, 0.67))
+    for direction, x in ((-1, 0.46), (1, 0.76))
 )

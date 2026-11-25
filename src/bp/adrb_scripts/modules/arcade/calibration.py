@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-25
+#   Date  : 2026-11-26
 #  ⠀
 # =================================================
 
@@ -86,7 +86,7 @@ class CalibrationRun(object):
     def __init__(self, now):
         self.phase = CalibrationPhase.SAMPLING
         self.start = now + START_LEAD
-        self.last_update = now
+        self.last_update = self.start
         self.continue_at = 0.0
         self.overload = 0.0
         self.samples = []
@@ -97,7 +97,7 @@ class CalibrationRun(object):
 
     def heading(self, now):
         """
-        返回画面中的绕行角度。校准取样时抵消已有输入偏移。
+        返回相对节拍预计出声时刻的绕行角度。
         """
         return -(now - self.start) / BEAT * PI
 
@@ -110,9 +110,9 @@ class CalibrationRun(object):
 
     def update(self, now, pressed):
         """
-        每帧最多采一次样，先检查完成条件，再按经过的拍数衰减过载。
+        从节拍出声起按输入事件时刻取样，并按经过的拍数衰减过载。
         """
-        if self.phase != CalibrationPhase.SAMPLING:
+        if self.phase != CalibrationPhase.SAMPLING or now < self.start:
             return
         if pressed:
             self._sample(self.heading(now))

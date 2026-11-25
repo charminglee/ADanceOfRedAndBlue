@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-25
+#   Date  : 2026-11-26
 #  ⠀
 # =================================================
 
@@ -15,15 +15,15 @@ from ..arcade.calibration import CalibrationPhase, TAU
 from .packing import pack_screen_word
 
 
-def calibration_frame(notice, active, input_offset_ms, calibration):
+def calibration_frame(notice, active, calibration):
     """
     把校准页面与最多十五个取样点编码为渲染参数。
     """
     session = (pack_screen_word(ScreenMode.CALIBRATION), 0.0, notice, 0.0)
     if not active:
         return session, (float(CalibrationPhase.OBSERVING), 0.0, 0.0, 0.0)
-    if not calibration:
-        return session, (float(CalibrationPhase.READY), float(input_offset_ms), 0.0, 0.0)
+    if calibration[0] == CalibrationPhase.READY:
+        return session, tuple(float(value) for value in calibration)
 
     phase, milliseconds, rank, heading, mean_heading, samples = calibration
     if phase != CalibrationPhase.SAMPLING:

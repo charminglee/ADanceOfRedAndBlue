@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-25
+#   Date  : 2026-11-26
 #  ⠀
 # =================================================
 
@@ -78,7 +78,7 @@ class RendererClient(BaseClient):
                 active = screen_id == args.active
                 frame = view.frame(
                     args.now, active, args.reload_status if active else 0,
-                    args.input_offset_ms if active else 0, args.calibration if active else (),
+                    args.visual_lead if active else 0.0, args.calibration if active else (),
                 )
                 view.background.draw(frame)
             elif screen_id in self.visible:

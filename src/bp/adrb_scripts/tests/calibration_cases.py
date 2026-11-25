@@ -59,7 +59,7 @@ def run_calibration_cases():
         median.update(median.start + beat * BEAT + offset, True)
     assert median.milliseconds() == 230 and median.outliers == {0, 2}
     marks = tuple((heading, i in median.outliers) for i, (heading, _) in enumerate(median.samples))
-    frame = calibration_frame(0.0, True, 0, (int(median.phase), 230, int(median.rank), 0.0, 0.0, marks))
+    frame = calibration_frame(0.0, True, (int(median.phase), 230, int(median.rank), 0.0, 0.0, marks))
     assert frame[1][2] == 4.0 and all(word % 2048 >= 1024 for word in frame[2][:2])
     assert all(word // 2048 < 1024 for word in frame[2][:2])
 
@@ -73,8 +73,10 @@ def run_calibration_cases():
     assert sliding.phase == CalibrationPhase.COMPLETE and len(sliding.samples) == 15
 
     crowded = CalibrationRun(0.0)
+    crowded.update(crowded.start - 0.01, True)
+    assert not crowded.samples
     for press in range(4):
-        crowded.update(0.01 * (press + 1), True)
+        crowded.update(crowded.start + 0.01 * (press + 1), True)
     assert crowded.phase == CalibrationPhase.OVERLOAD
     assert [_round_even(value) for value in (-3.5, -2.5, 2.5, 3.5)] == [-4, -2, 2, 4]
     rounding = CalibrationRun(0.0)
@@ -83,7 +85,7 @@ def run_calibration_cases():
         assert rounding.milliseconds(saved=True) == sign * 12
         assert rounding.milliseconds() == sign * 13
 
-    # 同一帧里校准后的命中窗口和小球落点要重合。
+    # 输入补偿只改变判定，画面用独立的时间补偿。
     chart = Chart("adrb_scripts.tests.calibration_cases", FIXTURE)
     state = initial_run()
     state.update({'anchor': (0, 0, 0), 'dimension': 0})
@@ -106,8 +108,10 @@ def run_calibration_cases():
         assert RhythmRun(chart, first_step).update(elapsed, True) != BeatGrade.X_PERFECT
         now = clock['start'] + elapsed
         view = ScreenView(state, clock, board, now)
-        assert view.frame(now, True, 0, milliseconds, ())[3][:2] == landing
         assert view.frame(now, True, 0, 0, ())[3][:2] != landing
+        assert view.frame(now, True, 0, -offset, ())[3][:2] == landing
+        assert view.frame(now - offset, True, 0, 0, ())[3][:2] == landing
+    assert calibration_frame(0.0, True, (0, 12, 35, -8))[1] == (0.0, 12.0, 35.0, -8.0)
     return {
         'ok': True, 'fast_ms': fast.milliseconds(), 'long_rank': steady.rank.name, 'wrapped_ms': -113,
         'aligned_offsets_ms': [-120, 120],

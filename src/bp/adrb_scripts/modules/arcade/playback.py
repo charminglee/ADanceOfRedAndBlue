@@ -100,18 +100,20 @@ class ScreenPlayback(object):
             if song_time - self.count_times[count] <= 0.14:
                 self.count_sound = self._play_cue(COUNT_SOUND, self.count_sound)
 
-    def play_resume_audio(self, now):
+    def play_resume_audio(self, submitted_at, output_delay):
         """
-        到达开局时播放一次续播音频，返回本次播放是否可继续。
+        按输出延迟提前提交续播，以预计出声时间建立本局的歌曲时钟。
         """
         if (
             self.state['mode'] != ScreenMode.PLAY or self.local_failed
-            or self.resume_started or now < self.start
+            or self.resume_started or submitted_at < self.start - output_delay
         ):
-            return True
+            return
         self.resume_started = True
         self.sound = self._play_cue(self.resume_sound, self.sound)
         self.local_failed = not self.sound
+        if self.sound:
+            self.start = submitted_at + output_delay
         return not self.local_failed
 
     def _play_cue(self, name, prior):
