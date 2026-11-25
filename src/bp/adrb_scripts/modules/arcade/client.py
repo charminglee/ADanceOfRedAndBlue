@@ -65,6 +65,7 @@ class ArcadeClient(BaseClient):
         self.active = ""
         self.keys_down = set()
         self.inputs = []
+        self.play_button = ()
         self.last_render_at = self.clock()
         self.average_frame_time = 0.0
         self.local_run = None
@@ -174,6 +175,7 @@ class ArcadeClient(BaseClient):
         self._clear_calibration()
         self.keys_down.clear()
         del self.inputs[:]
+        self.play_button = ()
         LvComp.Camera.ResetCameraPos()
         LvComp.Camera.UnDepartCamera()
         for set_allowed, allowed in self.controls:
@@ -187,20 +189,14 @@ class ArcadeClient(BaseClient):
         self.shader_reload_notice = (0, 0.0)
         client_api.HideHudGUI(self.hud_hidden)
 
-    def _judge(
-        self, view, now, key="", pressed=False, released=False, remaining_presses=0,
-        single_press=True, pressed_keys=(),
-    ):
+    def _judge(self, view, now, key="", pressed=False, released=False):
         """
         按本地时间判定节拍，向旁观客户端同步进度。
         """
         if not self.local_run or view.local_failed:
             return
         elapsed = now - view.start
-        grade = self.local_run.update(
-            elapsed, pressed, remaining_presses, single_press, self.average_frame_time,
-            key, released, pressed_keys,
-        )
+        grade = self.local_run.update(elapsed, pressed, key, released)
         if grade != BeatGrade.NONE:
             run = self.local_run
             if grade in FAILED_GRADES:
@@ -380,11 +376,21 @@ class ArcadeClient(BaseClient):
                     return "song", {'index': first + slot}
         return "", {}
 
-    def _press_screen(self, key, touch=False):
+    def _submit_input(self, view, at, key, pressed):
+        """
+        立即判定已进入歌曲时钟的输入，开播前按收到顺序暂存。
+        """
+        if not self.local_run or view.local_failed:
+            return
+        if (view.resume_sound and not view.resume_started) or self.inputs:
+            self.inputs.append((at, key, pressed))
+        else:
+            self._judge(view, at, key, pressed, not pressed)
+
+    def _press_screen(self, key, now, pointer=False, touch=False):
         """
         按画面状态将输入交给按钮、地图走位或谱面判定。
         """
-        now = self.clock()
         view = self.screens[self.active]
         mode = view.state['mode']
         if view.state['menu_intro'] and now - view.menu_at < INTRO_DURATION:
@@ -393,6 +399,12 @@ class ArcadeClient(BaseClient):
             return
         if mode == ScreenMode.CALIBRATION and key == ESCAPE_KEY:
             action, data = "map", {}
+        elif mode == ScreenMode.PLAY and not pointer:
+            # 相机位置固定，键盘打拍只在转动瞄准时刷新按钮命中。
+            rotation = LvComp.Camera.GetCameraRotation()
+            if not self.play_button or rotation != self.play_button[0]:
+                self.play_button = (rotation, self._button_action(view, False))
+            action, data = self.play_button[1]
         else:
             action, data = self._button_action(view, touch)
         if action in ("exit", "map"):
@@ -417,7 +429,7 @@ class ArcadeClient(BaseClient):
         elif mode == ScreenMode.SELECT:
             self._step_on_map(view, now)
         elif mode == ScreenMode.PLAY:
-            self.inputs.append((now, key, True))
+            self._submit_input(view, now, key, True)
         elif mode == ScreenMode.CALIBRATION:
             self.calibration_inputs.append(now)
 
@@ -485,7 +497,7 @@ class ArcadeClient(BaseClient):
             or self.is_windows and client_api.IsTouchWithMouse()
         )
 
-    def _mouse_press(self, args, key):
+    def _mouse_press(self, args, key, now):
         """
         拦截原生攻击与放置，将按下交给街机。
         """
@@ -497,60 +509,61 @@ class ArcadeClient(BaseClient):
             key = TOUCH_INPUT
         if key not in self.keys_down:
             self.keys_down.add(key)
-            self._press_screen(key, touch=touch)
+            self._press_screen(key, now, pointer=True, touch=touch)
 
-    def _release_input(self, key):
+    def _release_input(self, key, now):
         """
         记录物理松开，按输入顺序交给节拍状态机。
         """
         if key in self.keys_down:
             self.keys_down.remove(key)
-            if self.local_run:
-                self.inputs.append((self.clock(), key, False))
+            if self.active:
+                self._submit_input(self.screens[self.active], now, key, False)
 
     def LeftClickBeforeClientEvent(self, args):
         """
         接收鼠标左键按下。
         """
-        self._mouse_press(args, MOUSE_LEFT)
+        self._mouse_press(args, MOUSE_LEFT, self.clock())
 
     def RightClickBeforeClientEvent(self, args):
         """
         接收鼠标右键按下。
         """
-        self._mouse_press(args, MOUSE_RIGHT)
+        self._mouse_press(args, MOUSE_RIGHT, self.clock())
 
     def LeftClickReleaseClientEvent(self, args):
         """
         接收普通鼠标左键松开。
         """
-        self._release_input(MOUSE_LEFT)
+        self._release_input(MOUSE_LEFT, self.clock())
 
     def RightClickReleaseClientEvent(self, args):
         """
         接收普通鼠标右键松开。
         """
-        self._release_input(MOUSE_RIGHT)
+        self._release_input(MOUSE_RIGHT, self.clock())
 
     def GetEntityByCoordEvent(self, args):
         """
         记录触屏按下，合并同次按下的多个引擎回调。
         """
+        now = self.clock()
         if self.active and self._is_touch_input() and TOUCH_INPUT not in self.keys_down:
             self.keys_down.add(TOUCH_INPUT)
-            self._press_screen(TOUCH_INPUT, touch=True)
+            self._press_screen(TOUCH_INPUT, now, pointer=True, touch=True)
 
     def GetEntityByCoordReleaseClientEvent(self, args):
         """
         最后一根手指离开时释放触屏输入。
         """
-        self._release_input(TOUCH_INPUT)
+        self._release_input(TOUCH_INPUT, self.clock())
 
     def TapOrHoldReleaseClientEvent(self, args):
         """
         接收触屏模式松开，包括模拟触屏的鼠标右键。
         """
-        self._release_input(TOUCH_INPUT)
+        self._release_input(TOUCH_INPUT, self.clock())
 
     @nyl.event("TapBeforeClientEvent")
     @nyl.event("HoldBeforeClientEvent")
@@ -565,13 +578,14 @@ class ArcadeClient(BaseClient):
         """
         每次按下触发一次调试热更或街机输入。
         """
+        now = self.clock()
         if args.key in (MOUSE_LEFT, MOUSE_RIGHT):
             return
         reload_shaders = args.key == SHADER_RELOAD_KEY and "DEBUG_ENV_SCRIPT.Config" in sys.modules
         if not self.active and not reload_shaders:
             return
         if args.isDown == "0":
-            self._release_input(args.key)
+            self._release_input(args.key, now)
             return
         if args.key in self.keys_down:
             return
@@ -579,7 +593,7 @@ class ArcadeClient(BaseClient):
         if reload_shaders:
             LvComp.Game.AddTimer(0.0, self._reload_shaders)
             return
-        self._press_screen(args.key)
+        self._press_screen(args.key, now)
 
     def GameRenderTickEvent(self, args):
         """
@@ -605,13 +619,10 @@ class ArcadeClient(BaseClient):
                 self._update_calibration(view, now)
             # 开播前的输入等待音频提交，按采集时刻在已建立的时钟上判定。
             if not view.resume_sound or view.resume_started:
-                inputs, self.inputs = self.inputs, []
-                presses = sum(pressed for _, _, pressed in inputs)
-                pressed_keys = tuple(key for _, key, pressed in inputs if pressed and key in self.keys_down)
-                remaining = presses
-                for at, key, pressed in inputs:
-                    remaining -= int(pressed)
-                    self._judge(view, at, key, pressed, not pressed, remaining, presses == 1, pressed_keys)
+                if self.inputs:
+                    inputs, self.inputs = self.inputs, []
+                    for at, key, pressed in inputs:
+                        self._judge(view, at, key, pressed, not pressed)
                 self._judge(view, now)
             if self.crosshair:
                 input_mode = PlrComp.PlayerView.GetToggleOption(OptionId.INPUT_MODE)
@@ -635,7 +646,8 @@ class ArcadeClient(BaseClient):
             self.BroadcastEvent(ClientEvent.AdrbRenderFrame, {
                 'pos': pos, 'dimension': dimension, 'now': now, 'active': self.active, 'reload_status': reload_status,
                 'visual_lead': visual_lead,
-                'calibration': self._calibration_frame(now + visual_lead),
+                'calibration': self._calibration_frame(now + visual_lead)
+                if self.active and mode == ScreenMode.CALIBRATION else (),
             })
             for screen_id in self.audible_screens:
                 view = self.screens[screen_id]
@@ -719,6 +731,7 @@ class ArcadeClient(BaseClient):
             if state['run'] != prior_run or not self.local_run:
                 self._face_screen(view)
                 del self.inputs[:]
+                self.play_button = ()
                 self.local_run = RhythmRun(view.chart, state['first_step'], self.offsets['input'] / 1000.0)
                 self._publish_local_judgment(state['run'])
         else:

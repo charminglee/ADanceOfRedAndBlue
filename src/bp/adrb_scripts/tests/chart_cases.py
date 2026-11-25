@@ -10,7 +10,7 @@
 
 from ..lib.chart import Chart
 from ..common.constant import BeatGrade, ScreenMode
-from ..modules.arcade.rhythm import RhythmRun
+from ..modules.arcade.rhythm import MULTIPRESS_WINDOW, RhythmRun, is_hit
 from ..modules.arcade.session import accept_judgment, initial_run, start_run
 from ..modules.renderer.board import BoardChart
 
@@ -80,3 +80,62 @@ def run_chart_cases():
     early = chart.arcs[4].motion_start + 0.05 - run.origin
     assert run.update(early, key="A", released=True) == BeatGrade.MISS
     return {'ok': True, 'manual_hits': 6, 'checkpoint': 4, 'score': 12}
+
+
+def run_timed_input_cases():
+    """
+    开发期自检：验证固定多按窗口、密集转角豁免和长按的事件顺序。
+    """
+    chart = Chart("adrb_scripts.tests.timed_input", {
+        'angle_data': (0, 0, 0, 0, 0, 0),
+        'settings': {'bpm': 600, 'countdown_ticks': 0, 'song_filename': "timed_input.ogg"},
+    })
+    # 同样的两个按下跨过不同渲染帧时，分档和多按反馈一致。
+    grades = []
+    for fps in (30, 60, 120):
+        run = RhythmRun(chart, 0)
+        frame = 0
+        for key, at in (("A", 0.040), ("B", 0.052)):
+            while frame / float(fps) < at:
+                run.update(frame / float(fps))
+                frame += 1
+            grade = run.update(at, True, key=key)
+        assert is_hit(grade) and run.feedback_grade == BeatGrade.MULTIPRESS
+        grades.append(grade)
+    assert len(set(grades)) == 1
+
+    for delta, multi in ((MULTIPRESS_WINDOW, True), (MULTIPRESS_WINDOW + 0.001, False)):
+        run = RhythmRun(chart, 0)
+        run.update(0.040, True, key="A")
+        run.update(0.040 + delta, True, key="B")
+        assert (run.feedback_grade == BeatGrade.MULTIPRESS) == multi
+    dense = Chart("adrb_scripts.tests.timed_input", {
+        'angle_data': (0, 160, 160, 160, 160, 160),
+        'settings': {'bpm': 600, 'countdown_ticks': 0, 'song_filename': "timed_input.ogg"},
+    })
+    run = RhythmRun(dense, 0)
+    run.update(dense.arcs[0].target, True, key="A")
+    run.update(dense.arcs[1].target, True, key="B")
+    assert run.feedback_grade == BeatGrade.X_PERFECT
+
+    holds = Chart("adrb_scripts.tests.timed_input", {
+        'angle_data': (0, 0, 0, 0),
+        'settings': {'bpm': 120, 'countdown_ticks': 0, 'song_filename': "timed_input.ogg"},
+        'actions': (
+            {'floor': 1, 'event_type': "Hold", 'duration': 1},
+            {'floor': 2, 'event_type': "Hold", 'duration': 0},
+        ),
+    })
+    run = RhythmRun(holds, 0)
+    assert run.update(0.0, True, key="A") == BeatGrade.X_PERFECT
+    assert run.update(0.010, True, key="B") == BeatGrade.NONE
+    assert run.update(0.020, key="A", released=True) == BeatGrade.NONE
+    assert run.hold_keys == {"B"}
+    assert run.update(holds.arcs[1].target, True, key="C") == BeatGrade.X_PERFECT
+    assert run.update(holds.arcs[1].target + 0.010, key="B", released=True) == BeatGrade.NONE
+    assert run.update(holds.arcs[2].target, key="C", released=True) == BeatGrade.X_PERFECT
+    run = RhythmRun(holds, 0)
+    run.update(0.0, True, key="A")
+    assert run.update(0.006, key="A", released=True) == BeatGrade.MISS
+    assert run.update(0.012, True, key="B") == BeatGrade.NONE
+    return {'ok': True, 'fps': (30, 60, 120), 'hold': True}

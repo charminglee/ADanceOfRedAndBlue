@@ -8,6 +8,8 @@
 # =================================================
 
 
+from itertools import chain
+
 import mod.client.extraClientApi as client_api
 
 from ...lib.chart import load_chart
@@ -67,15 +69,19 @@ class RendererClient(BaseClient):
     @arcade_event
     def AdrbRenderFrame(self, args):
         """
-        在输入处理后提交画面，并同步可播放场景音频的屏幕。
+        先提交游玩者的画面，再刷新旁观屏和可播放场景音频的范围。
         """
         visibility_changed = False
-        for screen_id, view in self.screens.items():
+        active_id = args.active
+        screens = self.screens.items()
+        if active_id in self.screens:
+            screens = chain(((active_id, self.screens[active_id]),), (pair for pair in screens if pair[0] != active_id))
+        for screen_id, view in screens:
             if view.background.ready(args.pos, args.dimension):
                 if screen_id not in self.visible:
                     self.visible.add(screen_id)
                     visibility_changed = True
-                active = screen_id == args.active
+                active = screen_id == active_id
                 frame = view.frame(
                     args.now, active, args.reload_status if active else 0,
                     args.visual_lead if active else 0.0, args.calibration if active else (),
