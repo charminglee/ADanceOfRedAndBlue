@@ -15,6 +15,9 @@ from ..common.config import COUNT_IN
 START_LEAD = 0.45
 COUNT_SOUND = "adrb.count"
 EVENT_TYPES = ("SetSpeed", "Twirl", "Checkpoint", "Pause", "Hold")
+CAMERA_SETTING_FIELDS = (
+    'relative_to', 'position', 'rotation', 'zoom', 'pulse_on_floor', 'start_cam_low_vfx', 'legacy_cam_relative_to',
+)
 COUNTERCLOCKWISE_MARK = 1
 CHECKPOINT_MARK = 2
 SPEED_UP_MARK = 3
@@ -117,13 +120,21 @@ class Chart(object):
             raise ValueError("settings.bpm must be positive and finite")
         self.base_beat = 60.0 / bpm
 
+        # 镜头动作沿用源谱面顺序，也可以挂在最后一块砖上。
+        self.camera_settings = {key: settings[key] for key in CAMERA_SETTING_FIELDS if key in settings}
+        camera_actions = []
         events = [[] for _ in angles]
         for action in data.get('actions', ()):
             kind = action['event_type']
+            if kind == "MoveCamera":
+                _integer(action['floor'], kind + ".floor", 0, self.length)
+                camera_actions.append(action)
+                continue
             floor = _integer(action['floor'], kind + ".floor", 0, self.length - 1)
             if kind not in EVENT_TYPES:
                 raise ValueError("floor {0}: unsupported event {1}".format(floor, kind))
             events[floor].append(action)
+        self.camera_actions = tuple(camera_actions)
 
         self.arcs = []
         self.tiles = [(0.0, 0.0)]

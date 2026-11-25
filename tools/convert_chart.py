@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-25
+#   Date  : 2026-11-26
 #  ⠀
 # =================================================
 
@@ -21,18 +21,41 @@ ROOT = Path(__file__).resolve().parents[1]
 BP = ROOT / "src" / "bp"
 CHARTS = BP / "adrb_scripts" / "lib" / "charts"
 TEMP = ROOT / ".tmp"
-SETTING_FIELDS = (('offset', 'offset'), ('countdownTicks', 'countdown_ticks'))
+SETTING_FIELDS = (
+    ('offset', 'offset'),
+    ('countdownTicks', 'countdown_ticks'),
+    ('relativeTo', 'relative_to'),
+    ('position', 'position'),
+    ('rotation', 'rotation'),
+    ('zoom', 'zoom'),
+    ('pulseOnFloor', 'pulse_on_floor'),
+    ('startCamLowVFX', 'start_cam_low_vfx'),
+    ('legacyCamRelativeTo', 'legacy_cam_relative_to'),
+)
 ACTION_FIELDS = {
     'SetSpeed': (('angleOffset', 'angle_offset'),),
     'Twirl': (),
     'Checkpoint': (('tileOffset', 'tile_offset'),),
     'Pause': (('duration', 'duration'), ('countdownTicks', 'countdown_ticks')),
     'Hold': (('duration', 'duration'),),
+    'MoveCamera': (
+        ('duration', 'duration'),
+        ('relativeTo', 'relative_to'),
+        ('position', 'position'),
+        ('rotation', 'rotation'),
+        ('zoom', 'zoom'),
+        ('angleOffset', 'angle_offset'),
+        ('ease', 'ease'),
+        ('dontDisable', 'dont_disable'),
+        ('minVfxOnly', 'min_vfx_only'),
+        ('eventTag', 'event_tag'),
+    ),
 }
 SPEED_FIELDS = {
     'bpm': ('beatsPerMinute', 'beats_per_minute'),
     'multiplier': ('bpmMultiplier', 'bpm_multiplier'),
 }
+CAMERA_BOOL_FIELDS = ('pulse_on_floor', 'start_cam_low_vfx', 'dont_disable', 'min_vfx_only')
 
 
 # 直接复用模组的谱面编译器校验输出。
@@ -42,7 +65,7 @@ from adrb_scripts.lib.chart import Chart
 
 def convert_chart(source):
     """
-    取出模组使用的角度、音频设置和动作。
+    取出模组使用的角度、音频设置、镜头和动作。
     """
     source_settings = source['settings']
     if 'pitch' in source_settings and source_settings['pitch'] != 100:
@@ -56,7 +79,11 @@ def convert_chart(source):
         if original in source_settings
     )
 
-    # 保留原始砖号和声明顺序。同一砖上的变速事件依赖原始顺序。
+    # 第 11 版起由显式标志选择旧版镜头坐标规则。
+    if 'version' in source_settings and source_settings['version'] < 11:
+        settings['legacy_cam_relative_to'] = True
+
+    # 保留原始砖号、声明顺序和缺省的镜头属性。
     actions = []
     skipped = Counter()
     for source_action in source['actions']:
@@ -78,6 +105,12 @@ def convert_chart(source):
         )
         actions.append(action)
 
+    # 旧谱面用 Enabled/Disabled 表示镜头开关。
+    for entry in (settings, *actions):
+        for field in CAMERA_BOOL_FIELDS:
+            if field in entry and entry[field] in ("Enabled", "Disabled"):
+                entry[field] = entry[field] == "Enabled"
+
     return {'angle_data': source['angleData'], 'settings': settings, 'actions': actions}, skipped
 
 
@@ -97,7 +130,7 @@ def format_chart(data):
     for start in range(0, len(angles), 12):
         lines.append("        " + ", ".join(repr(angle) for angle in angles[start:start + 12]) + ",")
 
-    # 设置和动作字段只写入数值及字符串。
+    # 数值列表、布尔值及空轴写出 Python 字面量，字符串保留双引号。
     lines.extend(("    ),", "    'settings': {"))
     for key, value in data['settings'].items():
         if key == "audio_segments":
@@ -108,12 +141,14 @@ def format_chart(data):
             )
             lines.append("        ),")
         else:
-            lines.append("        {0!r}: {1},".format(key, json.dumps(value, ensure_ascii=False)))
+            literal = json.dumps(value, ensure_ascii=False) if isinstance(value, str) else repr(value)
+            lines.append("        {0!r}: {1},".format(key, literal))
     lines.extend(("    },", "    'actions': ("))
     for action in data['actions']:
         lines.append("        {")
         for key, value in action.items():
-            lines.append("            {0!r}: {1},".format(key, json.dumps(value, ensure_ascii=False)))
+            literal = json.dumps(value, ensure_ascii=False) if isinstance(value, str) else repr(value)
+            lines.append("            {0!r}: {1},".format(key, literal))
         lines.append("        },")
     lines.extend(("    ),", "}", ""))
     return "\n".join(lines)
