@@ -5,6 +5,7 @@ const float ORBIT_DASH_COUNT = 20.0;
 const float BALL_SCALE = 1.2;
 const float ANCHOR_BALL_RADIUS = 0.218 * BALL_SCALE;
 const float MOVING_BALL_RADIUS = 0.189 * BALL_SCALE;
+const float SMOKE_MAX_RADIUS = 0.35;
 
 vec3 sphere(vec3 color, vec2 p, vec2 center, vec3 accent, float radius) {
     vec2 q = (p - center) / radius;
@@ -59,74 +60,64 @@ vec3 smokeTrail(vec3 color, vec2 p, vec2 pivot, vec3 accent, float heading, floa
     return shadeSmoke(color, accent, age, radialDist, puffA, puffB);
 }
 
-vec3 smokeParticle(vec3 color, vec2 point, vec2 center, vec3 accent, float age, float seed) {
-    vec2 offset = point - center;
-    if (dot(offset, offset) > 0.21) {
-        return color;
-    }
-    // 每个粒子的随机渐变和散布方向在出生后保持固定。
-    float gradient = fract(seed * 0.618034 + 0.31);
-    vec2 scatter = fract(seed * vec2(0.754878, 0.569840) + vec2(0.37, 0.61)) - 0.5;
-    offset -= scatter * (0.11 + 0.10 * age);
-    float radius = mix(0.30, 0.36, gradient) * (1.0 - 0.32 * age);
-    float falloff = 1.0 - smoothstep(0.008, radius * radius, dot(offset, offset));
-    vec3 tint = accent * mix(0.96, 0.58, gradient) * (1.0 - 0.4 * age);
-    float opacity = 1.5 * mix(0.4, 0.6, gradient) * (1.0 - age) * falloff;
-    return mix(color, tint, opacity);
+vec2 smokeCoverage(float distanceSquared, float age) {
+    // 从球面平滑展开，随寿命收窄并消散。
+    float radius = mix(MOVING_BALL_RADIUS, SMOKE_MAX_RADIUS, smoothstep(0.0, 0.14, age)) * (1.0 - 0.48 * age);
+    float widthSquared = radius * radius;
+    float falloff = 1.0 - smoothstep(0.06 * widthSquared, widthSquared, distanceSquared);
+    float opacity = 0.94 * (1.0 - smoothstep(0.05, 1.0, age)) * falloff;
+    return vec2(opacity, opacity * mix(0.89, 0.49, age));
 }
 
-vec2 smokeMidpoint(vec2 from, vec2 to, float link) {
+vec2 smokeSegment(vec2 point, vec2 from, vec2 to, float link, float age, float interval) {
+    vec2 chord = to - from;
+    float chordLength = length(chord);
     vec2 middle = (from + to) * 0.5;
-    if (link < 1.5) {
-        return middle;
-    }
-
-    // 用单位半径、弦和转向求短弧的中点。
-    vec2 chord = to - from;
-    float squared = dot(chord, chord);
-    float sagitta = 1.0 - sqrt(max(0.0, 1.0 - 0.25 * squared));
-    float direction = link < 2.5 ? 1.0 : -1.0;
-    return middle + vec2(-chord.y, chord.x) * (direction * sagitta * inversesqrt(max(squared, 0.0001)));
-}
-
-vec3 smokeBetween(
-    vec3 color, vec2 point, vec2 from, vec2 to, vec3 accent, float link, float age, float interval, float seed
-) {
-    vec2 chord = to - from;
-    float squared = dot(chord, chord);
-    if (squared < 0.035) {
-        return color;
-    }
-    vec2 offset = point - (from + to) * 0.5;
-    float bounds = 0.48 + sqrt(squared) * 0.5;
+    vec2 offset = point - middle;
+    float halfChord = chordLength * 0.5;
+    float bounds = halfChord + SMOKE_MAX_RADIUS;
     if (dot(offset, offset) > bounds * bounds) {
-        return color;
+        return vec2(0.0);
+    }
+    if (chordLength < 0.001) {
+        return smokeCoverage(dot(offset, offset), age);
     }
 
-    vec2 middle = smokeMidpoint(from, to, link);
-    if (squared > 0.49) {
-        vec2 first = smokeMidpoint(from, middle, link);
-        color = smokeParticle(color, point, first, accent, age + 0.75 * interval, seed + 0.25);
+    vec2 tangent = chord / chordLength;
+    float along = dot(offset, tangent);
+    float progress = clamp(0.5 + along / chordLength, 0.0, 1.0);
+    if (link > 1.5) {
+        // 投影落在短弧内时使用径向距离，弧外使用端点距离画出圆头。
+        vec2 outward = vec2(-tangent.y, tangent.x) * (link < 2.5 ? 1.0 : -1.0);
+        float radius = max(1.0, halfChord);
+        float depth = sqrt(max(0.0, 1.0 - halfChord * halfChord));
+        vec2 radial = offset + outward * depth;
+        float radialLength = length(radial);
+        if (dot(radial, outward) * radius >= radialLength * depth) {
+            float projected = along * (radius / max(0.0001, radialLength));
+            progress = clamp(0.5 + projected / chordLength, 0.0, 1.0);
+            float distance = radialLength - radius;
+            return smokeCoverage(distance * distance, age + (1.0 - progress) * interval);
+        }
+        progress = step(0.0, along);
     }
-    color = smokeParticle(color, point, middle, accent, age + 0.5 * interval, seed + 0.50);
-    if (squared > 0.49) {
-        vec2 last = smokeMidpoint(middle, to, link);
-        color = smokeParticle(color, point, last, accent, age + 0.25 * interval, seed + 0.75);
-    }
-    return color;
+
+    vec2 delta = point - mix(from, to, progress);
+    return smokeCoverage(dot(delta, delta), age + (1.0 - progress) * interval);
 }
 
 vec3 drawSmoke(
-    vec3 color, vec2 point, vec2 movingCenter, vec3 moving, highp vec4 history, float clock, float liveLink
+    vec3 color, vec2 point, vec2 movingCenter, highp vec4 history, float clock, float liveLink
 ) {
     if (all(equal(history, vec4(1.0)))) {
         return color;
     }
     const float interval = 0.125;
     float phase = mod(clock, 8.0) * interval;
-    float newest = floor(clock * interval);
     vec2 previousPoint = vec2(0.0);
     bool previousAlive = false;
+    vec2 coverage = vec2(0.0);
+    vec3 accent = RED;
 
     for (int i = 0; i < 4; ++i) {
         if (history[i] <= 1.0) {
@@ -144,27 +135,27 @@ vec3 drawSmoke(
             }
             highp float flags = floor(code / 4096.0);
             vec2 center = (vec2(mod(code, 64.0), mod(floor(code / 64.0), 64.0)) - 32.0) * 0.125;
-            vec3 accent = mod(flags, 2.0) < 0.5 ? RED : BLUE;
             float link = floor(flags * 0.5);
             float steps = 7.0 - float(i * 2 + j);
             float age = (steps + phase) * interval;
-            float seed = mod(newest - steps, 8.0);
 
-            // 同一段的采样可补点，落砖吸附处由发射标记断开。
+            // 同一段取连续轮廓的最大覆盖率，避免采样交接处叠出亮斑。
             if (previousAlive && link > 0.5) {
-                color = smokeBetween(color, point, previousPoint, center, accent, link, age, interval, seed);
+                coverage = max(coverage, smokeSegment(point, previousPoint, center, link, age, interval));
+            } else {
+                color = color * (1.0 - coverage.x) + accent * coverage.y;
+                accent = mod(flags, 2.0) < 0.5 ? RED : BLUE;
+                vec2 offset = point - center;
+                coverage = smokeCoverage(dot(offset, offset), age);
             }
-            color = smokeParticle(color, point, center, accent, age, seed);
             previousPoint = center;
             previousAlive = true;
         }
     }
     if (previousAlive && liveLink > 0.5) {
-        color = smokeBetween(
-            color, point, previousPoint, movingCenter, moving, liveLink, 0.0, phase * interval, mod(newest + 1.0, 8.0)
-        );
+        coverage = max(coverage, smokeSegment(point, previousPoint, movingCenter, liveLink, 0.0, phase * interval));
     }
-    return color;
+    return color * (1.0 - coverage.x) + accent * coverage.y;
 }
 
 float orbitGuide(vec2 offset, float radius, float phase) {
@@ -211,7 +202,7 @@ vec3 drawPlanets(vec3 color, vec2 point, vec2 orbit, highp vec3 screen, highp ve
         float dashPhase = mod(screen.x, 256.0) / 256.0;
         color = drawOrbitGuides(color, point, movingCenter, anchor, moving, 1.0, departingRadius, dashPhase);
     }
-    color = drawSmoke(color, point, movingCenter, moving, history, floor(screen.z / 16.0), floor(screen.x / 256.0));
+    color = drawSmoke(color, point, movingCenter, history, floor(screen.z / 16.0), floor(screen.x / 256.0));
     if (nearPlanets) {
         color = sphere(color, point, movingCenter, moving, MOVING_BALL_RADIUS);
         color = sphere(color, point, vec2(0.0), anchor, ANCHOR_BALL_RADIUS);
