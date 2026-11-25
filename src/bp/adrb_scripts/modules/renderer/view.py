@@ -9,7 +9,6 @@
 
 
 import math
-from struct import pack, unpack
 
 from ...common.constant import ScreenMode
 from ...common.worlds import SONG_LABEL_INDEX, SONG_LABEL_ROWS, WORLD_CHARTS
@@ -179,12 +178,11 @@ class ScreenView(object):
         reveal = min(1.0, elapsed / INTRO_DURATION) if state['menu_intro'] else 1.0
         session = (dash_word, mode_word, progress_notice + reveal, heading)
 
-        # 按着色器实际收到的镜头坐标选取窗口。
+        # 镜头横坐标保留四位小数，让窗口与着色器在同一列切换。
         travel = min(1.0, elapsed / 0.18)
         easing = travel * travel * (3.0 - 2.0 * travel)
         horizontal = x - (1.0 - easing) * DIRECTIONS[direction][0] if turn else x
-        camera_x = horizontal - min(1.0, max(-3.0, horizontal))
-        camera_x = unpack("f", pack("f", camera_x))[0]
+        camera_x = round(horizontal - min(1.0, max(-3.0, horizontal)), 4)
         camera_y = y - min(2, max(-2, y))
         first_column = int(math.floor(camera_x)) - 5
         first_row = camera_y - MAP_HEIGHT // 2
