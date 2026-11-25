@@ -87,7 +87,8 @@ def run_map_planet_cases():
         for now in (started_at, started_at + 0.125, started_at + 0.26, move_at - 0.01):
             board.frame(now, 0, 0, now - landing_at, 0.0, landing_at, True, ())
         board.frame(move_at, 1, 0, 0.0, 0.0, move_at, True, ())
-        _, orbit, color, _, _ = board.frame(move_at + 0.05, 1, 0, 0.05, 0.0, move_at, True, ())
+        frame = board.frame(move_at + 0.05, 1, 0, 0.05, 0.0, move_at, True, ())
+        orbit, color = frame.orbit, frame.color
         _, map_color, heading, dash, extent, points = unpack_menu(view.frame(move_at + 0.05, True, 0, 0, ()))
         assert color == map_color == 1 and abs(math.hypot(*orbit[:2]) - extent) < 0.002
         assert abs((heading - math.atan2(orbit[1], orbit[0]) + math.pi) % REVOLUTION - math.pi) < 0.004
@@ -201,12 +202,13 @@ def run_planet_opening_cases():
 
             for delta, expected_radius in ((-0.01, 0.0), (0.0, 0.0), (duration * 0.5, 0.75), (duration, 1.0)):
                 elapsed = launch + delta
-                _, orbit, color, trail, _ = board.frame(
+                frame = board.frame(
                     start + elapsed, first_step, first_step, elapsed, origin, start, True, (),
                 )
-                points = unpack_smoke(trail[0])
+                orbit = frame.orbit
+                points = unpack_smoke(frame.trail[0])
                 assert abs(math.hypot(*orbit[:2]) - expected_radius) < 1e-4
-                assert color == first_step % 2 and bool(points) == (delta > 0.0)
+                assert frame.color == first_step % 2 and bool(points) == (delta > 0.0)
                 if expected_radius == 0.75:
                     accuracy = math.sqrt(0.5) / SMOKE_LAUNCH_SCALE
                     history = sorted(sample for sample in board.planets.smoke.samples if sample)
@@ -221,15 +223,15 @@ def run_planet_opening_cases():
                     )
 
             elapsed = launch + duration + 0.025
-            _, _, _, trail, _ = board.frame(
+            trail = board.frame(
                 start + elapsed, first_step, first_step, elapsed, origin, start, True, (),
-            )
+            ).trail
             points = unpack_smoke(trail[0])
             assert any(math.hypot(x, y) < 0.8 for x, y, _, _ in points)
             elapsed = arc.target - origin
-            _, orbit, _, _, _ = board.frame(
+            orbit = board.frame(
                 start + elapsed, first_step, first_step, elapsed, origin, start, True, (),
-            )
+            ).orbit
             assert orbit[:2] == (1.0, 0.0)
             assert RhythmRun(chart, first_step).update(elapsed, True) == BeatGrade.X_PERFECT
             cases += 1

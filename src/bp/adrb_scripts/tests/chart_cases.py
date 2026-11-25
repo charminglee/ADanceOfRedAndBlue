@@ -47,7 +47,7 @@ def run_chart_cases():
     assert chart.checkpoint_targets == {3: 4}
     assert chart.arcs[4].sweep == -450.0
     assert chart.arcs[5].hold == 0
-    assert len(BoardChart(chart).windows) == chart.length + 1
+    assert len(BoardChart(chart).track) == chart.length + 1
 
     # 依次跨中旋、停顿、连续长按，服务端只计有效输入且在途中登记检查点。
     screen = initial_run()

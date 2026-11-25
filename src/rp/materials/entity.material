@@ -3,7 +3,13 @@
         "version": "1.0.0",
         "adrb_screen:entity_alphatest": {
             "fragmentShader": "shaders/adrb_screen.fragment",
-            "msaaSupport": "Both"
+            "msaaSupport": "Both",
+            "+samplerStates": [
+                {
+                    "samplerIndex": 2,
+                    "textureFilter": "Point"
+                }
+            ]
         }
     }
 }

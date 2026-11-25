@@ -17,6 +17,7 @@ from ...common.constant import BeatGrade, ClientEvent, ClientModule
 from ...nuoyanlib import client as nyl
 from .._base.client import BaseClient
 from .board import BoardChart
+from .camera.cues import CameraTrack
 from .view import ScreenView
 
 
@@ -55,12 +56,13 @@ class RendererClient(BaseClient):
         screen_id = state['id']
         path = state['chart']
         if path and path not in self.charts:
-            self.charts[path] = BoardChart(load_chart(path, client_api.ImportModule))
-        chart = self.charts[path] if path else None
+            chart = load_chart(path, client_api.ImportModule)
+            self.charts[path] = (BoardChart(chart), CameraTrack(chart) if chart.has_camera else None)
+        board, camera = self.charts[path] if path else (None, None)
         if screen_id in self.screens:
-            self.screens[screen_id].apply(state, chart, args, args.now)
+            self.screens[screen_id].apply(state, board, args, args.now, camera)
         else:
-            self.screens[screen_id] = ScreenView(state, args, chart, args.now)
+            self.screens[screen_id] = ScreenView(state, args, board, args.now, camera)
 
     @arcade_event
     def AdrbRenderScreenRemoved(self, args):
@@ -85,8 +87,8 @@ class RendererClient(BaseClient):
         在该局的歌曲时钟上触发输入标签，返回是否取消打拍。
         """
         view = self.screens.get(args.id)
-        if view and view.state['run'] == args.run and view.board and view.board.camera:
-            args.matched, args.ignore = view.board.camera.input(args.edge, args.targets, args.elapsed + view.origin)
+        if view and view.state['run'] == args.run and view.camera_track:
+            args.matched, args.ignore = view.camera.input(args.edge, args.targets, args.elapsed + view.origin)
 
     @arcade_event
     def AdrbCameraJudgment(self, args):
@@ -94,9 +96,9 @@ class RendererClient(BaseClient):
         将真实落砖时刻和判定标签交给该屏幕的镜头。
         """
         view = self.screens.get(args.id)
-        if view and view.state['run'] == args.run and view.board and view.board.camera:
+        if view and view.state['run'] == args.run and view.camera_track:
             previous, step, grade, elapsed = args.result
-            view.board.camera.judgment(previous, step, CAMERA_CONDITIONS.get(grade, -1), elapsed + view.origin)
+            view.camera.judgment(previous, step, CAMERA_CONDITIONS.get(grade, -1), elapsed + view.origin)
 
     @arcade_event
     def AdrbRenderFrame(self, args):

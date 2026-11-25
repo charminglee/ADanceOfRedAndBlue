@@ -9,39 +9,18 @@
 
 
 import math
+from collections import namedtuple
 
 from ...lib.chart import START_LEAD
-from .camera.cues import CameraTrack
-from .camera.hitboxes import CameraHitboxes
-from .camera.motion import CameraMotion, FollowCamera
 from .packing import WORD_BASE, pack_render_word
 from .planets import PlanetMotion, REVOLUTION, SMOKE_LIFETIME
+from .track import TRACK_NUMBERS, direction_code
 
 
 WRONG_INPUT_DURATION = 0.42
 TEMPO_ICON_FPS = 5
 TEMPO_ICON_LOOP_FRAMES = 20
-ANGLE_TICKS = 1020
-MARK_BASE = 8
-# 棋盘最大半径约 6.64 砖，另留星球、拖尾及判定文字的边距。
-BOARD_VIEW_RADIUS = 6.65
-PLANET_VIEW_MARGIN = 2.5
-
-
-def _track_window(directions, markers, tile):
-    """
-    传送前后三维方向组，每个浮点方向的量化仅用于屏幕像素。
-    """
-    behind = directions[max(0, tile - 3):tile][::-1]
-    forward = directions[tile:tile + 8]
-    tail = (forward[6:] + [0, 0])[:2]
-    mask = sum(marker * MARK_BASE ** i for i, marker in enumerate(markers[tile:tile + 4]))
-    return (
-        -pack_render_word(behind) if mask & 1024 else pack_render_word(behind),
-        -pack_render_word(forward[:3]) if mask & 2048 else pack_render_word(forward[:3]),
-        pack_render_word(forward[3:6]),
-        pack_render_word(tail + [mask % WORD_BASE]),
-    )
+BoardFrame = namedtuple("BoardFrame", "track orbit color trail wrong planets")
 
 
 def _opening_radius(elapsed, duration):
@@ -76,7 +55,7 @@ def _orbit_speed(arc, song_time):
 
 class BoardChart(object):
     """
-    缓存谱面的几何数据及着色器使用的轨道窗口。
+    缓存独立于视野的棋盘与当前地砖数据。
     """
     def __init__(self, chart):
         self.directions = chart.directions
@@ -84,14 +63,13 @@ class BoardChart(object):
         self.arcs = chart.arcs
         self.length = chart.length
         self.count_in = chart.count_in
-        self.first_step = chart.first_step
-        self.camera = CameraTrack(chart) if chart.has_camera else None
         # OnMusicScheduled 用曲目 BPM 计算 50 / BPM，最长半秒。
         self.launch_duration = min(chart.base_beat * (5.0 / 6.0), 0.5)
-        codes = [1 + int(round(angle * ANGLE_TICKS / 360.0)) % ANGLE_TICKS for angle in self.directions]
-        markers = tuple(chart.marks.get(tile, 0) for tile in range(self.length + 1))
-        self.windows = tuple(
-            _track_window(codes, markers, tile) for tile in range(self.length + 1)
+        atlas = float(TRACK_NUMBERS.get(chart.path, 0))
+        codes = [direction_code(angle) for angle in self.directions] + [0]
+        self.track = tuple(
+            (x, y, atlas, pack_render_word((code, step % WORD_BASE, step // WORD_BASE)))
+            for step, ((x, y), code) in enumerate(zip(self.tiles, codes))
         )
 
 
@@ -99,16 +77,8 @@ class BoardLayer(object):
     """
     根据曲目时间绘制地砖、双球与轨道效果。
     """
-    def __init__(self, chart, first_step=None):
+    def __init__(self, chart):
         self.chart = chart
-        if first_step is None:
-            first_step = chart.first_step
-        self.camera = None
-        if chart.camera:
-            hitboxes = CameraHitboxes(chart.camera) if chart.camera.decorations else None
-            self.camera = CameraMotion(chart.camera, first_step, hitboxes=hitboxes)
-        self.follow_camera = FollowCamera() if not self.camera else None
-        self.projection = (0.0, 1.0)
         self.planets = PlanetMotion()
         self.launch_sync = ()
 
@@ -155,7 +125,7 @@ class BoardLayer(object):
         launch_lead=START_LEAD,
     ):
         """
-        计算镜头、轨道窗口、球的位置和轨迹。
+        计算棋盘上的球位、轨道进度与轨迹。
         """
         song_time = elapsed + origin
         opening = step == first_step
@@ -191,13 +161,6 @@ class BoardLayer(object):
             dash_direction = arc.clockwise
         moving_extent = self.planets.extent(anchor_color, now, moving_radius, dash_direction)
         cosine, sine = math.cos(heading), math.sin(heading)
-        if self.camera:
-            positions = ((x, y), (x + cosine * moving_radius, y + sine * moving_radius))
-            (focus_x, focus_y), rotation, zoom = self.camera.frame(song_time, step, playing, positions)
-            self.projection = (rotation, zoom)
-        else:
-            next_tile = self.chart.tiles[min(step + 1, self.chart.length)]
-            focus_x, focus_y = self.follow_camera.frame(now, (x, y), next_tile)
 
         wrong_marker = 0.0
         if wrong_input:
@@ -218,19 +181,6 @@ class BoardLayer(object):
                     encoded_y = int(round((local_y + 6.0) * 255.0 / 12.0))
                     opacity = max(1, int(round((1.0 - age) * 255.0)))
                     wrong_marker = float(encoded_x + 256 * (encoded_y + 256 * opacity))
-        track = self.chart.windows[step]
-        if self.camera and zoom > 0.0 and math.hypot(focus_x - x, focus_y - y) > zoom * BOARD_VIEW_RADIUS + PLANET_VIEW_MARGIN:
-            # 支点和特效已离开画面，在镜头附近取原有大小的轨道窗口。
-            window = min(
-                range(self.chart.length + 1),
-                key=lambda tile: (math.hypot(self.chart.tiles[tile][0] - focus_x, self.chart.tiles[tile][1] - focus_y),
-                                  abs(tile - step)),
-            )
-            if window != step:
-                x, y = self.chart.tiles[window]
-                a, b, c, d = self.chart.windows[window]
-                track = (a, b, -c, d) if window < step else (a, b, c, -d)
-        orbit = tuple(round(value, 4) for value in (
-            cosine * moving_extent, sine * moving_extent, focus_x - x, focus_y - y,
-        ))
-        return track, orbit, anchor_color, trail, wrong_marker
+        orbit = (round(cosine * moving_extent, 4), round(sine * moving_extent, 4))
+        positions = ((x, y), (x + cosine * moving_radius, y + sine * moving_radius))
+        return BoardFrame(self.chart.track[step], orbit, anchor_color, trail, wrong_marker, positions)

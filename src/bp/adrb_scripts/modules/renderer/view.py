@@ -17,6 +17,8 @@ from ..arcade.config import SONG_PAGE_SIZE
 from ..arcade.menu import DIRECTIONS, INTRO_DURATION, ORBIT_PERIOD, orbit_heading, title_heading
 from .background import BackgroundLayer
 from .board import BoardLayer, TEMPO_ICON_FPS, TEMPO_ICON_LOOP_FRAMES
+from .camera.hitboxes import CameraHitboxes
+from .camera.motion import CameraMotion, FollowCamera
 from .map_layout import MAP_HEIGHT, MAP_WIDTH, map_uniforms
 from .packing import WORD_BASE, pack_camera_word, pack_render_word, pack_screen_word
 from .planets import PlanetMotion, REVOLUTION, opening_radius
@@ -30,9 +32,9 @@ class ScreenView(object):
     """
     组装三层画面，集中处理屏幕着色器的参数编码。
     """
-    def __init__(self, state, screen, chart, now):
+    def __init__(self, state, screen, chart, now, camera_track=None):
         self.background = BackgroundLayer(state['anchor'], screen['center'], state['dimension'], screen['yaw'])
-        self.board = BoardLayer(chart, state['first_step']) if chart else None
+        self._start_scene(chart, camera_track, state)
         self.state = state
         self.start = screen['start']
         self.launch_at = self.start - START_LEAD
@@ -43,17 +45,30 @@ class ScreenView(object):
         self.feedback_at = now
         self.local = ()
 
-    def apply(self, state, chart, screen, now):
+    def _start_scene(self, chart, camera_track, state):
+        """
+        创建独立的棋盘和镜头运行状态。
+        """
+        self.board = BoardLayer(chart) if chart else None
+        self.camera_track = camera_track
+        self.camera = None
+        if camera_track:
+            hitboxes = CameraHitboxes(camera_track) if camera_track.decorations else None
+            self.camera = CameraMotion(camera_track, state['first_step'], hitboxes=hitboxes)
+        elif chart:
+            self.camera = FollowCamera()
+
+    def apply(self, state, chart, screen, now, camera_track=None):
         """
         对局切换时重置局内动画，记录同步到的反馈时刻。
         """
         previous_chart = self.board.chart if self.board else None
         # 同一局的确认保留按下时的发射时刻和拖尾历史。
         if (
-            state['run'] != self.state['run'] or chart != previous_chart
+            state['run'] != self.state['run'] or chart != previous_chart or camera_track != self.camera_track
             or (state['mode'] == ScreenMode.PLAY and state['first_step'] != self.state['first_step'])
         ):
-            self.board = BoardLayer(chart, state['first_step']) if chart else None
+            self._start_scene(chart, camera_track, state)
             self.launch_at = screen['start'] - START_LEAD
             self.local = ()
         elif (
@@ -89,8 +104,8 @@ class ScreenView(object):
         """
         self.menu_planets.clear()
         if self.board:
-            if self.board.follow_camera:
-                self.board.follow_camera.reset()
+            if not self.camera_track:
+                self.camera.reset()
             self.board.planets.clear()
 
     def frame(self, now, active, reload_status, visual_lead, calibration):
@@ -137,11 +152,19 @@ class ScreenView(object):
         first_step = state['first_step']
         # 公转和倒数跟随校准后的判定相位，结算保留最后一拍的显示相位。
         origin = self.origin + visual_lead
-        track, orbit, color, trail, wrong = self.board.frame(
+        board = self.board.frame(
             now, step, first_step, elapsed, origin, self.start, playing and not finished, wrong_input,
             launch_lead=self.start - self.launch_at,
         )
         chart = self.board.chart
+        # 棋盘按谱面坐标求值。镜头在提交着色器数据时提供视野变换。
+        pivot = board.planets[0]
+        if self.camera_track:
+            focus, rotation, zoom = self.camera.frame(elapsed + origin, step, playing and not finished, board.planets)
+        else:
+            focus = self.camera.frame(now, pivot, chart.tiles[min(step + 1, chart.length)])
+            rotation, zoom = 0.0, 1.0
+        orbit = board.orbit + tuple(round(value - axis, 4) for value, axis in zip(focus, pivot))
         # 倒数画面跟随已确认的歌曲时钟。
         arc = chart.arcs[step] if step < chart.length and not launch_pending else None
         opening = arc if step == first_step and chart.count_in else None
@@ -149,24 +172,23 @@ class ScreenView(object):
             mode, elapsed + origin, opening, chart.count_in, arc, now, grade, feedback_at, state['x_score'],
         )
         tempo_frame = int(max(0.0, elapsed + visual_lead) * TEMPO_ICON_FPS) % TEMPO_ICON_LOOP_FRAMES
-        smoke, clock, link = trail
+        smoke, clock, link = board.trail
         # 游玩时判定亮度和粒子时钟写入屏幕头部，分数和检查点仍由结算页面读取。
         screen = pack_screen_word(
-            mode, self.board.planets.dash_phase, color, feedback if playing else 0.0, clock, link,
+            mode, self.board.planets.dash_phase, board.color, feedback if playing else 0.0, clock, link,
         )
-        rotation, zoom = self.board.projection
         return (
             (
                 screen,
                 smoke[0],
-                pack_camera_word(rotation, zoom, bool(self.board.camera), reload_status),
+                pack_camera_word(rotation, zoom, bool(self.camera_track), reload_status),
                 smoke[1],
             ),
             (
-                ui_grade + TEMPO_FRAME_STRIDE * tempo_frame, smoke[3] if playing else feedback, wrong,
+                ui_grade + TEMPO_FRAME_STRIDE * tempo_frame, smoke[3] if playing else feedback, board.wrong,
                 smoke[2] if playing else float(state['checkpoint'] >= 0),
             ),
-            track,
+            board.track,
             orbit,
         )
 

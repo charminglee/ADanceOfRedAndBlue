@@ -28,18 +28,17 @@ float trackTileConnector(vec2 p, vec2 direction) {
     return max(max(-along, along - 0.484), side - 0.27);
 }
 
-vec3 drawTrackTile(vec3 color, sampler2D icons, vec2 q, vec2 entry, vec2 exit, float index, float marker, float tempoFrame) {
+vec4 trackTileInk(sampler2D icons, vec2 q, vec2 entry, vec2 exit, float index, float marker, float tempoFrame) {
     vec2 corner = abs(q);
     float plate = max(max(corner.x, corner.y) - 0.36, corner.x + corner.y - 0.60);
     float edge = min(plate, min(trackTileConnector(q, entry), trackTileConnector(q, exit)));
     if (edge >= 0.042) {
-        return color;
+        return vec4(0.0);
     }
 
     float shadow = 1.0 - smoothstep(0.008, 0.044, edge);
     float cover = 1.0 - smoothstep(-0.009, 0.009, edge);
     float rim = smoothstep(-0.055, -0.019, edge);
-    color = mix(color, vec3(0.025, 0.031, 0.038), shadow * 0.72);
 
     vec3 edgeColor = vec3(0.48, 0.37, 0.29);
     vec3 face = vec3(0.19, 0.20, 0.22);
@@ -80,7 +79,9 @@ vec3 drawTrackTile(vec3 color, sampler2D icons, vec2 q, vec2 entry, vec2 exit, f
     } else if (marker == 1.0 || marker == 4.0) {
         ink = drawTwirlIcon(ink, icons, q, marker == 4.0);
     }
-    return mix(color, ink, cover);
+    // 预乘颜色保留砖面遮住自身阴影的顺序。
+    float shade = shadow * 0.72 * (1.0 - cover);
+    return vec4(ink * cover + vec3(0.025, 0.031, 0.038) * shade, cover + shade);
 }
 
 #endif

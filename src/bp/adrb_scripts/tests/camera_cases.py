@@ -5,6 +5,7 @@ import math
 from bisect import bisect_right
 
 from ..lib.chart import Chart
+from ..lib.charts.copper_circuit import CHART as COPPER_CIRCUIT
 from ..lib.charts.test_chart2 import CHART
 from ..modules.renderer.board import BoardChart, BoardLayer
 from ..modules.renderer.camera.cues import CameraTrack
@@ -166,26 +167,21 @@ def run_camera_cases():
     _timing_and_vfx()
     _triggers()
 
-    distant = Chart(__name__, {
-        'angle_data': (0,) * 32,
-        'settings': {'bpm': 120, 'song_filename': "camera_cases.ogg", 'relative_to': "Global", 'zoom': 50},
-    })
-    locked = BoardLayer(BoardChart(distant))
-    track, orbit, _, _, _ = locked.frame(115.0, 30, 0, 15.0, 0.0, 100.0, True, ())
-    assert track[2] < 0 and orbit[2:] == (0.0, 0.0)
-
     chart = Chart("adrb_scripts.lib.charts.test_chart2", CHART)
     board = BoardLayer(BoardChart(chart))
-    assert len(board.chart.camera.automatic) == 96
+    track = CameraTrack(chart)
+    camera = CameraMotion(track, chart.first_step)
+    assert len(track.automatic) == 96
     steps = [arc.start for arc in chart.arcs] + [chart.arcs[-1].target]
     frames = 0
     zooms = set()
     for index in range(int(120 * steps[-1])):
         at = index / 120.0
         step = bisect_right(steps, at) - 1
-        _, orbit, _, _, _ = board.frame(at + 100.0, step, 0, at, 0.0, 100.0, True, ())
-        rotation, zoom = board.projection
-        assert all(not math.isnan(value) and not math.isinf(value) for value in orbit + (zoom,))
+        frame = board.frame(at + 100.0, step, 0, at, 0.0, 100.0, True, ())
+        focus, rotation, zoom = camera.frame(at, step, True, frame.planets)
+        assert frame.track[:2] == chart.tiles[step]
+        assert all(not math.isnan(value) and not math.isinf(value) for value in frame.orbit + focus + (zoom,))
         assert zoom > 0 and pack_camera_word(rotation, zoom, True, 2) > 0
         zooms.add(round(zoom, 2))
         frames += 1
@@ -204,12 +200,17 @@ def run_camera_screen_case(anchor):
     from ..nuoyanlib import client as nyl
     from ..nuoyanlib.client import LvComp, PlrComp
 
-    chart = BoardChart(_chart((
+    actions = (
         _move(0, relative_to="Global", position=(2, 0), rotation=90, zoom=150),
         _move(1, event_tag="input", zoom=190),
         {'event_type': "SetInputEvent", 'floor': 1, 'target': "Action1", 'state': "Down",
          'target_event_tag': "input", 'ignore_input': True},
-    )))
+    )
+    reference = Chart("adrb_scripts.lib.charts.copper_circuit", dict(
+        COPPER_CIRCUIT,
+        settings=dict(COPPER_CIRCUIT['settings'], countdown_ticks=0, pulse_on_floor=False),
+        actions=COPPER_CIRCUIT['actions'] + actions,
+    ))
     screen_id = "mcdk-camera-projection"
     dimension = LvComp.Game.GetCurrentDimension()
     state = {
@@ -217,23 +218,71 @@ def run_camera_screen_case(anchor):
         'step': 1, 'first_step': 0, 'grade': BeatGrade.NONE, 'wrong_input': (), 'x_score': 0, 'menu': (0, 0, 0, 0),
     }
     time = {'start': 100.0, 'origin': 0.0, 'menu_at': 0.0, 'center': screen_center(anchor), 'yaw': 0}
-    view = ScreenView(state, time, chart, 100.05)
+    view = ScreenView(state, time, BoardChart(reference), 100.05, CameraTrack(reference))
     arcade = nyl.get_system(ClientModule.Arcade.value[0])
     renderer = nyl.get_system(ClientModule.Renderer.value[0])
     renderer.screens[screen_id] = view
     try:
         before = view.frame(100.05, True, 0, 0.0, ())
-        assert view.board.projection == (90.0, 1.5)
+        assert before[0][2] == pack_camera_word(90.0, 1.5, True, 0)
         args = {'id': screen_id, 'run': 1, 'elapsed': 0.1, 'edge': "Down", 'targets': ("Action1",),
                 'ignore': False, 'matched': False}
         arcade.BroadcastEvent(ClientEvent.AdrbCameraInput, args)
         assert args['ignore'] and args['matched']
         after = view.frame(100.125, True, 0, 0.0, ())
-        assert view.board.projection == (90.0, 1.9)
-        assert before[0][2] != after[0][2] and after[3][2:] == (1.0, 0.0)
+        assert after[0][2] == pack_camera_word(90.0, 1.9, True, 0) and after[3][2:] == (1.0, 0.0)
+        assert after[2] == before[2] and after[2][2] > 0
         assert view.background.ready(PlrComp.Pos.GetPos(), dimension)
         view.background.draw(after)
         assert view.background.uniforms == after
         return {'ok': True, 'rotation': 90, 'zoom': 190, 'ignore_input': args['ignore'], 'uniforms': len(after)}
     finally:
         del renderer.screens[screen_id]
+
+
+def run_track_screen_case(anchor, tilt=0.0):
+    """
+    MCDK 自检：在游玩支点已远离起点时绘制起始区的大视野棋盘。
+    """
+    from ..common.constant import BeatGrade, ScreenMode
+    from ..modules.arcade.layout import screen_center
+    from ..modules.renderer.view import ScreenView
+    from ..nuoyanlib.client import LvComp, PlrComp
+
+    position = (8, 0)
+    magnification = 2.0
+    chart = Chart("adrb_scripts.lib.charts.test_chart2", dict(
+        CHART,
+        settings=dict(CHART['settings'], relative_to="Global", position=position, rotation=tilt, zoom=200,
+                      pulse_on_floor=False),
+        actions=tuple(action for action in CHART['actions'] if action['event_type'] != "MoveCamera"),
+    ))
+    step = 420
+    at = chart.arcs[step].start + 0.02
+    dimension = LvComp.Game.GetCurrentDimension()
+    state = {
+        'id': "mcdk-full-track", 'run': 1, 'anchor': anchor, 'dimension': dimension,
+        'mode': ScreenMode.PLAY, 'step': step, 'first_step': 0, 'grade': BeatGrade.NONE,
+        'wrong_input': (), 'x_score': 0, 'menu': (0, 0, 0, 0),
+    }
+    clock = {'start': 100.0, 'origin': 0.0, 'menu_at': 0.0, 'center': screen_center(anchor), 'yaw': 0}
+    view = ScreenView(state, clock, BoardChart(chart), 100.0 + at, CameraTrack(chart))
+    frame = view.frame(100.0 + at, True, 0, 0.0, ())
+    assert frame[0][2] == pack_camera_word(tilt, magnification, True, 0)
+    assert frame[2][:2] == chart.tiles[step] and frame[2][2] > 0
+    assert view.background.ready(PlrComp.Pos.GetPos(), dimension)
+    view.background.draw(frame)
+    assert view.background.uniforms == frame
+
+    # 返回理论可见的砖及其 UV，供截图回归时取样。
+    radians = math.radians(tilt)
+    cosine, sine = math.cos(radians), math.sin(radians)
+    visible = []
+    for floor, (x, y) in enumerate(chart.tiles):
+        dx, dy = x - position[0], y - position[1]
+        u = 0.5 + (dx * cosine + dy * sine) * (0.112 / 1.5 / magnification)
+        v = 0.515 - (-dx * sine + dy * cosine) * (0.112 / magnification)
+        if 0.065 < u < 0.935 and 0.24 < v < 0.79:
+            visible.append((floor, round(u, 4), round(v, 4)))
+    assert len(visible) > 12 and all(abs(floor - step) > 8 for floor, _, _ in visible)
+    return {'ok': True, 'step': step, 'rotation': tilt, 'centers': visible}

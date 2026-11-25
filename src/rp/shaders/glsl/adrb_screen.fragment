@@ -3,7 +3,7 @@
 
 LAYOUT_BINDING(0) uniform sampler2D TEXTURE_0;
 LAYOUT_BINDING(1) uniform sampler2D TEXTURE_1;
-LAYOUT_BINDING(2) uniform sampler2D TEXTURE_2;
+LAYOUT_BINDING(2) uniform highp sampler2D TEXTURE_2;
 varying vec4 fogColor;
 uniform highp vec4 EXTRA_ACTOR_UNIFORM1;
 uniform highp vec4 EXTRA_ACTOR_UNIFORM2;
@@ -17,10 +17,10 @@ const vec3 BLUE = vec3(0.24, 0.68, 1.0);
 const vec3 COPPER = vec3(0.78, 0.48, 0.29);
 const vec3 TEAL = vec3(0.40, 0.86, 0.69);
 const vec3 PANEL_BACKGROUND = vec3(12.0, 14.0, 17.0) / 255.0;
-const float TILE_MARK_BASE = 8.0;
 const float TEMPO_FRAME_STRIDE = 96.0;
 #include "adrb_tile_icons.h"
 #include "adrb_tiles.h"
+#include "adrb_track.h"
 
 const vec4 BOARD = vec4(0.045, 0.22, 0.955, 0.81);
 const vec2 BOARD_ORIGIN = vec2(0.39, 0.51);
@@ -148,68 +148,6 @@ highp vec3 decodeRenderWord(highp float word) {
 
 #include "adrb_planets.h"
 
-float takeDirection(inout vec3 codes) {
-    float code = codes.x;
-    codes = vec3(codes.yz, 0.0);
-    return code;
-}
-
-vec2 directionVector(float code) {
-    if (code < 0.5) {
-        return vec2(0.0);
-    }
-    highp float radians = (code - 1.0) * (6.283185307179586 / 1020.0);
-    return vec2(cos(radians), sin(radians));
-}
-
-vec3 drawTrack(vec3 color, vec2 p, highp vec4 track, float tempoFrame) {
-    vec3 nearCodes = decodeRenderWord(track.y);
-    vec3 farCodes = decodeRenderWord(track.z);
-    vec3 tail = decodeRenderWord(track.w);
-    // 镜头离开当前支点时，轨道窗口改挂到镜头附近的砖。
-    float windowSide = track.z < 0.0 ? -1.0 : (track.w < 0.0 ? 2.0 : 0.0);
-    highp float markers = tail.z + (track.x < 0.0 ? 1024.0 : 0.0) + (track.y < 0.0 ? 2048.0 : 0.0);
-    vec2 ahead = directionVector(takeDirection(nearCodes));
-    vec4 upcoming[8];
-    int upcomingCount = 0;
-    vec2 center = vec2(0.0);
-    for (int i = 0; i < 8; ++i) {
-        if (dot(ahead, ahead) < 0.5) break;
-        center += ahead;
-        upcoming[i] = vec4(center, ahead);
-        ++upcomingCount;
-        if (i == 2) nearCodes = farCodes;
-        if (i == 5) nearCodes = vec3(tail.xy, 0.0);
-        ahead = directionVector(takeDirection(nearCodes));
-    }
-
-    // 从时间轴末端向前叠绘，较早的地砖盖住较晚的地砖。
-    for (int i = 7; i >= 0; --i) {
-        if (i >= upcomingCount) continue;
-        vec4 tile = upcoming[i];
-        float marker = i < 3
-            ? mod(floor(markers / exp2(3.0 * float(i + 1))), TILE_MARK_BASE)
-            : 0.0;
-        float index = windowSide == 0.0 ? float(i + 1) : windowSide;
-        color = drawTrackTile(color, TEXTURE_0, p - tile.xy, -tile.zw, ahead, index, marker, tempoFrame);
-        ahead = tile.zw;
-    }
-
-    vec3 past = decodeRenderWord(track.x);
-    vec2 back = directionVector(takeDirection(past));
-    color = drawTrackTile(color, TEXTURE_0, p, -back, ahead, windowSide, mod(markers, TILE_MARK_BASE), tempoFrame);
-    center = vec2(0.0);
-    for (int i = 0; i < 3; ++i) {
-        if (dot(back, back) < 0.5) break;
-        center -= back;
-        vec2 entry = directionVector(takeDirection(past));
-        float index = windowSide > 0.0 ? windowSide : -1.0;
-        color = drawTrackTile(color, TEXTURE_0, p - center, -entry, back, index, 0.0, tempoFrame);
-        back = entry;
-    }
-    return color;
-}
-
 struct BoardView {
     highp vec2 focus;
     vec2 origin;
@@ -243,8 +181,10 @@ vec3 drawBoard(vec3 color, vec2 p, BoardView view, highp vec3 screen, vec2 orbit
     }
     highp vec2 gridPoint = boardPoint(p, view);
     highp vec4 track = EXTRA_ACTOR_UNIFORM3;
-    color = drawTrack(color, gridPoint, track, tempoFrame);
-    return track.z > 0.0 && track.w > 0.0 ? drawPlanets(color, gridPoint, orbit, screen, history) : color;
+    highp vec3 floorWord = decodeRenderWord(track.w);
+    highp float step = floorWord.y + 1024.0 * floorWord.z;
+    color = drawTrack(color, gridPoint + track.xy, track.z, step, tempoFrame);
+    return drawPlanets(color, gridPoint, orbit, screen, history);
 }
 
 float gradeRow(float grade) {
@@ -266,7 +206,7 @@ vec3 gradeTint(float grade) {
 
 vec3 drawGrade(vec3 color, vec2 p, BoardView view, float grade, float opacity, float openingStage) {
     bool hit = (grade > 1.5 && grade < 8.5) || grade > 11.5;
-    vec2 tile = hit ? vec2(0.0) : directionVector(decodeRenderWord(EXTRA_ACTOR_UNIFORM3.y).x);
+    vec2 tile = hit ? vec2(0.0) : directionVector(decodeRenderWord(EXTRA_ACTOR_UNIFORM3.w).x);
     vec2 center = boardUV(tile, view) - vec2(0.0, 0.086);
     // 保留原有字宽，在 3:2 面板上等比绘制 8:1 的字图行。
     const float labelHalfWidth = 0.19;
@@ -544,6 +484,7 @@ vec3 songLabel(vec3 color, vec2 p, vec2 center, highp float row, highp float row
         return color;
     }
     highp vec2 atlas = vec2(local.x, row + (clamp(local.y, 0.02, 0.98) - 0.5) * rowSize);
+    atlas.y *= TRACK_LABEL_ROWS / TRACK_ATLAS_SIZE.y;
     return mix(color, tint, texture2D(TEXTURE_2, atlas).a);
 }
 
@@ -721,7 +662,6 @@ void main() {
         highp vec3 cameraWord = decodeRenderWord(session.z);
         reloadStatus = floor(cameraWord.z / 256.0);
         BoardView view = decodeBoardView(cameraWord, EXTRA_ACTOR_UNIFORM4.zw);
-        bool playerInWindow = EXTRA_ACTOR_UNIFORM3.z > 0.0 && EXTRA_ACTOR_UNIFORM3.w > 0.0;
         color = drawBoard(color, p, view, screen, EXTRA_ACTOR_UNIFORM4.xy, history, tempoFrame);
         float gradeOpacity = 0.0;
         if (mode < 3.5) {
@@ -745,13 +685,13 @@ void main() {
                 color = button(color, p, RESTART_BUTTON, RESTART_BUTTON, 12.0, MUTED);
             }
         }
-        if (playerInWindow && view.zoom > 0.0 && feedback.z > 0.0 && contains(p, BOARD)) {
+        if (view.zoom > 0.0 && feedback.z > 0.0 && contains(p, BOARD)) {
             highp float code = floor(feedback.z / 256.0);
             vec2 center = vec2(mod(feedback.z, 256.0), mod(code, 256.0)) * (12.0 / 255.0) - 6.0;
             float opacity = floor(code / 256.0) / 255.0;
             color = drawWrongInput(color, boardPoint(p, view), center, opacity);
         }
-        if (playerInWindow && view.zoom > 0.0 && feedback.x > 0.5 && gradeOpacity > 0.0) {
+        if (view.zoom > 0.0 && feedback.x > 0.5 && gradeOpacity > 0.0) {
             color = drawGrade(color, p, view, feedback.x, gradeOpacity, openingStage);
         }
     }

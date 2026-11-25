@@ -76,11 +76,11 @@ def run_board_trail_cases():
             before = elapsed - frame_time
             seed = before - 3.5 * SMOKE_PERIOD
             board.frame(start + seed, run.step, run.first_step, seed, run.origin, start, True, ())
-            _, _, color, trail, _ = board.frame(
+            frame = board.frame(
                 start + before, run.step, run.first_step, before, run.origin, start, True, (),
             )
-            points = unpack_smoke(trail[0])
-            assert color == 0 and points and all(point[2] == 1 for point in points)
+            points = unpack_smoke(frame.trail[0])
+            assert frame.color == 0 and points and all(point[2] == 1 for point in points)
             history = sorted(sample for sample in board.planets.smoke.samples if sample)
             if delay > 0.0:
                 # 最晚出生的蓝色粒子已超出落点，吸附时仍保留在原位置。
@@ -90,12 +90,12 @@ def run_board_trail_cases():
                 assert 0.0 < excess % (2.0 * math.pi) < math.pi
 
             assert run.update(elapsed, True) == grade, (clockwise, bpm, delay)
-            _, _, color, trail, _ = board.frame(
+            frame = board.frame(
                 start + elapsed, run.step, run.first_step, elapsed, run.origin, start, True, (),
             )
-            assert color == 1 and trail[2] == 0
+            assert frame.color == 1 and frame.trail[2] == 0
             scale = float(SMOKE_COORD_SCALE)
-            assert unpack_smoke(trail[0]) == [
+            assert unpack_smoke(frame.trail[0]) == [
                 (round((x - 1.0) * scale) / scale, round(y * scale) / scale, c, link)
                 for _, _, _, _, x, y, c, link in history
             ]
@@ -113,17 +113,17 @@ def run_board_trail_cases():
             at = target - frame * 0.015
             board.frame(start + at, run.step, run.first_step, at, run.origin, start, True, ())
         assert run.update(target, True) == BeatGrade.X_PERFECT
-        _, _, _, trail, _ = board.frame(start + target, run.step, run.first_step, target, run.origin, start, True, ())
+        trail = board.frame(start + target, run.step, run.first_step, target, run.origin, start, True, ()).trail
 
     # 快速落三砖后仍可看到更早支点的粒子。当前砖停顿时让它们按出生顺序消散。
     points = unpack_smoke(trail[0])
     assert set(point[2] for point in points) == {0, 1}
     assert any(x < -2.0 for x, _, _, _ in points)
     at = target + SMOKE_PERIOD * 2
-    _, _, _, trail, _ = board.frame(start + at, run.step, run.first_step, at, run.origin, start, True, ())
+    trail = board.frame(start + at, run.step, run.first_step, at, run.origin, start, True, ()).trail
     assert len(unpack_smoke(trail[0])) <= len(points)
     at = target + SMOKE_LIFETIME + SMOKE_PERIOD
-    _, _, _, trail, _ = board.frame(start + at, run.step, run.first_step, at, run.origin, start, True, ())
+    trail = board.frame(start + at, run.step, run.first_step, at, run.origin, start, True, ()).trail
     assert trail[0] == (1.0,) * 4 and trail[2] == 0
 
     return {'ok': True, 'cases': 2 * len(cases) + 1}
