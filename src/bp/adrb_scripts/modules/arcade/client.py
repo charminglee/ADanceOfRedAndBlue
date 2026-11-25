@@ -66,8 +66,6 @@ class ArcadeClient(BaseClient):
         self.keys_down = set()
         self.inputs = []
         self.play_button = ()
-        self.last_render_at = self.clock()
-        self.average_frame_time = 0.0
         self.local_run = None
         self.pending_start = False
         self.calibration = None
@@ -635,18 +633,16 @@ class ArcadeClient(BaseClient):
                 if visible != self.crosshair_visible:
                     self.crosshair.SetScreenVisible(visible)
                     self.crosshair_visible = visible
-        # 一帧的平均用时作为预计呈现时间，画面微调只作用于视觉。
-        self.average_frame_time = 0.5 * (self.average_frame_time + max(0.0, now - self.last_render_at))
-        self.last_render_at = now
         if pos:
-            visual_lead = min(0.05, self.average_frame_time) + self.offsets['visual'] / 1000.0
+            # 听拍校准同时对齐公转与判定，画面补偿在该拍点上微调。
+            visual_lead = (self.offsets['visual'] - self.offsets['input']) / 1000.0
             reload_status, notice_until = self.shader_reload_notice
             if now >= notice_until:
                 reload_status = 0
             self.BroadcastEvent(ClientEvent.AdrbRenderFrame, {
                 'pos': pos, 'dimension': dimension, 'now': now, 'active': self.active, 'reload_status': reload_status,
                 'visual_lead': visual_lead,
-                'calibration': self._calibration_frame(now + visual_lead)
+                'calibration': self._calibration_frame(now)
                 if self.active and mode == ScreenMode.CALIBRATION else (),
             })
             for screen_id in self.audible_screens:

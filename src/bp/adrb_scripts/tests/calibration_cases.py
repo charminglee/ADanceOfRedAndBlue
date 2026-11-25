@@ -11,7 +11,7 @@
 import math
 
 from .chart_cases import FIXTURE
-from ..common.constant import BeatGrade
+from ..common.constant import BeatGrade, ScreenMode
 from ..lib.chart import Chart
 from ..modules.arcade.calibration import BEAT, CalibrationPhase, CalibrationRank, CalibrationRun, _round_even
 from ..modules.arcade.rhythm import RhythmRun
@@ -85,7 +85,7 @@ def run_calibration_cases():
         assert rounding.milliseconds(saved=True) == sign * 12
         assert rounding.milliseconds() == sign * 13
 
-    # 输入补偿只改变判定，画面用独立的时间补偿。
+    # 校准后的判定与画面共用落拍相位，画面微调在这个相位上叠加。
     chart = Chart("adrb_scripts.tests.calibration_cases", FIXTURE)
     state = initial_run()
     state.update({'anchor': (0, 0, 0), 'dimension': 0})
@@ -108,9 +108,11 @@ def run_calibration_cases():
         assert RhythmRun(chart, first_step).update(elapsed, True) != BeatGrade.X_PERFECT
         now = clock['start'] + elapsed
         view = ScreenView(state, clock, board, now)
-        assert view.frame(now, True, 0, 0, ())[3][:2] != landing
         assert view.frame(now, True, 0, -offset, ())[3][:2] == landing
-        assert view.frame(now - offset, True, 0, 0, ())[3][:2] == landing
+        assert view.frame(now - 0.02, True, 0, 0.02 - offset, ())[3][:2] == landing
+        failed = dict(state, mode=ScreenMode.FAIL, elapsed=elapsed)
+        view.apply(failed, board, clock, now)
+        assert view.frame(now + 0.1, True, 0, -offset, ())[3][:2] == landing
     assert calibration_frame(0.0, True, (0, 12, 35, -8))[1] == (0.0, 12.0, 35.0, -8.0)
     return {
         'ok': True, 'fast_ms': fast.milliseconds(), 'long_rank': steady.rank.name, 'wrapped_ms': -113,

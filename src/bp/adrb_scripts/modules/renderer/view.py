@@ -134,8 +134,7 @@ class ScreenView(object):
                 elapsed = last_feedback_at
 
         first_step = state['first_step']
-        # 公转和倒数取预计呈现时刻的相位，发射半径及反馈仍使用实际时间。
-        visual_lead = visual_lead if playing and not finished else 0.0
+        # 公转和倒数跟随校准后的判定相位，结算保留最后一拍的显示相位。
         origin = self.origin + visual_lead
         track, orbit, color, trail, wrong = self.board.frame(
             now, step, first_step, elapsed, origin, self.start, playing and not finished, wrong_input,
