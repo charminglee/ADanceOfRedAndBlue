@@ -19,11 +19,12 @@ from .background import BackgroundLayer
 from .board import BoardLayer, TEMPO_ICON_FPS, TEMPO_ICON_LOOP_FRAMES
 from .camera.motion import CameraMotion, FollowCamera
 from .packing import pack_camera_word, pack_screen_word
-from .planets import PlanetMotion, REVOLUTION, opening_radius
+from .planets import PlanetMotion, REVOLUTION, SMOKE_LIFETIME, opening_radius
 from .ui import calibration_frame, clear_frame, overlay_frame
 
 
 TEMPO_FRAME_STRIDE = 96
+CLEAR_TRAIL_MAX_SPAN = 2.8
 
 
 class ScreenView(object):
@@ -126,14 +127,16 @@ class ScreenView(object):
         wrong_input = state['wrong_input']
         feedback_at = self.feedback_at
         playing = mode == ScreenMode.PLAY
+        clear = mode == ScreenMode.CLEAR
         elapsed = now - self.start if playing else state['elapsed']
+        clear_age = max(0.0, now - self.start - elapsed) if clear else 0.0
 
         first_step = state['first_step']
-        # 公转和倒数跟随校准后的判定相位，结算保留最后一拍的显示相位。
+        # 结算冻结歌曲与轨道时钟，终点公转单独使用通关后的经过时间。
         origin = self.origin + visual_lead
         board = self.board.frame(
             now, step, first_step, elapsed, origin, self.start, playing, wrong_input,
-            launch_lead=self.start - self.launch_at,
+            launch_lead=self.start - self.launch_at, clear_age=clear_age,
         )
         chart = self.board.chart
         # 棋盘按谱面坐标求值。镜头在提交着色器数据时提供视野变换。
@@ -146,10 +149,14 @@ class ScreenView(object):
         orbit = board.orbit + tuple(round(value - axis, 4) for value, axis in zip(focus, pivot))
         camera = pack_camera_word(rotation, zoom, bool(self.camera_track), reload_status)
         tempo_frame = int(max(0.0, elapsed + visual_lead) * TEMPO_ICON_FPS) % TEMPO_ICON_LOOP_FRAMES
-        if mode == ScreenMode.CLEAR:
+        if clear:
             name = next(name for name, path in WORLD_CHARTS[state['world']] if path == state['chart'])
             (first, second), feedback = clear_frame(state['result'], SONG_LABEL_INDEX[name], tempo_frame)
-            screen = pack_screen_word(mode, self.board.planets.dash_phase, board.color)
+            # 终点是定半径公转，用十位字段传送有方向的拖尾弧长，保留统计占用的粒子槽位。
+            span = chart.clear_velocity * min(clear_age, SMOKE_LIFETIME)
+            span = max(-CLEAR_TRAIL_MAX_SPAN, min(CLEAR_TRAIL_MAX_SPAN, span))
+            trail_phase = (511 + int(round(511 * span / CLEAR_TRAIL_MAX_SPAN))) / 1023.0
+            screen = pack_screen_word(mode, self.board.planets.dash_phase, board.color, trail_phase)
             return (screen, first, camera, second), feedback, board.track, orbit
 
         # 倒数画面跟随歌曲时钟。

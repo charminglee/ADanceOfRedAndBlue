@@ -65,6 +65,8 @@ class BoardChart(object):
         self.arcs = chart.arcs
         self.length = chart.length
         self.count_in = chart.count_in
+        final_arc = next(arc for arc in reversed(self.arcs) if not arc.auto)
+        self.clear_velocity = -final_arc.clockwise * _orbit_speed(final_arc, final_arc.target)
         # OnMusicScheduled 用曲目 BPM 计算 50 / BPM，最长半秒。
         self.launch_duration = min(chart.base_beat * (5.0 / 6.0), 0.5)
         atlas = float(TRACK_NUMBERS.get(chart.path, 0))
@@ -124,7 +126,7 @@ class BoardLayer(object):
 
     def frame(
         self, now, step, first_step, elapsed, origin, start, playing, wrong_input,
-        launch_lead=START_LEAD,
+        launch_lead=START_LEAD, clear_age=0.0,
     ):
         """
         计算棋盘上的球位、轨道进度与轨迹。
@@ -134,6 +136,7 @@ class BoardLayer(object):
         launch_elapsed = elapsed + launch_lead
         launch_duration = self.chart.launch_duration
         moving_radius = 1.0
+        dash_direction = 0
         if step < self.chart.length:
             arc = self.chart.arcs[step]
             heading = self._heading_at(arc, elapsed, origin, opening, launch_lead)
@@ -141,6 +144,11 @@ class BoardLayer(object):
                 moving_radius = _opening_radius(launch_elapsed, launch_duration)
         else:
             heading = math.radians((self.chart.directions[-1] + 180.0) % 360.0)
+            if clear_age > 0.0:
+                # 轨道仍使用冻结的歌曲时刻，只有终点公转沿末段的速度与方向推进。
+                velocity = self.chart.clear_velocity
+                heading += (clear_age * velocity) % REVOLUTION
+                dash_direction = -1 if velocity > 0.0 else 1
 
         track = self.chart.track[step]
         render_word, motion_time, variant = self.chart.layout.frame(int(track[2]), song_time, first_step)
@@ -160,7 +168,6 @@ class BoardLayer(object):
         launch_trail = opening and launch_elapsed < launch_duration + SMOKE_LIFETIME
         trail = self.planets.smoke.frame(step, now, (x, y), 1 - anchor_color, position_before, launch_trail)
 
-        dash_direction = 0
         if orbiting and (opening or song_time >= arc.motion_start or arc.start == arc.motion_start):
             dash_direction = arc.clockwise
         moving_extent = self.planets.extent(anchor_color, now, moving_radius, dash_direction)

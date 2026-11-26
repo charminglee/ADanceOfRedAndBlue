@@ -310,7 +310,15 @@ vec3 drawPlanets(vec3 color, vec2 point, vec2 orbit, highp vec3 screen, highp ve
         float dashPhase = mod(screen.x, 256.0) / 256.0;
         color = drawOrbitGuides(color, point, movingCenter, anchor, moving, 1.0, departingRadius, dashPhase);
     }
-    color = drawSmoke(color, point, movingCenter, history, floor(screen.z / 16.0), floor(screen.x / 256.0));
+    if (mod(screen.z, 8.0) == 4.0) {
+        // 通关状态的第二个字段编码 [-2.8, 2.8] 弧度，511 表示尚未生成拖尾。
+        float span = (screen.y - 511.0) * (2.8 / 511.0);
+        float heading = movingCenter.x == 0.0 ? sign(movingCenter.y) * 1.570796
+            : atan(movingCenter.y, movingCenter.x);
+        color = smokeTrail(color, point, vec2(0.0), moving, heading, span, 0.0);
+    } else {
+        color = drawSmoke(color, point, movingCenter, history, floor(screen.z / 16.0), floor(screen.x / 256.0));
+    }
     if (nearPlanets) {
         color = sphere(color, point, movingCenter, moving, MOVING_BALL_RADIUS);
         color = sphere(color, point, vec2(0.0), anchor, ANCHOR_BALL_RADIUS);
