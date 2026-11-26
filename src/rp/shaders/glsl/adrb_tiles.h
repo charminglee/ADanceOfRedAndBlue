@@ -19,20 +19,7 @@ vec3 drawMapTile(vec3 color, vec2 point, float scale, bool hasIcon, vec3 accent)
     return hasIcon ? drawDiamondIcon(face, point, scale, accent) : face;
 }
 
-float trackTileConnector(vec2 p, vec2 direction, float halfWidth) {
-    if (dot(direction, direction) < 0.5) {
-        return 2.0;
-    }
-    float along = dot(p, direction);
-    float side = abs(dot(p, vec2(-direction.y, direction.x)));
-    return max(max(-along, along - 0.484), side - halfWidth);
-}
-
-vec4 trackTileInk(sampler2D icons, vec2 q, vec2 entry, vec2 exit, float index, float marker, float tempoFrame, float halfWidth) {
-    vec2 corner = abs(q);
-    float proportion = halfWidth / 0.27;
-    float plate = max(max(corner.x, corner.y) - 0.36 * proportion, corner.x + corner.y - 0.60 * proportion);
-    float edge = min(plate, min(trackTileConnector(q, entry, halfWidth), trackTileConnector(q, exit, halfWidth)));
+vec4 trackTileInk(sampler2D icons, vec2 q, float edge, float index, float marker, float tempoFrame) {
     if (edge >= 0.042) {
         return vec4(0.0);
     }
@@ -70,7 +57,7 @@ vec4 trackTileInk(sampler2D icons, vec2 q, vec2 entry, vec2 exit, float index, f
             ink = BLUE;
         }
     } else if (marker == 7.0) {
-        vec2 holdPoint = corner / 1.3;
+        vec2 holdPoint = abs(q) / 1.3;
         float stem = max(holdPoint.x - 0.16, holdPoint.y - 0.041);
         float tip = length(holdPoint - vec2(0.16, 0.0)) - 0.067;
         if (min(stem, tip) < 0.0) {

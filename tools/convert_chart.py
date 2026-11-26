@@ -32,6 +32,7 @@ SETTING_FIELDS = (
     ('startCamLowVFX', 'start_cam_low_vfx'),
     ('legacyCamRelativeTo', 'legacy_cam_relative_to'),
     ('tileShape', 'tile_shape'),
+    ('trackStyle', 'track_style'),
     ('stickToFloors', 'stick_to_floors'),
 )
 ACTION_FIELDS = {

@@ -16,10 +16,14 @@ from PIL import Image
 
 from adrb_scripts.common.worlds import WORLD_IDS
 from adrb_scripts.modules.arcade.menu import CALIBRATION_TILE, CONTINUE_TILE, EXIT_TILE, MAP_TILES, WORLD_TILES
+from adrb_scripts.modules.renderer.camera.cues import tile_size
 from adrb_scripts.modules.renderer.camera.easing import EASE_NAMES
-from adrb_scripts.modules.renderer.track import TRACK_PATHS, direction_code
+from adrb_scripts.modules.renderer.track import TRACK_PATHS
 from adrb_scripts.modules.renderer.track_motion import (
     CHANNELS, CLOCK_MAX, CLOCK_RATE, CLOCK_ZERO, TRACK_CHART_BASE, TRACK_WORD_BASE, TrackLayout,
+)
+from track_shapes import (
+    SHAPE_ANGLE_BASE, SHAPE_ANGLE_STEPS, SHAPE_INDEX_BASE, SHAPE_PIXELS, SHAPE_SHADOW, floor_polygon, shape_image,
 )
 
 
@@ -29,9 +33,11 @@ ATLAS_WIDTH = 512
 MAX_ATLAS_HEIGHT = 4096
 CELL_BIAS = 1 << 23
 POSE_STEPS = 4096
-CHART_HEADER = 5
+CHART_HEADER = 4
 CELL_HASHES = ((7, 13), (13, 31), (31, 13), (7, 67), (7, 433), (13, 101),
                (19, 137), (31, 37), (31, 313), (37, 557), (853, 137))
+
+
 def _pose_word(value):
     """
     将有符号姿态写入一个 24 位数据像素。
@@ -88,18 +94,43 @@ def _encode_tweens(texels, variants):
     return start, longest
 
 
-def _tile_cells(chart, texels):
+def _tile_cells(chart, texels, shapes):
     """
     每砖只写一次原始姿态，并将动画可能走过的格子都指向该砖。
     """
     layout = TrackLayout(chart)
     cells = defaultdict(list)
-    directions = [0] + [direction_code(angle) for angle in chart.directions] + [0]
+    spacing = tile_size(chart.track_settings.get('tile_shape', "Long"))
+    style = chart.track_settings.get('track_style', "Standard")
+    if style not in ("Standard", "Basic", "Minimal", "Neon", "NeonLight"):
+        raise ValueError("未支持的轨道网格样式：{0}".format(style))
+    # SetTrackStyle 对 Standard 使用原始尺寸；Basic/Neon/NeonLight 扩充两轴，Minimal 只扩充宽度。
+    length = 0.5 + (0.03 / spacing if style in ("Basic", "Neon", "NeonLight") else 0.0)
+    width = layout.half_width + (0.0375 / spacing if style != "Standard" else 0.0)
     max_tweens = 1
     for tile, pose in enumerate(layout.poses):
-        entry, leave = directions[tile:tile + 2]
+        # scrLevelMaker：首砖从左侧入，末砖沿上一段延伸；中旋从入边折返。
+        previous = chart.directions[tile - 1] if tile else 0.0
+        entry = (previous + 180.0) % 360.0
+        mid_spin = tile < chart.length and chart.arcs[tile].auto
+        leave = chart.directions[tile] if tile < chart.length else previous
+        if mid_spin:
+            leave = entry
+        turn = (leave - entry) % 360.0
+        if turn >= 180.0:
+            entry, turn = leave, 360.0 - turn
+        key = length, width, round(turn, 7), mid_spin
+        if key not in shapes:
+            index = len(shapes)
+            if index >= SHAPE_INDEX_BASE:
+                raise ValueError("轨道轮廓数量超出图集编号范围")
+            polygon = floor_polygon(length, width, math.radians(key[2]), mid_spin)
+            outline = max(math.hypot(*vertex) for vertex in polygon) + SHAPE_SHADOW
+            shapes[key] = index, polygon, outline
+        shape, _, outline = shapes[key]
+        rotation = round(entry * SHAPE_ANGLE_STEPS / 360.0) % SHAPE_ANGLE_STEPS
         marker = chart.marks.get(tile, 0)
-        geometry = entry + 1024 * leave + 1048576 * marker
+        geometry = rotation + SHAPE_ANGLE_BASE * (shape + SHAPE_INDEX_BASE * marker)
         variants = [track[tile] for track in layout.variants]
         motion, longest = _encode_tweens(texels, variants)
         max_tweens = max(longest, max_tweens)
@@ -108,14 +139,12 @@ def _tile_cells(chart, texels):
         x0, x1 = _channel_bounds(pose[0], variants, 0)
         y0, y1 = _channel_bounds(pose[1], variants, 1)
         scales = _channel_bounds(pose[3], variants, 3) + _channel_bounds(pose[4], variants, 4)
-        # 现有砖面由板芯、两端连接器及 0.042 外沿拼成，旋转后按外接圆索引。
-        ratio = layout.half_width / 0.27
-        outline = max(math.hypot(0.484 + 0.042, layout.half_width + 0.042), math.hypot(0.36 * ratio + 0.042, 0.24 * ratio))
+        # 使用原始轮廓的外接圆覆盖动画旋转和非等比缩放后的所有候选格。
         reach = max(map(abs, scales)) * outline + 2.0 / POSE_STEPS
         for col in range(math.floor(x0 - reach), math.floor(x1 + reach) + 1):
             for row in range(math.floor(y0 - reach), math.floor(y1 + reach) + 1):
                 cells[col, row].extend((tile, address))
-    return cells, _pose_word(layout.half_width), max_tweens
+    return cells, max_tweens
 
 
 def _hash_cells(keys, size, factors):
@@ -146,13 +175,14 @@ def build_tracks(charts, labels, stage):
     """
     在曲名字图后存放所有谱面的空间索引和完整开始地图，并输出着色器采样布局。
     """
-    # 每张轨道的头部记录桶数、起点、两个哈希因子和归一化半宽。
+    # 每张轨道的头部记录桶数、起点和两个哈希因子。
     if len(TRACK_PATHS) >= TRACK_CHART_BASE:
         raise ValueError("曲目数量超出轨道时钟字的曲目编号范围")
     texels = [0] * (CHART_HEADER * len(TRACK_PATHS))
+    shapes = {}
     max_probes, max_tiles, max_tweens = 1, 1, 1
     for index, path in enumerate(TRACK_PATHS):
-        cells, width, tweens = _tile_cells(charts[path], texels)
+        cells, tweens = _tile_cells(charts[path], texels, shapes)
         max_tweens = max(max_tweens, tweens)
         keys = sorted(cells)
         size = 1 << (2 * len(cells) - 1).bit_length()
@@ -163,7 +193,7 @@ def build_tracks(charts, labels, stage):
         )
         offset = len(texels)
         header = index * CHART_HEADER
-        texels[header:header + CHART_HEADER] = [size, offset, *factors, width]
+        texels[header:header + CHART_HEADER] = [size, offset, *factors]
         texels.extend([0] * (3 * size))
         max_probes = max(max_probes, probes)
 
@@ -204,7 +234,12 @@ def build_tracks(charts, labels, stage):
 
     # 24 位地址可由 highp float 精确表示，两个尺寸均保持 2 的幂。
     rows = max(1, (len(texels) + ATLAS_WIDTH - 1) // ATLAS_WIDTH)
-    height = 1 << (labels.height + rows - 1).bit_length()
+    shape_row = labels.height + rows
+    shape_columns = ATLAS_WIDTH // SHAPE_PIXELS
+    shape_rows = (len(shapes) + shape_columns - 1) // shape_columns
+    # 留出一个完整采样边距，使双线性采样不接触图块外缘的阴影。
+    extent = max(outline for _, _, outline in shapes.values()) * SHAPE_PIXELS / (SHAPE_PIXELS - 2)
+    height = 1 << (shape_row + shape_rows * SHAPE_PIXELS - 1).bit_length()
     if height > MAX_ATLAS_HEIGHT:
         raise ValueError("全轨道数据贴图超过 {0}×{1}，共 {2} 个数据像素".format(ATLAS_WIDTH, MAX_ATLAS_HEIGHT, len(texels)))
     data = bytearray(ATLAS_WIDTH * rows * 3)
@@ -215,6 +250,9 @@ def build_tracks(charts, labels, stage):
     atlas = Image.new("RGBA", (ATLAS_WIDTH, height))
     atlas.paste(labels, (0, 0))
     atlas.paste(Image.frombytes("RGB", (ATLAS_WIDTH, rows), bytes(data)), (0, labels.height))
+    for index, polygon, _ in shapes.values():
+        origin = index % shape_columns * SHAPE_PIXELS, shape_row + index // shape_columns * SHAPE_PIXELS
+        atlas.paste(shape_image(polygon, extent), origin)
     atlas.save(target, optimize=True)
 
     layout = stage / LAYOUT_PATH
@@ -228,6 +266,12 @@ def build_tracks(charts, labels, stage):
         + "const int TRACK_CHANNEL_TWEENS = {0};\n".format(max_tweens)
         + "const highp float TRACK_CHART_HEADER = {0}.0;\n".format(CHART_HEADER)
         + "const highp float TRACK_POSE_STEPS = {0}.0;\n".format(POSE_STEPS)
+        + "const highp float TRACK_SHAPE_ROW = {0}.0;\n".format(shape_row)
+        + "const highp float TRACK_SHAPE_PIXELS = {0}.0;\n".format(SHAPE_PIXELS)
+        + "const highp float TRACK_SHAPE_EXTENT = {0:.9f};\n".format(extent)
+        + "const highp float TRACK_SHAPE_ANGLE_BASE = {0}.0;\n".format(SHAPE_ANGLE_BASE)
+        + "const highp float TRACK_SHAPE_ANGLE_STEPS = {0}.0;\n".format(SHAPE_ANGLE_STEPS)
+        + "const highp float TRACK_SHAPE_INDEX_BASE = {0}.0;\n".format(SHAPE_INDEX_BASE)
         + "const highp float TRACK_CHART_BASE = {0}.0;\n".format(TRACK_CHART_BASE)
         + "const highp float TRACK_WORD_BASE = {0}.0;\n".format(TRACK_WORD_BASE)
         + "\n".join(map_layout) + "\n",

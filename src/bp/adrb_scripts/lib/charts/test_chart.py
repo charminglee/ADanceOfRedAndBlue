@@ -30,6 +30,7 @@ CHART = {
         'pulse_on_floor': False,
         'legacy_cam_relative_to': False,
         'tile_shape': "Short",
+        'track_style': "Standard",
         'stick_to_floors': True,
         'resume_audio': True,
         'audio_segment_timing': "entry",

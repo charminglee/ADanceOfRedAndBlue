@@ -62,6 +62,29 @@ highp float trackAnimatedPose(highp float pose, highp float channels, highp floa
     return trackChannel(original, trackTexel(channels + axis), tick);
 }
 
+float trackShapeEdge(highp vec2 local, highp float geometry) {
+    highp float angle = mod(geometry, TRACK_SHAPE_ANGLE_BASE) * (6.283185307179586 / TRACK_SHAPE_ANGLE_STEPS);
+    highp float c = cos(angle);
+    highp float s = sin(angle);
+    highp vec2 contour = mat2(c, -s, s, c) * local;
+    highp float index = mod(floor(geometry / TRACK_SHAPE_ANGLE_BASE), TRACK_SHAPE_INDEX_BASE);
+    highp float columns = TRACK_ATLAS_SIZE.x / TRACK_SHAPE_PIXELS;
+    highp vec2 origin = vec2(mod(index, columns), floor(index / columns)) * TRACK_SHAPE_PIXELS;
+    origin.y += TRACK_SHAPE_ROW;
+
+    // 图集使用点采样以保留 24 位数据；距离场在当前图块内独立做双线性插值。
+    highp vec2 pixel = clamp((contour / TRACK_SHAPE_EXTENT + 1.0) * (TRACK_SHAPE_PIXELS * 0.5) - 0.5,
+                             0.0, TRACK_SHAPE_PIXELS - 1.0);
+    highp vec2 low = floor(pixel);
+    highp vec2 high = min(low + 1.0, TRACK_SHAPE_PIXELS - 1.0);
+    highp vec2 uv0 = (origin + low + 0.5) / TRACK_ATLAS_SIZE;
+    highp vec2 uv1 = (origin + high + 0.5) / TRACK_ATLAS_SIZE;
+    highp vec2 weight = fract(pixel);
+    highp float a = mix(texture2D(TEXTURE_2, uv0).r, texture2D(TEXTURE_2, vec2(uv1.x, uv0.y)).r, weight.x);
+    highp float b = mix(texture2D(TEXTURE_2, vec2(uv0.x, uv1.y)).r, texture2D(TEXTURE_2, uv1).r, weight.x);
+    return (mix(a, b, weight.y) * 255.0 - 128.0) / 1024.0;
+}
+
 vec3 drawTrack(vec3 background, highp vec2 point, highp float word, highp float step, float tempoFrame) {
     highp float chart = mod(word, TRACK_CHART_BASE);
     if (chart < 0.5) return background;
@@ -71,7 +94,6 @@ vec3 drawTrack(vec3 background, highp vec2 point, highp float word, highp float 
     highp float start = trackCell(floor(point), header);
     if (start == 0.0) return background;
     highp float count = trackTexel(start);
-    float halfWidth = trackPose(header + 4.0);
     vec3 color = vec3(0.0);
     float transmission = 1.0;
 
@@ -86,23 +108,23 @@ vec3 drawTrack(vec3 background, highp vec2 point, highp float word, highp float 
         highp vec2 center = vec2(
             trackAnimatedPose(pose, channels, 0.0, tick), trackAnimatedPose(pose, channels, 1.0, tick)
         );
-        vec2 delta = point - center;
-        vec2 scale = vec2(
+        highp vec2 delta = point - center;
+        highp vec2 scale = vec2(
             trackAnimatedPose(pose, channels, 3.0, tick), trackAnimatedPose(pose, channels, 4.0, tick)
         );
-        if (any(equal(scale, vec2(0.0))) || length(delta) > 0.75 * max(abs(scale.x), abs(scale.y))) continue;
+        if (any(equal(scale, vec2(0.0))) || length(delta) > TRACK_SHAPE_EXTENT * max(abs(scale.x), abs(scale.y))) continue;
         float opacity = clamp(trackAnimatedPose(pose, channels, 5.0, tick), 0.0, 1.0);
         if (opacity == 0.0) continue;
         float angle = radians(trackAnimatedPose(pose, channels, 2.0, tick));
         float c = cos(angle);
         float s = sin(angle);
-        vec2 local = mat2(c, -s, s, c) * delta / scale;
+        highp vec2 local = mat2(c, -s, s, c) * delta / scale;
+        if (length(local) >= TRACK_SHAPE_EXTENT) continue;
         highp float geometry = trackTexel(address);
-        vec2 entry = -directionVector(mod(geometry, 1024.0));
-        vec2 exit = directionVector(mod(floor(geometry / 1024.0), 1024.0));
         highp float relative = trackTexel(cellEntry) - step;
-        float marker = relative < 0.0 ? 0.0 : floor(geometry / 1048576.0);
-        vec4 layer = trackTileInk(TEXTURE_0, local, entry, exit, relative, marker, tempoFrame, halfWidth) * opacity;
+        float marker = relative < 0.0 ? 0.0 : floor(geometry / (TRACK_SHAPE_ANGLE_BASE * TRACK_SHAPE_INDEX_BASE));
+        float edge = trackShapeEdge(local, geometry);
+        vec4 layer = trackTileInk(TEXTURE_0, local, edge, relative, marker, tempoFrame) * opacity;
         color += transmission * layer.rgb;
         transmission *= 1.0 - layer.a;
     }
