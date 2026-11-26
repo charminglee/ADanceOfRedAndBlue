@@ -53,31 +53,30 @@ vec4 trackTileInk(sampler2D icons, vec2 q, vec2 entry, vec2 exit, float index, f
         face = vec3(0.21, 0.20, 0.17);
     }
 
-    // 砖面带切角、铜边和压下去的中心凹槽。
-    float groove = 1.0 - smoothstep(0.20, 0.228, max(corner.x, corner.y));
-    face *= 1.0 - groove * 0.21;
     float bevel = clamp(0.87 + 0.38 * q.y - 0.20 * q.x, 0.65, 1.12);
     vec3 ink = mix(face, edgeColor * bevel, rim);
 
+    vec2 iconPoint = q / 1.5;
     if (marker == 2.0) {
-        ink = drawCheckpointIcon(ink, q, TEAL);
+        ink = drawCheckpointIcon(ink, iconPoint, TEAL);
     } else if (marker == 3.0) {
-        ink = drawRabbitIcon(ink, icons, q, tempoFrame);
+        ink = drawRabbitIcon(ink, icons, iconPoint, tempoFrame);
     } else if (marker == 5.0) {
-        ink = drawSnailIcon(ink, icons, q, tempoFrame);
+        ink = drawSnailIcon(ink, icons, iconPoint, tempoFrame);
     } else if (marker == 6.0) {
-        vec2 pauseBar = vec2(abs(corner.x - 0.073), corner.y);
-        if (pauseBar.x < 0.036 && pauseBar.y < 0.135) {
+        vec2 pausePoint = abs(iconPoint);
+        if (abs(pausePoint.x - 0.073) < 0.036 && pausePoint.y < 0.135) {
             ink = BLUE;
         }
     } else if (marker == 7.0) {
-        float stem = max(corner.x - 0.16, corner.y - 0.041);
-        float tip = length(vec2(corner.x - 0.16, q.y)) - 0.067;
+        vec2 holdPoint = corner / 1.3;
+        float stem = max(holdPoint.x - 0.16, holdPoint.y - 0.041);
+        float tip = length(holdPoint - vec2(0.16, 0.0)) - 0.067;
         if (min(stem, tip) < 0.0) {
             ink = TEAL;
         }
     } else if (marker == 1.0 || marker == 4.0) {
-        ink = drawTwirlIcon(ink, icons, q, marker == 4.0);
+        ink = drawTwirlIcon(ink, icons, iconPoint, marker == 4.0);
     }
     // 预乘颜色保留砖面遮住自身阴影的顺序。
     float shade = shadow * 0.72 * (1.0 - cover);
