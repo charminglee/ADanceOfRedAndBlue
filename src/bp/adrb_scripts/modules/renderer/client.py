@@ -57,7 +57,8 @@ class RendererClient(BaseClient):
         path = state['chart']
         if path and path not in self.charts:
             chart = load_chart(path, client_api.ImportModule)
-            self.charts[path] = (BoardChart(chart), CameraTrack(chart) if chart.has_camera else None)
+            board = BoardChart(chart)
+            self.charts[path] = (board, CameraTrack(chart, board.tiles) if chart.has_camera else None)
         board, camera = self.charts[path] if path else (None, None)
         if screen_id in self.screens:
             self.screens[screen_id].apply(state, board, args, args.now, camera)

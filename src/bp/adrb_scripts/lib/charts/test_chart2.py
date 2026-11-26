@@ -54,6 +54,7 @@ CHART = {
         'start_cam_low_vfx': False,
         'legacy_cam_relative_to': False,
         'tile_shape': "Long",
+        'stick_to_floors': True,
         'resume_audio': True,
         'audio_segment_timing': "entry",
         'audio_segments': (

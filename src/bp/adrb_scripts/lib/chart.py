@@ -15,6 +15,7 @@ from ..common.config import COUNT_IN
 START_LEAD = 0.45
 COUNT_SOUND = "adrb.count"
 EVENT_TYPES = ("SetSpeed", "Twirl", "Checkpoint", "Pause", "Hold")
+TRACK_EVENT_TYPES = ("PositionTrack", "MoveTrack")
 CAMERA_EVENT_TYPES = (
     "MoveCamera", "ShakeScreen", "RepeatEvents", "SetConditionalEvents", "SetInputEvent",
 )
@@ -126,10 +127,16 @@ class Chart(object):
 
         # 镜头动作沿用源谱面顺序，也可以挂在最后一块砖上。
         self.camera_settings = {key: settings[key] for key in CAMERA_SETTING_FIELDS if key in settings}
-        camera_actions = []
+        self.track_settings = {key: settings[key] for key in ('tile_shape', 'stick_to_floors') if key in settings}
+        camera_actions, track_actions = [], []
         events = [[] for _ in angles]
         for action in data.get('actions', ()):
             kind = action['event_type']
+            if kind in TRACK_EVENT_TYPES:
+                _integer(action['floor'], kind + ".floor", 0, self.length)
+                if action.get('active', True):
+                    track_actions.append(action)
+                continue
             if kind in CAMERA_EVENT_TYPES:
                 _integer(action['floor'], kind + ".floor", 0, self.length)
                 if action.get('active', True):
@@ -139,6 +146,7 @@ class Chart(object):
             if kind not in EVENT_TYPES:
                 raise ValueError("floor {0}: unsupported event {1}".format(floor, kind))
             events[floor].append(action)
+        self.track_actions = tuple(track_actions)
         self.camera_actions = tuple(camera_actions)
         self.has_camera = bool(self.camera_settings or self.camera_actions)
         self.has_camera_input = any(action['event_type'] == "SetInputEvent" for action in camera_actions)

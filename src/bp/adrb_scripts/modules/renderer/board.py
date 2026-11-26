@@ -15,6 +15,7 @@ from ...lib.chart import START_LEAD
 from .packing import WORD_BASE, pack_render_word
 from .planets import PlanetMotion, REVOLUTION, SMOKE_LIFETIME
 from .track import TRACK_NUMBERS, direction_code
+from .track_motion import TrackLayout
 
 
 WRONG_INPUT_DURATION = 0.42
@@ -59,7 +60,8 @@ class BoardChart(object):
     """
     def __init__(self, chart):
         self.directions = chart.directions
-        self.tiles = chart.tiles
+        self.layout = TrackLayout(chart)
+        self.tiles = tuple(pose[:2] for pose in self.layout.poses)
         self.arcs = chart.arcs
         self.length = chart.length
         self.count_in = chart.count_in
@@ -140,7 +142,9 @@ class BoardLayer(object):
         else:
             heading = math.radians((self.chart.directions[-1] + 180.0) % 360.0)
 
-        x, y = self.chart.tiles[step]
+        track = self.chart.track[step]
+        render_word, motion_time, variant = self.chart.layout.frame(int(track[2]), song_time, first_step)
+        x, y = self.chart.layout.position(step, motion_time, variant)
         anchor_color = step % 2
         orbiting = playing and step < self.chart.length
         position_before = None
@@ -167,7 +171,7 @@ class BoardLayer(object):
             wrong_step, wrong_elapsed = wrong_input
             age = max(0.0, now - start - wrong_elapsed) / WRONG_INPUT_DURATION
             if age < 1.0:
-                wrong_x, wrong_y = self.chart.tiles[wrong_step]
+                wrong_x, wrong_y = self.chart.layout.position(wrong_step, wrong_elapsed + origin, variant)
                 wrong_opening = wrong_step == first_step
                 wrong_arc = self.chart.arcs[wrong_step]
                 wrong_heading = self._heading_at(wrong_arc, wrong_elapsed, origin, wrong_opening, launch_lead)
@@ -182,4 +186,4 @@ class BoardLayer(object):
                     opacity = max(1, int(round((1.0 - age) * 255.0)))
                     wrong_marker = float(encoded_x + 256 * (encoded_y + 256 * opacity))
         orbit = (round(cosine * moving_extent, 4), round(sine * moving_extent, 4))
-        return BoardFrame(self.chart.track[step], orbit, anchor_color, trail, wrong_marker)
+        return BoardFrame((x, y, render_word, track[3]), orbit, anchor_color, trail, wrong_marker)

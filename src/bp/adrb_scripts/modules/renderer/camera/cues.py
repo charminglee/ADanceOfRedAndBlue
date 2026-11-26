@@ -75,7 +75,7 @@ def tile_size(shape):
     return 1.5 if shape == "Long" else 1.0
 
 
-def _floor_beat(arc):
+def floor_beat(arc):
     """
     用砖内走完普通转角的平均速度计算特效拍长。
     """
@@ -86,6 +86,16 @@ def _floor_beat(arc):
     for at, angle, speed in reversed(arc.speed_parts):
         if angle < turn:
             return (at - arc.motion_start + (turn - angle) / speed) * (180.0 / turn)
+
+
+def floor_entries(chart):
+    """
+    按进入砖而不是离开砖的时刻安排谱面特效。
+    """
+    return (
+        (chart.arcs[0].target - chart.count_in * chart.arcs[0].initial_beat,)
+        + tuple(arc.start for arc in chart.arcs[1:]) + (chart.arcs[-1].target,)
+    )
 
 
 def _condition_tags(action):
@@ -102,18 +112,15 @@ class CameraTrack(object):
     """
     编译一首曲子的镜头及触发时间。实例可供多局共用。
     """
-    def __init__(self, chart):
+    def __init__(self, chart, tiles=None):
         settings = chart.camera_settings
-        self.tiles = chart.tiles
+        self.tiles = chart.tiles if tiles is None else tiles
         self.first_step = chart.first_step
         self.pulse = boolean(settings.get('pulse_on_floor', True), "settings.pulse_on_floor")
         self.legacy = boolean(settings.get('legacy_cam_relative_to', False), "settings.legacy_cam_relative_to")
         self.tile_size = tile_size(settings.get('tile_shape', "Long"))
-        self.beats = tuple(_floor_beat(arc) for arc in chart.arcs) + (chart.arcs[-1].beat,)
-        self.entries = (
-            (chart.arcs[0].target - chart.count_in * chart.arcs[0].initial_beat,)
-            + tuple(arc.start for arc in chart.arcs[1:]) + (chart.arcs[-1].target,)
-        )
+        self.beats = tuple(floor_beat(arc) for arc in chart.arcs) + (chart.arcs[-1].beat,)
+        self.entries = floor_entries(chart)
         self.checkpoints = tuple(arc.motion_start for arc in chart.arcs)
         self.initial = {
             'event_type': "MoveCamera",

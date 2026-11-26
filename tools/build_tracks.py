@@ -16,7 +16,11 @@ from PIL import Image
 
 from adrb_scripts.common.worlds import WORLD_IDS
 from adrb_scripts.modules.arcade.menu import CALIBRATION_TILE, CONTINUE_TILE, EXIT_TILE, MAP_TILES, WORLD_TILES
+from adrb_scripts.modules.renderer.camera.easing import EASE_NAMES
 from adrb_scripts.modules.renderer.track import TRACK_PATHS, direction_code
+from adrb_scripts.modules.renderer.track_motion import (
+    CHANNELS, CLOCK_MAX, CLOCK_RATE, CLOCK_ZERO, TRACK_CHART_BASE, TRACK_WORD_BASE, TrackLayout,
+)
 
 
 ATLAS_PATH = Path("textures/entity/adrb/song_labels.png")
@@ -24,29 +28,94 @@ LAYOUT_PATH = Path("shaders/glsl/adrb_track_layout.h")
 ATLAS_WIDTH = 512
 MAX_ATLAS_HEIGHT = 4096
 CELL_BIAS = 1 << 23
-POSITION_STEPS = 1024
+POSE_STEPS = 4096
+CHART_HEADER = 5
 CELL_HASHES = ((7, 13), (13, 31), (31, 13), (7, 67), (7, 433), (13, 101),
                (19, 137), (31, 37), (31, 313), (37, 557), (853, 137))
-# 连接器外缘包含 0.484 的半长、0.27 的半宽和 0.042 的外沿，取外接圆半径。
-TILE_REACH = 0.62
+def _pose_word(value):
+    """
+    将有符号姿态写入一个 24 位数据像素。
+    """
+    word = round(value * POSE_STEPS) + CELL_BIAS
+    if not 0 <= word < 1 << 24:
+        raise ValueError("轨道姿态超出图集数据范围：{0}".format(value))
+    return word
 
 
-def _tile_cells(chart):
+def _clock_word(seconds):
     """
-    按棋盘坐标列出每个网格可能覆盖该位置的地砖。
+    与运行时轨道时钟以相同频率量化起止时刻。
     """
+    tick = round(seconds * CLOCK_RATE) + CLOCK_ZERO
+    if not 0 <= tick <= CLOCK_MAX:
+        raise ValueError("MoveTrack 时间超出图集时钟范围：{0}".format(seconds))
+    return tick
+
+
+def _channel_bounds(initial, variants, channel):
+    """
+    为原版曲线的回弹和弹性预留候选范围，包括切换通道时跳到的旧目标。
+    """
+    values = [initial]
+    for variant in variants:
+        for tween in variant.get(channel, ()):
+            margin = 1.0 if "Elastic" in tween.ease else 0.2 if "Back" in tween.ease else 0.0
+            span = abs(tween.target - tween.initial) * margin
+            values.extend((min(tween.initial, tween.target) - span, max(tween.initial, tween.target) + span))
+    return min(values), max(values)
+
+
+def _encode_tweens(texels, variants):
+    """
+    每个检查点分支保存六个通道地址；只序列化真正发生变化的通道。
+    """
+    if not any(variants):
+        return 0, 0
+    start = len(texels)
+    width = len(CHANNELS)
+    texels.extend([0] * (len(variants) * width))
+    longest = 0
+    for index, variant in enumerate(variants):
+        for channel, transitions in variant.items():
+            texels[start + index * width + channel] = len(texels)
+            texels.append(len(transitions))
+            longest = max(longest, len(transitions))
+            for motion in transitions:
+                texels.extend((
+                    _clock_word(motion.at), _clock_word(motion.end), _pose_word(motion.initial),
+                    _pose_word(motion.target), EASE_NAMES.index(motion.ease),
+                ))
+    return start, longest
+
+
+def _tile_cells(chart, texels):
+    """
+    每砖只写一次原始姿态，并将动画可能走过的格子都指向该砖。
+    """
+    layout = TrackLayout(chart)
     cells = defaultdict(list)
     directions = [0] + [direction_code(angle) for angle in chart.directions] + [0]
-    for tile, (x, y) in enumerate(chart.tiles):
+    max_tweens = 1
+    for tile, pose in enumerate(layout.poses):
         entry, leave = directions[tile:tile + 2]
         marker = chart.marks.get(tile, 0)
         geometry = entry + 1024 * leave + 1048576 * marker
-        for col in range(math.floor(x - TILE_REACH), math.floor(x + TILE_REACH) + 1):
-            for row in range(math.floor(y - TILE_REACH), math.floor(y + TILE_REACH) + 1):
-                px = round((x - col + 1.0) * POSITION_STEPS)
-                py = round((y - row + 1.0) * POSITION_STEPS)
-                cells[col, row].extend((tile, px + 4096 * py, geometry))
-    return cells
+        variants = [track[tile] for track in layout.variants]
+        motion, longest = _encode_tweens(texels, variants)
+        max_tweens = max(longest, max_tweens)
+        address = len(texels)
+        texels.extend((geometry, *map(_pose_word, pose), motion))
+        x0, x1 = _channel_bounds(pose[0], variants, 0)
+        y0, y1 = _channel_bounds(pose[1], variants, 1)
+        scales = _channel_bounds(pose[3], variants, 3) + _channel_bounds(pose[4], variants, 4)
+        # 现有砖面由板芯、两端连接器及 0.042 外沿拼成，旋转后按外接圆索引。
+        ratio = layout.half_width / 0.27
+        outline = max(math.hypot(0.484 + 0.042, layout.half_width + 0.042), math.hypot(0.36 * ratio + 0.042, 0.24 * ratio))
+        reach = max(map(abs, scales)) * outline + 2.0 / POSE_STEPS
+        for col in range(math.floor(x0 - reach), math.floor(x1 + reach) + 1):
+            for row in range(math.floor(y0 - reach), math.floor(y1 + reach) + 1):
+                cells[col, row].extend((tile, address))
+    return cells, _pose_word(layout.half_width), max_tweens
 
 
 def _hash_cells(keys, size, factors):
@@ -77,11 +146,14 @@ def build_tracks(charts, labels, stage):
     """
     在曲名字图后存放所有谱面的空间索引和完整开始地图，并输出着色器采样布局。
     """
-    # 每张地图的头部记录桶数、桶区起点和两个哈希因子。
-    texels = [0] * (4 * len(TRACK_PATHS))
-    max_probes, max_tiles = 1, 1
+    # 每张轨道的头部记录桶数、起点、两个哈希因子和归一化半宽。
+    if len(TRACK_PATHS) >= TRACK_CHART_BASE:
+        raise ValueError("曲目数量超出轨道时钟字的曲目编号范围")
+    texels = [0] * (CHART_HEADER * len(TRACK_PATHS))
+    max_probes, max_tiles, max_tweens = 1, 1, 1
     for index, path in enumerate(TRACK_PATHS):
-        cells = _tile_cells(charts[path])
+        cells, width, tweens = _tile_cells(charts[path], texels)
+        max_tweens = max(max_tweens, tweens)
         keys = sorted(cells)
         size = 1 << (2 * len(cells) - 1).bit_length()
         # 选取连续冲突最短的表。每轴乘法限制在 highp float 的精确整数范围内。
@@ -90,7 +162,8 @@ def build_tracks(charts, labels, stage):
             if (size - 1) * max(value) < 1 << 24
         )
         offset = len(texels)
-        texels[index * 4:index * 4 + 4] = [size, offset, *factors]
+        header = index * CHART_HEADER
+        texels[header:header + CHART_HEADER] = [size, offset, *factors, width]
         texels.extend([0] * (3 * size))
         max_probes = max(max_probes, probes)
 
@@ -99,7 +172,7 @@ def build_tracks(charts, labels, stage):
             if key is None:
                 continue
             floors = cells[key]
-            count = len(floors) // 3
+            count = len(floors) // 2
             x, y = key
             entry = offset + 3 * bucket
             texels[entry:entry + 3] = [len(texels), x + CELL_BIAS, y + CELL_BIAS]
@@ -152,6 +225,11 @@ def build_tracks(charts, labels, stage):
         "const highp float TRACK_LABEL_ROWS = {2}.0;\n"
         "const int TRACK_BUCKET_PROBES = {3};\n"
         "const int TRACK_CELL_TILES = {4};\n".format(ATLAS_WIDTH, height, labels.height, max_probes, max_tiles)
+        + "const int TRACK_CHANNEL_TWEENS = {0};\n".format(max_tweens)
+        + "const highp float TRACK_CHART_HEADER = {0}.0;\n".format(CHART_HEADER)
+        + "const highp float TRACK_POSE_STEPS = {0}.0;\n".format(POSE_STEPS)
+        + "const highp float TRACK_CHART_BASE = {0}.0;\n".format(TRACK_CHART_BASE)
+        + "const highp float TRACK_WORD_BASE = {0}.0;\n".format(TRACK_WORD_BASE)
         + "\n".join(map_layout) + "\n",
         encoding="utf-8",
     )

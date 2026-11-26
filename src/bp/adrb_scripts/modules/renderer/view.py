@@ -155,7 +155,7 @@ class ScreenView(object):
         )
         chart = self.board.chart
         # 棋盘按谱面坐标求值。镜头在提交着色器数据时提供视野变换。
-        pivot = chart.tiles[step]
+        pivot = board.track[:2]
         if self.camera_track:
             focus, rotation, zoom = self.camera.frame(elapsed + origin, step)
         else:

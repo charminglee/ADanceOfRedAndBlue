@@ -32,6 +32,7 @@ SETTING_FIELDS = (
     ('startCamLowVFX', 'start_cam_low_vfx'),
     ('legacyCamRelativeTo', 'legacy_cam_relative_to'),
     ('tileShape', 'tile_shape'),
+    ('stickToFloors', 'stick_to_floors'),
 )
 ACTION_FIELDS = {
     'SetSpeed': (('angleOffset', 'angle_offset'),),
@@ -55,6 +56,17 @@ ACTION_FIELDS = {
         ('duration', 'duration'), ('strength', 'strength'), ('intensity', 'intensity'),
         ('fadeOut', 'fade_out'), ('angleOffset', 'angle_offset'), ('ease', 'ease'), ('eventTag', 'event_tag'),
     ),
+    'PositionTrack': (
+        ('positionOffset', 'position_offset'), ('relativeTo', 'relative_to'), ('rotation', 'rotation'),
+        ('scale', 'scale'), ('opacity', 'opacity'), ('justThisTile', 'just_this_tile'),
+        ('editorOnly', 'editor_only'), ('stickToFloors', 'stick_to_floors'),
+    ),
+    'MoveTrack': (
+        ('startTile', 'start_tile'), ('endTile', 'end_tile'), ('gapLength', 'gap_length'),
+        ('duration', 'duration'), ('positionOffset', 'position_offset'), ('rotationOffset', 'rotation_offset'),
+        ('scale', 'scale'), ('opacity', 'opacity'), ('angleOffset', 'angle_offset'), ('ease', 'ease'),
+        ('maxVfxOnly', 'max_vfx_only'), ('eventTag', 'event_tag'),
+    ),
     'RepeatEvents': (
         ('repeatType', 'repeat_type'), ('repetitions', 'repetitions'), ('floorCount', 'floor_count'),
         ('interval', 'interval'), ('gapLength', 'gap_length'), ('executeOnCurrentFloor', 'execute_on_current_floor'),
@@ -75,9 +87,9 @@ SPEED_FIELDS = {
     'bpm': ('beatsPerMinute', 'beats_per_minute'),
     'multiplier': ('bpmMultiplier', 'bpm_multiplier'),
 }
-CAMERA_BOOL_FIELDS = (
+BOOL_FIELDS = (
     'pulse_on_floor', 'start_cam_low_vfx', 'dont_disable', 'min_vfx_only', 'fade_out',
-    'execute_on_current_floor', 'ignore_input',
+    'execute_on_current_floor', 'ignore_input', 'just_this_tile', 'editor_only', 'stick_to_floors', 'max_vfx_only',
 )
 DEPENDENCIES = ("RepeatEvents", "SetConditionalEvents", "SetInputEvent")
 
@@ -86,6 +98,7 @@ DEPENDENCIES = ("RepeatEvents", "SetConditionalEvents", "SetInputEvent")
 sys.path.insert(0, str(BP))
 from adrb_scripts.lib.chart import Chart
 from adrb_scripts.modules.renderer.camera.cues import CameraTrack
+from adrb_scripts.modules.renderer.track_motion import TrackLayout
 
 
 def _camera_dependencies(source_actions):
@@ -101,7 +114,14 @@ def _camera_dependencies(source_actions):
     condition_keys = [key for key, _ in ACTION_FIELDS['SetConditionalEvents']]
     conditions = [action for action in actions if action['eventType'] == "SetConditionalEvents"]
     # 条件到下一处条件砖为止，连同仅用于结束上一段的定义一起保留。
-    if any((action['floor'], action.get(key)) in raw_tags for action in conditions for key in condition_keys):
+    track_checkpoint_tags = {
+        (a['floor'], a['eventTag']) for a in actions if a['eventType'] == "MoveTrack" and a.get('eventTag')
+    }
+    if any(
+        (a['floor'], a.get('onCheckpointTag')) in track_checkpoint_tags
+        or any((a['floor'], a.get(key)) in raw_tags for key in condition_keys)
+        for a in conditions
+    ):
         selected.update(id(action) for action in conditions)
     input_bindings = {
         (action['target'], action['state']) for action in actions
@@ -118,7 +138,7 @@ def _camera_dependencies(source_actions):
     return selected
 
 
-def convert_chart(source):
+def convert_chart(source, timed_move_track_tag=None):
     """
     取出模组使用的角度、音频设置、镜头和动作。
     """
@@ -161,9 +181,15 @@ def convert_chart(source):
         )
         actions.append(action)
 
-    # 旧谱面用 Enabled/Disabled 表示镜头开关。
+    # 指定标签的轨道动作改走原版按砖入场时刻调度的定时通道。
+    if timed_move_track_tag:
+        for action in actions:
+            if action['event_type'] == "MoveTrack" and action.get('event_tag') == timed_move_track_tag:
+                del action['event_tag']
+
+    # 旧谱面用 Enabled/Disabled 表示布尔开关。
     for entry in (settings, *actions):
-        for field in CAMERA_BOOL_FIELDS:
+        for field in BOOL_FIELDS:
             if field in entry and entry[field] in ("Enabled", "Disabled"):
                 entry[field] = entry[field] == "Enabled"
 
@@ -219,6 +245,7 @@ def main():
     parser.add_argument("source", type=Path, help="源谱面文件（.txt 或 .adofai）")
     parser.add_argument("-o", "--output", type=Path, help="目标 .py 文件，默认保存为模组目录下的同名谱面")
     parser.add_argument("--audio-segments", action="store_true", help="在新谱面中直接引用按砖号命名的音频切片")
+    parser.add_argument("--time-move-track-tag", help="将指定标签的 MoveTrack 改为理论进砖时刻触发")
     args = parser.parse_args()
     output = args.output or CHARTS / (args.source.stem + ".py")
     if output.suffix != ".py" or not re.fullmatch(r"[a-z][a-z0-9_]*", output.stem):
@@ -229,10 +256,11 @@ def main():
     # 先检查节拍、检查点和镜头。
     try:
         source = json.loads(args.source.read_text(encoding="utf-8-sig"))
-        data, skipped = convert_chart(source)
+        data, skipped = convert_chart(source, args.time_move_track_tag)
         chart = Chart("adrb_scripts.lib.charts." + output.stem, data)
         if chart.has_camera:
             CameraTrack(chart)
+        TrackLayout(chart)
     except (OSError, KeyError, ValueError) as error:
         parser.error("{0} 的谱面读取或校验失败（{1}）".format(args.source, error))
 
