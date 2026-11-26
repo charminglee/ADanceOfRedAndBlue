@@ -13,13 +13,12 @@ import math
 from ..common.constant import BeatGrade, ScreenMode
 from ..lib.chart import Chart, START_LEAD
 from ..modules.arcade.menu import (
-    CALIBRATION_TILE, CONTINUE_TILE, DIRECTIONS, EXIT_TILE, MAP_TILES, MENU_SPAWN, ORBIT_PERIOD, TITLE_HEADING,
+    DIRECTIONS, EXIT_TILE, MAP_TILES, MENU_SPAWN, ORBIT_PERIOD, TITLE_HEADING,
     _parse_layout,
 )
 from ..modules.arcade.rhythm import RhythmRun
 from ..modules.arcade.session import initial_run, start_run
 from ..modules.renderer.board import BoardChart, BoardLayer
-from ..modules.renderer.map_layout import MAP_HEIGHT, MAP_WIDTH, SPECIAL_BASE, map_uniforms
 from ..modules.renderer.packing import DASH_PHASE_STEPS, WORD_BASE
 from ..modules.renderer.planets import REVOLUTION, SMOKE_LAUNCH_SCALE
 from ..modules.renderer.view import ScreenView, TEMPO_FRAME_STRIDE
@@ -28,7 +27,7 @@ from .board_trail_cases import unpack_smoke, unpack_word
 
 def run_map_layout_cases():
     """
-    开发期自检：验证退出格解析及其与其他功能格的编码。
+    开发期自检：验证地图功能格的解析。
     """
     assert EXIT_TILE == (0, -3) and EXIT_TILE in MAP_TILES
     tiles, _, resume, calibration, exit_tile = _parse_layout((">x#", " < "), ())
@@ -42,15 +41,6 @@ def run_map_layout_cases():
     else:
         raise AssertionError("duplicate exit tiles must be rejected")
 
-    for first_column, first_row in ((-5, -4), (10, 10)):
-        _, upper = map_uniforms(first_column, first_row)
-        markers = int(upper[3])
-        for tile, place in (
-            (CONTINUE_TILE, 1), (CALIBRATION_TILE, SPECIAL_BASE), (EXIT_TILE, SPECIAL_BASE ** 2),
-        ):
-            x, y = tile[0] - first_column, tile[1] - first_row
-            expected = y * MAP_WIDTH + x + 1 if 0 <= x < MAP_WIDTH and 0 <= y < MAP_HEIGHT else 0
-            assert markers // place % SPECIAL_BASE == expected
     return {'ok': True}
 
 
@@ -66,8 +56,7 @@ def unpack_menu(frame):
         extent = session[2] % 2.0
         points = unpack_smoke((session[1], session[3], data[2], data[3]))
     else:
-        state = unpack_word(data[3])
-        extent = (state % WORD_BASE) / 511.0
+        extent = data[3]
         points = unpack_smoke((session[1], session[3], data[1], data[2]))
     return mode, color, angle, dash, extent, points
 
@@ -106,7 +95,7 @@ def run_map_planet_cases():
         after = view.frame(move_at, True, 2, 0, ())
         mode, color, heading, _, extent, points = unpack_menu(after)
         assert mode == ScreenMode.SELECT and color == 1 and after[0][2] == 4.0
-        assert extent == 2.0 and unpack_word(after[1][3]) // (8 * WORD_BASE ** 2) == 1
+        assert extent == 2.0 and after[2][3] == 1.0
         assert abs(math.cos(heading) + dx) < 0.004 and abs(math.sin(heading) + dy) < 0.004
         translated = [(x - dx, y - dy, c, link) for x, y, c, link in previous]
         assert points == translated or points == translated[1:]
@@ -146,20 +135,14 @@ def run_map_planet_cases():
             assert abs(extent - expected) < 0.002
             assert bool(points) == (delta > 0.0)
 
-    # 向下移动时镜头逐格跟随，保持地图窗口和功能格编码一致。
+    # 镜头保留上下跟随范围，并直接传输地图坐标。
     for y, camera_y in ((0, 0), (-1, -1), (-2, -2), (-3, -3), (1, 0), (2, 0), (3, 1)):
         state = dict(idle, mode=ScreenMode.SELECT, menu=(0, y, 3, 2))
         view = ScreenView(state, clock, None, started_at)
         frame = view.frame(started_at + 1.0, True, 0, 0, ())
-        word = unpack_word(frame[1][3])
-        location = word // WORD_BASE % WORD_BASE + WORD_BASE * (word // WORD_BASE ** 2 % 8)
-        assert location // 128 - 32 == camera_y
-        assert location % 128 == (y - camera_y + MAP_HEIGHT // 2) * MAP_WIDTH + 5
-        lower, upper = map_uniforms(-5, camera_y - MAP_HEIGHT // 2)
-        assert frame[2] == lower and frame[3][:3] == upper[:3]
-        assert unpack_word(frame[3][3]) == int(upper[3]) * WORD_BASE
+        assert frame[1][0] == 0.0 and frame[2] == (0.0, float(y), float(camera_y), 0.0)
 
-    # 横向、向下及向上返回均使用同一缓动；越过行边界时仍以整行定位地图。
+    # 横向、向下及向上返回均使用同一缓动，落脚点始终使用世界格坐标。
     camera_cases = (
         ((2, 0, 0, 2), (0.0, 0.0), (1.0, 0.0)),
         ((0, -1, 3, 2), (0.0, 0.0), (0.0, -1.0)),
@@ -174,20 +157,9 @@ def run_map_planet_cases():
         view = ScreenView(state, clock, None, started_at)
         for elapsed, progress in ((0.0, 0.0), (0.045, 0.15625), (0.09, 0.5), (0.135, 0.84375), (0.18, 1.0)):
             frame = view.frame(started_at + elapsed, True, 2, 0, ())
-            word = unpack_word(frame[1][3])
-            location = word // WORD_BASE % WORD_BASE + WORD_BASE * (word // WORD_BASE ** 2 % 8)
-            row = location // 128 - 32
-            decorations = unpack_word(frame[3][3])
-            camera_y = row - (decorations % WORD_BASE) / float(WORD_BASE)
             expected_x, expected_y = (a + (b - a) * progress for a, b in zip(start, end))
-            assert abs(frame[1][0] - expected_x) < 0.0001 and camera_y == expected_y
-            assert row == math.ceil(camera_y) and frame[0][2] == 5.0
-            first_column = int(math.floor(frame[1][0])) - 5
-            first_row = row - MAP_HEIGHT // 2
-            assert location % 128 == (y - first_row) * MAP_WIDTH + x - first_column
-            lower, upper = map_uniforms(first_column, first_row)
-            assert frame[2] == lower and frame[3][:3] == upper[:3]
-            assert decorations // WORD_BASE == int(upper[3])
+            assert abs(frame[1][0] - expected_x) < 0.0001 and abs(frame[2][2] - expected_y) < 0.0001
+            assert frame[2][:2] == (float(x), float(y)) and frame[0][2] == 5.0
 
     return {'ok': True, 'directions': len(DIRECTIONS), 'handoffs': 2 * len(DIRECTIONS), 'camera_moves': len(camera_cases)}
 

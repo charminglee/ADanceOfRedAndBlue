@@ -14,6 +14,8 @@ from pathlib import Path
 
 from PIL import Image
 
+from adrb_scripts.common.worlds import WORLD_IDS
+from adrb_scripts.modules.arcade.menu import CALIBRATION_TILE, CONTINUE_TILE, EXIT_TILE, MAP_TILES, WORLD_TILES
 from adrb_scripts.modules.renderer.track import TRACK_PATHS, direction_code
 
 
@@ -73,7 +75,7 @@ def _hash_cells(keys, size, factors):
 
 def build_tracks(charts, labels, stage):
     """
-    在曲名字图后存放所有谱面的空间索引，并输出对应的着色器采样布局。
+    在曲名字图后存放所有谱面的空间索引和完整开始地图，并输出着色器采样布局。
     """
     # 每张地图的头部记录桶数、桶区起点和两个哈希因子。
     texels = [0] * (4 * len(TRACK_PATHS))
@@ -105,6 +107,28 @@ def build_tracks(charts, labels, stage):
             texels.extend(floors)
             max_tiles = max(max_tiles, count)
 
+    # 开始地图直接按世界格坐标采样，不随镜头切换数据窗口。
+    min_x, min_y = map(min, zip(*MAP_TILES))
+    max_x, max_y = map(max, zip(*MAP_TILES))
+    map_width, map_height = max_x - min_x + 1, max_y - min_y + 1
+    map_offset = len(texels)
+    worlds = {world: index for index, world in enumerate(WORLD_IDS, 2)}
+    tile_codes = dict.fromkeys(MAP_TILES, 1)
+    tile_codes.update((tile, worlds[world]) for tile, world in WORLD_TILES.items())
+    texels.extend(
+        tile_codes.get((x, y), 0)
+        for y in range(min_y, max_y + 1)
+        for x in range(min_x, max_x + 1)
+    )
+    map_layout = [
+        "const highp float MENU_MAP_OFFSET = {0}.0;".format(map_offset),
+        "const highp vec2 MENU_MAP_ORIGIN = vec2({0}.0, {1}.0);".format(min_x, min_y),
+        "const highp vec2 MENU_MAP_SIZE = vec2({0}.0, {1}.0);".format(map_width, map_height),
+    ]
+    for name, tile in (("RESUME", CONTINUE_TILE), ("CALIBRATION", CALIBRATION_TILE), ("EXIT", EXIT_TILE)):
+        marker = (*tile, 1) if tile else (0, 0, 0)
+        map_layout.append("const highp vec3 MENU_MAP_{0} = vec3({1}.0, {2}.0, {3}.0);".format(name, *marker))
+
     # 24 位地址可由 highp float 精确表示，两个尺寸均保持 2 的幂。
     rows = max(1, (len(texels) + ATLAS_WIDTH - 1) // ATLAS_WIDTH)
     height = 1 << (labels.height + rows - 1).bit_length()
@@ -127,7 +151,8 @@ def build_tracks(charts, labels, stage):
         "const highp vec2 TRACK_ATLAS_SIZE = vec2({0}.0, {1}.0);\n"
         "const highp float TRACK_LABEL_ROWS = {2}.0;\n"
         "const int TRACK_BUCKET_PROBES = {3};\n"
-        "const int TRACK_CELL_TILES = {4};\n".format(ATLAS_WIDTH, height, labels.height, max_probes, max_tiles),
+        "const int TRACK_CELL_TILES = {4};\n".format(ATLAS_WIDTH, height, labels.height, max_probes, max_tiles)
+        + "\n".join(map_layout) + "\n",
         encoding="utf-8",
     )
     return (ATLAS_PATH, LAYOUT_PATH)

@@ -324,84 +324,35 @@ vec3 mapWorldNumber(vec3 color, vec2 p, vec2 center, float number) {
     return scoreDigits(color, p, vec4(topLeft, topLeft + vec2(3.0 * width, 0.05)), number);
 }
 
-const float MAP_WIDTH = 12.0;
-const float MAP_HEIGHT = 7.0;
-const float MAP_CELLS = MAP_WIDTH * MAP_HEIGHT;
-const float MAP_SPECIAL_BASE = MAP_CELLS + 1.0;
-const highp float MAP_ROW_BASE = 531441.0;
-
-highp float mapRow(vec2 tile, highp vec4 lower, highp vec4 upper) {
-    if (tile.x < 0.0 || tile.x >= MAP_WIDTH || tile.y < 0.0 || tile.y >= MAP_HEIGHT) {
-        return 1.0;
+// 空格为 0，普通砖为 1，世界入口为世界编号加 1。
+float menuMapCode(highp vec2 tile) {
+    highp vec2 cell = tile - MENU_MAP_ORIGIN;
+    if (any(lessThan(cell, vec2(0.0))) || any(greaterThanEqual(cell, MENU_MAP_SIZE))) {
+        return 0.0;
     }
-    float row = tile.y;
-    if (row < 4.0) {
-        return row < 2.0 ? (row < 1.0 ? lower.x : lower.y) : (row < 3.0 ? lower.z : lower.w);
-    }
-    return row < 5.0 ? upper.x : (row < 6.0 ? upper.y : upper.z);
+    return trackTexel(MENU_MAP_OFFSET + cell.y * MENU_MAP_SIZE.x + cell.x);
 }
 
-// 上层位保存本行第一个可见世界的序号，下层位保存 12 个三进制砖型。
-highp vec2 decodeMapRow(highp float packedRow) {
-    highp float page = floor(log2(packedRow) + 0.0001);
-    highp float data = (packedRow * exp2(-page) - 1.0) * 8388608.0;
-    return vec2(mod(data, MAP_ROW_BASE), page * 15.0 + floor(data / MAP_ROW_BASE));
-}
-
-float mapTileKind(highp float row, float column) {
-    highp float place = floor(pow(3.0, column) + 0.5);
-    return mod(floor(row / place), 3.0);
-}
-
-float mapWorldIndex(highp vec2 row, float column) {
-    float world = row.y;
-    for (int i = 0; i < 12; ++i) {
-        if (float(i) > column) break;
-        world += step(1.5, mapTileKind(row.x, float(i)));
-    }
-    return world;
-}
-
-vec2 mapCell(float index) {
-    return vec2(mod(index, MAP_WIDTH), floor(index / MAP_WIDTH));
-}
-
-vec3 drawMenuMap(vec2 p, highp vec4 session, highp vec3 screen, highp vec4 mapView, highp vec4 lower, highp vec4 upper) {
+vec3 drawMenuMap(vec2 p, highp vec4 session, highp vec3 screen, highp vec4 mapView, highp vec4 mapPosition) {
     float reveal = mod(session.z, 2.0);
     float unfold = smoothstep(0.0, 1.0, reveal);
-    highp vec3 mapState = decodeRenderWord(mapView.w);
-    highp vec3 mapDecorations = decodeRenderWord(upper.w);
-    highp float cameraRow = floor(mapState.y / 128.0) + 8.0 * mod(mapState.z, 8.0) - 32.0;
-    highp float cameraY = cameraRow - mapDecorations.x / 1024.0;
-    float extent = mapState.x / 511.0;
-    highp vec2 camera = vec2(mapView.x, cameraY);
-    highp vec2 firstTile = vec2(floor(camera.x), cameraRow) - vec2(5.0, 3.0);
+    highp vec2 camera = vec2(mapView.x, mapPosition.z);
+    highp vec2 menuTile = mapPosition.xy;
+    float resumeWorld = mapPosition.w;
     vec2 pixel = p * TITLE_SIZE;
-    // 地图投影与关卡共用格距，铭牌和可见窗口沿用标题的布局坐标。
+    // 地砖使用整个屏幕；标牌沿用标题坐标的尺寸和相对位置。
     highp vec2 viewPoint = (p - START_MAP_ORIGIN) / BOARD_GRID_SCALE;
     vec2 mapP = START_MAP_ORIGIN + viewPoint * TITLE_GRID_SCALE;
-    bool insideMap = contains(mapP, vec4(0.0, 0.0, 1.0, 1.0));
     highp vec2 grid = viewPoint + camera;
     highp vec2 tile = floor(grid + 0.5);
     vec2 cell = grid - tile;
-    vec2 mapTile = tile - firstTile;
-    highp vec2 menuTile = firstTile + mapCell(mod(mapState.y, 128.0));
-    float resumeWorld = floor(mapState.z / 8.0);
-    highp float markers = mapDecorations.y + 1024.0 * mapDecorations.z;
-    highp float resumeIndex = mod(markers, MAP_SPECIAL_BASE);
-    highp float calibrationIndex = mod(floor(markers / MAP_SPECIAL_BASE), MAP_SPECIAL_BASE);
-    highp float exitIndex = floor(markers / (MAP_SPECIAL_BASE * MAP_SPECIAL_BASE));
-    highp vec2 resumeTile = firstTile + mapCell(resumeIndex - 1.0);
-    highp vec2 calibrationTile = firstTile + mapCell(calibrationIndex - 1.0);
-    highp vec2 exitTile = firstTile + mapCell(exitIndex - 1.0);
-    bool resume = resumeIndex > 0.0 && tile == resumeTile;
-    bool calibration = calibrationIndex > 0.0 && tile == calibrationTile;
-    bool exitTileVisible = exitIndex > 0.0 && tile == exitTile;
+    bool resume = MENU_MAP_RESUME.z > 0.0 && tile == MENU_MAP_RESUME.xy;
+    bool calibration = MENU_MAP_CALIBRATION.z > 0.0 && tile == MENU_MAP_CALIBRATION.xy;
+    bool exitTileVisible = MENU_MAP_EXIT.z > 0.0 && tile == MENU_MAP_EXIT.xy;
     bool core = max(abs(tile.x), abs(tile.y)) <= 1.0;
-    highp float row = decodeMapRow(mapRow(mapTile, lower, upper)).x;
-    float kind = mapTileKind(row, clamp(mapTile.x, 0.0, MAP_WIDTH - 1.0));
-    bool showTile = insideMap && kind > 0.0;
-    bool station = kind > 1.5;
+    float code = menuMapCode(tile);
+    bool showTile = code > 0.0;
+    bool station = code > 1.0;
 
     vec3 color = drawTitleFloor(pixel, tile, cell, showTile, unfold);
     if (unfold < 1.0) {
@@ -423,10 +374,10 @@ vec3 drawMenuMap(vec2 p, highp vec4 session, highp vec3 screen, highp vec4 mapVi
         }
     }
     vec2 point = grid - menuTile;
-    vec2 orbit = planetOrbit(screen.y, extent);
+    vec2 orbit = planetOrbit(screen.y, mapView.w);
     highp vec4 history = vec4(session.y, session.w, mapView.yz);
 
-    if (unfold == 0.0 || !insideMap) {
+    if (unfold == 0.0) {
         return drawPlanets(color, point, orbit, screen, history);
     }
     vec3 floorColor = color;
@@ -435,19 +386,15 @@ vec3 drawMenuMap(vec2 p, highp vec4 session, highp vec3 screen, highp vec4 mapVi
     float originX = START_MAP_ORIGIN.x - camera.x * pitchX;
     // 铭牌和短竖线合计约一格高，寻找其下方的世界入口。
     highp vec2 worldTile = vec2(tile.x, floor(grid.y - 0.46));
-    vec2 worldCell = worldTile - firstTile;
-    highp vec2 worldRow = decodeMapRow(mapRow(worldCell, lower, upper));
-    float worldKind = mapTileKind(worldRow.x, clamp(worldCell.x, 0.0, MAP_WIDTH - 1.0));
-    if (worldKind < 1.5) {
+    float world = menuMapCode(worldTile) - 1.0;
+    if (world < 1.0) {
         // 铭牌比半格宽，在相邻列为空时允许画出跨过中线的部分。
         worldTile.x += cell.x < 0.0 ? -1.0 : 1.0;
-        worldCell = worldTile - firstTile;
-        worldKind = worldCell.x >= 0.0 && worldCell.x < MAP_WIDTH ? mapTileKind(worldRow.x, worldCell.x) : 0.0;
+        world = menuMapCode(worldTile) - 1.0;
     }
-    if (worldKind > 1.5) {
-        float world = mapWorldIndex(worldRow, worldCell.x);
+    if (world >= 1.0) {
         float x = originX + worldTile.x * pitchX;
-        float offsetY = (worldTile.y - cameraY - 1.0) * pitchY;
+        float offsetY = (worldTile.y - camera.y - 1.0) * pitchY;
         vec2 signPoint = mapP - vec2(x, 0.217 - offsetY);
         float border = max(abs(signPoint.x) / 0.076, abs(signPoint.y) / 0.064);
         if (border < 1.0) {
@@ -460,9 +407,9 @@ vec3 drawMenuMap(vec2 p, highp vec4 session, highp vec3 screen, highp vec4 mapVi
         }
     }
 
-    float resumeX = originX + resumeTile.x * pitchX;
-    if (resumeIndex > 0.0 && resumeX > 0.0) {
-        float offsetY = (resumeTile.y - cameraY - 1.0) * pitchY;
+    float resumeX = originX + MENU_MAP_RESUME.x * pitchX;
+    if (MENU_MAP_RESUME.z > 0.0) {
+        float offsetY = (MENU_MAP_RESUME.y - camera.y - 1.0) * pitchY;
         color = mapLabel(color, mapP, vec2(resumeX, 0.214 - offsetY), 0.062, 1.0, TEAL);
         if (resumeWorld < 0.5) {
             color = mapLabel(color, mapP, vec2(resumeX, 0.276 - offsetY), 0.043, 6.0, MUTED);
@@ -471,17 +418,17 @@ vec3 drawMenuMap(vec2 p, highp vec4 session, highp vec3 screen, highp vec4 mapVi
             color = mapWorldNumber(color, mapP, vec2(resumeX + 0.039, 0.276 - offsetY), resumeWorld);
         }
     }
-    float calibrationX = originX + calibrationTile.x * pitchX;
-    if (calibrationIndex > 0.0 && calibrationX > 0.0) {
-        float offsetY = (calibrationTile.y - cameraY + 1.0) * pitchY;
+    float calibrationX = originX + MENU_MAP_CALIBRATION.x * pitchX;
+    if (MENU_MAP_CALIBRATION.z > 0.0) {
+        float offsetY = (MENU_MAP_CALIBRATION.y - camera.y + 1.0) * pitchY;
         color = mapLabel(color, mapP, vec2(calibrationX, 0.767 - offsetY), 0.056, 2.0, BLUE);
-        if (menuTile == calibrationTile) {
+        if (menuTile == MENU_MAP_CALIBRATION.xy) {
             color = mapLabel(color, mapP, vec2(calibrationX, 0.830 - offsetY), 0.048, 3.0, MUTED);
         }
     }
-    float exitX = originX + exitTile.x * pitchX;
-    if (exitIndex > 0.0 && exitX > 0.0) {
-        float offsetY = (exitTile.y - cameraY + 1.0) * pitchY;
+    float exitX = originX + MENU_MAP_EXIT.x * pitchX;
+    if (MENU_MAP_EXIT.z > 0.0) {
+        float offsetY = (MENU_MAP_EXIT.y - camera.y + 1.0) * pitchY;
         vec2 center = vec2(exitX, 0.767 - offsetY);
         vec2 halfSize = EXIT_LABEL_HALF_SIZE * 0.72;
         color = label(color, mapP, vec4(center - halfSize, center + halfSize), 5.0, RED);
@@ -662,7 +609,7 @@ void main() {
     if (mode < 1.5) {
         color = drawTitleScreen(p, session, screen, feedback.zw);
     } else if (mode < 2.5) {
-        color = drawMenuMap(p, session, screen, feedback, EXTRA_ACTOR_UNIFORM3, EXTRA_ACTOR_UNIFORM4);
+        color = drawMenuMap(p, session, screen, feedback, EXTRA_ACTOR_UNIFORM3);
     } else if (mode > 6.5) {
         color = drawCalibration(color, p, session.w, feedback, EXTRA_ACTOR_UNIFORM3, EXTRA_ACTOR_UNIFORM4);
     } else if (mode > 5.5) {
