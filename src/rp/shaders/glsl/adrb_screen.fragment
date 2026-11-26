@@ -370,10 +370,12 @@ vec3 drawMenuMap(vec2 p, highp vec4 session, highp vec3 screen, highp vec4 mapVi
     float reveal = mod(session.z, 2.0);
     float unfold = smoothstep(0.0, 1.0, reveal);
     highp vec3 mapState = decodeRenderWord(mapView.w);
-    highp float cameraY = floor(mapState.y / 128.0) + 8.0 * mod(mapState.z, 8.0) - 32.0;
+    highp vec3 mapDecorations = decodeRenderWord(upper.w);
+    highp float cameraRow = floor(mapState.y / 128.0) + 8.0 * mod(mapState.z, 8.0) - 32.0;
+    highp float cameraY = cameraRow - mapDecorations.x / 1024.0;
     float extent = mapState.x / 511.0;
     highp vec2 camera = vec2(mapView.x, cameraY);
-    highp vec2 firstTile = floor(camera) - vec2(5.0, 3.0);
+    highp vec2 firstTile = vec2(floor(camera.x), cameraRow) - vec2(5.0, 3.0);
     vec2 pixel = p * TITLE_SIZE;
     // 地图投影与关卡共用格距，铭牌和可见窗口沿用标题的布局坐标。
     highp vec2 viewPoint = (p - START_MAP_ORIGIN) / BOARD_GRID_SCALE;
@@ -385,9 +387,10 @@ vec3 drawMenuMap(vec2 p, highp vec4 session, highp vec3 screen, highp vec4 mapVi
     vec2 mapTile = tile - firstTile;
     highp vec2 menuTile = firstTile + mapCell(mod(mapState.y, 128.0));
     float resumeWorld = floor(mapState.z / 8.0);
-    highp float resumeIndex = mod(upper.w, MAP_SPECIAL_BASE);
-    highp float calibrationIndex = mod(floor(upper.w / MAP_SPECIAL_BASE), MAP_SPECIAL_BASE);
-    highp float exitIndex = floor(upper.w / (MAP_SPECIAL_BASE * MAP_SPECIAL_BASE));
+    highp float markers = mapDecorations.y + 1024.0 * mapDecorations.z;
+    highp float resumeIndex = mod(markers, MAP_SPECIAL_BASE);
+    highp float calibrationIndex = mod(floor(markers / MAP_SPECIAL_BASE), MAP_SPECIAL_BASE);
+    highp float exitIndex = floor(markers / (MAP_SPECIAL_BASE * MAP_SPECIAL_BASE));
     highp vec2 resumeTile = firstTile + mapCell(resumeIndex - 1.0);
     highp vec2 calibrationTile = firstTile + mapCell(calibrationIndex - 1.0);
     highp vec2 exitTile = firstTile + mapCell(exitIndex - 1.0);

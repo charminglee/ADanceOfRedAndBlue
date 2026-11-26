@@ -229,19 +229,28 @@ class ScreenView(object):
         reveal = min(1.0, elapsed / INTRO_DURATION) if state['menu_intro'] else 1.0
         session = (screen, smoke[0], progress_notice + reveal, smoke[1])
 
-        # 镜头横坐标保留四位小数，让窗口与着色器在同一列切换。
+        # 两轴共用落砖缓动，保留各自原有的镜头跟随范围。
         travel = min(1.0, elapsed / 0.18)
         easing = travel * travel * (3.0 - 2.0 * travel)
-        horizontal = x - (1.0 - easing) * DIRECTIONS[direction][0] if turn else x
+        dx, dy = DIRECTIONS[direction]
+        remaining = 1.0 - easing if turn else 0.0
+        horizontal = x - remaining * dx
+        vertical = y - remaining * dy
         camera_x = round(horizontal - min(1.0, max(-3.0, horizontal)), 4)
-        camera_y = y - min(2, max(0, y))
+        camera_y_steps = int(round((vertical - min(2.0, max(0.0, vertical))) * WORD_BASE))
+        # 地图上侧的视野略宽，窗口向上取整，渲染时再减去亚格偏移。
+        camera_row = (camera_y_steps + WORD_BASE - 1) // WORD_BASE
+        camera_offset = camera_row * WORD_BASE - camera_y_steps
         first_column = int(math.floor(camera_x)) - 5
-        first_row = camera_y - MAP_HEIGHT // 2
+        first_row = camera_row - MAP_HEIGHT // 2
         lower_rows, upper_rows = map_uniforms(first_column, first_row)
+        # 最后一槽同时传输纵向亚格偏移和原有的三个功能格。
+        markers = int(upper_rows[3])
+        upper_rows = upper_rows[:3] + (pack_render_word((camera_offset, markers % WORD_BASE, markers // WORD_BASE)),)
 
-        # 绕行距离占十位，菜单格占七位，镜头行占六位，世界编号占七位。
+        # 绕行距离占十位，菜单格占七位，镜头窗口行占六位，世界编号占七位。
         menu_cell = (y - first_row) * MAP_WIDTH + x - first_column
-        location = menu_cell + 128 * (camera_y + 32)
+        location = menu_cell + 128 * (camera_row + 32)
         menu = pack_render_word((
             int(round(extent * 511.0)),
             location % WORD_BASE,

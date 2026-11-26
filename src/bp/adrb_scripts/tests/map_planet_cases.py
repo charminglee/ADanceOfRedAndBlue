@@ -155,9 +155,41 @@ def run_map_planet_cases():
         location = word // WORD_BASE % WORD_BASE + WORD_BASE * (word // WORD_BASE ** 2 % 8)
         assert location // 128 - 32 == camera_y
         assert location % 128 == (y - camera_y + MAP_HEIGHT // 2) * MAP_WIDTH + 5
-        assert frame[2:] == map_uniforms(-5, camera_y - MAP_HEIGHT // 2)
+        lower, upper = map_uniforms(-5, camera_y - MAP_HEIGHT // 2)
+        assert frame[2] == lower and frame[3][:3] == upper[:3]
+        assert unpack_word(frame[3][3]) == int(upper[3]) * WORD_BASE
 
-    return {'ok': True, 'directions': len(DIRECTIONS), 'handoffs': 2 * len(DIRECTIONS)}
+    # 横向、向下及向上返回均使用同一缓动；越过行边界时仍以整行定位地图。
+    camera_cases = (
+        ((2, 0, 0, 2), (0.0, 0.0), (1.0, 0.0)),
+        ((0, -1, 3, 2), (0.0, 0.0), (0.0, -1.0)),
+        ((0, -2, 3, 3), (0.0, -1.0), (0.0, -2.0)),
+        ((0, -1, 1, 4), (0.0, -2.0), (0.0, -1.0)),
+        ((0, 2, 1, 2), (0.0, 0.0), (0.0, 0.0)),
+        ((0, 3, 1, 2), (0.0, 0.0), (0.0, 1.0)),
+    )
+    for menu, start, end in camera_cases:
+        x, y = menu[:2]
+        state = dict(idle, mode=ScreenMode.SELECT, menu=menu)
+        view = ScreenView(state, clock, None, started_at)
+        for elapsed, progress in ((0.0, 0.0), (0.045, 0.15625), (0.09, 0.5), (0.135, 0.84375), (0.18, 1.0)):
+            frame = view.frame(started_at + elapsed, True, 2, 0, ())
+            word = unpack_word(frame[1][3])
+            location = word // WORD_BASE % WORD_BASE + WORD_BASE * (word // WORD_BASE ** 2 % 8)
+            row = location // 128 - 32
+            decorations = unpack_word(frame[3][3])
+            camera_y = row - (decorations % WORD_BASE) / float(WORD_BASE)
+            expected_x, expected_y = (a + (b - a) * progress for a, b in zip(start, end))
+            assert abs(frame[1][0] - expected_x) < 0.0001 and camera_y == expected_y
+            assert row == math.ceil(camera_y) and frame[0][2] == 5.0
+            first_column = int(math.floor(frame[1][0])) - 5
+            first_row = row - MAP_HEIGHT // 2
+            assert location % 128 == (y - first_row) * MAP_WIDTH + x - first_column
+            lower, upper = map_uniforms(first_column, first_row)
+            assert frame[2] == lower and frame[3][:3] == upper[:3]
+            assert decorations // WORD_BASE == int(upper[3])
+
+    return {'ok': True, 'directions': len(DIRECTIONS), 'handoffs': 2 * len(DIRECTIONS), 'camera_moves': len(camera_cases)}
 
 
 def run_planet_opening_cases():
