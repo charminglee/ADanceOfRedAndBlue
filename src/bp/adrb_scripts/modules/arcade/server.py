@@ -239,11 +239,11 @@ class ArcadeServer(BaseServer):
         if args.screen != screen['id']:
             return
         mode = screen['mode']
-        if args.action == "exit":
+        if args.action == "exit" and mode != ScreenMode.PLAY:
             self._release(screen)
         elif (args.action == "reveal" and mode == ScreenMode.IDLE) or (
             args.action == "map"
-            and mode in (ScreenMode.SONGS, ScreenMode.PLAY, ScreenMode.CLEAR, ScreenMode.FAIL, ScreenMode.CALIBRATION)
+            and mode in (ScreenMode.SONGS, ScreenMode.CLEAR, ScreenMode.FAIL, ScreenMode.CALIBRATION)
         ):
             if mode == ScreenMode.IDLE:
                 heading = args.heading

@@ -22,7 +22,6 @@ const float TEMPO_FRAME_STRIDE = 96.0;
 #include "adrb_tiles.h"
 #include "adrb_track.h"
 
-const vec4 BOARD = vec4(0.045, 0.22, 0.955, 0.81);
 const vec2 BOARD_ORIGIN = vec2(0.39, 0.51);
 const vec2 BOARD_GRID_SCALE = vec2(0.112 / 1.5, -0.112);
 const vec4 COUNTDOWN_LABEL = vec4(0.155, 0.217, 0.835, 0.337);
@@ -160,7 +159,7 @@ BoardView decodeBoardView(highp vec3 word, highp vec2 focus) {
     highp float scale = floor(word.y / 16.0) + 64.0 * mod(word.z, 128.0);
     highp float zoom = scale > 0.0 ? (1.0 + mod(scale, 256.0) / 256.0) * exp2(floor(scale / 256.0) - 16.0) : 0.0;
     bool authored = mod(floor(word.z / 128.0), 2.0) > 0.0;
-    vec2 origin = authored ? (BOARD.xy + BOARD.zw) * 0.5 : BOARD_ORIGIN;
+    vec2 origin = authored ? vec2(0.5, 0.515) : BOARD_ORIGIN;
     return BoardView(focus, origin, vec2(cos(angle), sin(angle)), zoom);
 }
 
@@ -176,7 +175,7 @@ vec2 boardUV(vec2 tile, BoardView view) {
 }
 
 vec3 drawBoard(vec3 color, vec2 p, BoardView view, highp vec3 screen, vec2 orbit, highp vec4 history, float tempoFrame) {
-    if (view.zoom <= 0.0 || !contains(p, BOARD)) {
+    if (view.zoom <= 0.0) {
         return color;
     }
     highp vec2 gridPoint = boardPoint(p, view);
@@ -641,6 +640,7 @@ void main() {
     vec2 p = uv;
     highp vec3 screen = decodeRenderWord(session.x);
     float mode = mod(screen.z, 8.0);
+    bool playing = mode > 2.5 && mode < 3.5;
     highp vec4 feedback = EXTRA_ACTOR_UNIFORM2;
     vec3 color = PANEL_BACKGROUND;
     float reloadStatus = floor(session.z / 2.0);
@@ -658,13 +658,13 @@ void main() {
         feedback.x -= tempoFrame * TEMPO_FRAME_STRIDE;
         float openingStage = floor(feedback.x / 16.0);
         feedback.x -= openingStage * 16.0;
-        highp vec4 history = mode < 3.5 ? vec4(session.y, session.w, feedback.w, feedback.y) : vec4(1.0);
+        highp vec4 history = playing ? vec4(session.y, session.w, feedback.w, feedback.y) : vec4(1.0);
         highp vec3 cameraWord = decodeRenderWord(session.z);
         reloadStatus = floor(cameraWord.z / 256.0);
         BoardView view = decodeBoardView(cameraWord, EXTRA_ACTOR_UNIFORM4.zw);
         color = drawBoard(color, p, view, screen, EXTRA_ACTOR_UNIFORM4.xy, history, tempoFrame);
         float gradeOpacity = 0.0;
-        if (mode < 3.5) {
+        if (playing) {
             if (openingStage > 0.5) {
                 bool start = openingStage > 4.5;
                 float row = start ? 28.0 : 26.0 - openingStage;
@@ -685,7 +685,7 @@ void main() {
                 color = button(color, p, RESTART_BUTTON, RESTART_BUTTON, 12.0, MUTED);
             }
         }
-        if (view.zoom > 0.0 && feedback.z > 0.0 && contains(p, BOARD)) {
+        if (view.zoom > 0.0 && feedback.z > 0.0) {
             highp float code = floor(feedback.z / 256.0);
             vec2 center = vec2(mod(feedback.z, 256.0), mod(code, 256.0)) * (12.0 / 255.0) - 6.0;
             float opacity = floor(code / 256.0) / 255.0;
@@ -696,11 +696,11 @@ void main() {
         }
     }
 
-    if (mode > 1.5) {
+    if (!playing && mode > 1.5) {
         float opacity = mode < 2.5 ? smoothstep(0.0, 1.0, mod(session.z, 2.0)) : 1.0;
         color = mix(color, button(color, p, EXIT_BUTTON, EXIT_LABEL, 5.0, MUTED), opacity);
     }
-    if (mode > 2.5 && contains(p, MAP_BUTTON)) {
+    if (!playing && mode > 2.5 && contains(p, MAP_BUTTON)) {
         color = vec3(0.095, 0.14, 0.18);
         color = mapLabel(color, p, (MAP_BUTTON.xy + MAP_BUTTON.zw) * 0.5, 0.064, 4.0, INK);
     }

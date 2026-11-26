@@ -71,7 +71,6 @@ class ArcadeClient(BaseClient):
         self.active = ""
         self.keys_down = set()
         self.inputs = []
-        self.play_button = ()
         self.local_run = None
         self.pending_start = False
         self.calibration = None
@@ -179,7 +178,6 @@ class ArcadeClient(BaseClient):
         self._clear_calibration()
         self.keys_down.clear()
         del self.inputs[:]
-        self.play_button = ()
         LvComp.Camera.ResetCameraPos()
         LvComp.Camera.UnDepartCamera()
         for set_allowed, allowed in self.controls:
@@ -358,7 +356,7 @@ class ArcadeClient(BaseClient):
         获取触点或准星命中的可用屏内按钮。
         """
         mode = view.state['mode']
-        if mode == ScreenMode.IDLE:
+        if mode in (ScreenMode.IDLE, ScreenMode.PLAY):
             return "", {}
         camera = LvComp.Camera
         hit = camera.GetChosen() if touch else camera.PickFacing()
@@ -411,7 +409,7 @@ class ArcadeClient(BaseClient):
         else:
             self._judge(view, at, key, pressed, not pressed)
 
-    def _press_screen(self, key, now, pointer=False, touch=False):
+    def _press_screen(self, key, now, touch=False):
         """
         按画面状态将输入交给按钮、地图走位或谱面判定。
         """
@@ -419,16 +417,13 @@ class ArcadeClient(BaseClient):
         mode = view.state['mode']
         if view.state['menu_intro'] and now - view.menu_at < INTRO_DURATION:
             return
+        if mode == ScreenMode.PLAY:
+            self._submit_input(view, now, key, True)
+            return
         if mode == ScreenMode.CALIBRATION and key == FINE_OFFSET_KEY and not self.calibration:
             return
         if mode == ScreenMode.CALIBRATION and key == ESCAPE_KEY:
             action, data = "map", {}
-        elif mode == ScreenMode.PLAY and not pointer:
-            # 相机位置固定，键盘打拍只在转动瞄准时刷新按钮命中。
-            rotation = LvComp.Camera.GetCameraRotation()
-            if not self.play_button or rotation != self.play_button[0]:
-                self.play_button = (rotation, self._button_action(view, False))
-            action, data = self.play_button[1]
         else:
             action, data = self._button_action(view, touch)
         if action in ("exit", "map"):
@@ -452,8 +447,6 @@ class ArcadeClient(BaseClient):
             self._send("reveal", heading=title_heading(now), resume_world=self.last_run.get('world', ""))
         elif mode == ScreenMode.SELECT:
             self._step_on_map(view, now)
-        elif mode == ScreenMode.PLAY:
-            self._submit_input(view, now, key, True)
         elif mode == ScreenMode.CALIBRATION:
             self.calibration_inputs.append(now)
 
@@ -533,7 +526,7 @@ class ArcadeClient(BaseClient):
             key = TOUCH_INPUT
         if key not in self.keys_down:
             self.keys_down.add(key)
-            self._press_screen(key, now, pointer=True, touch=touch)
+            self._press_screen(key, now, touch=touch)
 
     def _release_input(self, key, now):
         """
@@ -575,7 +568,7 @@ class ArcadeClient(BaseClient):
         now = self.clock()
         if self.active and self._is_touch_input() and TOUCH_INPUT not in self.keys_down:
             self.keys_down.add(TOUCH_INPUT)
-            self._press_screen(TOUCH_INPUT, now, pointer=True, touch=True)
+            self._press_screen(TOUCH_INPUT, now, touch=True)
 
     def GetEntityByCoordReleaseClientEvent(self, args):
         """
@@ -764,7 +757,6 @@ class ArcadeClient(BaseClient):
             if state['run'] != prior_run or not self.local_run:
                 self._face_screen(view)
                 del self.inputs[:]
-                self.play_button = ()
                 self.local_run = RhythmRun(view.chart, state['first_step'], self.offsets['input'] / 1000.0)
                 self._publish_local_judgment(state['run'])
         else:
