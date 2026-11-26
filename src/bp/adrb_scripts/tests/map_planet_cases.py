@@ -146,6 +146,17 @@ def run_map_planet_cases():
             assert abs(extent - expected) < 0.002
             assert bool(points) == (delta > 0.0)
 
+    # 向下移动时镜头逐格跟随，保持地图窗口和功能格编码一致。
+    for y, camera_y in ((0, 0), (-1, -1), (-2, -2), (-3, -3), (1, 0), (2, 0), (3, 1)):
+        state = dict(idle, mode=ScreenMode.SELECT, menu=(0, y, 3, 2))
+        view = ScreenView(state, clock, None, started_at)
+        frame = view.frame(started_at + 1.0, True, 0, 0, ())
+        word = unpack_word(frame[1][3])
+        location = word // WORD_BASE % WORD_BASE + WORD_BASE * (word // WORD_BASE ** 2 % 8)
+        assert location // 128 - 32 == camera_y
+        assert location % 128 == (y - camera_y + MAP_HEIGHT // 2) * MAP_WIDTH + 5
+        assert frame[2:] == map_uniforms(-5, camera_y - MAP_HEIGHT // 2)
+
     return {'ok': True, 'directions': len(DIRECTIONS), 'handoffs': 2 * len(DIRECTIONS)}
 
 

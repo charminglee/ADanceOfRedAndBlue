@@ -234,7 +234,7 @@ class ScreenView(object):
         easing = travel * travel * (3.0 - 2.0 * travel)
         horizontal = x - (1.0 - easing) * DIRECTIONS[direction][0] if turn else x
         camera_x = round(horizontal - min(1.0, max(-3.0, horizontal)), 4)
-        camera_y = y - min(2, max(-2, y))
+        camera_y = y - min(2, max(0, y))
         first_column = int(math.floor(camera_x)) - 5
         first_row = camera_y - MAP_HEIGHT // 2
         lower_rows, upper_rows = map_uniforms(first_column, first_row)
