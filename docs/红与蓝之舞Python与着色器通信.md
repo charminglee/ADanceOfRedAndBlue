@@ -331,7 +331,9 @@ vec3 decodeRenderWord(float word)
 - `SELECT`：按当前球方位尝试落到相邻地图格。
 - `SONGS`：上一页、下一页或选择曲目。
 - `CALIBRATION`：采样或调整延迟。
-- `PLAY`：先检查屏幕上的退出、地图等按钮；未命中按钮时进入打拍判定。
+- `PLAY`：输入直接交给本地打拍判定。
+
+选曲、校准和结算页面可通过右上角的地图按钮回到开始地图；退出游戏需走到地图上的退出格。
 
 鼠标和触屏使用 `LvComp.Camera.GetChosen()` 取得命中的方块。键盘使用准星方向的 `PickFacing()`。
 

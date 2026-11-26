@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-26
+#   Date  : 2026-11-27
 #  ⠀
 # =================================================
 
@@ -26,8 +26,8 @@ from ...common.worlds import WORLD_CHARTS, WORLD_IDS
 from .calibration import BEAT, PI, TAU, CalibrationPhase, CalibrationRank, CalibrationRun
 from .config import (
     CALIBRATION_OFFSETS, CALIBRATION_OFFSET_BUTTONS, CALIBRATION_SOUND, CALIBRATION_VERSION,
-    EXIT_BUTTON, MAP_BUTTON, RESTART_BUTTON, SERVER_SYSTEM, SONG_NEXT, SONG_PAGE_SIZE, SONG_PREVIOUS,
-    SONG_ROW, SONG_ROW_PITCH, START_BUTTON,
+    MAP_BUTTON, RESTART_BUTTON, SERVER_SYSTEM, SONG_NEXT, SONG_PAGE_SIZE, SONG_PREVIOUS, SONG_ROW,
+    SONG_ROW_PITCH, START_BUTTON,
 )
 from .layout import ORIENTATIONS, block_hit_uv, inside_button, screen_blocks
 from .playback import ScreenPlayback
@@ -356,7 +356,7 @@ class ArcadeClient(BaseClient):
         获取触点或准星命中的可用屏内按钮。
         """
         mode = view.state['mode']
-        if mode in (ScreenMode.IDLE, ScreenMode.PLAY):
+        if mode in (ScreenMode.IDLE, ScreenMode.SELECT, ScreenMode.PLAY):
             return "", {}
         camera = LvComp.Camera
         hit = camera.GetChosen() if touch else camera.PickFacing()
@@ -371,9 +371,7 @@ class ArcadeClient(BaseClient):
             hit['hitPosZ'] - block_pos[2],
         )
         uv = block_hit_uv(view.anchor, view.orientation, block_pos, offset)
-        if inside_button(uv, EXIT_BUTTON):
-            return "exit", {}
-        if mode != ScreenMode.SELECT and inside_button(uv, MAP_BUTTON):
+        if inside_button(uv, MAP_BUTTON):
             return "map", {}
         if mode == ScreenMode.CALIBRATION and not self.calibration:
             for offset, direction, bounds in CALIBRATION_OFFSET_BUTTONS:
@@ -426,10 +424,9 @@ class ArcadeClient(BaseClient):
             action, data = "map", {}
         else:
             action, data = self._button_action(view, touch)
-        if action in ("exit", "map"):
+        if action == "map":
             del self.inputs[:]
             del self.calibration_inputs[:]
-        if action == "map":
             self._send("map", resume_world=self.last_run.get('world', ""))
         elif action == "calibration_offset":
             amount = 1 if FINE_OFFSET_KEY in self.keys_down else 10

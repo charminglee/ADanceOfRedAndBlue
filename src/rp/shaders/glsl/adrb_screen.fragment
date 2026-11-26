@@ -32,11 +32,6 @@ const float GRADE_SCALE = 0.8;
 const vec4 START_BUTTON = vec4(0.16, 0.45, 0.84, 0.69);
 const vec4 RESTART_BUTTON = vec4(0.27, 0.72, 0.73, 0.83);
 const vec4 MAP_BUTTON = vec4(0.74, 0.06, 0.95, 0.16);
-const vec4 EXIT_BUTTON = vec4(0.74, 0.83, 0.95, 0.95);
-const vec2 EXIT_LABEL_CENTER = (EXIT_BUTTON.xy + EXIT_BUTTON.zw) * 0.5;
-// 让 8:1 的字图行在 3:2 的面板上等比采样。
-const vec2 EXIT_LABEL_HALF_SIZE = vec2(8.0 / 1.5, 1.0) * 0.039;
-const vec4 EXIT_LABEL = vec4(EXIT_LABEL_CENTER - EXIT_LABEL_HALF_SIZE, EXIT_LABEL_CENTER + EXIT_LABEL_HALF_SIZE);
 
 bool contains(vec2 p, vec4 area) {
     return all(greaterThanEqual(p, area.xy)) && all(lessThanEqual(p, area.zw));
@@ -430,7 +425,8 @@ vec3 drawMenuMap(vec2 p, highp vec4 session, highp vec3 screen, highp vec4 mapVi
     if (MENU_MAP_EXIT.z > 0.0) {
         float offsetY = (MENU_MAP_EXIT.y - camera.y + 1.0) * pitchY;
         vec2 center = vec2(exitX, 0.767 - offsetY);
-        vec2 halfSize = EXIT_LABEL_HALF_SIZE * 0.72;
+        // 让 8:1 的字图行在 3:2 的面板上等比采样。
+        vec2 halfSize = vec2(8.0 / 1.5, 1.0) * 0.039 * 0.72;
         color = label(color, mapP, vec4(center - halfSize, center + halfSize), 5.0, RED);
     }
 
@@ -657,10 +653,6 @@ void main() {
         }
     }
 
-    if (!playing && mode > 1.5) {
-        float opacity = mode < 2.5 ? smoothstep(0.0, 1.0, mod(session.z, 2.0)) : 1.0;
-        color = mix(color, button(color, p, EXIT_BUTTON, EXIT_LABEL, 5.0, MUTED), opacity);
-    }
     if (!playing && mode > 2.5 && contains(p, MAP_BUTTON)) {
         color = vec3(0.095, 0.14, 0.18);
         color = mapLabel(color, p, (MAP_BUTTON.xy + MAP_BUTTON.zw) * 0.5, 0.064, 4.0, INK);
