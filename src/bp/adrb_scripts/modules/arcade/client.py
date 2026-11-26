@@ -70,6 +70,7 @@ class ArcadeClient(BaseClient):
         self.screens = {}
         self.audible_screens = set()
         self.active = ""
+        self.camera_locked = False
         self.keys_down = set()
         self.inputs = []
         self.local_run = None
@@ -93,30 +94,36 @@ class ArcadeClient(BaseClient):
         self.NotifyToServer(ClientEvent.AdrbArcadeAction, data)
 
     @staticmethod
-    def _face_screen(view):
+    def _place_screen_camera(view, locked):
         """
-        将独立相机对准街机屏幕中心。
-        """
-        # 独立相机的零偏航与世界玩家视角相差 180 度。
-        LvComp.Camera.SetCameraRotation((0.0, float(view.yaw + 180), 0.0))
-
-    def _begin(self, screen_id, view):
-        """
-        进入固定机位并暂时关闭 Minecraft 的操作和界面。
+        将摄像机放到屏幕正前方，正式游玩时同时锁定朝向。
         """
         x, y, z = view.center
         nx, nz, _ = ORIENTATIONS[view.orientation]
         camera_pos = (x + nx * 2.15, y, z + nz * 2.15)
         camera = LvComp.Camera
+        if locked:
+            return camera.LockCamera(camera_pos, (0.0, float(view.yaw), 0.0))
+
+        # 分离相机覆盖位置和朝向锁定，菜单仍可在固定位置转向。
         camera.DepartCamera()
         if not camera.SetCameraPos(camera_pos):
-            camera.UnDepartCamera()
+            return False
+        # 分离相机的零偏航与锁定相机相差 180 度。
+        return camera.SetCameraRotation((0.0, float(view.yaw + 180), 0.0))
+
+    def _begin(self, screen_id, view):
+        """
+        进入固定机位并暂时关闭 Minecraft 的操作和界面。
+        """
+        if not self._place_screen_camera(view, False):
+            LvComp.Camera.ResetCameraPos()
+            LvComp.Camera.UnDepartCamera()
             self.active = screen_id
             self._send("exit")
             self.active = ""
             return
 
-        self._face_screen(view)
         self.active = screen_id
         saved_offsets = nyl.read_setting(Data.CALIBRATION_STORE, {}, True)
         self.offsets = dict.fromkeys(CALIBRATION_OFFSETS, 0)
@@ -177,6 +184,9 @@ class ArcadeClient(BaseClient):
         self._clear_calibration()
         self.keys_down.clear()
         del self.inputs[:]
+        if self.camera_locked:
+            LvComp.Camera.UnLockCamera()
+            self.camera_locked = False
         LvComp.Camera.ResetCameraPos()
         LvComp.Camera.UnDepartCamera()
         for set_allowed, allowed in self.controls:
@@ -280,7 +290,6 @@ class ArcadeClient(BaseClient):
         state['song_error'] = False
         state['elapsed'] = now - state.pop('start')
         view.apply(state, chart, now)
-        self._face_screen(view)
         del self.inputs[:]
         self.local_run = RhythmRun(chart, state['first_step'], self.offsets['input'] / 1000.0)
         self._save_run(view)
@@ -679,10 +688,17 @@ class ArcadeClient(BaseClient):
                         self._judge(view, at, key, pressed, not pressed)
                 self._judge(view, now)
             mode = view.state['mode']
+            playing = mode == ScreenMode.PLAY
+            if playing != self.camera_locked:
+                if not self._place_screen_camera(view, playing):
+                    self._send("exit")
+                    self._end()
+                    return
+                self.camera_locked = playing
             if self.crosshair:
                 input_mode = PlrComp.PlayerView.GetToggleOption(OptionId.INPUT_MODE)
                 visible = (
-                    mode != ScreenMode.PLAY
+                    not playing
                     and input_mode in (InputMode.Mouse, InputMode.GamePad)
                     and not (self.is_windows and client_api.IsTouchWithMouse())
                 )
