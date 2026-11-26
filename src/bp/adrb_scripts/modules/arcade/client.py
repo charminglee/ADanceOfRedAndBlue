@@ -47,7 +47,7 @@ TOUCH_INPUT = "touch"
 ESCAPE_KEY = str(KeyBoardType.KEY_ESCAPE)
 FINE_OFFSET_KEY = str(KeyBoardType.KEY_LSHIFT)
 
-# 游玩键盘白名单，同时保留左右手键区和空格的镜头输入映射。
+# 街机键盘白名单，同时保留左右手键区和空格的镜头输入映射。
 CAMERA_INPUT_TARGETS = {str(ord(key)): ("Action1",) for key in "QWERTASDFGZXCVB"}
 CAMERA_INPUT_TARGETS.update({str(ord(key)): ("Action2",) for key in "YUIOPHJKLMN"})
 CAMERA_INPUT_TARGETS[str(KeyBoardType.KEY_SPACE)] = ("Confirm",)
@@ -420,7 +420,7 @@ class ArcadeClient(BaseClient):
         if mode == ScreenMode.PLAY:
             self._submit_input(view, now, key, True)
             return
-        if mode == ScreenMode.CALIBRATION and key == FINE_OFFSET_KEY and not self.calibration:
+        if mode == ScreenMode.CALIBRATION and key == FINE_OFFSET_KEY:
             return
         if mode == ScreenMode.CALIBRATION and key == ESCAPE_KEY:
             action, data = "map", {}
@@ -604,6 +604,11 @@ class ArcadeClient(BaseClient):
         if args.isDown == "0":
             self._release_input(args.key, now)
             return
+        if not reload_shaders and args.key not in CAMERA_INPUT_TARGETS:
+            if args.key not in (ESCAPE_KEY, FINE_OFFSET_KEY):
+                return
+            if self.screens[self.active].state['mode'] != ScreenMode.CALIBRATION:
+                return
         if args.key in self.keys_down:
             return
         self.keys_down.add(args.key)
