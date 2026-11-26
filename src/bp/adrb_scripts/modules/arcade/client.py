@@ -47,26 +47,11 @@ TOUCH_INPUT = "touch"
 ESCAPE_KEY = str(KeyBoardType.KEY_ESCAPE)
 FINE_OFFSET_KEY = str(KeyBoardType.KEY_LSHIFT)
 
-# 原作的 Action1、Action2 分别对应左右手键区，回车也属于 Confirm。
+# 游玩键盘白名单，同时保留左右手键区和空格的镜头输入映射。
 CAMERA_INPUT_TARGETS = {str(ord(key)): ("Action1",) for key in "QWERTASDFGZXCVB"}
 CAMERA_INPUT_TARGETS.update({str(ord(key)): ("Action2",) for key in "YUIOPHJKLMN"})
-CAMERA_INPUT_TARGETS.update({
-    str(KeyBoardType.KEY_CAPS_LOCK): ("Action1",),
-    FINE_OFFSET_KEY: ("Action1",),
-    str(KeyBoardType.KEY_LBRACKET): ("Action2",),
-    str(KeyBoardType.KEY_RBRACKET): ("Action2",),
-    str(KeyBoardType.KEY_SEMICOLON): ("Action2",),
-    str(KeyBoardType.KEY_APOSTRAPHE): ("Action2",),
-    str(KeyBoardType.KEY_COMMA): ("Action2",),
-    str(KeyBoardType.KEY_PERIOD): ("Action2",),
-    str(KeyBoardType.KEY_SLASH): ("Action2",),
-    str(KeyBoardType.KEY_RETURN): ("Action2", "Confirm"),
-    str(KeyBoardType.KEY_SPACE): ("Confirm",),
-    str(KeyBoardType.KEY_UP): ("Up",),
-    str(KeyBoardType.KEY_DOWN): ("Down",),
-    str(KeyBoardType.KEY_LEFT): ("Left",),
-    str(KeyBoardType.KEY_RIGHT): ("Right",),
-})
+CAMERA_INPUT_TARGETS[str(KeyBoardType.KEY_SPACE)] = ("Confirm",)
+PLAY_INPUTS = frozenset(CAMERA_INPUT_TARGETS).union((MOUSE_LEFT, MOUSE_RIGHT, TOUCH_INPUT))
 
 
 # region Arcade Client ==================================================
@@ -419,7 +404,7 @@ class ArcadeClient(BaseClient):
         """
         立即判定已进入歌曲时钟的输入，开播前按收到顺序暂存。
         """
-        if not self.local_run or view.local_failed:
+        if key not in PLAY_INPUTS or not self.local_run or view.local_failed:
             return
         if (view.resume_sound and not view.resume_started) or self.inputs:
             self.inputs.append((at, key, pressed))
