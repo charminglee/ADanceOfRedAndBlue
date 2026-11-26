@@ -1,0 +1,564 @@
+# 红与蓝之舞：Python 与着色器通信
+
+## 结论
+
+这个模组不是把完整谱面对象直接传给着色器，也不是由 Python 逐砖调用绘制接口。
+
+通信分成两条通道：
+
+1. **运行时状态通道**：客户端每帧把当前谱面位置、镜头、完整轨道窗口、判定和 UI 状态压缩进四组 `EXTRA_ACTOR_UNIFORM1..4`，通过 `SetBlockEntityExtraUniforms` 写进屏幕主方块的方块实体。GLSL 通过 `EXTRA_ACTOR_UNIFORM1..4` 读取。
+2. **静态谱面数据通道**：谱面仍在 Python 2.7 模块中编写；构建工具把每条完整轨道编译成哈希索引和 24 位 RGB 数据像素，写进 `song_labels.png`，同时生成 `adrb_track_layout.h`。运行时只传“当前曲目编号”，片元着色器再用 `TEXTURE_2` 按网格坐标查找完整轨道。
+
+因此：
+
+- **谱面逻辑、判定、音频和状态机由 Python 负责。**
+- **像素绘制、逐像素轨道查询、镜头变换、文字和图标合成由 GLSL 负责。**
+- **两边通过四组 `vec4`、三张纹理和一套预先对齐的整数打包协议通信。**
+
+## 总体链路
+
+```text
+谱面 Python 模块 CHART
+    │
+    ├─ 服务端 load_chart ──> Chart ──> 判定 / 状态 / 音频时刻
+    │                                      │
+    │                                      └─ AdrbScreenUpdate
+    │                                               │
+客户端 load_chart ──> Chart ──> ScreenPlayback / RhythmRun
+    │                                      │
+    ├─ BoardChart / CameraTrack            │
+    │                                      ▼
+    └─ ScreenView.frame ─────────────> 四组 vec4
+                                              │
+                       SetBlockEntityExtraUniforms
+                                              │
+                                              ▼
+                                      EXTRA_ACTOR_UNIFORM1..4
+                                              │
+                                              ▼
+                                        adrb_screen.fragment
+
+构建期：
+Chart ──> tools/build_tracks.py ──> song_labels.png
+                                └─> adrb_track_layout.h
+
+运行时：
+曲目编号 + 当前砖号 + 网格坐标
+    └─> GLSL trackCell() ──> TEXTURE_2 查询完整轨道
+```
+
+## 相关模块
+
+| 层 | 文件 | 职责 |
+| --- | --- | --- |
+| 谱面注册 | `src/bp/adrb_scripts/common/worlds.py` | 世界、显示名与谱面模块路径 |
+| 谱面原件 | `src/bp/adrb_scripts/lib/charts/*.py` | 导出 `CHART` 字典 |
+| 谱面编译 | `src/bp/adrb_scripts/lib/chart.py` | 校验字段、计算角度、落点、时间轴、检查点和音频切片 |
+| 服务端会话 | `src/bp/adrb_scripts/modules/arcade/server.py` | 屏幕占用、选曲、权威对局状态 |
+| 服务端判定 | `src/bp/adrb_scripts/modules/arcade/session.py` | 接受有效输入、分数和失败/通关结算 |
+| 客户端输入 | `src/bp/adrb_scripts/modules/arcade/client.py` | 键盘、鼠标、触屏、本地判定与服务端同步 |
+| 本地节奏状态 | `src/bp/adrb_scripts/modules/arcade/rhythm.py` | 按歌曲时刻计算判定等级、长按、连击和漏拍 |
+| 渲染入口 | `src/bp/adrb_scripts/modules/renderer/client.py` | 接收状态，建立屏幕视图，每帧提交绘制参数 |
+| 视图组装 | `src/bp/adrb_scripts/modules/renderer/view.py` | 把谱面和 UI 状态组装成四组 uniform |
+| 棋盘数据 | `src/bp/adrb_scripts/modules/renderer/board.py` | 每砖坐标、方向、图集编号和当前砖打包 |
+| 数值编码 | `src/bp/adrb_scripts/modules/renderer/packing.py` | 把多个整数压进 float32 |
+| GPU 提交 | `src/bp/adrb_scripts/modules/renderer/background.py` | 调用 `SetBlockEntityExtraUniforms` |
+| 着色器 | `src/rp/shaders/glsl/adrb_screen.fragment` | 解码状态、查询轨道并绘制 |
+| 材质 | `src/rp/materials/entity.material` | 将实体材质绑定到该片元着色器 |
+| 轨道构建 | `tools/build_tracks.py` | 生成轨道数据贴图与着色器布局常量 |
+| 完整资源构建 | `tools/build_charts.py` | 同时生成轨道、曲名图、音频切片和音效注册 |
+
+## 谱面如何加载
+
+### 1. 谱面是 Python 模块，不是运行时 JSON
+
+每首谱面是一个 Python 2.7 模块，例如：
+
+```python
+CHART = {
+    'angle_data': (0, 37.25, 999, 90),
+    'settings': {
+        'bpm': 120,
+        'offset': 0,
+        'countdown_ticks': 4,
+    },
+    'actions': (),
+}
+```
+
+`worlds.py` 保存曲名到模块路径的映射：
+
+```python
+(("铜线回路", "adrb_scripts.lib.charts.copper_circuit"),)
+```
+
+服务端和客户端都通过 ModSDK 的 `ImportModule` 加载该路径，再读取模块中的 `CHART`：
+
+```python
+chart = load_chart(path, client_api.ImportModule)
+chart = load_chart(path, server_api.ImportModule)
+```
+
+`load_chart` 会按 `(导入器, 模块路径)` 缓存编译结果。也就是：
+
+- 服务端和客户端各自在本地加载同一个谱面模块。
+- 谱面本身不通过网络传输。
+- 两端各自得到确定性相同的时间轴、地砖和检查点数据。
+- 网络只传当前对局状态、步号和输入结果。
+
+### 2. `Chart` 把作者数据编译成共用时间轴
+
+`Chart._compile()` 根据 `angle_data`、BPM、事件和动作生成：
+
+- `tiles`：每块砖的棋盘坐标。
+- `directions`：每块砖的出段方向。
+- `arcs`：每段的角度、起止时刻、拍长、变速段、长按和停顿。
+- `marks`：检查点、长按、加速、减速、旋转标记。
+- `next_steps`：人工可落砖序列，中旋砖会被跳过。
+- `checkpoints` 与 `checkpoint_targets`：续玩位置。
+- `music`、`count_in_cues()`、`music_cues()`：音乐切片和倒数时刻。
+
+这份编译结果同时服务于服务端判定、客户端本地判定、音频调度和渲染。
+
+### 3. 完整轨道在构建期进入着色器
+
+运行时 GLSL 不适合接收任意长度的砖数组，因此完整轨道在构建期被转换成数据贴图。
+
+执行：
+
+```powershell
+py -3 -B tools/build_charts.py
+```
+
+构建过程会：
+
+1. 用项目自己的 `load_chart` 编译全部已注册谱面。
+2. 对每块砖计算它可能覆盖的网格单元。
+3. 为每个网格单元建立哈希桶，桶中保存该位置覆盖的砖号、砖内位置和连接几何。
+4. 把整数写成 24 位 RGB 像素，追加到 `src/rp/textures/entity/adrb/song_labels.png` 的曲名图下方。
+5. 生成 `src/rp/shaders/glsl/adrb_track_layout.h`，同步图集尺寸、数据起始行、最大探测次数和单格最大砖数。
+
+生成后的常量类似：
+
+```glsl
+const highp vec2 TRACK_ATLAS_SIZE = vec2(512.0, 512.0);
+const highp float TRACK_LABEL_ROWS = 256.0;
+const int TRACK_BUCKET_PROBES = 4;
+const int TRACK_CELL_TILES = 13;
+```
+
+材质中只对采样器 2 使用点采样：
+
+```json
+{
+    "samplerIndex": 2,
+    "textureFilter": "Point"
+}
+```
+
+这保证 RGB 字节被精确读取，不会因为线性插值混合出错误地址。
+
+### 4. Python 与 GLSL 用同一个曲目编号
+
+`src/bp/adrb_scripts/modules/renderer/track.py` 把所有谱面路径排序后编号：
+
+```python
+TRACK_PATHS = tuple(sorted({path for world in WORLDS for _, path in world["charts"]}))
+TRACK_NUMBERS = {path: index + 1 for index, path in enumerate(TRACK_PATHS)}
+```
+
+`BoardChart` 把当前谱面的编号写进每砖渲染参数：
+
+```python
+self.track = tuple(
+    (x, y, atlas, pack_render_word((code, step % WORD_BASE, step // WORD_BASE)))
+    for ...
+)
+```
+
+这里的 `atlas` 就是着色器中的 `EXTRA_ACTOR_UNIFORM3.z`。着色器用它定位该曲目的数据头部：
+
+```glsl
+float header = (chart - 1.0) * 4.0;
+float size = trackTexel(header);
+float base = trackTexel(header + 1.0);
+vec2 factors = vec2(trackTexel(header + 2.0), trackTexel(header + 3.0));
+```
+
+随后按当前网格坐标查找桶，读取覆盖该像素的所有砖并逐层合成：
+
+```glsl
+highp float start = trackCell(cell, chart);
+highp float count = trackTexel(start);
+```
+
+因此“谱面进入着色器”实际包含两部分：
+
+- 完整轨道：构建期进入 `TEXTURE_2`。
+- 当前播放状态：运行时进入 `EXTRA_ACTOR_UNIFORM1..4`。
+
+## 运行时如何进入着色器
+
+### 1. 每帧调用顺序
+
+客户端 `ArcadeClient.GameRenderTickEvent()` 在每个游戏渲染 tick 中：
+
+1. 建立当前歌曲时间。
+2. 处理排队输入和漏拍检查。
+3. 发出本地事件 `ClientEvent.AdrbRenderFrame`。
+
+渲染模块 `RendererClient.AdrbRenderFrame()` 接收该事件，并按距离、维度和可见性筛选屏幕。对每个可见屏幕：
+
+```python
+frame = view.frame(now, active, reload_status, visual_lead, calibration)
+view.background.draw(frame)
+```
+
+`ScreenView.frame()` 返回四组四维参数。`BackgroundLayer.draw()` 把它们依次写入：
+
+```python
+SetBlockEntityExtraUniforms(anchor, 1, frame[0])
+SetBlockEntityExtraUniforms(anchor, 2, frame[1])
+SetBlockEntityExtraUniforms(anchor, 3, frame[2])
+SetBlockEntityExtraUniforms(anchor, 4, frame[3])
+```
+
+实际代码会缓存上一次成功提交的值，值未变化的槽位会跳过，避免重复上传。
+
+### 2. GLSL 中的接收点
+
+`adrb_screen.fragment` 直接声明：
+
+```glsl
+uniform highp vec4 EXTRA_ACTOR_UNIFORM1;
+uniform highp vec4 EXTRA_ACTOR_UNIFORM2;
+uniform highp vec4 EXTRA_ACTOR_UNIFORM3;
+uniform highp vec4 EXTRA_ACTOR_UNIFORM4;
+```
+
+在 `main()` 中：
+
+```glsl
+highp vec4 session = EXTRA_ACTOR_UNIFORM1;
+if (session.x >= 0.0) {
+    discard;
+}
+```
+
+`EXTRA_ACTOR_UNIFORM1.x` 为负数时表示该屏幕启用。`ScreenView` 通过 `pack_screen_word()` 生成带负号的编码值，同时把模式号写在其中。
+
+## 四组 uniform 的局内含义
+
+不同页面会复用同一槽位，语义由 `EXTRA_ACTOR_UNIFORM1.x` 解出的 `mode` 决定。游玩和结算页面使用的主要布局如下。
+
+| uniform | 分量 | 内容 | 着色器用途 |
+| --- | --- | --- | --- |
+| `EXTRA_ACTOR_UNIFORM1` | `x` | 负数屏幕字，含模式、球色、轨道相位、粒子时钟等 | 判断可见、页面分支、历史拖尾 |
+| | `y` | 粒子/拖尾状态 | `history` |
+| | `z` | 镜头字或重载提示 | 角度、缩放、是否使用作者镜头、着色器重载状态 |
+| | `w` | 拖尾历史或倒数状态 | `history` |
+| `EXTRA_ACTOR_UNIFORM2` | `x` | 判定等级与倒数阶段，上 96 倍存放节奏图标帧 | 判定图标、倒数、兔/蜗牛节奏动画 |
+| | `y` | 游玩时为粒子状态，结算时为分数 | 轨迹或数字分数 |
+| | `z` | 错误输入编码，或检查点可用标志 | 错误位置标记、继续按钮 |
+| | `w` | 拖尾参数或反馈值 | 飞船/粒子轨迹 |
+| `EXTRA_ACTOR_UNIFORM3` | `xy` | 当前砖在轨道网格中的坐标偏移 | `drawTrack()` 对 `gridPoint` 做平移 |
+| | `z` | 当前曲目在轨道数据图集中的编号 | `trackCell()` 查表 |
+| | `w` | 当前砖方向与绝对砖号打包值 | 当前砖方向、轨道前后层次 |
+| `EXTRA_ACTOR_UNIFORM4` | `xy` | 双球绕当前砖的相对位置 | `drawPlanets()` |
+| | `zw` | 当前砖或镜头焦点 | 把轨道坐标与屏幕坐标对齐 |
+
+菜单、选曲列表和校准页会复用这些槽位传递地图行、按钮页状态、校准采样等数据，因此不能只看槽位名字就假设其永远表示同一种字段。应以 `ScreenView.frame()` 返回的元组和 GLSL 的 `mode` 分支为准。
+
+## 数值打包协议
+
+四个 `vec4` 一共只有 16 个 float 分量，但每帧需要的字段远多于 16 个，所以 Python 把多个整数打包进一个 float32。
+
+`pack_render_word()` 使用 1024 进制：
+
+```python
+number = value0 + 1024 * value1 + 1024 * 1024 * value2
+exponent, mantissa = divmod(number, 2**23)
+return math.ldexp(1.0 + float(mantissa) / 2**23, exponent)
+```
+
+着色器反向执行：
+
+```glsl
+vec3 decodeRenderWord(float word)
+```
+
+得到的三个整数再按约定拆位。例如：
+
+- 屏幕模式：`mod(screen.z, 8.0)`。
+- 球色：`mod(floor(screen.z / 8.0), 2.0)`。
+- 粒子时钟：`floor(screen.z / 16.0)`。
+- 镜头角度、缩放、作者镜头标志和重载结果分别从 `pack_camera_word()` 的三个整数拆出。
+
+这套编码的关键约束是 **Python 的打包顺序和 GLSL 的拆解顺序必须完全一致**。增加字段时不能只改一端。
+
+## 键盘、鼠标与触屏输入
+
+### 1. 输入入口
+
+| 输入类型 | Python 入口 | 行为 |
+| --- | --- | --- |
+| 键盘 | `OnKeyPressInGame(args)` | `args.isDown == "0"` 为松开，其他值为按下 |
+| 鼠标左键 | `LeftClickBeforeClientEvent()` | 按下时取消原生攻击并交给街机 |
+| 鼠标右键 | `RightClickBeforeClientEvent()` | 按下时取消原生放置/使用并交给街机 |
+| 鼠标松开 | `LeftClickReleaseClientEvent()` / `RightClickReleaseClientEvent()` | 释放对应按键 |
+| 触屏按下 | `GetEntityByCoordEvent()` | 合并同次按下的多个引擎回调 |
+| 触屏松开 | `GetEntityByCoordReleaseClientEvent()` / `TapOrHoldReleaseClientEvent()` | 释放 `touch` |
+
+`keys_down` 用来去重。长按产生的重复键盘回调不会重复触发一次新的 beat。
+
+### 2. 物理按键映射
+
+普通 beat 判定接受当前输入事件中的按键标识 `key`。相机谱面的 `SetInputEvent` 还需要把物理键转换成谱面语义：
+
+- 左半键区转成 `Action1`。
+- 右半键区转成 `Action2`。
+- 回车同时属于 `Action2` 和 `Confirm`。
+- 空格转成 `Confirm`。
+- 方向键转成 `Up`、`Down`、`Left`、`Right`。
+
+映射表是 `CAMERA_INPUT_TARGETS`。
+
+### 3. 屏幕按钮与谱面打拍的分流
+
+每次按下都会先进入 `_press_screen()`，再按当前 `ScreenMode` 分流：
+
+- `IDLE`：请求展开标题地图。
+- `SELECT`：按当前球方位尝试落到相邻地图格。
+- `SONGS`：上一页、下一页或选择曲目。
+- `CALIBRATION`：采样或调整延迟。
+- `PLAY`：先检查屏幕上的退出、地图等按钮；未命中按钮时进入打拍判定。
+
+鼠标和触屏使用 `LvComp.Camera.GetChosen()` 取得命中的方块。键盘使用准星方向的 `PickFacing()`。
+
+命中方块后，`block_hit_uv()` 把 3×2 的六个方块面归一化到同一个 `0..1` 屏幕 UV；`inside_button()` 再判断是否落在着色器绘制的按钮区域内。
+
+这样按钮虽然是由着色器画出来的，点击区域却由 Python 用相同的归一化坐标判断。
+
+### 4. 本地判定
+
+游戏开始时服务端设置：
+
+```python
+screen['start'] = now + START_LEAD
+```
+
+客户端按键到达后：
+
+```python
+elapsed = now - view.start
+grade = self.local_run.update(elapsed, pressed, key, released)
+```
+
+`RhythmRun.update()` 使用：
+
+```python
+song_time = elapsed + (self.origin - self.input_offset)
+error = song_time - arc.target
+```
+
+由此计算过早、完美、过晚、多按、长按和失败等结果。
+
+如果没有输入，`GameRenderTickEvent()` 每帧仍会调用一次 `_judge(view, now)`，用于检测漏拍。
+
+### 5. 客户端与服务端的权威分工
+
+客户端本地判定有两个目的：
+
+- 立即反馈，减少网络延迟造成的视觉滞后。
+- 本地停止音频、更新拖尾和错误标记。
+
+每次得到有效判定后，客户端发送：
+
+```python
+self._send(
+    "judge",
+    run=run_id,
+    step=run.step,
+    grade=int(grade),
+    elapsed=elapsed,
+    pressed=pressed,
+    feedback_grade=int(run.feedback_grade),
+)
+```
+
+`_send()` 最终使用：
+
+```python
+self.NotifyToServer(ClientEvent.AdrbArcadeAction, data)
+```
+
+服务端 `AdrbArcadeAction()` 校验：
+
+- 玩家仍占用该屏幕。
+- 当前仍处于 `PLAY`。
+- `run` 与当前对局一致。
+- 步号是否是可接受的下一人工砖；失败等级还要发生在当前步。
+- 错误输入的回放时刻是否落在合法范围，以决定是否显示错误位置标记。
+
+服务端接受后由 `accept_judgment()` 更新权威步号、分数、检查点和通关/失败模式，再通过：
+
+```python
+self.BroadcastToAllClient(ServerEvent.AdrbScreenUpdate, message)
+```
+
+发给客户端。客户端重新建立或应用屏幕状态，旁观客户端也能同步看到同一局。
+
+## 谱面、判定和画面的同步时钟
+
+`Chart.song_origin(first_step)` 给出本次开局或检查点对应的谱面时刻。客户端 `ScreenPlayback` 保存：
+
+- `start`：客户端本地时间轴上歌曲时间零点的位置。
+- `origin`：谱面绝对时间轴进入本地时钟时的偏移。
+- 音乐切片时刻和倒数时刻。
+
+渲染时：
+
+```python
+elapsed = now - self.start if playing else state["elapsed"]
+origin = self.origin + visual_lead
+```
+
+`visual_lead` 是视觉补偿，由校准得到：
+
+```python
+visual_lead = (self.offsets["visual"] - self.offsets["input"]) / 1000.0
+```
+
+因此判定、音乐、镜头和着色器动画共用同一条歌曲时间轴，但视觉可以按本机校准独立提前或延后。
+
+## 材质、纹理和方块实体
+
+### 1. 实体材质
+
+屏幕主方块在 `src/rp/blocks.json` 中声明客户端实体：
+
+```json
+"client_entity": {
+    "identifier": "nuoyan:adrb_screen_anchor",
+    "hand_model_use_client_entity": false
+}
+```
+
+实体定义选择材质：
+
+```json
+"materials": {
+    "default": "adrb_screen"
+}
+```
+
+材质定义：
+
+```json
+"adrb_screen:entity_alphatest": {
+    "fragmentShader": "shaders/adrb_screen.fragment"
+}
+```
+
+几何体是一张覆盖 3×2 格的 48×32 平面。其余五格是 `screen_part`，用于占位、射线命中和拆除，不各自运行一份着色器。
+
+### 2. 三张纹理
+
+渲染控制器按顺序提供：
+
+| GLSL | 实体纹理键 | 文件 | 用途 |
+| --- | --- | --- | --- |
+| `TEXTURE_0` | `Texture.default` | `screen_labels.png` | 界面文字、数字、判定字图、按钮字图 |
+| `TEXTURE_1` | `Texture.title_screen` | `title_screen.png` | 标题页图标和图案 |
+| `TEXTURE_2` | `Texture.song_labels` | `song_labels.png` | 曲名字图 + 完整轨道哈希数据 |
+
+`TEXTURE_2` 同时承担曲名字图和轨道数据贴图。数据从 `TRACK_LABEL_ROWS` 指定的行开始。
+
+### 3. 方块实体 uniform
+
+每个屏幕主方块拥有独立的方块实体 uniform 槽位：
+
+```python
+SetBlockEntityExtraUniforms(anchor, slot, vec4_values)
+```
+
+所以多块街机屏幕可以各自显示不同谱面和不同进度，互不覆盖。
+
+在同一维度中远离屏幕时，Python 会向槽位 1 写 `(0.0, 0.0, 0.0, 0.0)`；着色器在 `session.x >= 0.0` 时 `discard`，避免继续采样和绘制。维度不一致时，客户端停止跟踪该屏幕的方块实体 uniform，不跨维度提交。
+
+## 开发期着色器热重载
+
+调试环境下按 F10 会调用：
+
+```python
+client_api.ReloadOneShader("glsl/adrb_screen.fragment")
+```
+
+随后把成功或失败状态写入 uniform，并在屏幕底部显示提示。这个入口只在调试模块已加载时启用：
+
+```python
+"DEBUG_ENV_SCRIPT.Config" in sys.modules
+```
+
+运行时代码和 uniform 数据结构改变时，应重新热更新 Python 并重载着色器；只重载其中一边会造成编码与解码不一致。
+
+## 修改谱面时必须同步什么
+
+### 只改角度、事件、长按、检查点或镜头
+
+修改谱面 Python 模块后执行：
+
+```powershell
+py -3 -B tools/build_charts.py
+```
+
+这会重新生成：
+
+- 完整轨道数据贴图。
+- `adrb_track_layout.h`。
+- 曲名图。
+- 音频切片和音效注册。
+
+如果音频切片已经存在且只想刷新棋盘，可执行：
+
+```powershell
+py -3 -B tools/build_charts.py --tracks-only
+```
+
+### 新增谱面
+
+需要同时：
+
+1. 新建 `src/bp/adrb_scripts/lib/charts/<name>.py` 并导出 `CHART`。
+2. 在 `common/worlds.py` 注册显示名和模块路径。
+3. 准备对应音频或已注册的 `audio_segments`。
+4. 运行 `tools/build_charts.py`。
+
+不能只把谱面模块放进目录。没有进入 `WORLDS` 的谱面不会出现在选曲列表，也不会进入 `TRACK_PATHS` 和轨道图集。
+
+### 新增 uniform 字段
+
+需要同步修改：
+
+- `ScreenView.frame()` 的元组布局。
+- `packing.py` 的打包函数或位域。
+- `adrb_screen.fragment` 的解码和消费逻辑。
+- 如果新模式复用槽位，还要补 `mode` 分支。
+
+不要尝试把完整轨道数组直接塞进 uniform。完整轨道应继续走 `TEXTURE_2` 数据贴图。
+
+## 一次完整游玩的数据流
+
+1. 玩家使用准星点击屏幕主方块。
+2. `ArcadeClient.ClientItemUseOnEvent()` 拦截原版使用并发送 `enter`。
+3. 服务端校验正面、距离、占用状态后广播屏幕状态。
+4. 客户端进入固定机位，隐藏原版手和 HUD，锁定移动、攻击、聊天等操作。
+5. 选曲后，服务端和客户端分别 `load_chart` 并开始同一 `run`。
+6. 客户端开始本地 `RhythmRun`，服务端开始权威会话。
+7. `GameRenderTickEvent` 每帧处理输入、漏拍和音频。
+8. `AdrbRenderFrame` 驱动 `ScreenView.frame()`。
+9. 四组 `vec4` 写入方块实体。
+10. GLSL 解码模式、镜头、砖号、判定和轨道窗口。
+11. GLSL 用曲目编号在 `TEXTURE_2` 查完整轨道并绘制。
+12. 客户端发送本地判定，服务端接受并广播权威状态。
+13. 客户端把新状态再次编码成 uniform，形成下一帧画面。
