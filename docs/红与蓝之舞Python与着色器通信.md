@@ -7,7 +7,7 @@
 通信分成两条通道：
 
 1. **运行时状态通道**：客户端每帧把当前谱面位置、镜头、完整轨道窗口、判定和 UI 状态压缩进四组 `EXTRA_ACTOR_UNIFORM1..4`，通过 `SetBlockEntityExtraUniforms` 写进屏幕主方块的方块实体。GLSL 通过 `EXTRA_ACTOR_UNIFORM1..4` 读取。
-2. **静态谱面数据通道**：谱面仍在 Python 2.7 模块中编写；构建工具把每条完整轨道编译成哈希索引和 24 位 RGB 数据像素，写进 `song_labels.png`，同时生成 `adrb_track_layout.h`。运行时只传“当前曲目编号”，片元着色器再用 `TEXTURE_2` 按网格坐标查找完整轨道。
+2. **静态谱面数据通道**：谱面仍在 Python 2.7 模块中编写；构建工具把每条完整轨道编译成哈希索引和 24 位 RGB 数据像素，写进 `song_labels.png`，同时生成 `adrb_track_layout.h`。运行时传曲目编号、歌曲时钟和检查点分支，片元着色器从 `TEXTURE_2` 按网格查询并取样完整轨道。
 
 因此：
 
@@ -133,8 +133,8 @@ py -3 -B tools/build_charts.py
 构建过程会：
 
 1. 用项目自己的 `load_chart` 编译全部已注册谱面。
-2. 对每块砖计算它可能覆盖的网格单元。
-3. 为每个网格单元建立哈希桶，桶中保存该位置覆盖的砖号、砖内位置和连接几何。
+2. 预摆 `PositionTrack`，将定时 `MoveTrack` 编成按通道分开的补间，包括检查点恢复分支；按起始姿态及动画扫过的范围登记每块砖可能覆盖的网格。
+3. 为每个网格建立哈希桶，候选记录保存砖号和姿态地址。连接方向、初始姿态和补间存一份，由所有途经的格子共同引用。
 4. 把整数写成 24 位 RGB 像素，追加到 `src/rp/textures/entity/adrb/song_labels.png` 的曲名图下方。
 5. 生成 `src/rp/shaders/glsl/adrb_track_layout.h`，同步图集尺寸、数据起始行、最大探测次数和单格最大砖数。
 
@@ -176,19 +176,20 @@ self.track = tuple(
 )
 ```
 
-这里的 `atlas` 就是着色器中的 `EXTRA_ACTOR_UNIFORM3.z`。着色器用它定位该曲目的数据头部：
+`atlas` 是运行时轨道字低位的曲目编号；本帧的歌曲刻度和检查点分支一起写进 `EXTRA_ACTOR_UNIFORM3.z`。着色器用曲目编号定位数据头部：
 
 ```glsl
-float header = (chart - 1.0) * 4.0;
+float header = (chart - 1.0) * TRACK_CHART_HEADER;
 float size = trackTexel(header);
 float base = trackTexel(header + 1.0);
 vec2 factors = vec2(trackTexel(header + 2.0), trackTexel(header + 3.0));
+float halfWidth = trackPose(header + 4.0);
 ```
 
 随后按当前网格坐标查找桶，读取覆盖该像素的所有砖并逐层合成：
 
 ```glsl
-highp float start = trackCell(cell, chart);
+highp float start = trackCell(cell, header);
 highp float count = trackTexel(start);
 ```
 
@@ -262,7 +263,7 @@ if (session.x >= 0.0) {
 | | `z` | 错误输入编码，或检查点可用标志 | 错误位置标记、继续按钮 |
 | | `w` | 拖尾参数或反馈值 | 飞船/粒子轨迹 |
 | `EXTRA_ACTOR_UNIFORM3` | `xy` | 当前砖在轨道网格中的坐标偏移 | `drawTrack()` 对 `gridPoint` 做平移 |
-| | `z` | 当前曲目在轨道数据图集中的编号 | `trackCell()` 查表 |
+| | `z` | 曲目编号、检查点分支、歌曲时钟 | 查轨道图集并采样地砖补间 |
 | | `w` | 当前砖方向与绝对砖号打包值 | 当前砖方向、轨道前后层次 |
 | `EXTRA_ACTOR_UNIFORM4` | `xy` | 双球绕当前砖的相对位置 | `drawPlanets()` |
 | | `zw` | 当前砖或镜头焦点 | 把轨道坐标与屏幕坐标对齐 |
@@ -272,6 +273,8 @@ if (session.x >= 0.0) {
 ## 数值打包协议
 
 四个 `vec4` 一共只有 16 个 float 分量，但每帧需要的字段远多于 16 个，所以 Python 把多个整数打包进一个 float32。
+
+轨道字也不占新槽位：`曲目编号 + 16 × 恢复分支 + 128 × 时钟刻度`，刻度每秒 256 个，歌曲 0 秒对应刻度 2048。着色器取出当前分支及刻度，在每砖每个通道上选择最后一段已开始的补间。暂停／结算沿用冻结的歌曲时刻，检查点倒数至少取该检查点已恢复的轨道状态。
 
 `pack_render_word()` 使用 1024 进制：
 
