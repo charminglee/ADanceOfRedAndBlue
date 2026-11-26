@@ -397,7 +397,7 @@ class ArcadeClient(BaseClient):
         获取触点或准星命中的可用屏内按钮。
         """
         mode = view.state['mode']
-        if mode in (ScreenMode.IDLE, ScreenMode.SELECT, ScreenMode.PLAY):
+        if mode in (ScreenMode.IDLE, ScreenMode.SELECT, ScreenMode.PLAY, ScreenMode.CLEAR):
             return "", {}
         camera = LvComp.Camera
         hit = camera.GetChosen() if touch else camera.PickFacing()
@@ -418,7 +418,7 @@ class ArcadeClient(BaseClient):
             for offset, direction, bounds in CALIBRATION_OFFSET_BUTTONS:
                 if inside_button(uv, bounds):
                     return "calibration_offset", {'offset': offset, 'direction': direction}
-        if mode in (ScreenMode.CLEAR, ScreenMode.FAIL) and inside_button(uv, START_BUTTON):
+        if mode == ScreenMode.FAIL and inside_button(uv, START_BUTTON):
             return "start", {}
         if mode == ScreenMode.FAIL and view.state['checkpoint'] >= 0 and inside_button(uv, RESTART_BUTTON):
             return "restart", {}
@@ -459,9 +459,11 @@ class ArcadeClient(BaseClient):
         if mode == ScreenMode.PLAY:
             self._submit_input(view, now, key, True)
             return
+        if mode == ScreenMode.CLEAR and key not in PLAY_INPUTS:
+            return
         if mode == ScreenMode.CALIBRATION and key == FINE_OFFSET_KEY:
             return
-        if mode == ScreenMode.CALIBRATION and key == ESCAPE_KEY:
+        if mode == ScreenMode.CLEAR or (mode == ScreenMode.CALIBRATION and key == ESCAPE_KEY):
             action, data = "map", {}
         else:
             action, data = self._button_action(view, touch)
@@ -477,8 +479,7 @@ class ArcadeClient(BaseClient):
             path = WORLD_CHARTS[view.state['world']][data['index']][1]
             self._start_song(view, dict(view.state), path, now)
         elif action in ("start", "restart"):
-            from_beginning = action == "restart" or mode == ScreenMode.CLEAR
-            self._start_song(view, dict(view.state), view.chart.path, now, from_beginning=from_beginning)
+            self._start_song(view, dict(view.state), view.chart.path, now, from_beginning=action == "restart")
         elif action:
             self._send(action, **data)
         elif mode == ScreenMode.IDLE:
@@ -698,7 +699,7 @@ class ArcadeClient(BaseClient):
             if self.crosshair:
                 input_mode = PlrComp.PlayerView.GetToggleOption(OptionId.INPUT_MODE)
                 visible = (
-                    not playing
+                    not playing and mode != ScreenMode.CLEAR
                     and input_mode in (InputMode.Mouse, InputMode.GamePad)
                     and not (self.is_windows and client_api.IsTouchWithMouse())
                 )

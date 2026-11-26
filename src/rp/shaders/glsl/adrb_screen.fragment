@@ -637,7 +637,9 @@ void main() {
             }
             color = label(color, p, vec4(0.16, 0.31, 0.60, 0.42), 26.0, MUTED);
             color = scoreDigits(color, p, vec4(0.50, 0.32, 0.66, 0.42), feedback.y);
-            color = button(color, p, START_BUTTON, START_BUTTON, can_resume ? 10.0 : 11.0, COPPER);
+            if (!clear) {
+                color = button(color, p, START_BUTTON, START_BUTTON, can_resume ? 10.0 : 11.0, COPPER);
+            }
             if (can_resume) {
                 color = button(color, p, RESTART_BUTTON, RESTART_BUTTON, 12.0, MUTED);
             }
@@ -653,7 +655,7 @@ void main() {
         }
     }
 
-    if (!playing && mode > 2.5 && contains(p, MAP_BUTTON)) {
+    if (mode > 4.5 && contains(p, MAP_BUTTON)) {
         color = vec3(0.095, 0.14, 0.18);
         color = mapLabel(color, p, (MAP_BUTTON.xy + MAP_BUTTON.zw) * 0.5, 0.064, 4.0, INK);
     }
