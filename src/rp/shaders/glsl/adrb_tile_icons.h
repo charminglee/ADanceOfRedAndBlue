@@ -2,7 +2,7 @@
 #define ADRB_TILE_ICONS_H
 
 vec3 drawCheckpointIcon(vec3 color, vec2 point, vec3 tint) {
-    float extent = max(abs(point.x), abs(point.y));
+    float extent = (abs(point.x) + abs(point.y)) * sqrt(0.5);
     float stamp = 1.0 - smoothstep(0.085, 0.112, extent);
     return mix(color, tint, stamp * 0.9);
 }
