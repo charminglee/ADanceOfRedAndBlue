@@ -85,7 +85,9 @@ vec3 label(vec3 base, vec2 p, vec4 area, float row, vec3 ink) {
     }
     vec2 local = (p - area.xy) / (area.zw - area.xy);
     // 前十三行左侧存放独立的校准字图。
-    if (row < 13.0 && local.x < 112.0 / 512.0) {
+    // 第 17–22 行右侧留给通关结算，不属于当前的整行字图。
+    if ((row < 13.0 && local.x < 112.0 / 512.0)
+        || (row >= 17.0 && row <= 22.0 && local.x >= 384.0 / 512.0)) {
         return base;
     }
     vec2 atlas = vec2(local.x, (row + clamp(local.y, 0.02, 0.98)) / 32.0);
@@ -588,6 +590,8 @@ vec3 drawCalibration(
     return calibrationLabel(color, p, vec2(0.5, 0.47), 0.080, 11.0, MUTED);
 }
 
+#include "adrb_result.h"
+
 void main() {
     highp vec4 session = EXTRA_ACTOR_UNIFORM1;
     if (session.x >= 0.0) {
@@ -611,10 +615,11 @@ void main() {
     } else if (mode > 5.5) {
         color = drawSongList(color, p, feedback, EXTRA_ACTOR_UNIFORM3);
     } else {
-        float tempoFrame = floor(feedback.x / TEMPO_FRAME_STRIDE);
-        feedback.x -= tempoFrame * TEMPO_FRAME_STRIDE;
-        float openingStage = floor(feedback.x / 16.0);
-        feedback.x -= openingStage * 16.0;
+        bool clear = mode < 4.5 && !playing;
+        float tempoFrame = clear ? mod(feedback.x, 32.0) : floor(feedback.x / TEMPO_FRAME_STRIDE);
+        float gradeWord = clear ? 0.0 : feedback.x - tempoFrame * TEMPO_FRAME_STRIDE;
+        float openingStage = floor(gradeWord / 16.0);
+        float grade = mod(gradeWord, 16.0);
         highp vec4 history = playing ? vec4(session.y, session.w, feedback.w, feedback.y) : vec4(1.0);
         highp vec3 cameraWord = decodeRenderWord(session.z);
         reloadStatus = floor(cameraWord.z / 256.0);
@@ -628,30 +633,26 @@ void main() {
                 color = label(color, p, COUNTDOWN_LABEL, row, start ? TEAL : INK);
             }
             gradeOpacity = screen.y / 1023.0;
+        } else if (clear) {
+            color = drawClearResult(color, p, session.yw, feedback);
         } else {
             color = mix(color, vec3(0.027, 0.034, 0.045), 0.73);
-            bool clear = mode < 4.5;
-            bool can_resume = !clear && feedback.w > 0.5;
-            if (clear) {
-                color = label(color, p, vec4(0.10, 0.13, 0.90, 0.31), 6.0, TEAL);
-            }
+            bool can_resume = feedback.w > 0.5;
             color = label(color, p, vec4(0.16, 0.31, 0.60, 0.42), 26.0, MUTED);
             color = scoreDigits(color, p, vec4(0.50, 0.32, 0.66, 0.42), feedback.y);
-            if (!clear) {
-                color = button(color, p, START_BUTTON, START_BUTTON, can_resume ? 10.0 : 11.0, COPPER);
-            }
+            color = button(color, p, START_BUTTON, START_BUTTON, can_resume ? 10.0 : 11.0, COPPER);
             if (can_resume) {
                 color = button(color, p, RESTART_BUTTON, RESTART_BUTTON, 12.0, MUTED);
             }
         }
-        if (view.zoom > 0.0 && feedback.z > 0.0) {
+        if (!clear && view.zoom > 0.0 && feedback.z > 0.0) {
             highp float code = floor(feedback.z / 256.0);
             vec2 center = vec2(mod(feedback.z, 256.0), mod(code, 256.0)) * (12.0 / 255.0) - 6.0;
             float opacity = floor(code / 256.0) / 255.0;
             color = drawWrongInput(color, boardPoint(p, view), center, opacity);
         }
-        if (view.zoom > 0.0 && feedback.x > 0.5 && gradeOpacity > 0.0) {
-            color = drawGrade(color, p, view, feedback.x, gradeOpacity, openingStage);
+        if (view.zoom > 0.0 && grade > 0.5 && gradeOpacity > 0.0) {
+            color = drawGrade(color, p, view, grade, gradeOpacity, openingStage);
         }
     }
 

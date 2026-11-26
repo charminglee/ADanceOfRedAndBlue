@@ -18,7 +18,7 @@ from ..modules.arcade.menu import (
 )
 from ..modules.arcade.rhythm import RhythmRun
 from ..modules.arcade.screen_state import initial_run
-from ..modules.arcade.session import start_run
+from ..modules.arcade.session import start_saved_run
 from ..modules.renderer.board import BoardChart, BoardLayer
 from ..modules.renderer.packing import DASH_PHASE_STEPS, WORD_BASE
 from ..modules.renderer.planets import REVOLUTION, SMOKE_LAUNCH_SCALE
@@ -193,8 +193,8 @@ def run_planet_opening_cases():
             launch = -START_LEAD
             pressed_at = start + launch
             state = initial_run()
-            state.update({'anchor': (0, 0, 0), 'dimension': 0, 'checkpoint': first_step})
-            start_run(state, chart, False, pressed_at)
+            state.update({'anchor': (0, 0, 0), 'dimension': 0})
+            start_saved_run(state, chart, first_step, 0, pressed_at)
             clock = {
                 'center': (0.0, 0.0, 0.0), 'yaw': 0, 'start': start,
                 'origin': origin, 'menu_at': pressed_at,

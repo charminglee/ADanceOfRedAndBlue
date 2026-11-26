@@ -20,7 +20,7 @@ from .board import BoardLayer, TEMPO_ICON_FPS, TEMPO_ICON_LOOP_FRAMES
 from .camera.motion import CameraMotion, FollowCamera
 from .packing import pack_camera_word, pack_screen_word
 from .planets import PlanetMotion, REVOLUTION, opening_radius
-from .ui import calibration_frame, overlay_frame
+from .ui import calibration_frame, clear_frame, overlay_frame
 
 
 TEMPO_FRAME_STRIDE = 96
@@ -144,15 +144,22 @@ class ScreenView(object):
             focus = self.camera.frame(now, pivot, chart.tiles[min(step + 1, chart.length)])
             rotation, zoom = 0.0, 1.0
         orbit = board.orbit + tuple(round(value - axis, 4) for value, axis in zip(focus, pivot))
+        camera = pack_camera_word(rotation, zoom, bool(self.camera_track), reload_status)
+        tempo_frame = int(max(0.0, elapsed + visual_lead) * TEMPO_ICON_FPS) % TEMPO_ICON_LOOP_FRAMES
+        if mode == ScreenMode.CLEAR:
+            name = next(name for name, path in WORLD_CHARTS[state['world']] if path == state['chart'])
+            (first, second), feedback = clear_frame(state['result'], SONG_LABEL_INDEX[name], tempo_frame)
+            screen = pack_screen_word(mode, self.board.planets.dash_phase, board.color)
+            return (screen, first, camera, second), feedback, board.track, orbit
+
         # 倒数画面跟随歌曲时钟。
         arc = chart.arcs[step] if step < chart.length else None
         opening = arc if step == first_step and chart.count_in else None
         ui_grade, feedback = overlay_frame(
             mode, elapsed + origin, opening, chart.count_in, arc, now, grade, feedback_at, state['x_score'],
         )
-        tempo_frame = int(max(0.0, elapsed + visual_lead) * TEMPO_ICON_FPS) % TEMPO_ICON_LOOP_FRAMES
         smoke, clock, link = board.trail
-        # 游玩时判定亮度和粒子时钟写入屏幕头部，分数和检查点仍由结算页面读取。
+        # 游玩时写入判定亮度和粒子时钟；失败页继续读取分数和检查点。
         screen = pack_screen_word(
             mode, self.board.planets.dash_phase, board.color, feedback if playing else 0.0, clock, link,
         )
@@ -160,7 +167,7 @@ class ScreenView(object):
             (
                 screen,
                 smoke[0],
-                pack_camera_word(rotation, zoom, bool(self.camera_track), reload_status),
+                camera,
                 smoke[1],
             ),
             (

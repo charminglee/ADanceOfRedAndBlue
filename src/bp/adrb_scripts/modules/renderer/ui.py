@@ -12,7 +12,7 @@ import math
 
 from ...common.constant import ScreenMode
 from ..arcade.calibration import CalibrationPhase, TAU
-from .packing import pack_screen_word
+from .packing import WORD_BASE, pack_render_word, pack_screen_word
 
 
 def calibration_frame(notice, active, calibration):
@@ -39,6 +39,18 @@ def calibration_frame(notice, active, calibration):
         packed[:4],
         packed[4:],
     )
+
+
+def clear_frame(result, song_label, tempo_frame):
+    """
+    复用通关后空出的粒子、错误位置和判定参数传送结算数据。
+    """
+    packs = []
+    for index in range(0, 6, 2):
+        first, second = (min(value, 32767) for value in result[index:index + 2])
+        packs.append(pack_render_word((first % WORD_BASE, first // WORD_BASE + 32 * (second % 32), second // 32)))
+    feedback = (float(song_label * 32 + tempo_frame), float(result[6]), packs[2], float(result[7]))
+    return packs[:2], feedback
 
 
 def overlay_frame(mode, song_time, opening, count_in, arc, now, grade, feedback_at, x_score):

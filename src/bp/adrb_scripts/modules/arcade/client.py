@@ -250,7 +250,7 @@ class ArcadeClient(BaseClient):
         先刷新本地画面，再将对局快照交给服务端转发。
         """
         state = view.state
-        render_state = {key: value for key, value in state.items() if key != 'scores'}
+        render_state = {key: value for key, value in state.items() if key != 'run_stats'}
         self._publish_screen(view, render_state, now, view.start, view.origin)
         snapshot = {key: state[key] for key in RUN_SYNC_FIELDS}
         snapshot['mode'] = int(snapshot['mode'])
@@ -283,8 +283,8 @@ class ArcadeClient(BaseClient):
 
         # 续玩先按本机存档恢复检查点，普通开局和重试沿用各自的起点。
         if saved_run:
-            checkpoint, score = saved_run
-            start_saved_run(state, chart, checkpoint, score, now)
+            checkpoint_statistics = saved_run.get('checkpoint_statistics', (-1, ()))
+            start_saved_run(state, chart, saved_run['checkpoint'], saved_run['score'], now, checkpoint_statistics)
         else:
             start_run(state, chart, from_beginning, now)
         state['song_error'] = False
@@ -306,6 +306,9 @@ class ArcadeClient(BaseClient):
             'checkpoint': -1 if cleared else state['checkpoint'],
             'score': 0 if cleared else state['checkpoint_score'],
         }
+        if self.last_run['checkpoint'] >= 0:
+            stats = state['run_stats']
+            self.last_run['checkpoint_statistics'] = (stats['checkpoints_used'], stats['checkpoint_counts'])
         nyl.save_setting(Data.LAST_RUN_STORE, self.last_run, True)
         if cleared:
             progress = nyl.read_setting(Data.PROGRESS_STORE, {}, True)
@@ -506,7 +509,7 @@ class ArcadeClient(BaseClient):
                     view.state, world=world, menu=tile + (direction, menu[3] + 1),
                     menu_intro=False, menu_elapsed=0.0, song_page=0,
                 )
-                self._start_song(view, state, path, now, saved_run=(self.last_run['checkpoint'], self.last_run['score']))
+                self._start_song(view, state, path, now, saved_run=self.last_run)
                 return
         self._send("move", direction=direction, turn=menu[3])
 
