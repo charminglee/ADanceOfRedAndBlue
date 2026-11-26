@@ -19,24 +19,13 @@
 
 ```text
 谱面 Python 模块 CHART
-    │
-    ├─ 服务端 load_chart ──> Chart ──> 判定 / 状态 / 音频时刻
-    │                                      │
-    │                                      └─ AdrbScreenUpdate
-    │                                               │
-客户端 load_chart ──> Chart ──> ScreenPlayback / RhythmRun
-    │                                      │
-    ├─ BoardChart / CameraTrack            │
-    │                                      ▼
-    └─ ScreenView.frame ─────────────> 四组 vec4
-                                              │
-                       SetBlockEntityExtraUniforms
-                                              │
-                                              ▼
-                                      EXTRA_ACTOR_UNIFORM1..4
-                                              │
-                                              ▼
-                                        adrb_screen.fragment
+    └─ 客户端 load_chart ──> Chart
+        ├─ ScreenPlayback / RhythmRun ──> 本地结算 ──> 服务端转发快照 ──> 旁观客户端
+        └─ BoardChart / CameraTrack
+
+本地或旁观状态 + BoardChart / CameraTrack
+    └─ ScreenView.frame ──> 四组 vec4 ──> SetBlockEntityExtraUniforms
+        └─ EXTRA_ACTOR_UNIFORM1..4 ──> adrb_screen.fragment
 
 构建期：
 Chart ──> tools/build_tracks.py ──> song_labels.png
@@ -54,8 +43,9 @@ Chart ──> tools/build_tracks.py ──> song_labels.png
 | 谱面注册 | `src/bp/adrb_scripts/common/worlds.py` | 世界、显示名与谱面模块路径 |
 | 谱面原件 | `src/bp/adrb_scripts/lib/charts/*.py` | 导出 `CHART` 字典 |
 | 谱面编译 | `src/bp/adrb_scripts/lib/chart.py` | 校验字段、计算角度、落点、时间轴、检查点和音频切片 |
-| 服务端会话 | `src/bp/adrb_scripts/modules/arcade/server.py` | 屏幕占用、选曲、权威对局状态 |
-| 服务端判定 | `src/bp/adrb_scripts/modules/arcade/session.py` | 接受有效输入、分数和失败/通关结算 |
+| 服务端会话 | `src/bp/adrb_scripts/modules/arcade/server.py` | 屏幕占用、菜单、对局快照缓存与转发 |
+| 对局同步字段 | `src/bp/adrb_scripts/modules/arcade/screen_state.py` | 屏幕初始状态与同步快照字段 |
+| 客户端结算 | `src/bp/adrb_scripts/modules/arcade/session.py` | 更新步号、分数、检查点和失败／通关状态 |
 | 客户端输入 | `src/bp/adrb_scripts/modules/arcade/client.py` | 键盘、鼠标、触屏、本地判定与服务端同步 |
 | 本地节奏状态 | `src/bp/adrb_scripts/modules/arcade/rhythm.py` | 按歌曲时刻计算判定等级、长按、连击和漏拍 |
 | 渲染入口 | `src/bp/adrb_scripts/modules/renderer/client.py` | 接收状态，建立屏幕视图，每帧提交绘制参数 |
@@ -92,19 +82,18 @@ CHART = {
 (("铜线回路", "adrb_scripts.lib.charts.copper_circuit"),)
 ```
 
-服务端和客户端都通过 ModSDK 的 `ImportModule` 加载该路径，再读取模块中的 `CHART`：
+游玩端和旁观端都通过客户端的 `ImportModule` 加载该路径，再读取模块中的 `CHART`：
 
 ```python
 chart = load_chart(path, client_api.ImportModule)
-chart = load_chart(path, server_api.ImportModule)
 ```
 
 `load_chart` 会按 `(导入器, 模块路径)` 缓存编译结果。也就是：
 
-- 服务端和客户端各自在本地加载同一个谱面模块。
+- 游玩端加载谱面用来判定和渲染，旁观端加载同一谱面用来渲染和播放音频，服务端不加载谱面。
 - 谱面本身不通过网络传输。
-- 两端各自得到确定性相同的时间轴、地砖和检查点数据。
-- 网络只传当前对局状态、步号和输入结果。
+- 各客户端得到同一条谱面时间轴和地砖数据。
+- 网络只传当前对局快照以及镜头所需的输入和判定事件。
 
 ### 2. `Chart` 把作者数据编译成共用时间轴
 
@@ -118,7 +107,7 @@ chart = load_chart(path, server_api.ImportModule)
 - `checkpoints` 与 `checkpoint_targets`：续玩位置。
 - `music`、`count_in_cues()`、`music_cues()`：音乐切片和倒数时刻。
 
-这份编译结果同时服务于服务端判定、客户端本地判定、音频调度和渲染。
+这份编译结果用于客户端判定、音频调度和渲染。
 
 ### 3. 完整轨道在构建期进入着色器
 
@@ -346,7 +335,7 @@ vec3 decodeRenderWord(float word)
 
 ### 4. 本地判定
 
-游戏开始时服务端设置：
+选曲、重试或继续游玩时，游玩客户端直接建立对局，不等待服务端响应：
 
 ```python
 screen['start'] = now + START_LEAD
@@ -370,48 +359,13 @@ error = song_time - arc.target
 
 如果没有输入，`GameRenderTickEvent()` 每帧仍会调用一次 `_judge(view, now)`，用于检测漏拍。
 
-### 5. 客户端与服务端的权威分工
+### 5. 本地结算与旁观同步
 
-客户端本地判定有两个目的：
+`RhythmRun` 在游玩客户端计算命中、未命中和漏拍；`apply_judgment()` 更新步号、显示等级、分数、检查点与结算页。失败立即停音，通关和检查点直接写入本机存档。这些操作都不依赖网络回包。
 
-- 立即反馈，减少网络延迟造成的视觉滞后。
-- 本地停止音频、更新拖尾和错误标记。
+开局、实际歌曲时钟建立以及每次有结果的判定之后，`ArcadeClient` 先更新本地画面，再用 `AdrbArcadeAction` 的 `run_state` 消息提交快照。快照包含对局编号、谱面路径、步号、显示等级、错误按键、分数、检查点、当前页面与歌曲经过时间；镜头事件随结果转发。
 
-每次得到有效判定后，客户端发送：
-
-```python
-self._send(
-    "judge",
-    run=run_id,
-    step=run.step,
-    grade=int(grade),
-    elapsed=elapsed,
-    pressed=pressed,
-    feedback_grade=int(run.feedback_grade),
-)
-```
-
-`_send()` 最终使用：
-
-```python
-self.NotifyToServer(ClientEvent.AdrbArcadeAction, data)
-```
-
-服务端 `AdrbArcadeAction()` 校验：
-
-- 玩家仍占用该屏幕。
-- 当前仍处于 `PLAY`。
-- `run` 与当前对局一致。
-- 步号是否是可接受的下一人工砖；失败等级还要发生在当前步。
-- 错误输入的回放时刻是否落在合法范围，以决定是否显示错误位置标记。
-
-服务端接受后由 `accept_judgment()` 更新权威步号、分数、检查点和通关/失败模式，再通过：
-
-```python
-self.BroadcastToAllClient(ServerEvent.AdrbScreenUpdate, message)
-```
-
-发给客户端。客户端重新建立或应用屏幕状态，旁观客户端也能同步看到同一局。
+服务端确认消息归属当前屏幕占用者，只缓存并转发快照，不加载谱面、不校验拍点或步号，也不计算分数或决定胜负。旁观端通过 `AdrbScreenUpdate` 应用快照；游玩端忽略自己的对局快照回包。新加入的旁观者收到缓存状态和按缓存时间推算的当前播放进度。
 
 ## 谱面、判定和画面的同步时钟
 
@@ -558,12 +512,12 @@ py -3 -B tools/build_charts.py --tracks-only
 2. `ArcadeClient.ClientItemUseOnEvent()` 拦截原版使用并发送 `enter`。
 3. 服务端校验正面、距离、占用状态后广播屏幕状态。
 4. 客户端进入固定机位，隐藏原版手和 HUD，锁定移动、攻击、聊天等操作。
-5. 选曲后，服务端和客户端分别 `load_chart` 并开始同一 `run`。
-6. 客户端开始本地 `RhythmRun`，服务端开始权威会话。
+5. 选曲后，游玩客户端 `load_chart` 并建立本地歌曲时钟和 `RhythmRun`。
+6. 游玩客户端立即刷新画面，并发出开局快照供旁观同步。
 7. `GameRenderTickEvent` 每帧处理输入、漏拍和音频。
 8. `AdrbRenderFrame` 驱动 `ScreenView.frame()`。
 9. 四组 `vec4` 写入方块实体。
 10. GLSL 解码模式、镜头、砖号、判定和轨道窗口。
 11. GLSL 用曲目编号在 `TEXTURE_2` 查完整轨道并绘制。
-12. 客户端发送本地判定，服务端接受并广播权威状态。
-13. 客户端把新状态再次编码成 uniform，形成下一帧画面。
+12. 游玩客户端就地结算，将判定后的状态用于下一帧。
+13. 服务端转发结果，旁观客户端用同步状态渲染相应画面。

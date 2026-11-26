@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-26
+#   Date  : 2026-11-27
 #  ⠀
 # =================================================
 
@@ -41,7 +41,6 @@ class ScreenView(object):
         self.menu_planets = PlanetMotion()
         self.menu_launch = (state['menu'][3], now if state['mode'] == ScreenMode.IDLE else self.menu_at)
         self.feedback_at = now
-        self.local = ()
 
     def _start_scene(self, chart, camera_track, state):
         """
@@ -60,24 +59,15 @@ class ScreenView(object):
         对局切换时重置局内动画，记录同步到的反馈时刻。
         """
         previous_chart = self.board.chart if self.board else None
-        # 同一局的确认保留按下时的发射时刻和拖尾历史。
         if (
             state['run'] != self.state['run'] or chart != previous_chart or camera_track != self.camera_track
             or (state['mode'] == ScreenMode.PLAY and state['first_step'] != self.state['first_step'])
         ):
             self._start_scene(chart, camera_track, state)
             self.launch_at = screen['start'] - START_LEAD
-            self.local = ()
-        elif (
-            'launch_preview' in self.state and 'launch_preview' not in state
-            and state['mode'] == ScreenMode.PLAY
-        ):
+        elif state['mode'] == ScreenMode.PLAY and screen['start'] != self.start:
+            # 实际开播后对齐歌曲时间，保持开场发射和公转连续。
             self.board.launch_sync = (now - screen['start'], screen['start'] - self.start)
-        elif self.board and self.board.launch_sync and screen['start'] != self.start:
-            # 音频提交建立实际基准后，把开场过渡换算到同一条歌曲时间轴。
-            shift = screen['start'] - self.start
-            confirmed, delay = self.board.launch_sync
-            self.board.launch_sync = (confirmed - shift, delay + shift)
         if state['grade']:
             self.feedback_at = now
         mode = state['mode']
@@ -85,7 +75,6 @@ class ScreenView(object):
         if mode != ScreenMode.PLAY:
             if self.board:
                 self.board.planets.smoke.clear()
-            self.local = ()
         if mode != previous_mode and (previous_mode, mode) != (ScreenMode.IDLE, ScreenMode.SELECT):
             self.menu_planets.clear()
             if mode == ScreenMode.SELECT:
@@ -137,20 +126,13 @@ class ScreenView(object):
         wrong_input = state['wrong_input']
         feedback_at = self.feedback_at
         playing = mode == ScreenMode.PLAY
-        launch_pending = 'launch_preview' in state
         elapsed = now - self.start if playing else state['elapsed']
-        finished = False
-        if playing and active and self.local:
-            step, grade, wrong_input, last_feedback_at, finished = self.local
-            feedback_at = self.start + last_feedback_at
-            if finished:
-                elapsed = last_feedback_at
 
         first_step = state['first_step']
         # 公转和倒数跟随校准后的判定相位，结算保留最后一拍的显示相位。
         origin = self.origin + visual_lead
         board = self.board.frame(
-            now, step, first_step, elapsed, origin, self.start, playing and not finished, wrong_input,
+            now, step, first_step, elapsed, origin, self.start, playing, wrong_input,
             launch_lead=self.start - self.launch_at,
         )
         chart = self.board.chart
@@ -162,8 +144,8 @@ class ScreenView(object):
             focus = self.camera.frame(now, pivot, chart.tiles[min(step + 1, chart.length)])
             rotation, zoom = 0.0, 1.0
         orbit = board.orbit + tuple(round(value - axis, 4) for value, axis in zip(focus, pivot))
-        # 倒数画面跟随已确认的歌曲时钟。
-        arc = chart.arcs[step] if step < chart.length and not launch_pending else None
+        # 倒数画面跟随歌曲时钟。
+        arc = chart.arcs[step] if step < chart.length else None
         opening = arc if step == first_step and chart.count_in else None
         ui_grade, feedback = overlay_frame(
             mode, elapsed + origin, opening, chart.count_in, arc, now, grade, feedback_at, state['x_score'],

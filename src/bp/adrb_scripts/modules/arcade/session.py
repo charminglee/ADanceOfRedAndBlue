@@ -3,53 +3,14 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-26
+#   Date  : 2026-11-27
 #  ⠀
 # =================================================
 
 
-from ...common.constant import ScreenMode, FAILED_GRADES, REJECTED_GRADES, WRONG_INPUT_GRADES, BeatGrade
-from ...common.worlds import WORLD_IDS
-from .menu import MENU_SPAWN
+from ...common.constant import BeatGrade, FAILED_GRADES, ScreenMode
 from ...lib.chart import START_LEAD
 from .rhythm import is_hit, x_score
-
-
-def initial_run():
-    """
-    创建街机状态。谱面只有在选曲后才绑定。
-    """
-    return {
-        'mode': ScreenMode.IDLE,
-        'world': WORLD_IDS[0],
-        'chart': "",
-        'menu': MENU_SPAWN,
-        'menu_at': 0.0,
-        'menu_intro': False,
-        'resume_world': 0,
-        'song_page': 0,
-        'song_error': False,
-        'run': 0,
-        'step': 0,
-        'first_step': 0,
-        'grade': BeatGrade.NONE,
-        'wrong_input': (),
-        'checkpoint': -1,
-        'checkpoint_score': 0,
-        'x_score': 0,
-        'scores': {},
-        'start': 0.0,
-        'finished_at': 0.0,
-    }
-
-
-def reset_run(screen):
-    """
-    重置会话，保留单调递增的对局编号。
-    """
-    run = screen['run']
-    screen.update(initial_run())
-    screen['run'] = run
 
 
 def start_run(screen, chart, from_beginning, now):
@@ -70,7 +31,6 @@ def start_run(screen, chart, from_beginning, now):
     screen['start'] = now + START_LEAD
     screen['grade'] = BeatGrade.NONE
     screen['wrong_input'] = ()
-    screen['finished_at'] = 0.0
 
 
 def start_saved_run(screen, chart, checkpoint, score, now):
@@ -88,35 +48,24 @@ def start_saved_run(screen, chart, checkpoint, score, now):
         start_run(screen, chart, from_beginning=True, now=now)
 
 
-def accept_judgment(screen, chart, step, grade, elapsed, pressed, feedback_grade, now):
+def apply_judgment(screen, run, grade):
     """
-    只接受下一次人工命中可达的位置，并结算途中自动经过的中旋砖。
+    将本地判定写入进度，记录跨越的中旋砖和检查点分数。
     """
-    previous = screen['step']
-    if is_hit(grade) and step == chart.next_steps[previous]:
-        screen['step'] = step
+    if is_hit(grade):
+        previous = screen['step']
+        screen['step'] = run.step
         screen['x_score'] += x_score(grade)
-        for floor in range(previous + 1, step + 1):
+        for floor in range(previous + 1, run.step + 1):
             screen['scores'][floor] = screen['x_score']
-            if floor in chart.checkpoint_targets:
-                target = chart.checkpoint_targets[floor]
-                if target > max(chart.first_step, screen['checkpoint']):
+            if floor in run.chart.checkpoint_targets:
+                target = run.chart.checkpoint_targets[floor]
+                if target > max(run.chart.first_step, screen['checkpoint']):
                     screen['checkpoint'] = target
                     screen['checkpoint_score'] = screen['scores'][target] if target <= floor else screen['x_score']
-        if step == chart.length:
-            screen['mode'] = ScreenMode.CLEAR
-    elif step == previous and grade in FAILED_GRADES:
-        screen['mode'] = ScreenMode.FAIL
-    elif step != previous or grade not in REJECTED_GRADES:
-        return False
 
-    screen['grade'] = BeatGrade.MULTIPRESS if is_hit(grade) and feedback_grade == BeatGrade.MULTIPRESS else grade
-    server_elapsed = now - screen['start']
-    if (
-        pressed and grade in WRONG_INPUT_GRADES
-        and isinstance(elapsed, (int, float)) and 0.0 <= elapsed <= server_elapsed
-    ):
-        screen['wrong_input'] = (step, elapsed)
-    if screen['mode'] != ScreenMode.PLAY:
-        screen['finished_at'] = server_elapsed
-    return True
+    screen['grade'] = run.feedback_grade
+    screen['wrong_input'] = run.wrong_input
+    if run.finished:
+        screen['mode'] = ScreenMode.FAIL if grade in FAILED_GRADES else ScreenMode.CLEAR
+        screen['elapsed'] = run.last_feedback_at

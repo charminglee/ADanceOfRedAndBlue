@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-26
+#   Date  : 2026-11-27
 #  ⠀
 # =================================================
 
@@ -72,15 +72,6 @@ class RendererClient(BaseClient):
         """
         self.screens.pop(args.id, None)
         self.visible.discard(args.id)
-
-    @arcade_event
-    def AdrbLocalJudgment(self, args):
-        """
-        立即显示本地判定，本局状态仍由服务端同步。
-        """
-        view = self.screens[args.id]
-        if view.state['run'] == args.run:
-            view.local = args.result
 
     @arcade_event
     def AdrbCameraInput(self, args):

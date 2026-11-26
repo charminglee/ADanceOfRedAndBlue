@@ -11,7 +11,8 @@
 from ..lib.chart import Chart
 from ..common.constant import BeatGrade, ScreenMode
 from ..modules.arcade.rhythm import MULTIPRESS_WINDOW, RhythmRun, is_hit
-from ..modules.arcade.session import accept_judgment, initial_run, start_run
+from ..modules.arcade.screen_state import initial_run
+from ..modules.arcade.session import apply_judgment, start_run
 from ..modules.renderer.board import BoardChart
 
 
@@ -49,7 +50,7 @@ def run_chart_cases():
     assert chart.arcs[5].hold == 0
     assert len(BoardChart(chart).track) == chart.length + 1
 
-    # 依次跨中旋、停顿、连续长按，服务端只计有效输入且在途中登记检查点。
+    # 依次跨中旋、停顿、连续长按，在客户端计分并登记检查点。
     screen = initial_run()
     start_run(screen, chart, True, 0.0)
     run = RhythmRun(chart, screen['first_step'])
@@ -64,7 +65,7 @@ def run_chart_cases():
             assert run.update(at, True, key="C") == BeatGrade.NONE
         grade = run.update(at, pressed, key=key, released=released)
         assert grade == BeatGrade.X_PERFECT
-        assert accept_judgment(screen, chart, run.step, grade, at, pressed, grade, at + screen['start'])
+        apply_judgment(screen, run, grade)
     assert screen['mode'] == ScreenMode.CLEAR and screen['x_score'] == 12
     assert screen['checkpoint'] == 4 and screen['checkpoint_score'] == 4
 
@@ -79,6 +80,16 @@ def run_chart_cases():
         assert run.update(at, True, key="A") == BeatGrade.X_PERFECT
     early = chart.arcs[4].motion_start + 0.05 - run.origin
     assert run.update(early, key="A", released=True) == BeatGrade.MISS
+
+    run = RhythmRun(chart, screen['first_step'])
+    opening = chart.arcs[4].target - run.origin
+    apply_judgment(screen, run, run.update(opening))
+    at = chart.arcs[5].target - run.origin + chart.arcs[5].beat * 2.0
+    grade = run.update(at)
+    assert grade == BeatGrade.MISS
+    apply_judgment(screen, run, grade)
+    assert screen['mode'] == ScreenMode.FAIL and screen['elapsed'] == at
+    assert screen['checkpoint'] == 4 and screen['checkpoint_score'] == 4 and screen['x_score'] == 6
     return {'ok': True, 'manual_hits': 6, 'checkpoint': 4, 'score': 12}
 
 

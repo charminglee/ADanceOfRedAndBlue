@@ -3,15 +3,13 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-26
+#   Date  : 2026-11-27
 #  ⠀
 # =================================================
 
 
 import math
 import time
-
-import mod.server.extraServerApi as server_api
 
 from mod.common.minecraftEnum import Facing
 
@@ -20,15 +18,14 @@ from ...nuoyanlib import server as nyl
 from ...nuoyanlib.server import CF, LvComp
 from .._base.server import BaseServer
 from .menu import (
-    CALIBRATION_TILE, CONTINUE_TILE, DIRECTIONS, EXIT_TILE, INTRO_DURATION, MAP_TILES, MENU_SPAWN, TITLE_HEADING,
+    CALIBRATION_TILE, DIRECTIONS, EXIT_TILE, INTRO_DURATION, MAP_TILES, MENU_SPAWN, TITLE_HEADING,
     WORLD_TILES,
     adjacent_tile, landing_direction,
 )
-from ...lib.chart import START_LEAD, load_chart
 from ...common.worlds import WORLD_CHARTS, WORLD_IDS
 from .config import CLIENT_SYSTEM, SONG_PAGE_SIZE
 from .layout import facing_player, screen_blocks
-from .session import accept_judgment, initial_run, reset_run, start_run, start_saved_run
+from .screen_state import RUN_SYNC_FIELDS, initial_run, reset_run
 
 
 client_event = nyl.event(sys_name=CLIENT_SYSTEM)
@@ -68,6 +65,7 @@ class ArcadeServer(BaseServer):
             'anchor': anchor,
             'orientation': int(orientation),
             'player': "",
+            'sync_at': 0.0,
         }
         screen.update(initial_run())
         self.screens[screen_id] = screen
@@ -84,26 +82,27 @@ class ArcadeServer(BaseServer):
             for screen in self.screens.values()
         ])
 
-    def _publish(self, screen, player_id="", camera_judgment=()):
+    def _publish(self, screen, player_id="", run_sync=False, camera_judgment=(), clock_sync=False):
         """
         同步屏幕状态和当前乐曲时间。
         """
         data = dict(screen)
-        del data['start']
-        del data['scores']
+        sync_at = data.pop('sync_at')
         menu_at = data.pop('menu_at')
         now = time.time()
         data['menu_elapsed'] = now - menu_at if menu_at else 0.0
-        finished_at = data.pop('finished_at')
         data['mode'] = int(screen['mode'])
         data['grade'] = int(screen['grade'])
         if camera_judgment:
             data['camera_judgment'] = camera_judgment
-        data['elapsed'] = now - screen['start'] if screen['mode'] == ScreenMode.PLAY else finished_at
-        message = {'kind': "state", 'screen': data}
+        message = {'kind': "run_state" if run_sync else "state", 'screen': data}
+        if clock_sync:
+            message['clock_sync'] = True
         if player_id:
             # 加入或重新同步屏幕时不重播之前的错误按键。
             data['wrong_input'] = ()
+            if screen['mode'] == ScreenMode.PLAY:
+                data['elapsed'] += now - sync_at
             self.NotifyToClient(player_id, ServerEvent.AdrbScreenUpdate, message)
         else:
             self.BroadcastToAllClient(ServerEvent.AdrbScreenUpdate, message)
@@ -224,7 +223,7 @@ class ArcadeServer(BaseServer):
     @client_event
     def AdrbArcadeAction(self, args):
         """
-        处理画面同步、选曲、退出与打拍结果。
+        处理菜单与占用操作，转发客户端生成的对局快照。
         """
         if args.action == "enter":
             self._enter_from_item_use(args)
@@ -274,48 +273,25 @@ class ArcadeServer(BaseServer):
             if type(page) is not int or not 0 <= page * SONG_PAGE_SIZE < len(songs):
                 return
             screen['song_page'] = page
-        elif args.action == "song" and mode == ScreenMode.SONGS:
-            songs = WORLD_CHARTS[screen['world']]
-            index = args.index
-            if (
-                type(index) is not int or not 0 <= index < len(songs)
-                or index // SONG_PAGE_SIZE != screen['song_page']
-            ):
+        elif args.action == "run_state":
+            state = {key: args.state[key] for key in RUN_SYNC_FIELDS}
+            if state['run'] < screen['run'] or state['world'] not in WORLD_CHARTS:
                 return
-            self._start_song(screen, songs[index][1], time.time())
-        elif args.action == "start" and mode in (ScreenMode.CLEAR, ScreenMode.FAIL):
-            chart = load_chart(screen['chart'], server_api.ImportModule)
-            start_run(screen, chart, from_beginning=mode == ScreenMode.CLEAR, now=time.time())
-        elif args.action == "restart" and screen['mode'] == ScreenMode.FAIL:
-            chart = load_chart(screen['chart'], server_api.ImportModule)
-            start_run(screen, chart, from_beginning=True, now=time.time())
-        elif args.action == "audio_failed" and mode == ScreenMode.PLAY and args.run == screen['run']:
-            screen['mode'] = ScreenMode.FAIL
-            screen['finished_at'] = max(0.0, time.time() - screen['start'])
-        elif args.action == "camera_input" and mode == ScreenMode.PLAY and args.run == screen['run']:
-            if (
-                args.edge in ("Down", "Up") and isinstance(args.elapsed, (int, float))
-                and -START_LEAD <= args.elapsed <= time.time() - screen['start'] + START_LEAD
-                and isinstance(args.targets, (tuple, list)) and len(args.targets) <= 2
-                and all(target in ("Action1", "Action2", "Confirm", "Up", "Down", "Left", "Right") for target in args.targets)
-            ):
-                self.BroadcastToAllClient(ServerEvent.AdrbScreenUpdate, {
-                    'kind': "camera_input", 'id': screen['id'], 'run': screen['run'],
-                    'elapsed': args.elapsed, 'edge': args.edge, 'targets': args.targets,
-                })
+            # 只允许转发注册过的谱面模块路径，不读取谱面或核对判定内容。
+            if state['chart'] and not any(path == state['chart'] for _, path in WORLD_CHARTS[state['world']]):
+                return
+            now = time.time()
+            if state['menu'] != screen['menu']:
+                screen['menu_at'] = now
+            screen.update(state)
+            screen['sync_at'] = now
+            self._publish(screen, run_sync=True, camera_judgment=args.camera_judgment, clock_sync=args.clock_sync)
             return
-        elif args.action == "judge" and screen['mode'] == ScreenMode.PLAY and args.run == screen['run']:
-            chart = load_chart(screen['chart'], server_api.ImportModule)
-            previous = screen['step']
-            if not accept_judgment(
-                screen, chart, args.step, args.grade, args.elapsed, args.pressed, args.feedback_grade, time.time(),
-            ):
-                return
-            camera_judgment = ()
-            if chart.has_camera and isinstance(args.elapsed, (int, float)):
-                elapsed = min(time.time() - screen['start'], max(-START_LEAD, args.elapsed))
-                camera_judgment = (previous, screen['step'], args.grade, elapsed)
-            self._publish(screen, camera_judgment=camera_judgment)
+        elif args.action == "camera_input" and mode == ScreenMode.PLAY and args.run == screen['run']:
+            self.BroadcastToAllClient(ServerEvent.AdrbScreenUpdate, {
+                'kind': "camera_input", 'id': screen['id'], 'run': screen['run'],
+                'elapsed': args.elapsed, 'edge': args.edge, 'targets': args.targets,
+            })
             return
         else:
             return
@@ -348,29 +324,7 @@ class ArcadeServer(BaseServer):
             screen['mode'] = ScreenMode.SONGS
             screen['song_page'] = 0
             screen['song_error'] = False
-        elif tile == CONTINUE_TILE and screen['resume_world']:
-            world_id = WORLD_IDS[screen['resume_world'] - 1]
-            path = args.get('chart')
-            if any(song_path == path for _, song_path in WORLD_CHARTS[world_id]):
-                screen['world'] = world_id
-                screen['song_page'] = 0
-                self._start_song(screen, path, now, args.get('checkpoint', -1), args.get('score', 0))
         return True
-
-    def _start_song(self, screen, path, now, checkpoint=-1, score=0):
-        """
-        按所选世界的已配置模块开局，谱面有误时允许退回列表重选。
-        """
-        try:
-            chart = load_chart(path, server_api.ImportModule)
-        except (ImportError, SyntaxError, ValueError) as error:
-            print("[ADRB] {0}".format(error))
-            screen['mode'] = ScreenMode.SONGS
-            screen['song_error'] = True
-            return
-
-        screen['song_error'] = False
-        start_saved_run(screen, chart, checkpoint, score, now)
 
     def _enter_from_item_use(self, args):
         player = args['__id__']

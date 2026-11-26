@@ -17,7 +17,8 @@ from ..modules.arcade.menu import (
     _parse_layout,
 )
 from ..modules.arcade.rhythm import RhythmRun
-from ..modules.arcade.session import initial_run, start_run
+from ..modules.arcade.screen_state import initial_run
+from ..modules.arcade.session import start_run
 from ..modules.renderer.board import BoardChart, BoardLayer
 from ..modules.renderer.packing import DASH_PHASE_STEPS, WORD_BASE
 from ..modules.renderer.planets import REVOLUTION, SMOKE_LAUNCH_SCALE
@@ -166,7 +167,7 @@ def run_map_planet_cases():
 
 def run_planet_opening_cases():
     """
-    开发期自检：验证半径展开、回包前后持续公转、拖尾和首个落点。
+    开发期自检：验证半径展开、歌曲时钟校正前后持续公转、拖尾和首个落点。
     """
     cases_by_tempo = (
         (0, 120, 5.0 / 12.0, ()),
@@ -198,11 +199,10 @@ def run_planet_opening_cases():
                 'center': (0.0, 0.0, 0.0), 'yaw': 0, 'start': start,
                 'origin': origin, 'menu_at': pressed_at,
             }
-            predicted = dict(state, launch_preview=True)
 
-            # 预览按节拍转动，普通和较晚的回包都接续当前方向。
+            # 开播前按节拍转动，收到实际歌曲时钟后接续当前方向。
             for offset, delay in ((-0.120, 0.18), (0.120, 0.65)):
-                preview = ScreenView(predicted, clock, cached, pressed_at)
+                preview = ScreenView(state, clock, cached, pressed_at)
                 preview_board = preview.board
                 early = preview.frame(pressed_at + duration * 0.1, True, 0, offset, ())[3]
                 later = preview.frame(pressed_at + duration * 0.25, True, 0, offset, ())[3]
@@ -212,40 +212,41 @@ def run_planet_opening_cases():
                 expected = duration * 0.15 / arc.initial_beat * math.pi
                 assert abs(turn % REVOLUTION - expected) < 0.001
 
-                received_at = pressed_at + delay
-                before_reply = preview.frame(received_at, True, 0, offset, ())[3]
-                confirmed_start = start + delay
-                preview.apply(dict(state), cached, dict(clock, start=confirmed_start), received_at)
-                assert preview.board is preview_board and preview.start == confirmed_start
-                assert preview.frame(received_at, True, 0, offset, ())[3] == before_reply
+                synced_at = pressed_at + delay
+                before_sync = preview.frame(synced_at, True, 0, offset, ())[3]
+                audio_start = start + delay
+                preview.apply(dict(state), cached, dict(clock, start=audio_start), synced_at)
+                assert preview.board is preview_board and preview.start == audio_start
+                assert preview.frame(synced_at, True, 0, offset, ())[3] == before_sync
 
                 if delay < duration:
-                    reference = ScreenView(predicted, clock, cached, pressed_at)
+                    reference = ScreenView(state, clock, cached, pressed_at)
                     unchanged_ages = (delay + 0.025, duration) if count_in else (delay + 0.025,)
                     for age in unchanged_ages:
                         at = pressed_at + age
                         orbit = preview.frame(at, True, 0, offset, ())[3]
                         assert orbit == reference.frame(at, True, 0, offset, ())[3]
 
-                target = confirmed_start + arc.target - origin - offset
-                joined_at = min(target, max(pressed_at + duration, received_at) + arc.initial_beat)
-                frames = int(math.ceil((joined_at - received_at) / 0.02))
-                heading = math.atan2(before_reply[1], before_reply[0])
+                target = audio_start + arc.target - origin - offset
+                joined_at = min(target, max(pressed_at + duration, synced_at) + arc.initial_beat)
+                frames = int(math.ceil((joined_at - synced_at) / 0.02))
+                heading = math.atan2(before_sync[1], before_sync[0])
                 for frame in range(1, frames + 1):
-                    at = received_at + (joined_at - received_at) * frame / frames
+                    at = synced_at + (joined_at - synced_at) * frame / frames
                     orbit = preview.frame(at, True, 0, offset, ())[3]
                     following = math.atan2(orbit[1], orbit[0])
                     turn = (heading - following) * arc.clockwise % REVOLUTION
                     assert 0.0 < turn < math.pi
                     heading = following
-                synced = ScreenView(state, dict(clock, start=confirmed_start), cached, joined_at)
+                synced = ScreenView(state, dict(clock, start=audio_start), cached, joined_at)
                 orbit = synced.frame(joined_at, True, 0, offset, ())[3]
                 assert abs((heading - math.atan2(orbit[1], orbit[0]) + math.pi) % REVOLUTION - math.pi) < 0.001
 
             if count_in:
-                delayed = ScreenView(predicted, clock, cached, pressed_at)
-                frame = delayed.frame(start + 0.125, True, 0, 0, ())
-                assert frame[1][0] % TEMPO_FRAME_STRIDE == BeatGrade.NONE
+                view = ScreenView(state, clock, cached, pressed_at)
+                first_count = arc.target - (count_in - 0.25) * arc.initial_beat - origin
+                frame = view.frame(start + first_count, True, 0, 0, ())
+                assert frame[1][0] % TEMPO_FRAME_STRIDE == 16 * (count_in - 1 or 5)
 
             for delta, expected_radius in ((-0.01, 0.0), (0.0, 0.0), (duration * 0.5, 0.75), (duration, 1.0)):
                 elapsed = launch + delta

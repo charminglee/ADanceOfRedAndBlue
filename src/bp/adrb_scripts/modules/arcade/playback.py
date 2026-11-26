@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-26
+#   Date  : 2026-11-27
 #  ⠀
 # =================================================
 
@@ -45,7 +45,6 @@ class ScreenPlayback(object):
         self.resume_started = False
         self.last_music = -1
         self.last_count = -1
-        self.local_failed = False
         if self.chart:
             first_step = state['first_step']
             self.origin = self.chart.song_origin(first_step)
@@ -54,14 +53,16 @@ class ScreenPlayback(object):
             self.music_times, self.music_sounds = zip(*self.chart.music_cues(first_step))
             self.count_times = self.chart.count_in_cues(first_step)
 
-    def apply(self, state, chart, now):
+    def apply(self, state, chart, now, clock_sync=False):
         """
-        新谱面和新对局建立新时钟，同一局保留已有基准。
+        新对局建立时钟；收到实际开播时刻后只更新基准，不重播音频。
         """
         if chart != self.chart or state['run'] != self.state['run']:
             self.stop_sound()
             self.chart = chart
             self._set_clock(state, now)
+        elif clock_sync:
+            self.start = now - state['elapsed']
         if state['menu'] != self.state['menu'] or (
             state['mode'] == ScreenMode.SELECT and self.state['mode'] != ScreenMode.SELECT
         ):
@@ -85,7 +86,7 @@ class ScreenPlayback(object):
         """
         独立发起倒数和音乐，允许两者在同一时刻播放。
         """
-        if self.state['mode'] != ScreenMode.PLAY or self.local_failed:
+        if self.state['mode'] != ScreenMode.PLAY:
             return
         song_time = now - self.start + self.origin
         music = bisect_right(self.music_times, song_time) - 1
@@ -105,16 +106,15 @@ class ScreenPlayback(object):
         按输出延迟提前提交续播，以预计出声时间建立本局的歌曲时钟。
         """
         if (
-            self.state['mode'] != ScreenMode.PLAY or self.local_failed
+            self.state['mode'] != ScreenMode.PLAY
             or self.resume_started or submitted_at < self.start - output_delay
         ):
             return
         self.resume_started = True
         self.sound = self._play_cue(self.resume_sound, self.sound)
-        self.local_failed = not self.sound
         if self.sound:
             self.start = submitted_at + output_delay
-        return not self.local_failed
+        return bool(self.sound)
 
     def _play_cue(self, name, prior):
         """

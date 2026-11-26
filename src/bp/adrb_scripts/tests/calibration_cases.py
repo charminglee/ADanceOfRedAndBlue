@@ -15,7 +15,8 @@ from ..common.constant import BeatGrade, ScreenMode
 from ..lib.chart import Chart
 from ..modules.arcade.calibration import BEAT, CalibrationPhase, CalibrationRank, CalibrationRun, _round_even
 from ..modules.arcade.rhythm import RhythmRun
-from ..modules.arcade.session import initial_run, start_run
+from ..modules.arcade.screen_state import initial_run
+from ..modules.arcade.session import start_run
 from ..modules.renderer.board import BoardChart
 from ..modules.renderer.ui import calibration_frame
 from ..modules.renderer.view import ScreenView

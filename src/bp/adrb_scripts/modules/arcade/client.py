@@ -14,7 +14,7 @@ import time
 import mod.client.extraClientApi as client_api
 from mod.common.minecraftEnum import InputMode, KeyBoardType, OptionId
 
-from ...common.constant import BlockId, ClientEvent, ClientModule, Data, MOD_NAME, ScreenMode, FAILED_GRADES, BeatGrade
+from ...common.constant import BlockId, ClientEvent, ClientModule, Data, MOD_NAME, ScreenMode, BeatGrade
 from ...nuoyanlib import client as nyl
 from ...nuoyanlib.client import LvComp, PlrComp, PLAYER_ID
 from .._base.client import BaseClient
@@ -32,7 +32,8 @@ from .config import (
 from .layout import ORIENTATIONS, block_hit_uv, inside_button, screen_blocks
 from .playback import ScreenPlayback
 from .rhythm import RhythmRun
-from .session import start_run, start_saved_run
+from .screen_state import RUN_SYNC_FIELDS
+from .session import apply_judgment, start_run, start_saved_run
 
 
 server_event = nyl.event(sys_name=SERVER_SYSTEM)
@@ -72,7 +73,6 @@ class ArcadeClient(BaseClient):
         self.keys_down = set()
         self.inputs = []
         self.local_run = None
-        self.pending_start = False
         self.calibration = None
         self.calibration_inputs = []
         self.calibration_audio = ""
@@ -174,7 +174,6 @@ class ArcadeClient(BaseClient):
         self.screens[self.active].stop_sound()
         self.active = ""
         self.local_run = None
-        self.pending_start = False
         self._clear_calibration()
         self.keys_down.clear()
         del self.inputs[:]
@@ -195,7 +194,7 @@ class ArcadeClient(BaseClient):
         """
         按本地时间判定节拍，向旁观客户端同步进度。
         """
-        if not self.local_run or view.local_failed:
+        if not self.local_run:
             return
         elapsed = now - view.start
         run = self.local_run
@@ -216,30 +215,39 @@ class ArcadeClient(BaseClient):
 
         previous = run.step
         grade = run.update(elapsed, pressed, key, released)
-        if grade != BeatGrade.NONE:
-            if view.chart.has_camera:
-                self.BroadcastEvent(ClientEvent.AdrbCameraJudgment, {
-                    'id': self.active, 'run': run_id, 'result': (previous, run.step, int(grade), elapsed),
-                })
-            if grade in FAILED_GRADES:
-                view.local_failed = True
-                view.stop_sound()
-            self._publish_local_judgment(run_id)
-            self._send(
-                "judge", run=run_id, step=run.step, grade=int(grade),
-                elapsed=elapsed, pressed=pressed, feedback_grade=int(run.feedback_grade),
-            )
+        if grade == BeatGrade.NONE:
+            return
+        camera_judgment = ()
+        if view.chart.has_camera:
+            camera_judgment = (previous, run.step, int(grade), elapsed)
+            self.BroadcastEvent(ClientEvent.AdrbCameraJudgment, {
+                'id': self.active, 'run': run_id, 'result': camera_judgment,
+            })
 
-    def _publish_local_judgment(self, run_id):
+        state = view.state
+        prior_checkpoint = state['checkpoint']
+        apply_judgment(state, run, grade)
+        if run.finished:
+            self.local_run = None
+            if state['mode'] == ScreenMode.FAIL:
+                view.stop_sound()
+        if state['mode'] == ScreenMode.CLEAR or state['checkpoint'] != prior_checkpoint:
+            self._save_run(view)
+        self._publish_run(view, now, camera_judgment=camera_judgment)
+
+    def _publish_run(self, view, now, camera_judgment=(), clock_sync=False):
         """
-        发布本地游玩的首帧与即时判定结果。
+        先刷新本地画面，再将对局快照交给服务端转发。
         """
-        run = self.local_run
-        self.BroadcastEvent(ClientEvent.AdrbLocalJudgment, {
-            'id': self.active,
-            'run': run_id,
-            'result': (run.step, int(run.feedback_grade), run.wrong_input, run.last_feedback_at, run.finished),
-        })
+        state = view.state
+        render_state = {key: value for key, value in state.items() if key != 'scores'}
+        self._publish_screen(view, render_state, now, view.start, view.origin)
+        snapshot = {key: state[key] for key in RUN_SYNC_FIELDS}
+        snapshot['mode'] = int(snapshot['mode'])
+        snapshot['grade'] = int(snapshot['grade'])
+        if state['mode'] == ScreenMode.PLAY:
+            snapshot['elapsed'] = self.clock() - view.start
+        self._send("run_state", state=snapshot, camera_judgment=camera_judgment, clock_sync=clock_sync)
 
     def _publish_screen(self, view, state, now, start, origin):
         """
@@ -250,28 +258,52 @@ class ArcadeClient(BaseClient):
             'center': view.center, 'yaw': view.yaw, 'menu_at': view.menu_at,
         })
 
-    def _preview_start(self, view, path, now, from_beginning=True, saved_run=()):
+    def _start_song(self, view, state, path, now, from_beginning=True, saved_run=()):
         """
-        从本次按下的时刻渲染开局，服务端确认后建立播放与判定状态。
+        在本地加载谱面、建立歌曲时钟和判定，不等待服务端回包。
         """
-        if self.pending_start:
-            return
         try:
             chart = load_chart(path, client_api.ImportModule)
-        except (ImportError, SyntaxError, ValueError):
-            # 留在选曲页，由接下来的服务端响应显示谱面加载错误。
+        except (ImportError, SyntaxError, ValueError) as error:
+            print("[ADRB] {0}".format(error))
+            state.update(mode=ScreenMode.SONGS, chart="", song_error=True, elapsed=0.0)
+            view.apply(state, None, now)
+            self._publish_run(view, now)
             return
 
-        state = dict(view.state, launch_preview=True)
+        # 续玩先按本机存档恢复检查点，普通开局和重试沿用各自的起点。
         if saved_run:
             checkpoint, score = saved_run
             start_saved_run(state, chart, checkpoint, score, now)
         else:
             start_run(state, chart, from_beginning, now)
-        self.pending_start = True
+        state['song_error'] = False
+        state['elapsed'] = now - state.pop('start')
+        view.apply(state, chart, now)
         self._face_screen(view)
-        origin = chart.song_origin(state['first_step'])
-        self._publish_screen(view, state, now, state['start'], origin)
+        del self.inputs[:]
+        self.local_run = RhythmRun(chart, state['first_step'], self.offsets['input'] / 1000.0)
+        self._save_run(view)
+        self._publish_run(view, now)
+
+    def _save_run(self, view):
+        """
+        写入本地续玩点，通关时更新本机的最佳成绩。
+        """
+        state = view.state
+        cleared = state['mode'] == ScreenMode.CLEAR
+        self.last_run = {
+            'world': state['world'], 'chart': state['chart'],
+            'checkpoint': -1 if cleared else state['checkpoint'],
+            'score': 0 if cleared else state['checkpoint_score'],
+        }
+        nyl.save_setting(Data.LAST_RUN_STORE, self.last_run, True)
+        if cleared:
+            progress = nyl.read_setting(Data.PROGRESS_STORE, {}, True)
+            chart_id = view.chart.id
+            best = progress[chart_id]['x_score'] if chart_id in progress else 0
+            progress[chart_id] = {'cleared': True, 'x_score': max(best, state['x_score'])}
+            nyl.save_setting(Data.PROGRESS_STORE, progress, True)
 
     def _clear_calibration(self):
         """
@@ -400,7 +432,7 @@ class ArcadeClient(BaseClient):
         """
         立即判定已进入歌曲时钟的输入，开播前按收到顺序暂存。
         """
-        if key not in PLAY_INPUTS or not self.local_run or view.local_failed:
+        if key not in PLAY_INPUTS or not self.local_run:
             return
         if (view.resume_sound and not view.resume_started) or self.inputs:
             self.inputs.append((at, key, pressed))
@@ -432,13 +464,13 @@ class ArcadeClient(BaseClient):
             amount = 1 if FINE_OFFSET_KEY in self.keys_down else 10
             offset = data['offset']
             self._save_offset(offset, self.offsets[offset] + data['direction'] * amount)
+        elif action == "song":
+            path = WORLD_CHARTS[view.state['world']][data['index']][1]
+            self._start_song(view, dict(view.state), path, now)
+        elif action in ("start", "restart"):
+            from_beginning = action == "restart" or mode == ScreenMode.CLEAR
+            self._start_song(view, dict(view.state), view.chart.path, now, from_beginning=from_beginning)
         elif action:
-            if action == "song":
-                path = WORLD_CHARTS[view.state['world']][data['index']][1]
-                self._preview_start(view, path, now)
-            elif action in ("start", "restart"):
-                from_beginning = action == "restart" or mode == ScreenMode.CLEAR
-                self._preview_start(view, view.chart.path, now, from_beginning=from_beginning)
             self._send(action, **data)
         elif mode == ScreenMode.IDLE:
             self._send("reveal", heading=title_heading(now), resume_world=self.last_run.get('world', ""))
@@ -456,18 +488,17 @@ class ArcadeClient(BaseClient):
         tile = adjacent_tile(menu, direction)
         if tile not in MAP_TILES:
             return
-        data = {'direction': direction, 'turn': menu[3]}
         if tile == CONTINUE_TILE and view.state['resume_world']:
-            path = self.last_run.get('chart', "")
-            data.update({
-                'chart': path,
-                'checkpoint': self.last_run['checkpoint'],
-                'score': self.last_run['score'],
-            })
+            path = self.last_run['chart']
             world = WORLD_IDS[view.state['resume_world'] - 1]
             if any(song_path == path for _, song_path in WORLD_CHARTS[world]):
-                self._preview_start(view, path, now, saved_run=(data['checkpoint'], data['score']))
-        self._send("move", **data)
+                state = dict(
+                    view.state, world=world, menu=tile + (direction, menu[3] + 1),
+                    menu_intro=False, menu_elapsed=0.0, song_page=0,
+                )
+                self._start_song(view, state, path, now, saved_run=(self.last_run['checkpoint'], self.last_run['score']))
+                return
+        self._send("move", direction=direction, turn=menu[3])
 
     def _reload_shaders(self):
         """
@@ -624,16 +655,20 @@ class ArcadeClient(BaseClient):
         if self.active:
             view = self.screens[self.active]
             mode = view.state['mode']
-            if view.resume_sound and pos:
+            if mode == ScreenMode.PLAY and view.resume_sound and pos:
                 if dimension != view.state['dimension']:
                     view.stop_sound()
                 else:
                     started = view.play_resume_audio(self.clock(), self.offsets['output'] / 1000.0)
                     if started:
-                        self._publish_screen(view, view.state, now, view.start, view.origin)
+                        self._publish_run(view, self.clock(), clock_sync=True)
                     elif started is False:
                         LvComp.Game.SetTipMessage("未能播放曲目，请重试")
-                        self._send("audio_failed", run=view.state['run'])
+                        self.local_run = None
+                        del self.inputs[:]
+                        view.state.update(mode=ScreenMode.FAIL, elapsed=max(0.0, now - view.start))
+                        view.stop_sound()
+                        self._publish_run(view, now)
             if mode == ScreenMode.CALIBRATION:
                 self._update_calibration(view, now)
             # 开播前的输入等待音频提交，按采集时刻在已建立的时钟上判定。
@@ -643,11 +678,11 @@ class ArcadeClient(BaseClient):
                     for at, key, pressed in inputs:
                         self._judge(view, at, key, pressed, not pressed)
                 self._judge(view, now)
+            mode = view.state['mode']
             if self.crosshair:
                 input_mode = PlrComp.PlayerView.GetToggleOption(OptionId.INPUT_MODE)
                 visible = (
                     mode != ScreenMode.PLAY
-                    and not self.pending_start
                     and input_mode in (InputMode.Mouse, InputMode.GamePad)
                     and not (self.is_windows and client_api.IsTouchWithMouse())
                 )
@@ -716,31 +751,24 @@ class ArcadeClient(BaseClient):
 
         state = args.screen
         screen_id = state['id']
+        if screen_id == self.active and state['player'] == PLAYER_ID:
+            # 本地对局不消费自己的回包，也不退回到开局前发出的菜单状态。
+            if args.kind == "run_state" or state['run'] < self.screens[screen_id].state['run']:
+                return
+
         now = self.clock()
         chart = load_chart(state['chart'], client_api.ImportModule) if state['chart'] else None
         if screen_id in self.screens:
             view = self.screens[screen_id]
             prior_mode = view.state['mode']
-            prior_run = view.state['run']
-            prior_checkpoint = view.state['checkpoint']
-            view.apply(state, chart, now)
+            view.apply(state, chart, now, clock_sync=args.get('clock_sync', False))
         else:
             view = ScreenPlayback(state, chart, now)
             self.screens[screen_id] = view
             prior_mode = ScreenMode.IDLE
-            prior_run = 0
-            prior_checkpoint = -1
 
-        render_state = state
-        if self.active == screen_id:
-            self.pending_start = False
-            if (
-                state['run'] == prior_run and state['mode'] in (ScreenMode.CLEAR, ScreenMode.FAIL)
-                and self.local_run and self.local_run.finished
-            ):
-                render_state = dict(state, elapsed=self.local_run.last_feedback_at)
-        self._publish_screen(view, render_state, now, view.start, view.origin)
-        if screen_id != self.active and 'camera_judgment' in state:
+        self._publish_screen(view, state, now, view.start, view.origin)
+        if 'camera_judgment' in state:
             self.BroadcastEvent(ClientEvent.AdrbCameraJudgment, {
                 'id': screen_id, 'run': state['run'], 'result': state['camera_judgment'],
             })
@@ -751,35 +779,8 @@ class ArcadeClient(BaseClient):
             return
         if not self.active:
             self._begin(screen_id, view)
-        if self.active != screen_id:
-            return
-        if prior_mode == ScreenMode.CALIBRATION and state['mode'] != ScreenMode.CALIBRATION:
+        if self.active == screen_id and prior_mode == ScreenMode.CALIBRATION and state['mode'] != prior_mode:
             self._clear_calibration()
-        if state['mode'] == ScreenMode.PLAY:
-            if state['run'] != prior_run or not self.local_run:
-                self._face_screen(view)
-                del self.inputs[:]
-                self.local_run = RhythmRun(view.chart, state['first_step'], self.offsets['input'] / 1000.0)
-                self._publish_local_judgment(state['run'])
-        else:
-            del self.inputs[:]
-            self.local_run = None
-        if state['mode'] == ScreenMode.PLAY and (
-            state['run'] != prior_run or state['checkpoint'] != prior_checkpoint
-        ):
-            self.last_run = {
-                'world': state['world'], 'chart': state['chart'],
-                'checkpoint': state['checkpoint'], 'score': state['checkpoint_score'],
-            }
-            nyl.save_setting(Data.LAST_RUN_STORE, self.last_run, True)
-        if state['mode'] == ScreenMode.CLEAR and prior_mode != ScreenMode.CLEAR:
-            self.last_run = {'world': state['world'], 'chart': state['chart'], 'checkpoint': -1, 'score': 0}
-            nyl.save_setting(Data.LAST_RUN_STORE, self.last_run, True)
-            progress = nyl.read_setting(Data.PROGRESS_STORE, {}, True)
-            chart_id = view.chart.id
-            best = progress[chart_id]['x_score'] if chart_id in progress else 0
-            progress[chart_id] = {'cleared': True, 'x_score': max(best, state['x_score'])}
-            nyl.save_setting(Data.PROGRESS_STORE, progress, True)
 
     # endregion
 
