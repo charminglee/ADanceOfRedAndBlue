@@ -12,14 +12,46 @@ import math
 
 from ..common.constant import BeatGrade, ScreenMode
 from ..lib.chart import Chart, START_LEAD
-from ..modules.arcade.menu import DIRECTIONS, MENU_SPAWN, ORBIT_PERIOD, TITLE_HEADING
+from ..modules.arcade.menu import (
+    CALIBRATION_TILE, CONTINUE_TILE, DIRECTIONS, EXIT_TILE, MAP_TILES, MENU_SPAWN, ORBIT_PERIOD, TITLE_HEADING,
+    _parse_layout,
+)
 from ..modules.arcade.rhythm import RhythmRun
 from ..modules.arcade.session import initial_run, start_run
 from ..modules.renderer.board import BoardChart, BoardLayer
+from ..modules.renderer.map_layout import MAP_HEIGHT, MAP_WIDTH, SPECIAL_BASE, map_uniforms
 from ..modules.renderer.packing import DASH_PHASE_STEPS, WORD_BASE
 from ..modules.renderer.planets import REVOLUTION, SMOKE_LAUNCH_SCALE
 from ..modules.renderer.view import ScreenView, TEMPO_FRAME_STRIDE
 from .board_trail_cases import unpack_smoke, unpack_word
+
+
+def run_map_layout_cases():
+    """
+    开发期自检：验证退出格解析及其与其他功能格的编码。
+    """
+    assert EXIT_TILE == (0, -3) and EXIT_TILE in MAP_TILES
+    tiles, _, resume, calibration, exit_tile = _parse_layout((">x#", " < "), ())
+    assert resume == (-1, 0) and calibration == (1, 0) and exit_tile == (0, -1)
+    assert exit_tile in tiles
+    assert _parse_layout(("x",), ())[4] is None
+    try:
+        _parse_layout(("x<<",), ())
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("duplicate exit tiles must be rejected")
+
+    for first_column, first_row in ((-5, -4), (10, 10)):
+        _, upper = map_uniforms(first_column, first_row)
+        markers = int(upper[3])
+        for tile, place in (
+            (CONTINUE_TILE, 1), (CALIBRATION_TILE, SPECIAL_BASE), (EXIT_TILE, SPECIAL_BASE ** 2),
+        ):
+            x, y = tile[0] - first_column, tile[1] - first_row
+            expected = y * MAP_WIDTH + x + 1 if 0 <= x < MAP_WIDTH and 0 <= y < MAP_HEIGHT else 0
+            assert markers // place % SPECIAL_BASE == expected
+    return {'ok': True}
 
 
 def unpack_menu(frame):

@@ -9,7 +9,7 @@
 
 
 from ...common.worlds import WORLD_IDS
-from ..arcade.menu import CALIBRATION_TILE, CONTINUE_TILE, MAP_TILES, WORLD_TILES
+from ..arcade.menu import CALIBRATION_TILE, CONTINUE_TILE, EXIT_TILE, MAP_TILES, WORLD_TILES
 
 
 MAP_WIDTH = 12
@@ -22,7 +22,7 @@ WORLD_NUMBERS = {tile: WORLD_IDS.index(world) + 1 for tile, world in WORLD_TILES
 
 def map_uniforms(first_column, first_row):
     """
-    编码镜头内的砖型、世界编号和两个功能格的位置。
+    编码镜头内的砖型、世界编号和功能格的位置。
     """
     rows = []
     for y in range(first_row, first_row + MAP_HEIGHT):
@@ -39,7 +39,9 @@ def map_uniforms(first_column, first_row):
         rows.append((1.0 + (offset * ROW_BASE + code) / 8388608.0) * (2.0 ** page))
 
     markers = 0
-    for tile, place in ((CONTINUE_TILE, 1), (CALIBRATION_TILE, SPECIAL_BASE)):
+    for tile, place in (
+        (CONTINUE_TILE, 1), (CALIBRATION_TILE, SPECIAL_BASE), (EXIT_TILE, SPECIAL_BASE ** 2),
+    ):
         if tile is None:
             continue
         x, y = tile[0] - first_column, tile[1] - first_row

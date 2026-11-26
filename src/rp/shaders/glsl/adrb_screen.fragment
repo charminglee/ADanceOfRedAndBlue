@@ -381,12 +381,15 @@ vec3 drawMenuMap(vec2 p, highp vec4 session, highp vec3 screen, highp vec4 mapVi
     vec2 mapTile = tile - firstTile;
     highp vec2 menuTile = firstTile + mapCell(mod(mapState.y, 128.0));
     float resumeWorld = floor(mapState.z / 8.0);
-    float resumeIndex = mod(upper.w, MAP_SPECIAL_BASE);
-    float calibrationIndex = floor(upper.w / MAP_SPECIAL_BASE);
+    highp float resumeIndex = mod(upper.w, MAP_SPECIAL_BASE);
+    highp float calibrationIndex = mod(floor(upper.w / MAP_SPECIAL_BASE), MAP_SPECIAL_BASE);
+    highp float exitIndex = floor(upper.w / (MAP_SPECIAL_BASE * MAP_SPECIAL_BASE));
     highp vec2 resumeTile = firstTile + mapCell(resumeIndex - 1.0);
     highp vec2 calibrationTile = firstTile + mapCell(calibrationIndex - 1.0);
+    highp vec2 exitTile = firstTile + mapCell(exitIndex - 1.0);
     bool resume = resumeIndex > 0.0 && tile == resumeTile;
     bool calibration = calibrationIndex > 0.0 && tile == calibrationTile;
+    bool exitTileVisible = exitIndex > 0.0 && tile == exitTile;
     bool core = max(abs(tile.x), abs(tile.y)) <= 1.0;
     highp float row = decodeMapRow(mapRow(mapTile, lower, upper)).x;
     float kind = mapTileKind(row, clamp(mapTile.x, 0.0, MAP_WIDTH - 1.0));
@@ -401,8 +404,8 @@ vec3 drawMenuMap(vec2 p, highp vec4 session, highp vec3 screen, highp vec4 mapVi
         color = drawTitleSparks(color, pixel, 1.0 - unfold);
     }
     if (showTile) {
-        bool hasIcon = station || resume || calibration;
-        vec3 accent = station ? COPPER : (resume ? TEAL : BLUE);
+        bool hasIcon = station || resume || calibration || exitTileVisible;
+        vec3 accent = station ? COPPER : (resume ? TEAL : (exitTileVisible ? RED : BLUE));
         if (resume && resumeWorld < 0.5) {
             accent *= 0.57;
         }
@@ -471,6 +474,13 @@ vec3 drawMenuMap(vec2 p, highp vec4 session, highp vec3 screen, highp vec4 mapVi
         if (menuTile == calibrationTile) {
             color = mapLabel(color, mapP, vec2(calibrationX, 0.830 - offsetY), 0.048, 3.0, MUTED);
         }
+    }
+    float exitX = originX + exitTile.x * pitchX;
+    if (exitIndex > 0.0 && exitX > 0.0) {
+        float offsetY = (exitTile.y - cameraY + 1.0) * pitchY;
+        vec2 center = vec2(exitX, 0.767 - offsetY);
+        vec2 halfSize = EXIT_LABEL_HALF_SIZE * 0.72;
+        color = label(color, mapP, vec4(center - halfSize, center + halfSize), 5.0, RED);
     }
 
     color = mix(floorColor, color, unfold);

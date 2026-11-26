@@ -20,7 +20,8 @@ from ...nuoyanlib import server as nyl
 from ...nuoyanlib.server import CF, LvComp
 from .._base.server import BaseServer
 from .menu import (
-    CALIBRATION_TILE, CONTINUE_TILE, DIRECTIONS, INTRO_DURATION, MAP_TILES, MENU_SPAWN, TITLE_HEADING, WORLD_TILES,
+    CALIBRATION_TILE, CONTINUE_TILE, DIRECTIONS, EXIT_TILE, INTRO_DURATION, MAP_TILES, MENU_SPAWN, TITLE_HEADING,
+    WORLD_TILES,
     adjacent_tile, landing_direction,
 )
 from ...lib.chart import START_LEAD, load_chart
@@ -253,6 +254,10 @@ class ArcadeServer(BaseServer):
                 tile = adjacent_tile(MENU_SPAWN, direction)
                 if tile not in MAP_TILES:
                     return
+                if tile == EXIT_TILE:
+                    self._release(screen)
+                    self._publish(screen)
+                    return
                 screen['menu'] = tile + (direction, 1)
             screen['menu_intro'] = mode == ScreenMode.IDLE
             screen['mode'] = ScreenMode.SELECT
@@ -334,7 +339,9 @@ class ArcadeServer(BaseServer):
         screen['menu'] = tile + (direction, menu[3] + 1)
         screen['menu_at'] = now
         screen['menu_intro'] = False
-        if tile == CALIBRATION_TILE:
+        if tile == EXIT_TILE:
+            self._release(screen)
+        elif tile == CALIBRATION_TILE:
             screen['mode'] = ScreenMode.CALIBRATION
         elif tile in WORLD_TILES:
             screen['world'] = WORLD_TILES[tile]

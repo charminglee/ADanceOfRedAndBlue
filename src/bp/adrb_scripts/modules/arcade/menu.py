@@ -17,14 +17,14 @@ def _parse_layout(layout, world_ids):
     """
     以起点为原点展开可走地砖，并按扫描顺序绑定世界入口。
     """
-    positions = {marker: [] for marker in "ox#>w"}
+    positions = {marker: [] for marker in "ox#><w"}
     for row, tiles in enumerate(layout):
         for column, marker in enumerate(tiles):
             if marker != " ":
                 positions[marker].append((column, row))
 
-    if len(positions["x"]) != 1 or len(positions["#"]) > 1 or len(positions[">"]) > 1:
-        raise ValueError("START_MAP_LAYOUT requires one x and allows at most one # and one >")
+    if len(positions["x"]) != 1 or any(len(positions[marker]) > 1 for marker in "#><"):
+        raise ValueError("START_MAP_LAYOUT requires one x and allows at most one #, > and <")
     if len(positions["w"]) > len(world_ids):
         raise ValueError("START_MAP_LAYOUT has more w markers than worlds")
 
@@ -33,10 +33,13 @@ def _parse_layout(layout, world_ids):
         positions[marker] = [(column - spawn_x, spawn_row - row) for column, row in tiles]
     tiles = frozenset(tile for group in positions.values() for tile in group)
     worlds = dict(zip(positions["w"], world_ids))
-    return tiles, worlds, next(iter(positions[">"]), None), next(iter(positions["#"]), None)
+    return (
+        tiles, worlds, next(iter(positions[">"]), None), next(iter(positions["#"]), None),
+        next(iter(positions["<"]), None),
+    )
 
 
-MAP_TILES, WORLD_TILES, CONTINUE_TILE, CALIBRATION_TILE = _parse_layout(START_MAP_LAYOUT, WORLD_IDS)
+MAP_TILES, WORLD_TILES, CONTINUE_TILE, CALIBRATION_TILE, EXIT_TILE = _parse_layout(START_MAP_LAYOUT, WORLD_IDS)
 
 
 # 方向依次为右、上、左、下，与公转角度的四个象限对应。
