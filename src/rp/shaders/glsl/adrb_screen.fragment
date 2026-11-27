@@ -146,6 +146,7 @@ highp vec3 decodeRenderWord(highp float word) {
 }
 
 #include "adrb_planets.h"
+#include "adrb_failure.h"
 
 struct BoardView {
     highp vec2 focus;
@@ -186,6 +187,9 @@ vec3 drawBoard(vec3 color, vec2 p, BoardView view, highp vec3 screen, vec2 orbit
     highp vec3 floorWord = decodeRenderWord(track.w);
     highp float step = floorWord.y + 1024.0 * floorWord.z;
     color = drawTrack(color, (worldPoint + track.xy) / view.tileSize, track.z, step, tempoFrame);
+    if (mod(screen.z, 8.0) == 5.0 && failureAge(screen) >= FAIL_COLLISION_TIME) {
+        return drawFailureBurst(color, worldPoint / view.tileSize, screen);
+    }
     // 复用按一砖距编码的球体样式、虚线交接和烟尘采样。
     return drawPlanets(color, worldPoint / view.tileSize, orbit / view.tileSize, screen, history);
 }
@@ -610,6 +614,9 @@ void main() {
     float mode = mod(screen.z, 8.0);
     bool playing = mode > 2.5 && mode < 3.5;
     bool ready = mode < 0.5;
+    bool failed = mode > 4.5 && mode < 5.5;
+    float failAge = failed ? failureAge(screen) : 0.0;
+    float failReveal = failed ? failureReveal(failAge) : 1.0;
     highp vec4 feedback = EXTRA_ACTOR_UNIFORM2;
     vec3 color = PANEL_BACKGROUND;
     float reloadStatus = floor(session.z / 2.0);
@@ -629,13 +636,19 @@ void main() {
         float openingStage = floor(gradeWord / 16.0);
         float grade = mod(gradeWord, 16.0);
         highp vec4 history = playing ? vec4(session.y, session.w, feedback.w, feedback.y) : vec4(1.0);
+        if (failed) history = vec4(session.y, session.w, feedback.z, feedback.w);
         highp vec3 cameraWord = decodeRenderWord(session.z);
         reloadStatus = floor(cameraWord.z / 256.0);
         BoardView view = decodeBoardView(cameraWord, EXTRA_ACTOR_UNIFORM4.zw, trackTileSize(EXTRA_ACTOR_UNIFORM3.z));
         if (!playing && !clear && !ready) {
-            color = failResultBackground(p);
+            color = mix(color, failResultBackground(p), failReveal);
         }
-        color = drawBoard(color, p, view, screen, EXTRA_ACTOR_UNIFORM4.xy, history, tempoFrame);
+        vec2 boardPixel = failed ? p + failureShake(failAge) : p;
+        color = drawBoard(color, boardPixel, view, screen, EXTRA_ACTOR_UNIFORM4.xy, history, tempoFrame);
+        if (failed && failAge >= FAIL_COLLISION_TIME) {
+            float flash = 1.0 - smoothstep(0.0, 0.14, failAge - FAIL_COLLISION_TIME);
+            color = mix(color, vec3(0.91, 0.91, 1.0), 0.55 * flash * flash);
+        }
         float gradeOpacity = 0.0;
         if (playing) {
             if (openingStage > 0.5) {
@@ -651,14 +664,17 @@ void main() {
         } else if (clear) {
             color = drawClearResult(color, p, session.yw, feedback);
         } else {
-            color = drawFailResult(color, p, feedback);
-            bool can_resume = feedback.w > 0.5;
-            color = button(color, p, START_BUTTON, can_resume ? 10.0 : 11.0, COPPER);
-            if (can_resume) {
-                color = button(color, p, RESTART_BUTTON, 12.0, MUTED);
+            if (failReveal > 0.0) {
+                vec3 result = drawFailResult(color, p, feedback);
+                bool can_resume = feedback.w > 0.5;
+                result = button(result, p, START_BUTTON, can_resume ? 10.0 : 11.0, COPPER);
+                if (can_resume) {
+                    result = button(result, p, RESTART_BUTTON, 12.0, MUTED);
+                }
+                color = mix(color, result, failReveal);
             }
         }
-        if (!clear && view.zoom > 0.0 && feedback.z > 0.0) {
+        if (!failed && !clear && view.zoom > 0.0 && feedback.z > 0.0) {
             highp float code = floor(feedback.z / 256.0);
             vec2 center = vec2(mod(feedback.z, 256.0), mod(code, 256.0)) * (12.0 / 255.0) - 6.0;
             float opacity = floor(code / 256.0) / 255.0;
@@ -671,8 +687,9 @@ void main() {
 
     vec4 mapButton = mode < 5.5 ? FAIL_MAP_BUTTON : MAP_BUTTON;
     if (mode > 4.5 && contains(p, mapButton)) {
-        color = vec3(0.095, 0.14, 0.18);
-        color = mapLabel(color, p, (mapButton.xy + mapButton.zw) * 0.5, 0.064, 4.0, INK);
+        vec3 mapColor = vec3(0.095, 0.14, 0.18);
+        mapColor = mapLabel(mapColor, p, (mapButton.xy + mapButton.zw) * 0.5, 0.064, 4.0, INK);
+        color = mix(color, mapColor, failReveal);
     }
 
     if (reloadStatus > 0.0 && contains(p, RELOAD_LABEL)) {

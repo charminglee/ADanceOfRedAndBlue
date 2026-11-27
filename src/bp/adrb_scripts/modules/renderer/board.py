@@ -12,6 +12,8 @@ import math
 from collections import namedtuple
 
 from ...lib.chart import START_LEAD
+from ..arcade.config import FAIL_COLLISION_TIME
+from .failure import failure_orbit
 from .packing import WORD_BASE, pack_render_word
 from .planets import PlanetMotion, REVOLUTION, SMOKE_LIFETIME
 from .track import TRACK_NUMBERS, direction_code
@@ -128,7 +130,7 @@ class BoardLayer(object):
 
     def frame(
         self, now, step, first_step, elapsed, origin, start, playing, wrong_input,
-        launch_lead=START_LEAD, clear_age=0.0,
+        launch_lead=START_LEAD, clear_age=0.0, fail_age=None,
     ):
         """
         用世界单位计算支点、球位和拖尾，按谱面时钟更新轨道。
@@ -145,6 +147,10 @@ class BoardLayer(object):
             heading = self._heading_at(arc, elapsed, origin, opening, launch_lead)
             if opening:
                 moving_radius *= _opening_radius(launch_elapsed, launch_duration)
+            if fail_age is not None:
+                velocity = -arc.clockwise * _orbit_speed(arc, song_time)
+                heading, moving_radius = failure_orbit(heading, moving_radius, velocity, fail_age, orbit_radius)
+                dash_direction = arc.clockwise if fail_age < FAIL_COLLISION_TIME else 0
         else:
             heading = math.radians((self.chart.directions[-1] + 180.0) % 360.0)
             if clear_age > 0.0:
@@ -171,8 +177,23 @@ class BoardLayer(object):
                 heading = self._heading_at(arc, elapsed - duration, origin, opening, launch_lead)
                 return heading, radius
 
+        if fail_age is not None and fail_age < FAIL_COLLISION_TIME:
+            def position_before(duration):
+                """
+                跨失败时刻保留原弧段的拖尾，再沿收拢轨迹继续发射。
+                """
+                age = fail_age - duration
+                radius = orbit_radius
+                if opening:
+                    radius *= _opening_radius(launch_elapsed + min(0.0, age), launch_duration)
+                heading = self._heading_at(arc, elapsed + min(0.0, age), origin, opening, launch_lead)
+                return failure_orbit(heading, radius, velocity, age, orbit_radius)
+
         launch_trail = opening and launch_elapsed < launch_duration + SMOKE_LIFETIME
-        trail = self.planets.smoke.frame(step, now, (x, y), 1 - anchor_color, position_before, launch_trail, orbit_radius)
+        trail = self.planets.smoke.frame(
+            step, now, (x, y), 1 - anchor_color, position_before, launch_trail, orbit_radius,
+            shrinking=fail_age is not None,
+        )
 
         if orbiting and (opening or song_time >= arc.motion_start or arc.start == arc.motion_start):
             dash_direction = arc.clockwise

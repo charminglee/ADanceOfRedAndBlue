@@ -13,7 +13,7 @@ import math
 from ...common.constant import ScreenMode
 from ...common.worlds import SONG_LABEL_INDEX, SONG_LABEL_ROWS, WORLD_CHARTS
 from ...lib.chart import START_LEAD
-from ..arcade.config import SONG_PAGE_SIZE
+from ..arcade.config import FAIL_ANIMATION_DURATION, FAIL_RESULT_TIME, SONG_PAGE_SIZE
 from ..arcade.menu import DIRECTIONS, INTRO_DURATION, ORBIT_PERIOD, orbit_heading, title_heading
 from .background import BackgroundLayer
 from .board import BoardLayer, TEMPO_ICON_FPS, TEMPO_ICON_LOOP_FRAMES
@@ -75,7 +75,7 @@ class ScreenView(object):
             self.board.launch_sync = (now - screen['start'], screen['start'] - self.start)
         if state['grade']:
             self.feedback_at = now
-        if mode != ScreenMode.PLAY:
+        if mode not in (ScreenMode.PLAY, ScreenMode.FAIL):
             if self.board:
                 self.board.planets.smoke.clear()
         if mode != previous_mode and (previous_mode, mode) != (ScreenMode.IDLE, ScreenMode.SELECT):
@@ -131,19 +131,21 @@ class ScreenView(object):
         playing = mode == ScreenMode.PLAY
         ready = mode == ScreenMode.READY
         clear = mode == ScreenMode.CLEAR
+        failed = mode == ScreenMode.FAIL
         if ready:
             ready_age = max(0.0, now - self.launch_at)
             now = self.start
             visual_lead = 0.0
         elapsed = now - self.start if playing else state['elapsed']
         clear_age = max(0.0, now - self.start - elapsed) if clear else 0.0
+        fail_age = max(0.0, now - self.start - elapsed) if failed else None
 
         first_step = state['first_step']
         # 结算冻结歌曲与轨道时钟，终点公转单独使用通关后的经过时间。
         origin = self.origin + visual_lead
         board = self.board.frame(
             now, step, first_step, elapsed, origin, self.start, playing, wrong_input,
-            launch_lead=self.start - self.launch_at, clear_age=clear_age,
+            launch_lead=self.start - self.launch_at, clear_age=clear_age, fail_age=fail_age,
         )
         chart = self.board.chart
         pivot = board.track[:2]
@@ -152,7 +154,8 @@ class ScreenView(object):
             focus, rotation, zoom = self.camera.frame(elapsed + origin, step)
         else:
             grid_pivot = tuple(axis / tile_size for axis in pivot)
-            focus = self.camera.frame(now, grid_pivot, chart.tiles[min(step + 1, chart.length)])
+            camera_time = self.start + elapsed if failed else now
+            focus = self.camera.frame(camera_time, grid_pivot, chart.tiles[min(step + 1, chart.length)])
             rotation, zoom = 0.0, 1.0
         orbit = board.orbit + tuple(round(value * tile_size - axis, 4) for value, axis in zip(focus, pivot))
         camera = pack_camera_word(rotation, zoom, bool(self.camera_track), reload_status)
@@ -180,12 +183,18 @@ class ScreenView(object):
         if not playing:
             # 从整首谱面的起点计算进度，从检查点重试后仍显示整首谱面的完成度。
             completion = (step - chart.first_step) * 100 // (chart.length - chart.first_step)
-            screen = pack_screen_word(mode, self.board.planets.dash_phase, board.color)
+            smoke, clock, link = board.trail
+            # 向下量化失败时钟，爆炸只能在球位真正到达支点之后触发。
+            phase_code = min(1023, int(fail_age * 1023 / FAIL_ANIMATION_DURATION))
+            phase = phase_code / 1023.0
+            screen = pack_screen_word(mode, self.board.planets.dash_phase, board.color, phase, clock, link)
+            # 槽位切换与着色器的十位时间量化一致，避免淡入首帧把拖尾误读成检查点。
+            animating = phase_code * FAIL_ANIMATION_DURATION < FAIL_RESULT_TIME * 1023
             feedback = (
-                float(song_label * 32 + tempo_frame), float(completion), board.wrong,
-                float(state['checkpoint'] >= 0),
+                float(song_label * 32 + tempo_frame), float(completion), smoke[2] if animating else 0.0,
+                smoke[3] if animating else float(state['checkpoint'] >= 0),
             )
-            return (screen, 0.0, camera, 0.0), feedback, board.track, orbit
+            return (screen, smoke[0], camera, smoke[1]), feedback, board.track, orbit
 
         # 倒数画面跟随歌曲时钟。
         arc = chart.arcs[step] if step < chart.length else None

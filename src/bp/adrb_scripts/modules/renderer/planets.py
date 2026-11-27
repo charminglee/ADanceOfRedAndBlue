@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-26
+#   Date  : 2026-11-28
 #  ⠀
 # =================================================
 
@@ -87,7 +87,7 @@ class SmokeTrail(object):
         self.samples = [()] * SMOKE_SAMPLES
         self.last_frame = ()
 
-    def frame(self, step, now, pivot, color, position_before, launch=False, orbit_radius=1.0):
+    def frame(self, step, now, pivot, color, position_before, launch=False, orbit_radius=1.0, shrinking=False):
         """
         返回从旧到新的粒子数据、寿命时钟和最新一段的曲线类型。
         """
@@ -133,26 +133,34 @@ class SmokeTrail(object):
         self.last_frame = (step if position_before is not None else None, tick, now)
 
         # 每点使用两组六位坐标、球色和曲线类型，两个点占一个 float32。
-        codes = []
+        words = []
         half = SMOKE_COORD_BASE // 2
-        scale = (SMOKE_LAUNCH_SCALE if launch else SMOKE_COORD_SCALE) / orbit_radius
-        for sample_tick in range(tick - SMOKE_SAMPLES + 1, tick + 1):
-            sample = self.samples[sample_tick % SMOKE_SAMPLES]
-            code = 0
-            if sample and sample[0] == sample_tick:
+        for first_tick in range(tick - SMOKE_SAMPLES + 1, tick + 1, 2):
+            pair = []
+            for sample_tick in (first_tick, first_tick + 1):
+                sample = self.samples[sample_tick % SMOKE_SAMPLES]
+                pair.append(sample if sample and sample[0] == sample_tick else ())
+            # 收拢时逐字提高精度，较远的旧支点粒子保留原坐标范围。
+            fine = launch or (shrinking and all(
+                max(abs(sample[4] - pivot[0]), abs(sample[5] - pivot[1])) <= orbit_radius
+                for sample in pair if sample
+            ))
+            scale = (SMOKE_LAUNCH_SCALE if fine else SMOKE_COORD_SCALE) / orbit_radius
+            codes = []
+            for sample in pair:
+                if not sample:
+                    codes.append(0)
+                    continue
+                code = 0
                 _, _, _, _, x, y, sample_color, sample_link = sample
                 x = int(round((x - pivot[0]) * scale)) + half
                 y = int(round((y - pivot[1]) * scale)) + half
                 if 0 < x < SMOKE_COORD_BASE and 0 < y < SMOKE_COORD_BASE:
                     code = x + SMOKE_COORD_BASE * (y + SMOKE_COORD_BASE * (sample_color + 2 * sample_link))
-            codes.append(code)
-        # 发射的采样点都在一格内，负号标记更细的坐标与变半径曲线。
-        sign = -1.0 if launch else 1.0
-        words = tuple(
-            sign * pack_render_word(codes[i:i + 2], SMOKE_SAMPLE_BASE) for i in range(0, SMOKE_SAMPLES, 2)
-        )
+                codes.append(code)
+            words.append((-1.0 if fine else 1.0) * pack_render_word(codes, SMOKE_SAMPLE_BASE))
         clock = tick % SMOKE_SAMPLES * SMOKE_SAMPLES + int((cursor - tick) * SMOKE_SAMPLES)
-        return words, clock, link
+        return tuple(words), clock, link
 
 
 class PlanetMotion(object):
