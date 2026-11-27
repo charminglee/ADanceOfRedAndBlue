@@ -258,6 +258,10 @@ class ArcadeServer(BaseServer):
                     self._publish(screen)
                     return
                 screen['menu'] = tile + (direction, 1)
+            else:
+                menu = screen['menu']
+                direction = (menu[2] + 2) % len(DIRECTIONS)
+                screen['menu'] = adjacent_tile(menu, direction) + (direction, menu[3] + 1)
             screen['menu_intro'] = mode == ScreenMode.IDLE
             screen['mode'] = ScreenMode.SELECT
             screen['chart'] = ""
