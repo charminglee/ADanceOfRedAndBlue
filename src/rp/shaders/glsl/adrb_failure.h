@@ -26,8 +26,10 @@ vec3 drawFailureBurst(vec3 color, vec2 point, highp vec3 screen) {
     if (age < 0.0 || age >= 0.72 || dot(point, point) > 20.25) return color;
 
     float fade = 1.0 - smoothstep(0.12, 0.72, age);
-    float ringRadius = 0.13 + 2.82 * age;
-    float ring = 1.0 - smoothstep(0.014, 0.052, abs(length(point) - ringRadius));
+    float ringRadius = 0.26 + 5.64 * age;
+    float ringDistance = length(point) - ringRadius;
+    float ring = smoothstep(-0.36, 0.028, ringDistance)
+        * (1.0 - smoothstep(0.028, 0.104, ringDistance));
     color = mix(color, vec3(0.87, 0.81, 1.0), ring * fade * 0.65);
 
     for (int i = 0; i < 36; ++i) {
@@ -36,9 +38,9 @@ vec3 drawFailureBurst(vec3 color, vec2 point, highp vec3 screen) {
         float life = 0.44 + 0.28 * seed;
         float progress = age / life;
         if (progress >= 1.0) continue;
-        float travel = (1.33 + 3.14 * seed) * age * (1.0 - 0.4 * progress);
+        float travel = (2.66 + 6.28 * seed) * age * (1.0 - 0.4 * progress);
         vec2 center = vec2(cos(heading), sin(heading)) * travel - vec2(0.0, 0.48 * age * age);
-        float radius = (0.024 + 0.040 * fract(seed * 13.7)) * pow(1.0 - progress, 0.65);
+        float radius = (0.048 + 0.080 * fract(seed * 13.7)) * pow(1.0 - progress, 0.65);
         float distanceToParticle = length(point - center);
         float core = 1.0 - smoothstep(radius * 0.45, radius, distanceToParticle);
         float glow = 1.0 - smoothstep(radius, radius * 3.5, distanceToParticle);
