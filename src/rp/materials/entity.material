@@ -10,6 +10,13 @@
                     "textureFilter": "Point"
                 }
             ]
+        },
+        "adrb_screen_part:entity_alphatest": {
+            "fragmentShader": "shaders/adrb_screen_part.fragment",
+            "+states": [
+                "DisableCulling"
+            ],
+            "msaaSupport": "Both"
         }
     }
 }

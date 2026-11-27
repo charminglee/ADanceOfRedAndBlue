@@ -83,14 +83,16 @@ class RendererClient(BaseClient):
             args.matched, args.ignore = view.camera.input(args.edge, args.targets, args.elapsed + view.origin)
 
     @arcade_event
-    def AdrbCameraJudgment(self, args):
+    def AdrbJudgment(self, args):
         """
-        将真实落砖时刻和判定标签交给该屏幕的镜头。
+        记录该屏幕的新判定，并在歌曲时钟上触发镜头事件。
         """
         view = self.screens.get(args.id)
-        if view and view.state['run'] == args.run and view.camera_track:
+        if view and view.state['run'] == args.run:
             previous, step, grade, elapsed = args.result
-            view.camera.judgment(previous, step, CAMERA_CONDITIONS.get(grade, -1), elapsed + view.origin)
+            view.judgment(previous, step, args.now)
+            if view.camera_track:
+                view.camera.judgment(previous, step, CAMERA_CONDITIONS.get(grade, -1), elapsed + view.origin)
 
     @arcade_event
     def AdrbRenderFrame(self, args):
@@ -111,6 +113,7 @@ class RendererClient(BaseClient):
                     active and args.auto_play,
                 )
                 view.background.draw(frame)
+                view.background.draw_judgments(view.judgment_frame)
             elif screen_id in self.visible:
                 self.visible.remove(screen_id)
                 view.hide()

@@ -231,13 +231,6 @@ class ArcadeClient(BaseClient):
         grade = run.update(elapsed, pressed, key, released)
         if grade == BeatGrade.NONE:
             return
-        camera_judgment = ()
-        if view.chart.has_camera:
-            camera_judgment = (previous, run.step, int(grade), elapsed)
-            self.BroadcastEvent(ClientEvent.AdrbCameraJudgment, {
-                'id': self.active, 'run': run_id, 'result': camera_judgment,
-            })
-
         state = view.state
         prior_checkpoint = state['checkpoint']
         apply_judgment(state, run, grade)
@@ -247,7 +240,7 @@ class ArcadeClient(BaseClient):
                 view.stop_sound()
         if state['mode'] == ScreenMode.CLEAR or state['checkpoint'] != prior_checkpoint:
             self._save_run(view)
-        self._publish_run(view, view.start + elapsed, camera_judgment=camera_judgment)
+        self._publish_run(view, view.start + elapsed, judgment=(previous, run.step, int(grade), elapsed))
 
     def _advance_auto_play(self, view, elapsed):
         """
@@ -273,24 +266,24 @@ class ArcadeClient(BaseClient):
                 if not next_is_hold:
                     self._judge(view, at, key, released=True)
 
-    def _publish_run(self, view, now, camera_judgment=(), clock_sync=False, audio_start=False):
+    def _publish_run(self, view, now, judgment=(), clock_sync=False, audio_start=False):
         """
         先刷新本地画面，再将对局快照交给服务端转发。
         """
         state = view.state
         render_state = {key: value for key, value in state.items() if key != 'run_stats'}
-        self._publish_screen(view, render_state, now, view.start, view.origin)
+        self._publish_screen(view, render_state, now, view.start, view.origin, judgment)
         snapshot = {key: state[key] for key in RUN_SYNC_FIELDS}
         snapshot['mode'] = int(snapshot['mode'])
         snapshot['grade'] = int(snapshot['grade'])
         if state['mode'] == ScreenMode.PLAY:
             snapshot['elapsed'] = self.clock() - view.start
         self._send(
-            "run_state", state=snapshot, camera_judgment=camera_judgment,
+            "run_state", state=snapshot, judgment=judgment,
             clock_sync=clock_sync, audio_start=audio_start,
         )
 
-    def _publish_screen(self, view, state, now, start, origin):
+    def _publish_screen(self, view, state, now, start, origin, judgment=()):
         """
         把屏幕状态和时钟交给本地渲染器。
         """
@@ -298,6 +291,10 @@ class ArcadeClient(BaseClient):
             'state': state, 'now': now, 'start': start, 'origin': origin,
             'center': view.center, 'yaw': view.yaw, 'menu_at': view.menu_at,
         })
+        if judgment:
+            self.BroadcastEvent(ClientEvent.AdrbJudgment, {
+                'id': state['id'], 'run': state['run'], 'result': judgment, 'now': now,
+            })
 
     def _prepare_song(self, view, state, path, now, from_beginning=True, saved_run=(), auto_play=False):
         """
@@ -869,11 +866,7 @@ class ArcadeClient(BaseClient):
             ):
                 view.play_song(now, from_broadcast=True)
 
-        self._publish_screen(view, state, now, view.start, view.origin)
-        if 'camera_judgment' in state:
-            self.BroadcastEvent(ClientEvent.AdrbCameraJudgment, {
-                'id': screen_id, 'run': state['run'], 'result': state['camera_judgment'],
-            })
+        self._publish_screen(view, state, now, view.start, view.origin, state.get('judgment', ()))
 
         if state['player'] != PLAYER_ID:
             if self.active == screen_id:

@@ -84,7 +84,7 @@ class ArcadeServer(BaseServer):
         ])
 
     def _publish(
-        self, screen, player_id="", run_sync=False, camera_judgment=(), clock_sync=False, audio_start=False,
+        self, screen, player_id="", run_sync=False, judgment=(), clock_sync=False, audio_start=False,
     ):
         """
         同步屏幕状态和当前乐曲时间。
@@ -97,8 +97,8 @@ class ArcadeServer(BaseServer):
         data['menu_elapsed'] = now - menu_at if menu_at else 0.0
         data['mode'] = int(screen['mode'])
         data['grade'] = int(screen['grade'])
-        if camera_judgment:
-            data['camera_judgment'] = camera_judgment
+        if judgment:
+            data['judgment'] = judgment
         message = {'kind': "run_state" if run_sync else "state", 'screen': data}
         if clock_sync:
             message['clock_sync'] = True
@@ -304,7 +304,7 @@ class ArcadeServer(BaseServer):
             screen.update(state)
             screen['sync_at'] = now
             self._publish(
-                screen, run_sync=True, camera_judgment=args.camera_judgment,
+                screen, run_sync=True, judgment=args.judgment,
                 clock_sync=args.clock_sync, audio_start=audio_start,
             )
             return

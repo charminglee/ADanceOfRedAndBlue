@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-26
+#   Date  : 2026-11-28
 #  ⠀
 # =================================================
 
@@ -65,6 +65,7 @@ class BoardChart(object):
         self.layout = TrackLayout(chart)
         self.tiles = tuple(pose[:2] for pose in self.layout.poses)
         self.arcs = chart.arcs
+        self.next_steps = chart.next_steps
         self.length = chart.length
         self.first_step = chart.first_step
         self.count_in = chart.count_in

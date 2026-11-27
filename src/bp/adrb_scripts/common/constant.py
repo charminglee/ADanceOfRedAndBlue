@@ -43,7 +43,7 @@ class ClientEvent(StrEnum):
     AdrbRenderScreen        = auto()
     AdrbRenderScreenRemoved = auto()
     AdrbCameraInput         = auto()
-    AdrbCameraJudgment      = auto()
+    AdrbJudgment            = auto()
     AdrbRenderFrame         = auto()
 
 

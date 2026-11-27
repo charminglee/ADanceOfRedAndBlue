@@ -10,6 +10,10 @@
             },
             "minecraft:loot": {
                 "table": "loot_tables/adrb/empty.json"
+            },
+            "netease:block_entity": {
+                "tick": false,
+                "movable": false
             }
         }
     }

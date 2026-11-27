@@ -9,6 +9,8 @@
 
 
 import math
+from collections import deque
+from operator import itemgetter
 
 from ...common.constant import ScreenMode
 from ...common.worlds import SONG_AUTO_PLAY_LABEL, SONG_LABEL_INDEX, SONG_LABEL_ROWS, WORLD_CHARTS
@@ -20,11 +22,15 @@ from .board import BoardLayer, TEMPO_ICON_FPS, TEMPO_ICON_LOOP_FRAMES
 from .camera.motion import CameraMotion, FollowCamera
 from .packing import pack_camera_word, pack_screen_word
 from .planets import ORBIT_DASHES_PER_SECOND, PlanetMotion, REVOLUTION, SMOKE_LIFETIME, opening_radius
-from .ui import calibration_frame, clear_frame, overlay_frame
+from .ui import calibration_frame, clear_frame, countdown_stage
 
 
-TEMPO_FRAME_STRIDE = 96
+TEMPO_FRAME_STRIDE = 6
 CLEAR_TRAIL_MAX_SPAN = 2.8
+JUDGMENT_DURATION = 0.42
+JUDGMENT_HALF_WIDTH = 0.19 * 0.8
+JUDGMENT_HALF_HEIGHT = JUDGMENT_HALF_WIDTH * 1.5 / 8.0
+JUDGMENT_LINE_HEIGHT = 2 * JUDGMENT_HALF_HEIGHT + 0.008
 
 
 class ScreenView(object):
@@ -41,13 +47,14 @@ class ScreenView(object):
         self.menu_at = screen['menu_at']
         self.menu_planets = PlanetMotion()
         self.menu_launch = (state['menu'][3], now if state['mode'] == ScreenMode.IDLE else self.menu_at)
-        self.feedback_at = now
 
     def _start_scene(self, chart, camera_track, state):
         """
         创建独立的棋盘和镜头运行状态。
         """
         self.board = BoardLayer(chart) if chart else None
+        self.judgments = deque()
+        self.judgment_frame = ()
         self.camera_track = camera_track
         self.camera = None
         if camera_track:
@@ -57,7 +64,7 @@ class ScreenView(object):
 
     def apply(self, state, chart, screen, now, camera_track=None):
         """
-        对局切换时重置局内动画，记录同步到的反馈时刻。
+        对局切换时重置局内动画和判定。
         """
         previous_chart = self.board.chart if self.board else None
         mode = state['mode']
@@ -73,8 +80,6 @@ class ScreenView(object):
         elif mode == ScreenMode.PLAY and screen['start'] != self.start:
             # 实际开播后对齐歌曲时间，保持开场发射和公转连续。
             self.board.launch_sync = (now - screen['start'], screen['start'] - self.start)
-        if state['grade']:
-            self.feedback_at = now
         if mode not in (ScreenMode.PLAY, ScreenMode.FAIL):
             if self.board:
                 self.board.planets.smoke.clear()
@@ -86,6 +91,54 @@ class ScreenView(object):
         self.start = screen['start']
         self.origin = screen['origin']
         self.menu_at = screen['menu_at']
+
+    def _expire_judgments(self, now):
+        """
+        依次移除已经完成淡出的判定。
+        """
+        while self.judgments and now - self.judgments[0][0] >= JUDGMENT_DURATION:
+            self.judgments.popleft()
+
+    def judgment(self, previous, step, now):
+        """
+        命中反馈归属落脚砖，未命中反馈归属本拍目标砖。
+        """
+        self._expire_judgments(now)
+        floor = step if previous != step else self.board.chart.next_steps[step]
+        self.judgments.append((now, floor, self.state['grade']))
+
+    def _project_judgments(self, now, song_time, focus, rotation, zoom, stage):
+        """
+        将仍可见的判定投影到屏幕，后出现的文字避让已有文字。
+        """
+        self._expire_judgments(now)
+        if not self.judgments or zoom <= 0.0:
+            return ()
+        chart = self.board.chart
+        _, motion_time, variant = chart.layout.frame(int(chart.track[0][2]), song_time, self.state['first_step'])
+        origin_x, origin_y = (0.5, 0.515) if self.camera_track else (0.39, 0.51)
+        angle = math.radians(rotation)
+        cosine, sine = math.cos(angle), math.sin(angle)
+        scale = chart.layout.tile_size * 0.112 / (1.5 * zoom)
+
+        # 使用与棋盘相同的逆镜头旋转，字图始终与屏幕对齐。
+        labels = []
+        for at, floor, grade in self.judgments:
+            x, y = chart.layout.position(floor, motion_time, variant)
+            dx, dy = x - focus[0], y - focus[1]
+            x = origin_x + (cosine * dx + sine * dy) * scale / 1.5
+            y = origin_y - (-sine * dx + cosine * dy) * scale - 0.086
+            if stage and abs(x - 0.495) < 0.25 and 0.217 - JUDGMENT_HALF_HEIGHT < y < 0.337 + JUDGMENT_HALF_HEIGHT:
+                y = 0.217 - JUDGMENT_HALF_HEIGHT - 0.020
+            if not -JUDGMENT_HALF_WIDTH < x < 1.0 + JUDGMENT_HALF_WIDTH:
+                continue
+            for old_x, old_y, _, _ in sorted(labels, key=itemgetter(1), reverse=True):
+                if abs(x - old_x) < 2 * JUDGMENT_HALF_WIDTH and abs(y - old_y) < JUDGMENT_LINE_HEIGHT:
+                    y = old_y - JUDGMENT_LINE_HEIGHT
+            if -JUDGMENT_HALF_HEIGHT < y < 1.0 + JUDGMENT_HALF_HEIGHT:
+                opacity = 1.0 - max(0.0, now - at) / JUDGMENT_DURATION
+                labels.append((x, y, float(grade), opacity))
+        return labels
 
     def hide(self):
         """
@@ -103,6 +156,7 @@ class ScreenView(object):
         """
         state = self.state
         mode = state['mode']
+        self.judgment_frame = ()
         progress_notice = 2.0 * reload_status
         if mode == ScreenMode.CALIBRATION:
             return calibration_frame(progress_notice, active, calibration)
@@ -126,9 +180,7 @@ class ScreenView(object):
             )
 
         step = state['step']
-        grade = state['grade']
         wrong_input = state['wrong_input']
-        feedback_at = self.feedback_at
         playing = mode == ScreenMode.PLAY
         ready = mode == ScreenMode.READY
         clear = mode == ScreenMode.CLEAR
@@ -161,6 +213,14 @@ class ScreenView(object):
         orbit = board.orbit + tuple(round(value * tile_size - axis, 4) for value, axis in zip(focus, pivot))
         camera = pack_camera_word(rotation, zoom, bool(self.camera_track), reload_status)
         tempo_frame = int(max(0.0, elapsed - input_offset) * TEMPO_ICON_FPS) % TEMPO_ICON_LOOP_FRAMES
+        # 倒数跟随歌曲时钟，判定文字沿自己的时钟淡出。
+        stage = 0
+        if playing:
+            arc = chart.arcs[step] if step < chart.length else None
+            opening = arc if step == first_step and chart.count_in else None
+            stage = countdown_stage(elapsed + origin, opening, chart.count_in, arc)
+        if self.judgments:
+            self.judgment_frame = self._project_judgments(now, elapsed + origin, focus, rotation, zoom, stage)
         if not playing:
             name = next(name for name, path in WORLD_CHARTS[state['world']] if path == state['chart'])
             song_label = SONG_LABEL_INDEX[name]
@@ -197,17 +257,11 @@ class ScreenView(object):
             )
             return (screen, smoke[0], camera, smoke[1]), feedback, board.track, orbit
 
-        # 倒数画面跟随歌曲时钟。
-        arc = chart.arcs[step] if step < chart.length else None
-        opening = arc if step == first_step and chart.count_in else None
-        ui_grade, feedback = overlay_frame(
-            elapsed + origin, opening, chart.count_in, arc, now, grade, feedback_at,
-        )
         smoke, clock, link = board.trail
-        screen = pack_screen_word(mode, self.board.planets.dash_phase, board.color, feedback, clock, link)
+        screen = pack_screen_word(mode, self.board.planets.dash_phase, board.color, smoke_clock=clock, smoke_link=link)
         return (
             (screen, smoke[0], camera, smoke[1]),
-            (ui_grade + TEMPO_FRAME_STRIDE * tempo_frame, smoke[3], board.wrong, smoke[2]),
+            (float(stage + TEMPO_FRAME_STRIDE * tempo_frame), smoke[3], board.wrong, smoke[2]),
             board.track,
             orbit,
         )

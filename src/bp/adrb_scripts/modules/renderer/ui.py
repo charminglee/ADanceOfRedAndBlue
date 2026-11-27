@@ -53,9 +53,9 @@ def clear_frame(result, song_label, tempo_frame):
     return packs[:2], feedback
 
 
-def overlay_frame(song_time, opening, count_in, arc, now, grade, feedback_at):
+def countdown_stage(song_time, opening, count_in, arc):
     """
-    把开场、停顿倒数和判定文字编码到屏幕反馈参数。
+    返回开场或停顿倒数所用的字图阶段。
     """
     stage = 0
     if opening and song_time < opening.target:
@@ -66,5 +66,4 @@ def overlay_frame(song_time, opening, count_in, arc, now, grade, feedback_at):
         left = int(math.ceil((arc.motion_start - song_time) / arc.initial_beat - 1e-8))
         if 0 < left <= min(arc.countdown, 4):
             stage = left
-    glow = max(0.0, min(1.0, 1.0 - (now - feedback_at) / 0.42))
-    return float(grade) + 16.0 * stage, round(glow, 3)
+    return stage

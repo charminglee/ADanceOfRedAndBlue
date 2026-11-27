@@ -1,0 +1,76 @@
+// __multiversion__
+#include "entityFragmentUtil.h"
+
+LAYOUT_BINDING(0) uniform sampler2D TEXTURE_0;
+varying vec4 fogColor;
+uniform highp vec4 EXTRA_ACTOR_UNIFORM1;
+uniform highp vec4 EXTRA_ACTOR_UNIFORM2;
+uniform highp vec4 EXTRA_ACTOR_UNIFORM3;
+uniform highp vec4 EXTRA_ACTOR_UNIFORM4;
+
+#include "adrb_labels.h"
+#include "adrb_render_word.h"
+
+float gradeRow(float grade) {
+    if (grade > 11.5) return 16.0;
+    if (grade > 10.5) return 8.0;
+    if (grade > 9.5) return 7.0;
+    if (grade > 3.5 && grade < 6.5) return 17.0;
+    return 12.0 + grade;
+}
+
+vec3 gradeTint(float grade) {
+    if (grade > 11.5) return vec3(0.0, 255.0, 237.0) / 255.0;
+    if (grade > 9.5) return vec3(217.0, 88.0, 255.0) / 255.0;
+    if (grade < 1.5 || grade > 8.5) return vec3(1.0, 0.0, 0.0);
+    if (grade < 2.5 || grade > 7.5) return vec3(255.0, 111.0, 78.0) / 255.0;
+    if (grade < 3.5 || grade > 6.5) return vec3(252.0, 255.0, 77.0) / 255.0;
+    return vec3(96.0, 255.0, 78.0) / 255.0;
+}
+
+vec4 drawGrade(vec4 color, vec2 p, vec4 judgment) {
+    const float scale = 0.8;
+    const vec2 size = vec2(0.38, 0.38 * 1.5 / 8.0) * scale;
+    vec2 local = (p - judgment.xy) / size + 0.5;
+    float row = gradeRow(judgment.z);
+    float ink = labelMask(local, row);
+    float shadow = labelMask(local - vec2(0.0, 0.004 * scale / size.y), row) * (1.0 - ink);
+    float opacity = judgment.w;
+    float coverage = (ink + shadow) * opacity;
+    vec3 rgb = (gradeTint(judgment.z) * ink + 0.025 * shadow) * opacity;
+    return vec4(rgb, coverage) + color * (1.0 - coverage);
+}
+
+vec4 drawJudgments(vec4 color, vec2 p, highp vec4 words) {
+    for (int i = 0; i < 4; ++i) {
+        if (words[i] == 1.0) break;
+        highp vec3 decoded = decodeRenderWord(words[i]);
+        float grade = mod(decoded.z, 16.0);
+        float opacity = floor(decoded.z / 16.0) / 63.0;
+        color = drawGrade(color, p, vec4(decoded.xy / 512.0 - 0.25, grade, opacity));
+    }
+    return color;
+}
+
+void main() {
+    if (EXTRA_ACTOR_UNIFORM1.x == 1.0) discard;
+    const vec2 border = vec2(5.0 / 192.0, 5.0 / 128.0);
+    if (any(lessThan(uv, border)) || any(greaterThanEqual(uv, 1.0 - border))) discard;
+    vec4 overlay = drawJudgments(vec4(0.0), uv, EXTRA_ACTOR_UNIFORM1);
+    overlay = drawJudgments(overlay, uv, EXTRA_ACTOR_UNIFORM2);
+    overlay = drawJudgments(overlay, uv, EXTRA_ACTOR_UNIFORM3);
+    overlay = drawJudgments(overlay, uv, EXTRA_ACTOR_UNIFORM4);
+    // 方块实体在不透明通道绘制，用 4×4 有序抖动表示字图覆盖率。
+    vec2 pixel = floor(gl_FragCoord.xy);
+    vec2 low = mod(pixel, 2.0);
+    vec2 high = mod(floor(pixel * 0.5), 2.0);
+    float threshold = 4.0 * (2.0 * abs(low.x - low.y) + low.y)
+        + 2.0 * abs(high.x - high.y) + high.y;
+    if (overlay.a * 16.0 <= threshold + 0.5) discard;
+    vec4 color = vec4(overlay.rgb / overlay.a, 1.0);
+    applyFog(color, fogColor);
+    gl_FragColor = color;
+#if __VERSION__ >= 300
+    gl_FragDepth = gl_FragCoord.z - 0.0002 * gl_FragCoord.w;
+#endif
+}

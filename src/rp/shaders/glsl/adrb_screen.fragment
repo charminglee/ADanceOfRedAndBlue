@@ -17,7 +17,7 @@ const vec3 BLUE = vec3(0.24, 0.68, 1.0);
 const vec3 COPPER = vec3(0.78, 0.48, 0.29);
 const vec3 TEAL = vec3(0.40, 0.86, 0.69);
 const vec3 PANEL_BACKGROUND = vec3(12.0, 14.0, 17.0) / 255.0;
-const float TEMPO_FRAME_STRIDE = 96.0;
+const float TEMPO_FRAME_STRIDE = 6.0;
 #include "adrb_tile_icons.h"
 #include "adrb_tiles.h"
 #include "adrb_track.h"
@@ -28,7 +28,6 @@ const vec4 COUNTDOWN_LABEL = vec4(0.155, 0.217, 0.835, 0.337);
 const vec2 RELOAD_LABEL_CENTER = vec2(0.5, 0.0625);
 const vec2 RELOAD_LABEL_HALF_SIZE = vec2(128.0 / (24.0 * 1.5), 1.0) * 0.02;
 const vec4 RELOAD_LABEL = vec4(RELOAD_LABEL_CENTER - RELOAD_LABEL_HALF_SIZE, RELOAD_LABEL_CENTER + RELOAD_LABEL_HALF_SIZE);
-const float GRADE_SCALE = 0.8;
 const vec4 START_BUTTON = vec4(0.385, 0.885, 0.615, 0.965);
 const vec4 RESTART_BUTTON = vec4(0.135, 0.885, 0.365, 0.965);
 const vec4 FAIL_MAP_BUTTON = vec4(0.635, 0.885, 0.865, 0.965);
@@ -81,20 +80,10 @@ vec3 drawFrame(vec3 color, vec2 p) {
     return mix(mix(mix(scarlet, cobalt, blueMix), violet, violetMix), vec3(1.0), shine);
 }
 
+#include "adrb_labels.h"
+
 vec3 label(vec3 base, vec2 p, vec4 area, float row, vec3 ink) {
-    if (!contains(p, area)) {
-        return base;
-    }
-    vec2 local = (p - area.xy) / (area.zw - area.xy);
-    // 第 0–14 行左侧存放独立的校准字图。第 23 行左侧存放开始提示。
-    // 第 17–22 行右侧留给通关结算，不属于当前的整行字图。
-    if ((row < 15.0 && local.x < 112.0 / 512.0)
-        || (row >= 17.0 && row <= 22.0 && local.x >= 384.0 / 512.0)
-        || (row == 23.0 && local.x < 224.0 / 512.0)) {
-        return base;
-    }
-    vec2 atlas = vec2(local.x, (row + clamp(local.y, 0.02, 0.98)) / 32.0);
-    return mix(base, ink, texture2D(TEXTURE_0, atlas).a);
+    return mix(base, ink, labelMask((p - area.xy) / (area.zw - area.xy), row));
 }
 
 vec3 scoreDigits(vec3 base, vec2 p, vec4 area, highp float score) {
@@ -128,24 +117,7 @@ vec3 button(vec3 color, vec2 p, vec4 area, float row, vec3 accent) {
     return label(fill, p, vec4(center - 0.19, area.y, center + 0.19, area.w), row, INK);
 }
 
-// 前两个十位整数和第三个的低三位存于尾数，其余位存于指数。
-highp vec3 decodeRenderWord(highp float word) {
-    // 指数整体下移 64，避免除法转成乘倒数时把高位编码的倒数舍入为零。
-    highp float value = abs(word) * 5.421010862427522e-20; // 2^-64
-    highp float exponent = min(63.0, floor(log2(value)));
-    highp float scale = exp2(exponent);
-    if (value < scale) {
-        exponent -= 1.0;
-        scale *= 0.5;
-    }
-    highp float mantissa = (value / scale - 1.0) * 8388608.0;
-    return vec3(
-        mod(mantissa, 1024.0),
-        mod(floor(mantissa / 1024.0), 1024.0),
-        floor(mantissa / 1048576.0) + (exponent + 64.0) * 8.0
-    );
-}
-
+#include "adrb_render_word.h"
 #include "adrb_planets.h"
 #include "adrb_failure.h"
 
@@ -174,11 +146,6 @@ highp vec2 boardPoint(vec2 p, BoardView view) {
     return rotate * local + view.focus;
 }
 
-vec2 boardUV(vec2 tile, BoardView view) {
-    highp mat2 inverseRotate = mat2(vec2(view.axis.x, -view.axis.y), view.axis.yx);
-    return view.origin + (inverseRotate * (tile - view.focus)) / view.zoom * BOARD_WORLD_SCALE;
-}
-
 vec3 drawBoard(vec3 color, vec2 p, BoardView view, highp vec3 screen, vec2 orbit, highp vec4 history, float tempoFrame) {
     if (view.zoom <= 0.0) {
         return color;
@@ -193,41 +160,6 @@ vec3 drawBoard(vec3 color, vec2 p, BoardView view, highp vec3 screen, vec2 orbit
     }
     // 复用按一砖距编码的球体样式、虚线交接和烟尘采样。
     return drawPlanets(color, worldPoint / view.tileSize, orbit / view.tileSize, screen, history);
-}
-
-float gradeRow(float grade) {
-    if (grade > 11.5) return 16.0;
-    if (grade > 10.5) return 8.0;
-    if (grade > 9.5) return 7.0;
-    if (grade > 3.5 && grade < 6.5) return 17.0;
-    return 12.0 + grade;
-}
-
-vec3 gradeTint(float grade) {
-    if (grade > 11.5) return vec3(0.0, 255.0, 237.0) / 255.0;
-    if (grade > 9.5) return vec3(217.0, 88.0, 255.0) / 255.0;
-    if (grade < 1.5 || grade > 8.5) return vec3(1.0, 0.0, 0.0);
-    if (grade < 2.5 || grade > 7.5) return vec3(255.0, 111.0, 78.0) / 255.0;
-    if (grade < 3.5 || grade > 6.5) return vec3(252.0, 255.0, 77.0) / 255.0;
-    return vec3(96.0, 255.0, 78.0) / 255.0;
-}
-
-vec3 drawGrade(vec3 color, vec2 p, BoardView view, float grade, float opacity, float openingStage) {
-    bool hit = (grade > 1.5 && grade < 8.5) || grade > 11.5;
-    vec2 tile = hit ? vec2(0.0) : directionVector(decodeRenderWord(EXTRA_ACTOR_UNIFORM3.w).x);
-    vec2 center = boardUV(tile * view.tileSize, view) - vec2(0.0, 0.086);
-    // 保留原有字宽，在 3:2 面板上等比绘制 8:1 的字图行。
-    const float labelHalfWidth = 0.19;
-    vec2 halfSize = vec2(labelHalfWidth, labelHalfWidth * 1.5 / 8.0) * GRADE_SCALE;
-    float countdownCenterX = (COUNTDOWN_LABEL.x + COUNTDOWN_LABEL.z) * 0.5;
-    if (openingStage > 0.5 && abs(center.x - countdownCenterX) < 0.25
-        && center.y + halfSize.y > COUNTDOWN_LABEL.y && center.y - halfSize.y < COUNTDOWN_LABEL.w) {
-        center.y = COUNTDOWN_LABEL.y - halfSize.y - 0.020;
-    }
-    vec4 area = vec4(center - halfSize, center + halfSize);
-    float row = gradeRow(grade);
-    vec3 shadow = label(color, p - vec2(0.0, 0.004 * GRADE_SCALE), area, row, vec3(0.025));
-    return mix(color, label(shadow, p, area, row, gradeTint(grade)), opacity);
 }
 
 float titleSpark(vec2 pixel, vec2 center, float size, float phase) {
@@ -643,9 +575,7 @@ void main() {
     } else {
         bool clear = mode > 3.5 && mode < 4.5;
         float tempoFrame = playing ? floor(feedback.x / TEMPO_FRAME_STRIDE) : mod(feedback.x, 32.0);
-        float gradeWord = playing ? feedback.x - tempoFrame * TEMPO_FRAME_STRIDE : 0.0;
-        float openingStage = floor(gradeWord / 16.0);
-        float grade = mod(gradeWord, 16.0);
+        float openingStage = playing ? mod(feedback.x, TEMPO_FRAME_STRIDE) : 0.0;
         highp vec4 history = playing ? vec4(session.y, session.w, feedback.w, feedback.y) : vec4(1.0);
         if (failed) history = vec4(session.y, session.w, feedback.z, feedback.w);
         highp vec3 cameraWord = decodeRenderWord(session.z);
@@ -660,14 +590,12 @@ void main() {
             float flash = 1.0 - smoothstep(0.0, 0.14, failAge - FAIL_COLLISION_TIME);
             color = mix(color, vec3(0.91, 0.91, 1.0), 0.55 * flash * flash);
         }
-        float gradeOpacity = 0.0;
         if (playing) {
             if (openingStage > 0.5) {
                 bool start = openingStage > 4.5;
                 float row = start ? 28.0 : 26.0 - openingStage;
                 color = label(color, p, COUNTDOWN_LABEL, row, start ? TEAL : INK);
             }
-            gradeOpacity = screen.y / 1023.0;
         } else if (ready) {
             color = drawResultTitle(color, p, feedback.x);
             color = resultStamp(color, p, vec2(0.27, 0.28), vec2(0.46, 0.18),
@@ -690,9 +618,6 @@ void main() {
             vec2 center = vec2(mod(feedback.z, 256.0), mod(code, 256.0)) * (12.0 / 255.0) - 6.0;
             float opacity = floor(code / 256.0) / 255.0;
             color = drawWrongInput(color, boardPoint(p, view) / view.tileSize, center, opacity);
-        }
-        if (view.zoom > 0.0 && grade > 0.5 && gradeOpacity > 0.0) {
-            color = drawGrade(color, p, view, grade, gradeOpacity, openingStage);
         }
     }
 
