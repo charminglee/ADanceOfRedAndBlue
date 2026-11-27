@@ -21,7 +21,7 @@ CHART = {
     ),
     'settings': {
         'bpm': 170,
-        'offset': 176,
+        'offset': 0,
         'countdown_ticks': 4,
         'relative_to': "Player",
         'position': [0, 0],
