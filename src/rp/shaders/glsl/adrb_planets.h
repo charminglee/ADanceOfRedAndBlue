@@ -8,6 +8,11 @@ const float MOVING_BALL_RADIUS = 0.189 * BALL_SCALE;
 const float SMOKE_RADIUS = 0.31;
 const float SMOKE_ROUGHNESS = 0.12;
 const float SMOKE_MAX_RADIUS = SMOKE_RADIUS * (1.0 + SMOKE_ROUGHNESS);
+// 与 SmokeTrail 的 8 个采样间隔使用同一时间尺度。
+const float SMOKE_LIFETIME = 0.42;
+const float SMOKE_SAMPLE_SECONDS = SMOKE_LIFETIME / 8.0;
+const float SPARK_MAX_LIFETIME = 0.34;
+const float SPARK_SIZE_SCALE = 2.0;
 
 vec3 sphere(vec3 color, vec2 p, vec2 center, vec3 accent, float radius) {
     vec2 q = (p - center) / radius;
@@ -189,6 +194,46 @@ vec2 smokeCurveSegment(
     return smokeCoverage(point - center, age + (1.0 - progress) * interval, clock);
 }
 
+vec4 sprayTrailSparks(vec4 layer, vec2 point, float age, float slot, float blue) {
+    // 八个采样间隔共发射十七粒，出生时刻在各间隔内错开。
+    float count = slot < 0.5 ? 3.0 : 2.0;
+    vec3 accent = blue < 0.5 ? RED : BLUE;
+    for (int i = 0; i < 3; ++i) {
+        if (float(i) >= count) break;
+        highp float seed = slot * 3.0 + float(i) + 1.0 + blue * 29.0;
+        highp float noise = fract(sin(seed * 127.1 + 31.7) * 437.585);
+        vec4 timing = fract(noise * vec4(13.7, 23.1, 51.7, 37.19));
+        float delay = (float(i) + mix(0.10, 0.68, timing.x)) * (SMOKE_SAMPLE_SECONDS / count);
+        float seconds = age - delay;
+        float life = mix(0.23, SPARK_MAX_LIFETIME, timing.y);
+        if (seconds <= 0.0 || seconds >= life) continue;
+
+        float progress = seconds / life;
+        float remaining = 1.0 - progress;
+        float side = timing.z < 0.76 ? 1.0 : -1.0;
+        vec3 emission = fract(noise * vec3(5.31, 73.17, 67.11));
+        vec2 origin = vec2(-mix(0.11, 0.19, emission.x), side * mix(0.05, 0.16, emission.y));
+        vec2 velocity = vec2(-mix(0.75, 1.66, timing.w), side * mix(0.64, 1.53, emission.z));
+        vec2 center = origin + velocity * (seconds * (1.0 - 0.35 * progress));
+        vec2 offset = (point - center) / SPARK_SIZE_SCALE;
+        if (dot(offset, offset) >= 0.0036) continue;
+
+        vec4 shape = fract(noise * vec4(43.17, 81.67, 19.37, 29.53));
+        float radius = (0.010 + 0.012 * pow(shape.x, 1.4)) * (1.0 - 0.44 * progress);
+        float stretch = shape.y < 0.32 ? mix(0.009, 0.024, shape.z) : 0.004 * shape.z;
+        stretch *= remaining * sqrt(remaining);
+        vec2 direction = normalize(velocity);
+        float along = clamp(dot(offset, direction), -stretch, stretch);
+        float distanceToCore = length(offset - direction * along) / radius;
+        float edge = 1.0 - smoothstep(0.41, 1.22, distanceToCore);
+        float core = 1.0 - smoothstep(0.0, 0.72, distanceToCore);
+        float opacity = mix(0.83, 1.0, shape.w) * min(1.0, seconds / 0.034) * pow(remaining, 0.86) * edge;
+        vec3 tint = mix(accent, vec3(1.0), 0.06 + 0.35 * core);
+        layer = mix(layer, vec4(tint, 1.0), opacity);
+    }
+    return layer;
+}
+
 vec3 drawSmoke(
     vec3 color, vec2 point, vec2 movingCenter, highp vec4 history, float clock, float liveLink, bool shrinking
 ) {
@@ -251,6 +296,8 @@ vec3 drawSmoke(
     vec2 pivot = vec2(0.0);
     vec2 coverage = vec2(0.0);
     vec3 accent = RED;
+    vec4 sparks = vec4(0.0);
+    float smokeTick = floor(clock / 8.0);
 
     for (int i = 0; i < 8; ++i) {
         vec4 sampleData = samples[i];
@@ -270,6 +317,33 @@ vec3 drawSmoke(
             center = pivot + radius / max(0.001, length(radius));
         }
         float age = (7.0 - float(i) + phase) * interval;
+
+        vec2 offset = point - center;
+        float sparkAge = age * SMOKE_LIFETIME;
+        if (sparkAge < SPARK_MAX_LIFETIME + SMOKE_SAMPLE_SECONDS && dot(offset, offset) < 0.64) {
+            float link = sampleData.z;
+            vec2 motion = center - previousPoint;
+            if (!previousAlive || link < 0.5) {
+                vec3 after = vec3(movingCenter, liveLink);
+                if (i < 7) after = samples[i + 1].xyz;
+                link = after.z;
+                motion = after.xy - center;
+            }
+            if (onArc && link > 1.5) {
+                vec2 radial = center - pivot;
+                motion = vec2(radial.y, -radial.x) * (link < 2.5 ? 1.0 : -1.0);
+            }
+            float speedSquared = dot(motion, motion);
+            if (link > 0.5 && speedSquared > 0.000001) {
+                vec2 direction = motion * inversesqrt(speedSquared);
+                vec2 outward = vec2(-direction.y, direction.x);
+                if (dot(outward, center - pivot) < 0.0) outward = -outward;
+                vec2 local = vec2(dot(offset, direction), dot(offset, outward));
+                // 环形采样移位时，同一粒子的种子仍取出生时对应的采样槽。
+                float slot = mod(smokeTick + float(i) + 1.0, 8.0);
+                sparks = sprayTrailSparks(sparks, local, sparkAge, slot, sampleData.w);
+            }
+        }
 
         // 同一段取最大覆盖率，避免采样交接处因重复混色叠出亮斑。
         if (previousAlive && sampleData.z > 0.5) {
@@ -314,7 +388,8 @@ vec3 drawSmoke(
             ));
         }
     }
-    return color * (1.0 - coverage.x) + accent * coverage.y;
+    color = color * (1.0 - coverage.x) + accent * coverage.y;
+    return color * (1.0 - sparks.a) + sparks.rgb;
 }
 
 float orbitGuide(vec2 offset, float radius, float phase) {
