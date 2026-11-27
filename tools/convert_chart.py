@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-27
+#   Date  : 2026-11-28
 #  ⠀
 # =================================================
 
@@ -167,6 +167,10 @@ def convert_chart(source, timed_move_track_tag=None):
 
     # 保留原始砖号、声明顺序和缺省的镜头属性。
     dependencies = _camera_dependencies(source['actions'])
+    hitbox_tags = {
+        tag for decoration in source.get('decorations', ()) if decoration.get('hitbox') == "Event"
+        for tag in decoration.get('hitboxEventTag', "").split()
+    }
     actions = []
     skipped = Counter()
     for source_action in source['actions']:
@@ -186,6 +190,11 @@ def convert_chart(source, timed_move_track_tag=None):
             (target, source_action[original]) for original, target in ACTION_FIELDS[event_type]
             if original in source_action
         )
+        # 保留真正的碰撞绑定，与普通分组标签区分，避免进入自动镜头时间轴。
+        if event_type in ("MoveCamera", "ShakeScreen") and hitbox_tags.intersection(
+            source_action.get('eventTag', "").split()
+        ):
+            action['hitbox_trigger'] = True
         actions.append(action)
 
     # 旧场景把镜头冲击、恢复和脉冲参数存成组件，而不是 MoveCamera 事件。

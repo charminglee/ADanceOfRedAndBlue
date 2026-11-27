@@ -540,6 +540,7 @@ CHART = {
             'angle_offset': 360,
             'ease': "Linear",
             'event_tag': "HCES_pit10erupt",
+            'hitbox_trigger': True,
         },
         {
             'floor': 33,
@@ -551,6 +552,7 @@ CHART = {
             'angle_offset': 1080,
             'ease': "Linear",
             'event_tag': "HCES_pit10erupt",
+            'hitbox_trigger': True,
         },
         {
             'floor': 40,
@@ -754,6 +756,7 @@ CHART = {
             'angle_offset': 360,
             'ease': "Linear",
             'event_tag': "HCES_pit09erupt",
+            'hitbox_trigger': True,
         },
         {
             'floor': 49,
@@ -765,6 +768,7 @@ CHART = {
             'angle_offset': 1080,
             'ease': "Linear",
             'event_tag': "HCES_pit09erupt",
+            'hitbox_trigger': True,
         },
         {
             'floor': 56,
@@ -1448,6 +1452,7 @@ CHART = {
             'angle_offset': 360,
             'ease': "Linear",
             'event_tag': "HCES_pit01erupt",
+            'hitbox_trigger': True,
         },
         {
             'floor': 97,
@@ -1459,6 +1464,7 @@ CHART = {
             'angle_offset': 1080,
             'ease': "Linear",
             'event_tag': "HCES_pit01erupt",
+            'hitbox_trigger': True,
         },
         {
             'floor': 101,
@@ -1486,6 +1492,7 @@ CHART = {
             'angle_offset': 360,
             'ease': "Linear",
             'event_tag': "HCES_pit02erupt",
+            'hitbox_trigger': True,
         },
         {
             'floor': 106,
@@ -1497,6 +1504,7 @@ CHART = {
             'angle_offset': 1080,
             'ease': "Linear",
             'event_tag': "HCES_pit02erupt",
+            'hitbox_trigger': True,
         },
         {
             'floor': 107,
@@ -1540,6 +1548,7 @@ CHART = {
             'angle_offset': 360,
             'ease': "Linear",
             'event_tag': "HCES_pit03erupt",
+            'hitbox_trigger': True,
         },
         {
             'floor': 114,
@@ -1551,6 +1560,7 @@ CHART = {
             'angle_offset': 1080,
             'ease': "Linear",
             'event_tag': "HCES_pit03erupt",
+            'hitbox_trigger': True,
         },
         {
             'floor': 115,
@@ -1594,6 +1604,7 @@ CHART = {
             'angle_offset': 360,
             'ease': "Linear",
             'event_tag': "HCES_pit04erupt",
+            'hitbox_trigger': True,
         },
         {
             'floor': 122,
@@ -1605,6 +1616,7 @@ CHART = {
             'angle_offset': 1080,
             'ease': "Linear",
             'event_tag': "HCES_pit04erupt",
+            'hitbox_trigger': True,
         },
         {
             'floor': 123,
@@ -1648,6 +1660,7 @@ CHART = {
             'angle_offset': 360,
             'ease': "Linear",
             'event_tag': "HCES_pit05erupt",
+            'hitbox_trigger': True,
         },
         {
             'floor': 130,
@@ -1659,6 +1672,7 @@ CHART = {
             'angle_offset': 1080,
             'ease': "Linear",
             'event_tag': "HCES_pit05erupt",
+            'hitbox_trigger': True,
         },
         {
             'floor': 131,
@@ -1702,6 +1716,7 @@ CHART = {
             'angle_offset': 360,
             'ease': "Linear",
             'event_tag': "HCES_pit06erupt",
+            'hitbox_trigger': True,
         },
         {
             'floor': 138,
@@ -1713,6 +1728,7 @@ CHART = {
             'angle_offset': 1080,
             'ease': "Linear",
             'event_tag': "HCES_pit06erupt",
+            'hitbox_trigger': True,
         },
         {
             'floor': 139,
@@ -1756,6 +1772,7 @@ CHART = {
             'angle_offset': 360,
             'ease': "Linear",
             'event_tag': "HCES_pit07erupt",
+            'hitbox_trigger': True,
         },
         {
             'floor': 146,
@@ -1767,6 +1784,7 @@ CHART = {
             'angle_offset': 1080,
             'ease': "Linear",
             'event_tag': "HCES_pit07erupt",
+            'hitbox_trigger': True,
         },
         {
             'floor': 147,
@@ -1794,6 +1812,7 @@ CHART = {
             'angle_offset': 360,
             'ease': "Linear",
             'event_tag': "HCES_pit08erupt",
+            'hitbox_trigger': True,
         },
         {
             'floor': 154,
@@ -1805,6 +1824,7 @@ CHART = {
             'angle_offset': 1080,
             'ease': "Linear",
             'event_tag': "HCES_pit08erupt",
+            'hitbox_trigger': True,
         },
         {
             'floor': 160,
