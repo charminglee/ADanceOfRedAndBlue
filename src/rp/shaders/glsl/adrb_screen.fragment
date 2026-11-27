@@ -86,9 +86,9 @@ vec3 label(vec3 base, vec2 p, vec4 area, float row, vec3 ink) {
         return base;
     }
     vec2 local = (p - area.xy) / (area.zw - area.xy);
-    // 前十三行左侧存放独立的校准字图。第 23 行左侧存放开始提示。
+    // 第 0–14 行左侧存放独立的校准字图。第 23 行左侧存放开始提示。
     // 第 17–22 行右侧留给通关结算，不属于当前的整行字图。
-    if ((row < 13.0 && local.x < 112.0 / 512.0)
+    if ((row < 15.0 && local.x < 112.0 / 512.0)
         || (row >= 17.0 && row <= 22.0 && local.x >= 384.0 / 512.0)
         || (row == 23.0 && local.x < 224.0 / 512.0)) {
         return base;
