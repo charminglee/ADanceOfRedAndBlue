@@ -27,8 +27,8 @@ from .calibration import BEAT, PI, TAU, CalibrationPhase, CalibrationRank, Calib
 from .camera import ScreenCamera
 from .config import (
     CALIBRATION_OFFSETS, CALIBRATION_OFFSET_BUTTONS, CALIBRATION_SOUND, CALIBRATION_VERSION,
-    FAIL_MAP_BUTTON, MAP_BUTTON, RESTART_BUTTON, SERVER_SYSTEM, SONG_AUTO_PLAY, SONG_NEXT, SONG_PAGE_SIZE,
-    SONG_PREVIOUS, SONG_ROW, SONG_ROW_PITCH, START_BUTTON,
+    FAIL_ANIMATION_DURATION, FAIL_MAP_BUTTON, MAP_BUTTON, RESTART_BUTTON, SERVER_SYSTEM,
+    SONG_AUTO_PLAY, SONG_NEXT, SONG_PAGE_SIZE, SONG_PREVIOUS, SONG_ROW, SONG_ROW_PITCH, START_BUTTON,
 )
 from .layout import block_hit_uv, inside_button, screen_blocks
 from .playback import ScreenPlayback
@@ -102,8 +102,11 @@ class ArcadeClient(BaseClient):
         """
         过渡到街机机位并暂时关闭 Minecraft 的操作和界面。
         """
-        locked = view.state['mode'] in (ScreenMode.READY, ScreenMode.PLAY)
-        if not self.camera.place(view, locked, self.clock()):
+        now = self.clock()
+        locked = view.state['mode'] in (ScreenMode.READY, ScreenMode.PLAY) or (
+            view.state['mode'] == ScreenMode.FAIL and now - view.start - view.state['elapsed'] < FAIL_ANIMATION_DURATION
+        )
+        if not self.camera.place(view, locked, now):
             self.camera.release()
             self._restore_controls()
             self.active = screen_id
@@ -502,6 +505,8 @@ class ArcadeClient(BaseClient):
         mode = view.state['mode']
         if view.state['menu_intro'] and now - view.menu_at < INTRO_DURATION:
             return
+        if mode == ScreenMode.FAIL and now - view.start - view.state['elapsed'] < FAIL_ANIMATION_DURATION:
+            return
         if mode in (ScreenMode.READY, ScreenMode.CLEAR) and key not in PLAY_INPUTS:
             return
         if mode == ScreenMode.READY:
@@ -627,6 +632,7 @@ class ArcadeClient(BaseClient):
             key = TOUCH_INPUT
         if key not in self.keys_down:
             self.keys_down.add(key)
+            self.camera.reset_idle_timer(now)
             self._press_screen(key, now, touch=touch)
 
     def _release_input(self, key, now):
@@ -763,7 +769,10 @@ class ArcadeClient(BaseClient):
                 else:
                     self._judge(view, elapsed)
             mode = view.state['mode']
-            locked = mode in (ScreenMode.READY, ScreenMode.PLAY)
+            failure_animating = (
+                mode == ScreenMode.FAIL and now - view.start - view.state['elapsed'] < FAIL_ANIMATION_DURATION
+            )
+            locked = mode in (ScreenMode.READY, ScreenMode.PLAY) or failure_animating
             if locked != self.camera.playing:
                 camera_ready = self.camera.place(view, locked, now)
             else:
@@ -775,6 +784,7 @@ class ArcadeClient(BaseClient):
             if self.crosshair:
                 visible = (
                     mode in BUTTON_MODES
+                    and not failure_animating
                     and not self.camera.transition
                     and PlrComp.PlayerView.GetToggleOption(OptionId.INPUT_MODE) in (InputMode.Mouse, InputMode.GamePad)
                     and not (self.is_windows and client_api.IsTouchWithMouse())

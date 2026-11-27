@@ -127,7 +127,7 @@ CHART = {
             'event_type': "MoveCamera",
             'duration': 13.333333333,
             'relative_to': "Global",
-            'position': [44.0, 8.660253],
+            'position': [44.0, 8.660254],
             'rotation': 0.0,
             'zoom': 100.0,
             'angle_offset': 0.0,

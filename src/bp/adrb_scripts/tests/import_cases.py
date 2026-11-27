@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-27
+#   Date  : 2026-11-28
 #  ⠀
 # =================================================
 
@@ -12,6 +12,30 @@ from ..common.worlds import WORLDS
 from ..lib.chart import Chart, load_chart
 from ..modules.renderer.camera.cues import CameraTrack
 from ..modules.renderer.camera.motion import CameraMotion
+
+
+def run_import_tagged_camera_cases(import_module):
+    """
+    离线／MCDK 自检：用第五张真实谱面验证标签调度、空轴和相对位置。
+    """
+    chart = load_chart("adrb_scripts.lib.charts.test_chart5", import_module)
+    track = CameraTrack(chart)
+    camera = CameraMotion(track, chart.first_step)
+    assert len(track.automatic) == 24
+    assert len(track.tagged['CAMERA']) == 23
+    assert not track.input_cues and not track.condition_floors
+    beat = 60.0 / 170
+    first = 1.453 + beat / 180
+    assert camera.frame(first, 1)[0] == (2.5, 2.0)
+    focus = camera.frame(first + 5 * beat, 1)[0]
+    assert abs(focus[0] - (2.5 + 2.489)) < 1e-8
+    # 后续 X 轴相对移动不覆盖同时执行的 Y 轴动画。
+    focus = camera.frame(first + 12.5 * beat, 1)[0]
+    assert abs(focus[0] - (2.5 + 2.489 + 11.58617 / 2)) < 1e-8
+    focus = camera.frame(first + 60 * beat, 1)[0]
+    assert abs(focus[0] - (2.5 + 2.489 + 11.58617 + 15.44822 * 2)) < 1e-8
+    assert abs(focus[1] - 14.0) < 1e-8
+    return {'ok': True, 'camera_events': 23, 'focus_after_60_beats': focus}
 
 
 def run_import_timing_cases(import_module):

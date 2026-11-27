@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-27
+#   Date  : 2026-11-28
 #  ⠀
 # =================================================
 
@@ -170,6 +170,7 @@ class CameraTrack(object):
 
         # 输入绑定只选本砖的带标签效果，后一条同键绑定覆盖前一条。
         self.input_cues = defaultdict(list)
+        manual = set()
         for cue in sorted(inputs, key=lambda cue: (cue.at, cue.floor)):
             action = cue.action
             target = choice(action['target'], INPUT_TARGETS, "SetInputEvent.target")
@@ -177,7 +178,10 @@ class CameraTrack(object):
             ignore = boolean(action.get('ignore_input', False), "SetInputEvent.ignore_input")
             effects = tuple(x for x in self.tagged[action['target_event_tag']] if x.floor == cue.floor)
             self.input_cues[state, target].append((cue.at, effects, ignore))
+            manual.update(id(effect) for effect in effects)
         self.condition_floors = sorted(self.conditions)
+        # 普通标签只作分组；真正绑定输入的效果才退出自动时间轴。
+        self.automatic = [cue for cue in self.automatic if id(cue) not in manual]
         self.automatic.sort(key=lambda cue: (cue.at, cue.floor))
 
     def _cue(self, action, floor, extra_angle, base_beat):
@@ -241,7 +245,7 @@ class CameraTrack(object):
                 break
             offset = interval * index if interval else (0.0 if execute_here else entry_beats[target] - entry_beats[floor])
             cue = self._cue(action, target if execute_here else floor, offset * 180.0, base_beat)
-            if not tag and not matches:
+            if not matches:
                 self.automatic.append(cue)
             for name in set(tags):
                 self.tagged[name].append(cue)

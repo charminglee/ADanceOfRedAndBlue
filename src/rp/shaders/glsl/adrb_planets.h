@@ -165,10 +165,35 @@ vec3 smokePivotFit(vec2 from, vec2 to, float link) {
     return vec3(center, weight);
 }
 
+vec2 smokeCurveSegment(
+    vec2 point, vec2 before, vec2 from, vec2 to, vec2 after, float age, float interval, float clock
+) {
+    // 相邻段共享同一切线，消除收拢拖尾逐段直连产生的折角。
+    vec2 firstTangent = (to - before) * 0.5;
+    vec2 lastTangent = (after - from) * 0.5;
+    vec2 middle = (from + to) * 0.5;
+    float bounds = max(max(length(from - middle), length(to - middle)),
+        max(length(from + firstTangent / 3.0 - middle), length(to - lastTangent / 3.0 - middle))) + SMOKE_MAX_RADIUS;
+    if (dot(point - middle, point - middle) > bounds * bounds) return vec2(0.0);
+
+    vec2 chord = to - from;
+    float progress = clamp(dot(point - from, chord) / max(0.000001, dot(chord, chord)), 0.0, 1.0);
+    vec2 cubic = 2.0 * (from - to) + firstTangent + lastTangent;
+    vec2 quadratic = 3.0 * (to - from) - 2.0 * firstTangent - lastTangent;
+    for (int iteration = 0; iteration < 3; ++iteration) {
+        vec2 center = ((cubic * progress + quadratic) * progress + firstTangent) * progress + from;
+        vec2 tangent = (3.0 * cubic * progress + 2.0 * quadratic) * progress + firstTangent;
+        progress = clamp(progress + dot(point - center, tangent) / max(0.000001, dot(tangent, tangent)), 0.0, 1.0);
+    }
+    vec2 center = ((cubic * progress + quadratic) * progress + firstTangent) * progress + from;
+    return smokeCoverage(point - center, age + (1.0 - progress) * interval, clock);
+}
+
 vec3 drawSmoke(
-    vec3 color, vec2 point, vec2 movingCenter, highp vec4 history, float clock, float liveLink
+    vec3 color, vec2 point, vec2 movingCenter, highp vec4 history, float clock, float liveLink, bool shrinking
 ) {
     bool opening = history.x < 0.0;
+    highp vec4 packedHistory = history;
     history = abs(history);
     if (all(equal(history, vec4(1.0)))) {
         return color;
@@ -182,6 +207,7 @@ vec3 drawSmoke(
     vec2 arcEnd = movingCenter;
     bool activeArc = liveLink > 1.5;
     for (int i = 3; i >= 0; --i) {
+        if (shrinking) coordinateScale = packedHistory[i] < 0.0 ? 31.0 : 8.0;
         highp vec2 codes = vec2(0.0);
         if (history[i] > 1.0) {
             // 两个十五位采样点跨越中间的十位字段。
@@ -219,6 +245,7 @@ vec3 drawSmoke(
     float phase = mod(clock, 8.0) * interval;
     float cycle = clock * (1.0 / 64.0);
     vec2 previousPoint = vec2(0.0);
+    vec2 beforePreviousPoint = vec2(0.0);
     bool previousAlive = false;
     bool onArc = false;
     vec2 pivot = vec2(0.0);
@@ -236,6 +263,7 @@ vec3 drawSmoke(
             onArc = arc.w > 0.5 || arc.z > 0.0;
             pivot = arc.z > 0.0 ? arc.xy / arc.z : vec2(0.0);
         }
+        if (shrinking) onArc = false;
         vec2 center = sampleData.xy;
         if (onArc) {
             vec2 radius = center - pivot;
@@ -245,23 +273,46 @@ vec3 drawSmoke(
 
         // 同一段取最大覆盖率，避免采样交接处因重复混色叠出亮斑。
         if (previousAlive && sampleData.z > 0.5) {
-            float link = onArc ? sampleData.z : 1.0;
-            coverage = max(coverage, smokeSegment(
-                point, previousPoint, center, link, pivot, age, interval, cycle, opening && sampleData.z < 1.5
-            ));
+            if (shrinking) {
+                vec2 before = 2.0 * previousPoint - center;
+                if (i > 1 && samples[i - 1].z > 0.5) before = beforePreviousPoint;
+                vec2 after = 2.0 * center - previousPoint;
+                if (i < 7) {
+                    if (samples[i + 1].z > 0.5) after = samples[i + 1].xy;
+                } else if (liveLink > 0.5) {
+                    after = movingCenter;
+                }
+                coverage = max(coverage, smokeCurveSegment(
+                    point, before, previousPoint, center, after, age, interval, cycle
+                ));
+            } else {
+                float link = onArc ? sampleData.z : 1.0;
+                coverage = max(coverage, smokeSegment(
+                    point, previousPoint, center, link, pivot, age, interval, cycle, opening && sampleData.z < 1.5
+                ));
+            }
         } else {
             color = color * (1.0 - coverage.x) + accent * coverage.y;
             accent = sampleData.w < 0.5 ? RED : BLUE;
             coverage = smokeCoverage(point - center, age, cycle);
         }
+        beforePreviousPoint = previousPoint;
         previousPoint = center;
         previousAlive = true;
     }
     if (previousAlive && liveLink > 0.5) {
-        coverage = max(coverage, smokeSegment(
-            point, previousPoint, movingCenter, liveLink, vec2(0.0), 0.0, phase * interval, cycle,
-            opening && liveLink < 1.5
-        ));
+        if (shrinking) {
+            vec2 before = samples[7].z > 0.5 ? beforePreviousPoint : 2.0 * previousPoint - movingCenter;
+            coverage = max(coverage, smokeCurveSegment(
+                point, before, previousPoint, movingCenter, 2.0 * movingCenter - previousPoint,
+                0.0, phase * interval, cycle
+            ));
+        } else {
+            coverage = max(coverage, smokeSegment(
+                point, previousPoint, movingCenter, liveLink, vec2(0.0), 0.0, phase * interval, cycle,
+                opening && liveLink < 1.5
+            ));
+        }
     }
     return color * (1.0 - coverage.x) + accent * coverage.y;
 }
@@ -313,8 +364,10 @@ vec3 drawPlanets(vec3 color, vec2 point, vec2 orbit, highp vec3 screen, highp ve
     bool nearPlanets = dot(point, point) <= 6.25;
 
     if (nearPlanets) {
-        float departingRadius = clamp(extent - 1.0, 0.0, 1.0);
-        color = drawOrbitGuides(color, point, movingCenter, anchor, moving, 1.0, departingRadius, dashPhase);
+        bool failing = mode == 5.0;
+        float departingRadius = failing ? 0.0 : clamp(extent - 1.0, 0.0, 1.0);
+        color = drawOrbitGuides(color, point, movingCenter, anchor, moving, failing ? min(extent, 1.0) : 1.0,
+            departingRadius, dashPhase);
     }
     if (mode == 4.0) {
         // 通关状态的第二个字段编码 [-2.8, 2.8] 弧度，511 表示尚未生成拖尾。
@@ -323,7 +376,7 @@ vec3 drawPlanets(vec3 color, vec2 point, vec2 orbit, highp vec3 screen, highp ve
             : atan(movingCenter.y, movingCenter.x);
         color = smokeTrail(color, point, vec2(0.0), moving, heading, span, 0.0);
     } else {
-        color = drawSmoke(color, point, movingCenter, history, floor(screen.z / 16.0), floor(screen.x / 256.0));
+        color = drawSmoke(color, point, movingCenter, history, floor(screen.z / 16.0), floor(screen.x / 256.0), mode == 5.0);
     }
     if (nearPlanets) {
         float anchorDistance = length(point) / ANCHOR_BALL_RADIUS;

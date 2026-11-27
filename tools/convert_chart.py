@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-27
+#   Date  : 2026-11-28
 #  ⠀
 # =================================================
 
@@ -165,13 +165,26 @@ def convert_chart(source, timed_move_track_tag=None):
     if 'version' in source_settings and source_settings['version'] < 11:
         settings['legacy_cam_relative_to'] = True
 
-    # 保留原始砖号、声明顺序和缺省的镜头属性。
-    dependencies = _camera_dependencies(source['actions'])
-    actions = []
+    # 装饰物碰撞触发的事件一律不导入，包括震动、镜头和轨道等所有类型。
+    # 在分析依赖前剔除，避免只为这些事件保留无用的重复、判定或输入绑定。
+    hitbox_tags = {
+        tag for decoration in source.get('decorations', ()) if decoration.get('hitbox') == "Event"
+        for tag in decoration.get('hitboxEventTag', "").split()
+    }
     skipped = Counter()
+    source_actions = []
     for source_action in source['actions']:
         if 'active' in source_action and source_action['active'] is False:
             continue
+        if hitbox_tags.intersection(source_action.get('eventTag', "").split()):
+            skipped[source_action['eventType']] += 1
+            continue
+        source_actions.append(source_action)
+
+    # 保留其余事件的原始砖号、声明顺序和缺省镜头属性。
+    dependencies = _camera_dependencies(source_actions)
+    actions = []
+    for source_action in source_actions:
         event_type = source_action['eventType']
         if event_type not in ACTION_FIELDS or (event_type in DEPENDENCIES and id(source_action) not in dependencies):
             skipped[event_type] += 1
@@ -271,6 +284,7 @@ def main():
     parser.add_argument("source", type=Path, help="源谱面文件（.txt 或 .adofai）")
     parser.add_argument("-o", "--output", type=Path, help="目标 .py 文件，默认保存为模组目录下的同名谱面")
     parser.add_argument("--audio-segments", action="store_true", help="在新谱面中直接引用按砖号命名的音频切片")
+    parser.add_argument("--resume-audio", action="store_true", help="启用包含倒数和原曲的完整续播音频")
     parser.add_argument("--time-move-track-tag", help="将指定标签的 MoveTrack 改为理论进砖时刻触发")
     args = parser.parse_args()
     output = args.output or CHARTS / (args.source.stem + ".py")
@@ -295,6 +309,9 @@ def main():
         del settings['song_filename']
         settings['audio_segment_timing'] = "entry"
         settings['audio_segments'] = tuple((step, sound) for step, _, sound in chart.music)
+
+    if args.resume_audio:
+        data['settings']['resume_audio'] = True
 
     # 完成写入后再替换目标，避免留下半份谱面。
     TEMP.mkdir(exist_ok=True)

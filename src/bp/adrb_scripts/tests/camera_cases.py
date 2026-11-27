@@ -147,6 +147,18 @@ def _triggers():
     assert camera.input("Up", ("Confirm",), 1.1) == (True, False)
     assert camera.frame(1.1, 3)[0] == (4.0, 0.0)
 
+    # 普通标签只用于分组和重复；没有输入绑定时仍按谱面时间轴执行。
+    automatic = CameraTrack(_chart((
+        _move(1, event_tag="group", relative_to="Global", position=(2, 0)),
+        {'event_type': "RepeatEvents", 'floor': 1, 'tag': "group", 'repeat_type': "Beat",
+         'repetitions': 2, 'interval': 0.5},
+    )))
+    assert len(automatic.automatic) == 3
+    assert [cue.at for cue in automatic.automatic] == [0.0, 0.25, 0.5]
+    assert CameraMotion(automatic, 0).frame(0.0, 1)[0] == (2.0, 0.0)
+    assert not track.automatic
+    assert [cue.floor for cue in repeated.automatic] == [1, 5]
+
 
 def run_camera_cases():
     """
