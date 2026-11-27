@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-26
+#   Date  : 2026-11-28
 #  ⠀
 # =================================================
 
@@ -23,7 +23,7 @@ def calibration_frame(notice, active, calibration):
     if not active:
         return session, (float(CalibrationPhase.OBSERVING), 0.0, 0.0, 0.0)
     if calibration[0] == CalibrationPhase.READY:
-        return session, tuple(float(value) for value in calibration)
+        return session, (float(CalibrationPhase.READY), float(calibration[1]), 0.0, 0.0)
 
     phase, milliseconds, rank, heading, mean_heading, samples = calibration
     if phase != CalibrationPhase.SAMPLING:

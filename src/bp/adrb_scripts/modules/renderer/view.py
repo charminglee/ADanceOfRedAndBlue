@@ -97,7 +97,7 @@ class ScreenView(object):
                 self.camera.reset()
             self.board.planets.clear()
 
-    def frame(self, now, active, reload_status, visual_lead, calibration, auto_play=False):
+    def frame(self, now, active, reload_status, input_offset, calibration, auto_play=False):
         """
         将谱面位置与 UI 状态编码为现有的四组 uniform。
         """
@@ -136,14 +136,14 @@ class ScreenView(object):
         if ready:
             ready_age = max(0.0, now - self.launch_at)
             now = self.start
-            visual_lead = 0.0
+            input_offset = 0.0
         elapsed = now - self.start if playing else state['elapsed']
         clear_age = max(0.0, now - self.start - elapsed) if clear else 0.0
         fail_age = max(0.0, now - self.start - elapsed) if failed else None
 
         first_step = state['first_step']
         # 结算冻结歌曲与轨道时钟，终点公转单独使用通关后的经过时间。
-        origin = self.origin + visual_lead
+        origin = self.origin - input_offset
         board = self.board.frame(
             now, step, first_step, elapsed, origin, self.start, playing, wrong_input,
             launch_lead=self.start - self.launch_at, clear_age=clear_age, fail_age=fail_age,
@@ -160,7 +160,7 @@ class ScreenView(object):
             rotation, zoom = 0.0, 1.0
         orbit = board.orbit + tuple(round(value * tile_size - axis, 4) for value, axis in zip(focus, pivot))
         camera = pack_camera_word(rotation, zoom, bool(self.camera_track), reload_status)
-        tempo_frame = int(max(0.0, elapsed + visual_lead) * TEMPO_ICON_FPS) % TEMPO_ICON_LOOP_FRAMES
+        tempo_frame = int(max(0.0, elapsed - input_offset) * TEMPO_ICON_FPS) % TEMPO_ICON_LOOP_FRAMES
         if not playing:
             name = next(name for name, path in WORLD_CHARTS[state['world']] if path == state['chart'])
             song_label = SONG_LABEL_INDEX[name]

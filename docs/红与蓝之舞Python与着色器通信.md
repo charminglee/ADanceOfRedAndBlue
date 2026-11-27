@@ -201,7 +201,7 @@ highp float count = trackTexel(start);
 渲染模块 `RendererClient.AdrbRenderFrame()` 接收该事件，并按距离、维度和可见性筛选屏幕。对每个可见屏幕：
 
 ```python
-frame = view.frame(now, active, reload_status, visual_lead, calibration)
+frame = view.frame(now, active, reload_status, input_offset, calibration)
 view.background.draw(frame)
 ```
 
@@ -333,7 +333,7 @@ vec3 decodeRenderWord(float word)
 - `IDLE`：请求展开标题地图。
 - `SELECT`：按当前球方位尝试落到相邻地图格。
 - `SONGS`：上一页、下一页或选择曲目。
-- `CALIBRATION`：采样或调整延迟。
+- `CALIBRATION`：采样或调整输入偏移。
 - `READY`：接受打拍白名单中的键盘按键、鼠标点击或触屏轻触来启动曲目。启动键的按下与松开只用于开局。
 - `PLAY`：输入直接交给本地打拍判定。
 - `CLEAR`：任意打拍白名单输入直接返回地图，不做按钮命中检测。
@@ -388,22 +388,16 @@ error = song_time - arc.target
 - `origin`：谱面绝对时间轴进入本地时钟时的偏移。
 - 本局的完整音轨 ID 和播放实例。
 
-待开始画面冻结在倒数前。红球停在起始砖，轨道虚线按该段公转方向旋转。音乐和漏拍检测在白名单输入后启动。待开始阶段的视觉补偿为零。
+待开始画面冻结在倒数前。红球停在起始砖，轨道虚线按该段公转方向旋转。音乐和漏拍检测在白名单输入后启动，游玩端以本局音轨提交给音频引擎的时刻建立歌曲时钟。
 
 渲染时：
 
 ```python
 elapsed = now - self.start if playing else state["elapsed"]
-origin = self.origin + visual_lead
+origin = self.origin - input_offset
 ```
 
-`visual_lead` 是视觉补偿，由校准得到：
-
-```python
-visual_lead = (self.offsets["visual"] - self.offsets["input"]) / 1000.0
-```
-
-因此判定、音乐、镜头和着色器动画共用同一条歌曲时间轴，但视觉可以按本机校准独立提前或延后。
+`input_offset` 取本机校准的输入偏移并换算成秒。判定与画面从同一歌曲时钟扣除该偏移。
 
 ## 材质、纹理和方块实体
 

@@ -15,6 +15,7 @@ from ..common.constant import BeatGrade, ScreenMode
 from ..common.worlds import SONG_LABEL_INDEX, WORLD_CHARTS, WORLD_IDS
 from ..lib.chart import Chart
 from ..modules.arcade.calibration import BEAT, CalibrationPhase, CalibrationRank, CalibrationRun, _round_even
+from ..modules.arcade.config import FAIL_ANIMATION_DURATION
 from ..modules.arcade.rhythm import RhythmRun
 from ..modules.arcade.screen_state import initial_run
 from ..modules.arcade.session import start_run
@@ -87,7 +88,7 @@ def run_calibration_cases():
         assert rounding.milliseconds(saved=True) == sign * 12
         assert rounding.milliseconds() == sign * 13
 
-    # 校准后的判定与画面共用落拍相位，画面微调在这个相位上叠加。
+    # 校准后的判定与画面共用落拍相位。
     name, path = WORLD_CHARTS[WORLD_IDS[0]][0]
     chart = Chart(path, FIXTURE)
     state = initial_run()
@@ -101,7 +102,8 @@ def run_calibration_cases():
     }
     board = BoardChart(chart)
     heading = math.radians(arc.exit_angle)
-    landing = (round(math.cos(heading), 4), round(math.sin(heading), 4))
+    tile_size = board.layout.tile_size
+    landing = (round(math.cos(heading) * tile_size, 4), round(math.sin(heading) * tile_size, 4))
     for milliseconds in (-120, 120):
         offset = milliseconds / 1000.0
         run = RhythmRun(chart, first_step, offset)
@@ -111,20 +113,22 @@ def run_calibration_cases():
         assert RhythmRun(chart, first_step).update(elapsed, True) != BeatGrade.X_PERFECT
         now = clock['start'] + elapsed
         view = ScreenView(state, clock, board, now)
-        assert view.frame(now, True, 0, -offset, ())[3][:2] == landing
-        assert view.frame(now - 0.02, True, 0, 0.02 - offset, ())[3][:2] == landing
+        assert view.frame(now, True, 0, offset, ())[3][:2] == landing
+        assert view.frame(now - 0.02, True, 0, offset, ())[3][:2] != landing
         failed = dict(state, mode=ScreenMode.FAIL, elapsed=elapsed)
         view.apply(failed, board, clock, now)
-        _, feedback, _, orbit = view.frame(now + 0.1, True, 0, -offset, ())
+        orbit = view.frame(now, True, 0, offset, ())[3]
         assert orbit[:2] == landing
+        result_at = now + FAIL_ANIMATION_DURATION
+        feedback = view.frame(result_at, True, 0, offset, ())[1]
         assert feedback[0] // 32 == SONG_LABEL_INDEX[name] and feedback[1] == 0.0
         assert feedback[3] == 0.0
 
         failed = dict(failed, step=4, first_step=4, checkpoint=4)
         view.apply(failed, board, clock, now)
-        feedback = view.frame(now + 0.1, True, 0, -offset, ())[1]
+        feedback = view.frame(result_at, True, 0, offset, ())[1]
         assert feedback[1] == 57.0 and feedback[3] == 1.0
-    assert calibration_frame(0.0, True, (0, 12, 35, -8))[1] == (0.0, 12.0, 35.0, -8.0)
+    assert calibration_frame(0.0, True, (int(CalibrationPhase.READY), 12))[1] == (0.0, 12.0, 0.0, 0.0)
     return {
         'ok': True, 'fast_ms': fast.milliseconds(), 'long_rank': steady.rank.name, 'wrapped_ms': -113,
         'aligned_offsets_ms': [-120, 120],

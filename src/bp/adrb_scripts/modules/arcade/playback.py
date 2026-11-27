@@ -67,20 +67,20 @@ class ScreenPlayback(object):
             LvComp.CustomAudio.StopCustomMusicById(self.sound)
             self.sound = ""
 
-    def play_song(self, submitted_at, output_delay=None):
+    def play_song(self, submitted_at, from_broadcast=False):
         """
-        每局提交一次音轨。游玩端用输出延迟建立时钟，广播接收端沿用同步时钟。
+        每局提交一次音轨。游玩端以提交时刻建立时钟，旁观端沿用广播的同步时钟。
         """
         if (
             self.state['mode'] != ScreenMode.PLAY
             or self.audio_submitted
-            or (output_delay is not None and submitted_at < self.start - output_delay)
+            or (not from_broadcast and submitted_at < self.start)
         ):
             return
         self.audio_submitted = True
         sound = LvComp.CustomAudio.PlayCustomMusic(self.sound_name, self.center)
         if sound and not sound.startswith("-"):
             self.sound = sound
-            if output_delay is not None:
-                self.start = submitted_at + output_delay
+            if not from_broadcast:
+                self.start = submitted_at
         return bool(self.sound)

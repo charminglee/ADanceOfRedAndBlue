@@ -570,15 +570,11 @@ vec3 drawCalibration(
     color = mapLabel(color, p, vec2(0.5, 0.155), 0.084, 2.0, BLUE);
     if (phase < 0.5) {
         color = calibrationLabel(color, p, vec2(0.5, 0.291), 0.078, 0.0, INK);
-        for (int i = 0; i < 3; ++i) {
-            float y = 0.43 + 0.12 * float(i);
-            float labelRow = i == 0 ? 6.0 : 12.0 + float(i);
-            color = calibrationLabel(color, p, vec2(0.30, y), 0.070, labelRow, MUTED);
-            color = calibrationMilliseconds(color, p, vec2(0.61, y), status[i + 1]);
-            color = calibrationOffsetButton(color, p, vec2(0.46, y), false);
-            color = calibrationOffsetButton(color, p, vec2(0.76, y), true);
-        }
-        return calibrationLabel(color, p, vec2(0.61, 0.77), 0.050, 8.0, MUTED);
+        color = calibrationLabel(color, p, vec2(0.30, 0.43), 0.070, 6.0, MUTED);
+        color = calibrationMilliseconds(color, p, vec2(0.61, 0.43), status.y);
+        color = calibrationOffsetButton(color, p, vec2(0.46, 0.43), false);
+        color = calibrationOffsetButton(color, p, vec2(0.76, 0.43), true);
+        return calibrationLabel(color, p, vec2(0.61, 0.53), 0.050, 8.0, MUTED);
     }
     if (phase < 1.5) {
         color = calibrationLabel(color, p, vec2(0.5, 0.265), 0.065, 1.0, INK);

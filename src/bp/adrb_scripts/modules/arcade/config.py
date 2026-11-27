@@ -32,9 +32,7 @@ FAIL_ANIMATION_DURATION = 1.68
 
 CALIBRATION_SOUND = "adrb.calibration"
 CALIBRATION_VERSION = 2
-CALIBRATION_OFFSETS = ("input", "output", "visual")
 CALIBRATION_OFFSET_BUTTONS = tuple(
-    (offset, direction, (x - 0.03, y - 0.04, x + 0.03, y + 0.04))
-    for offset, y in zip(CALIBRATION_OFFSETS, (0.43, 0.55, 0.67))
+    (direction, (x - 0.03, 0.39, x + 0.03, 0.47))
     for direction, x in ((-1, 0.46), (1, 0.76))
 )

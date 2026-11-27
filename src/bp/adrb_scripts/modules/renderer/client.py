@@ -107,7 +107,7 @@ class RendererClient(BaseClient):
                 active = screen_id == active_id
                 frame = view.frame(
                     args.now, active, args.reload_status if active else 0,
-                    args.visual_lead if active else 0.0, args.calibration if active else (),
+                    args.input_offset if active else 0.0, args.calibration if active else (),
                     active and args.auto_play,
                 )
                 view.background.draw(frame)

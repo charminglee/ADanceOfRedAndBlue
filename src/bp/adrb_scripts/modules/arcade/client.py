@@ -27,7 +27,7 @@ from ...common.worlds import WORLD_CHARTS, WORLD_IDS
 from .calibration import BEAT, PI, TAU, CalibrationPhase, CalibrationRank, CalibrationRun
 from .camera import ScreenCamera
 from .config import (
-    CALIBRATION_OFFSETS, CALIBRATION_OFFSET_BUTTONS, CALIBRATION_SOUND, CALIBRATION_VERSION,
+    CALIBRATION_OFFSET_BUTTONS, CALIBRATION_SOUND, CALIBRATION_VERSION,
     FAIL_ANIMATION_DURATION, FAIL_MAP_BUTTON, MAP_BUTTON, RESTART_BUTTON, SERVER_SYSTEM,
     SONG_AUTO_PLAY, SONG_NEXT, SONG_PAGE_SIZE, SONG_PREVIOUS, SONG_ROW, SONG_ROW_PITCH, START_BUTTON,
 )
@@ -81,7 +81,7 @@ class ArcadeClient(BaseClient):
         self.calibration = None
         self.calibration_inputs = []
         self.calibration_audio = ""
-        self.offsets = dict.fromkeys(CALIBRATION_OFFSETS, 0)
+        self.input_offset_ms = 0
         self.last_run = {}
         self.controls = ()
         self.hud_hidden = False
@@ -115,9 +115,9 @@ class ArcadeClient(BaseClient):
 
         self.active = screen_id
         saved_offsets = nyl.read_setting(Data.CALIBRATION_STORE, {}, True)
-        self.offsets = dict.fromkeys(CALIBRATION_OFFSETS, 0)
+        self.input_offset_ms = 0
         if 'version' in saved_offsets and saved_offsets['version'] == CALIBRATION_VERSION:
-            self.offsets.update((key, saved_offsets[key]) for key in CALIBRATION_OFFSETS)
+            self.input_offset_ms = saved_offsets['input']
         self.last_run = nyl.read_setting(Data.LAST_RUN_STORE, {}, True)
         if not self.last_run:
             progress = nyl.read_setting(Data.PROGRESS_STORE, {}, True)
@@ -335,7 +335,7 @@ class ArcadeClient(BaseClient):
         """
         state = dict(view.state, mode=ScreenMode.PLAY, elapsed=-START_LEAD)
         view.apply(state, view.chart, now, clock_sync=True)
-        self.local_run = RhythmRun(view.chart, state['first_step'], self.offsets['input'] / 1000.0, state['auto_play'])
+        self.local_run = RhythmRun(view.chart, state['first_step'], self.input_offset_ms / 1000.0, state['auto_play'])
         self._publish_run(view, now, clock_sync=True)
 
     def _save_run(self, view):
@@ -372,17 +372,16 @@ class ArcadeClient(BaseClient):
         self.calibration = None
         del self.calibration_inputs[:]
 
-    def _save_offset(self, key, milliseconds):
+    def _save_input_offset(self, milliseconds):
         """
-        调整校准页上的单项毫秒偏移，并写入本机全局存档。
+        将输入偏移限制在可调范围内，并写入本机全局存档。
         """
-        lower = 0 if key == "output" else -999
-        self.offsets[key] = min(999, max(lower, milliseconds))
-        nyl.save_setting(Data.CALIBRATION_STORE, dict(self.offsets, version=CALIBRATION_VERSION), True)
+        self.input_offset_ms = min(999, max(-999, milliseconds))
+        nyl.save_setting(Data.CALIBRATION_STORE, {'input': self.input_offset_ms, 'version': CALIBRATION_VERSION}, True)
 
     def _update_calibration(self, view, now):
         """
-        按预计出声时刻启动节拍，按收到的事件时刻采样。
+        以节拍音源的提交时刻为基准，按收到的事件时刻采样。
         """
         presses, self.calibration_inputs = self.calibration_inputs, []
         run = self.calibration
@@ -401,8 +400,7 @@ class ArcadeClient(BaseClient):
 
         audio = LvComp.CustomAudio
         if not self.calibration_audio:
-            output_delay = self.offsets['output'] / 1000.0
-            if now < run.start - output_delay:
+            if now < run.start:
                 return
             submitted_at = self.clock()
             self.calibration_audio = audio.PlayCustomMusic(CALIBRATION_SOUND, view.center, 1.0, 1.0, True)
@@ -411,7 +409,7 @@ class ArcadeClient(BaseClient):
                 self._clear_calibration()
                 LvComp.Game.SetTipMessage("未能播放校准节拍")
                 return
-            run.start = submitted_at + output_delay
+            run.start = submitted_at
             run.last_update = run.start
 
         for at in presses:
@@ -420,7 +418,7 @@ class ArcadeClient(BaseClient):
         if run.phase != CalibrationPhase.SAMPLING and self.calibration_audio:
             audio.StopCustomMusicById(self.calibration_audio, 3.0)
         if run.phase == CalibrationPhase.COMPLETE:
-            self._save_offset("input", run.milliseconds(saved=True))
+            self._save_input_offset(run.milliseconds(saved=True))
             if run.rank >= CalibrationRank.A:
                 audio.PlayCustomMusic("random.levelup", view.center)
             audio.PlayCustomMusic("random.orb", view.center)
@@ -433,7 +431,7 @@ class ArcadeClient(BaseClient):
         """
         run = self.calibration
         if not run:
-            return (int(CalibrationPhase.READY),) + tuple(self.offsets[key] for key in CALIBRATION_OFFSETS)
+            return int(CalibrationPhase.READY), self.input_offset_ms
         return (
             int(run.phase), run.milliseconds(), int(run.rank),
             run.heading(present_at) % TAU, -run.average_offset / BEAT * PI,
@@ -464,9 +462,9 @@ class ArcadeClient(BaseClient):
         if inside_button(uv, map_button):
             return "map", {}
         if mode == ScreenMode.CALIBRATION and not self.calibration:
-            for offset, direction, bounds in CALIBRATION_OFFSET_BUTTONS:
+            for direction, bounds in CALIBRATION_OFFSET_BUTTONS:
                 if inside_button(uv, bounds):
-                    return "calibration_offset", {'offset': offset, 'direction': direction}
+                    return "calibration_offset", {'direction': direction}
         if mode == ScreenMode.FAIL and inside_button(uv, START_BUTTON):
             return "start", {}
         if mode == ScreenMode.FAIL and view.state['checkpoint'] >= 0 and inside_button(uv, RESTART_BUTTON):
@@ -532,8 +530,7 @@ class ArcadeClient(BaseClient):
             self._send("map", resume_world=self.last_run.get('world', ""))
         elif action == "calibration_offset":
             amount = 1 if FINE_OFFSET_KEY in self.keys_down else 10
-            offset = data['offset']
-            self._save_offset(offset, self.offsets[offset] + data['direction'] * amount)
+            self._save_input_offset(self.input_offset_ms + data['direction'] * amount)
         elif action == "auto_play":
             self.auto_play = not self.auto_play
         elif action == "song":
@@ -755,7 +752,7 @@ class ArcadeClient(BaseClient):
                 if dimension != view.state['dimension']:
                     view.stop_sound()
                 else:
-                    started = view.play_song(self.clock(), self.offsets['output'] / 1000.0)
+                    started = view.play_song(self.clock())
                     if started:
                         self._publish_run(view, self.clock(), clock_sync=True, audio_start=True)
                     elif started is False:
@@ -803,14 +800,13 @@ class ArcadeClient(BaseClient):
                     self.crosshair.SetScreenVisible(visible)
                     self.crosshair_visible = visible
         if pos:
-            # 听拍校准同时对齐公转与判定，画面补偿在该拍点上微调。
-            visual_lead = (self.offsets['visual'] - self.offsets['input']) / 1000.0
+            # 听拍校准同时对齐公转与判定。
             reload_status, notice_until = self.shader_reload_notice
             if now >= notice_until:
                 reload_status = 0
             self.BroadcastEvent(ClientEvent.AdrbRenderFrame, {
                 'pos': pos, 'dimension': dimension, 'now': now, 'active': self.active, 'reload_status': reload_status,
-                'visual_lead': visual_lead, 'auto_play': self.auto_play,
+                'input_offset': self.input_offset_ms / 1000.0, 'auto_play': self.auto_play,
                 'calibration': self._calibration_frame(now)
                 if self.active and mode == ScreenMode.CALIBRATION else (),
             })
@@ -871,7 +867,7 @@ class ArcadeClient(BaseClient):
                 pos and state['dimension'] == LvComp.Game.GetCurrentDimension()
                 and sum((a - b) ** 2 for a, b in zip(pos, view.center)) <= SCREEN_RANGE ** 2
             ):
-                view.play_song(now)
+                view.play_song(now, from_broadcast=True)
 
         self._publish_screen(view, state, now, view.start, view.origin)
         if 'camera_judgment' in state:

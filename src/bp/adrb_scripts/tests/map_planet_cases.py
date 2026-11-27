@@ -202,7 +202,7 @@ def run_planet_opening_cases():
             }
 
             # 开播前按节拍转动，收到实际歌曲时钟后接续当前方向。
-            for offset, delay in ((-0.120, 0.18), (0.120, 0.65)):
+            for offset, delay in ((0.120, 0.18), (-0.120, 0.65)):
                 preview = ScreenView(state, clock, cached, pressed_at)
                 preview_board = preview.board
                 early = preview.frame(pressed_at + duration * 0.1, True, 0, offset, ())[3]
@@ -228,7 +228,7 @@ def run_planet_opening_cases():
                         orbit = preview.frame(at, True, 0, offset, ())[3]
                         assert orbit == reference.frame(at, True, 0, offset, ())[3]
 
-                target = audio_start + arc.target - origin - offset
+                target = audio_start + arc.target - origin + offset
                 joined_at = min(target, max(pressed_at + duration, synced_at) + arc.initial_beat)
                 frames = int(math.ceil((joined_at - synced_at) / 0.02))
                 heading = math.atan2(before_sync[1], before_sync[0])
