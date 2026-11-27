@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-26
+#   Date  : 2026-11-27
 #  ⠀
 # =================================================
 
@@ -11,6 +11,7 @@
 import argparse
 import ast
 import json
+import re
 import shutil
 import subprocess
 import wave
@@ -21,6 +22,7 @@ from convert_chart import ROOT, TEMP, Chart, convert_chart
 
 
 SOUNDS = ROOT / "src" / "rp" / "sounds" / "adrb"
+DEFINITIONS = ROOT / "src" / "rp" / "sounds" / "sound_definitions.json"
 SAMPLE_RATE = 48000
 BITRATE = "96k"
 FFMPEG_FLAGS = ("-nostdin", "-hide_banner", "-loglevel", "error", "-xerror", "-abort_on", "empty_output")
@@ -37,14 +39,37 @@ def read_chart(path, song):
             if isinstance(statement, ast.Assign) and any(
                 isinstance(target, ast.Name) and target.id == "CHART" for target in statement.targets
             ):
-                return Chart(str(path), ast.literal_eval(statement.value))
+                return Chart("adrb_scripts.lib.charts." + song, ast.literal_eval(statement.value))
         raise ValueError("Python 谱面缺少 CHART 字面量")
 
     # 原始谱面的音频文件名由本次构建参数提供。
     source = json.loads(content)
     source['settings']['songFilename'] = song + ".ogg"
     data, _ = convert_chart(source)
-    return Chart(str(path), data)
+    return Chart("adrb_scripts.lib.charts." + song, data)
+
+
+def audio_definitions(chart):
+    """
+    为各个完整续播文件生成音效注册和资源包相对路径。
+    """
+    directory = Path("sounds/adrb") / chart.id
+    prefix = "adrb.chart."
+    if chart.resume_audio:
+        directory /= "resume"
+        prefix = "adrb.resume."
+    definitions = {}
+    outputs = []
+    for step in sorted(chart.checkpoints | {chart.first_step}):
+        path = directory / (str(step) + ".ogg")
+        definitions["{0}{1}.{2}".format(prefix, chart.id, step)] = {
+            'category': "record",
+            'min_distance': 1,
+            'max_distance': 16,
+            'sounds': [{'name': path.with_suffix("").as_posix(), 'stream': False}],
+        }
+        outputs.append(path)
+    return definitions, outputs
 
 
 def decode_audio(ffmpeg, source, target, *options):
@@ -158,17 +183,13 @@ def main():
     parser = argparse.ArgumentParser(description="按谱面入口生成 96 kbps OGG 完整续播音频")
     parser.add_argument("audio", type=Path, help="完整音频文件路径")
     parser.add_argument("chart", type=Path, help="谱面文件路径（原始 JSON 谱或项目的 .py 谱）")
-    parser.add_argument("song", help="曲名，作为 src/rp/sounds/adrb 下的目录名")
+    parser.add_argument("song", help="谱面模块名，作为 src/rp/sounds/adrb 下的目录名")
     parser.add_argument("--ffmpeg", default="ffmpeg", help="FFmpeg 可执行文件，需支持 libvorbis")
     args = parser.parse_args()
 
     # 曲名只占一个目录层级，源文件必须由调用方明确提供。
-    if (
-        not args.song
-        or args.song.endswith((" ", "."))
-        or any(char in args.song for char in "\\/:*?\"<>|")
-    ):
-        parser.error("曲名须为单一目录名")
+    if not re.fullmatch(r"[a-z][a-z0-9_]*", args.song):
+        parser.error("曲名须以小写字母开头，只含小写字母、数字和下划线")
     if not args.audio.is_file():
         parser.error("完整音频文件不存在（{0}）".format(args.audio))
     ffmpeg = shutil.which(args.ffmpeg)
@@ -184,7 +205,31 @@ def main():
     if chart.resume_audio:
         destination /= "resume"
     try:
-        count = build_audio(ffmpeg, args.audio, chart, destination)
+        # 音频全部成功后，再一起发布文件和注册；移除本曲目失效的恢复入口。
+        TEMP.mkdir(exist_ok=True)
+        with TemporaryDirectory(prefix="resume-build-", dir=TEMP) as directory:
+            stage = Path(directory)
+            count = build_audio(ffmpeg, args.audio, chart, stage)
+            data = json.loads(DEFINITIONS.read_text(encoding="utf-8"))
+            generated, outputs = audio_definitions(chart)
+            prefix = "adrb.{0}.{1}.".format("resume" if chart.resume_audio else "chart", chart.id)
+            removed = {
+                name for name in data['sound_definitions']
+                if name.startswith(prefix) and name not in generated
+            }
+            for name in removed:
+                del data['sound_definitions'][name]
+            data['sound_definitions'].update(generated)
+            staged_definitions = stage / "sound_definitions.json"
+            staged_definitions.write_text(json.dumps(data, indent=4, ensure_ascii=False) + "\n", encoding="utf-8")
+            destination.mkdir(parents=True, exist_ok=True)
+            for path in outputs:
+                (stage / path.name).replace(destination / path.name)
+            staged_definitions.replace(DEFINITIONS)
+            for name in removed:
+                floor = name[len(prefix):]
+                if floor.isdecimal():
+                    (destination / (floor + ".ogg")).unlink(missing_ok=True)
     except subprocess.CalledProcessError as error:
         parser.error("FFmpeg 生成 {0} 失败（退出码 {1}）".format(Path(error.cmd[-1]).name, error.returncode))
     except (OSError, ValueError, wave.Error) as error:

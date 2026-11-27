@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-26
+#   Date  : 2026-11-27
 #  ⠀
 # =================================================
 
@@ -38,6 +38,7 @@ sys.path.insert(0, str(ROOT / "src" / "bp"))
 from adrb_scripts.lib.chart import load_chart
 from adrb_scripts.common.worlds import SONG_LABEL_ROWS, SONG_LABELS, WORLD_IDS, WORLDS
 from build_tracks import build_tracks
+from build_resume_audio import audio_definitions, build_audio as build_resume_audio
 
 
 def build_labels():
@@ -146,7 +147,10 @@ def main():
         definitions_file = RP / DEFINITIONS_PATH
         data = json.loads(definitions_file.read_text(encoding="utf-8"))
         registered = data['sound_definitions']
-        base = {name: entry for name, entry in registered.items() if not name.startswith(SOUND_PREFIX)}
+        base = {
+            name: entry for name, entry in registered.items()
+            if not name.startswith((SOUND_PREFIX, "adrb.resume."))
+        }
         generated = {}
         for path, chart in paths.items():
             if chart.source_music or any(sound.startswith(SOUND_PREFIX) for _, _, sound in chart.music):
@@ -157,6 +161,14 @@ def main():
                 for _, _, sound in chart.music:
                     if sound not in base:
                         raise ValueError("{0}: unregistered sound {1}".format(path, sound))
+
+            # 玩家续播和旁观者切片必须在同一批构建中使用相同的谱面时间轴。
+            if chart.resume_audio:
+                source = SOURCE_AUDIO / (chart.source_music or "{0}.ogg".format(chart.id))
+                build_resume_audio(args.ffmpeg, source, chart, stage / SOUND_DIRECTORY / chart.id / "resume")
+                sounds, clips = audio_definitions(chart)
+                generated.update(sounds)
+                outputs.extend(clips)
 
         data['sound_definitions'] = dict(base, **generated)
         if data['sound_definitions'] != registered:
@@ -169,9 +181,13 @@ def main():
 
         # 只清理由本脚本注册、现已移除的乐段。
         for name in registered.keys() - data['sound_definitions'].keys():
-            chart_id, floor = name[len(SOUND_PREFIX):].split(".")
+            prefix = "adrb.resume." if name.startswith("adrb.resume.") else SOUND_PREFIX
+            chart_id, floor = name[len(prefix):].split(".")
             if re.fullmatch(r"[a-z][a-z0-9_]*", chart_id) and floor.isdecimal():
-                (RP / SOUND_DIRECTORY / chart_id / (floor + ".ogg")).unlink(missing_ok=True)
+                directory = RP / SOUND_DIRECTORY / chart_id
+                if prefix == "adrb.resume.":
+                    directory /= "resume"
+                (directory / (floor + ".ogg")).unlink(missing_ok=True)
     print("已生成 {0} 首谱面的轨道、选曲与音频资源。".format(len(paths)))
 
 
