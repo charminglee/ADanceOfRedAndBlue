@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-27
+#   Date  : 2026-11-28
 #  ⠀
 # =================================================
 
@@ -310,6 +310,19 @@ class Chart(object):
             music.append((step, at, sound))
         return tuple(music)
 
+    def resume_music_start(self, first_step, music_start):
+        """
+        检查点的原曲早于末次倒数时，从进砖前预播并渐入。
+        """
+        if not self.resume_audio or first_step == self.first_step or not self.count_in:
+            return music_start
+
+        arc = self.arcs[first_step]
+        # 同一拍上的微小浮点差不构成提前切入。
+        if music_start + 1.0e-9 >= arc.target - arc.initial_beat:
+            return music_start
+        return min(music_start, max(0.0, arc.motion_start - self.count_in * arc.initial_beat))
+
     def song_origin(self, first_step, resume=False):
         """
         返回本次开场的谱面时刻，续播文件以最早的倒数或音乐为起点。
@@ -317,10 +330,10 @@ class Chart(object):
         arc = self.arcs[first_step]
         opening = arc.target - self.count_in * arc.initial_beat
         start = next(at for step, at, _ in self.music if step == first_step)
-        origin = min(opening, start)
         if resume or self.resume_audio:
-            origin = min((origin,) + self.count_in_cues(first_step))
-        return origin
+            start = self.resume_music_start(first_step, start)
+            return min((opening, start) + self.count_in_cues(first_step))
+        return min(opening, start)
 
     def count_in_cues(self, first_step):
         """

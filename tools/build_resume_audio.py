@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-27
+#   Date  : 2026-11-28
 #  ⠀
 # =================================================
 
@@ -111,16 +111,17 @@ def build_audio(ffmpeg, source, chart, destination):
     """
     生成首砖和每个恢复砖的完整续播 OGG，全部编码成功后再发布。
     """
-    # 每个入口包含原曲入点、原曲在文件中的延时及倒数样本位置。
+    # 在同一采样轴上定位预播起点、正式入点和各声倒数。
     entries = {}
     music_times = {step: at for step, at, _ in chart.music}
     for step in sorted(chart.checkpoints | {chart.first_step}):
         cues = chart.count_in_cues(step)
         origin_sample = round(chart.song_origin(step, resume=True) * SAMPLE_RATE)
-        music_sample = round(music_times[step] * SAMPLE_RATE)
+        music_time = music_times[step]
+        start_sample = round(chart.resume_music_start(step, music_time) * SAMPLE_RATE)
+        entry_sample = round(music_time * SAMPLE_RATE)
         cue_samples = tuple(sorted({round(at * SAMPLE_RATE) - origin_sample for at in cues}))
-        # 负入点仍在谱面的指定时间发声，内容从原曲第一个样本开始。
-        entries[step] = (max(0, music_sample), music_sample - origin_sample, cue_samples)
+        entries[step] = (start_sample, entry_sample, start_sample - origin_sample, cue_samples)
 
     # 避免用生成文件替换输入音频，并在编码前发现无法用作文件的输出路径。
     source_path = source.resolve()
@@ -137,12 +138,12 @@ def build_audio(ffmpeg, source, chart, destination):
         with wave.open(str(music_path), "rb") as music:
             channels = music.getnchannels()
             frames = music.getnframes()
-        for step, (sample, _, _) in entries.items():
-            if sample >= frames:
+        for step, (_, entry_sample, _, _) in entries.items():
+            if entry_sample >= frames:
                 raise ValueError("第 {0} 砖的原曲入点已超出完整音频长度".format(step))
 
         # 统一倒数音和原曲的声道数，同一批构建只解码一次倒数音。
-        if any(cues for _, _, cues in entries.values()):
+        if any(cues for _, _, _, cues in entries.values()):
             count_path = stage / "count.wav"
             decode_audio(ffmpeg, SOUNDS / "count.ogg", count_path, "-ac", str(channels))
             with wave.open(str(count_path), "rb") as count:
@@ -150,11 +151,13 @@ def build_audio(ffmpeg, source, chart, destination):
                 count_clip = count.readframes(count_params.nframes)
 
         outputs = []
-        for step, (sample, delay, cues) in entries.items():
+        for step, (start_sample, entry_sample, delay, cues) in entries.items():
             command = [ffmpeg, *FFMPEG_FLAGS, "-i", str(music_path)]
-            filters = "[0:a:0]atrim=start_sample={0},asetpts=PTS-STARTPTS,adelay={1}S:all=1".format(
-                sample, delay,
-            )
+            # 负入点保留在时间轴上，原曲内容从第一个样本开始。
+            filters = "[0:a:0]atrim=start_sample={0},asetpts=PTS-STARTPTS".format(max(0, start_sample))
+            if start_sample < entry_sample:
+                filters += ",afade=t=in:nb_samples={0}".format(entry_sample - start_sample)
+            filters += ",adelay={0}S:all=1".format(delay)
             if cues:
                 countdown_path = stage / "countdown.wav"
                 write_countdown(countdown_path, cues, count_params, count_clip)
