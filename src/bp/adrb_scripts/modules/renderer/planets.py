@@ -35,14 +35,14 @@ def opening_radius(elapsed, duration):
     return progress * progress * (3.0 - 2.0 * progress)
 
 
-def _smoke_link(heading, radius, previous_heading, previous_radius):
+def _smoke_link(heading, radius, previous_heading, previous_radius, orbit_radius):
     """
     用两位数表示相邻采样之间的直线或顺、逆时针短弧。
     """
     turn = heading - previous_heading
     if abs(turn) > math.pi:
         return 0
-    if min(radius, previous_radius) < 1.0:
+    if min(radius, previous_radius) < orbit_radius:
         return 1
     return 2 if turn < 0.0 else 3
 
@@ -75,7 +75,7 @@ class OrbitHandoff(object):
 
 class SmokeTrail(object):
     """
-    在谱面坐标记录固定时刻的球位与球色，供着色器绘制寿命各自独立的烟尘。
+    在棋盘坐标记录固定时刻的球位与球色，编码时以一砖距为单位。
     """
     def __init__(self):
         self.clear()
@@ -87,7 +87,7 @@ class SmokeTrail(object):
         self.samples = [()] * SMOKE_SAMPLES
         self.last_frame = ()
 
-    def frame(self, step, now, pivot, color, position_before, launch=False):
+    def frame(self, step, now, pivot, color, position_before, launch=False, orbit_radius=1.0):
         """
         返回从旧到新的粒子数据、寿命时钟和最新一段的曲线类型。
         """
@@ -112,13 +112,13 @@ class SmokeTrail(object):
                 before = min(elapsed + SMOKE_PERIOD, now - self.step_start)
                 previous_heading, previous_radius = position_before(before)
                 travel = abs(radius - previous_radius) + radius * abs(heading - previous_heading)
-                if travel < 0.015:
+                if travel < 0.015 * orbit_radius:
                     continue
 
                 neighbor = self.samples[(sample_tick - 1) % SMOKE_SAMPLES]
                 sample_link = 0
                 if neighbor and neighbor[:2] == (sample_tick - 1, step):
-                    sample_link = _smoke_link(heading, radius, neighbor[2], neighbor[3])
+                    sample_link = _smoke_link(heading, radius, neighbor[2], neighbor[3], orbit_radius)
                 x = pivot[0] + math.cos(heading) * radius
                 y = pivot[1] + math.sin(heading) * radius
                 self.samples[sample_tick % SMOKE_SAMPLES] = (
@@ -128,14 +128,14 @@ class SmokeTrail(object):
             newest = self.samples[tick % SMOKE_SAMPLES]
             if newest and newest[:2] == (tick, step):
                 heading, radius = position_before(0.0)
-                link = _smoke_link(heading, radius, newest[2], newest[3])
+                link = _smoke_link(heading, radius, newest[2], newest[3], orbit_radius)
 
         self.last_frame = (step if position_before is not None else None, tick, now)
 
         # 每点使用两组六位坐标、球色和曲线类型，两个点占一个 float32。
         codes = []
         half = SMOKE_COORD_BASE // 2
-        scale = SMOKE_LAUNCH_SCALE if launch else SMOKE_COORD_SCALE
+        scale = (SMOKE_LAUNCH_SCALE if launch else SMOKE_COORD_SCALE) / orbit_radius
         for sample_tick in range(tick - SMOKE_SAMPLES + 1, tick + 1):
             sample = self.samples[sample_tick % SMOKE_SAMPLES]
             code = 0
@@ -171,7 +171,7 @@ class PlanetMotion(object):
         self.dash_phase = 0.0
         self.smoke = SmokeTrail()
 
-    def extent(self, color, now, moving_radius, dash_direction):
+    def extent(self, color, now, moving_radius, dash_direction, orbit_radius=1.0):
         """
         推进虚线相位并将公转距离与交接半径编码到同一个距离值。
         """
@@ -182,4 +182,4 @@ class PlanetMotion(object):
             delta = max(0.0, now - self.drawn_at) * ORBIT_DASHES_PER_SECOND * dash_direction
             self.dash_phase = (self.dash_phase - delta) % 1.0
         self.drawn_at = now
-        return moving_radius + (1.0 - self.handoff.radius(now))
+        return moving_radius + orbit_radius * (1.0 - self.handoff.radius(now))

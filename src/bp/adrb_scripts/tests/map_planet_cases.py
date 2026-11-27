@@ -185,6 +185,7 @@ def run_planet_opening_cases():
             'actions': actions + ({'floor': 1, 'event_type': "Checkpoint"},),
         })
         cached = BoardChart(chart)
+        tile_size = cached.layout.tile_size
         for first_step in (chart.first_step, 1):
             board = BoardLayer(cached)
             start = 100.0
@@ -206,8 +207,8 @@ def run_planet_opening_cases():
                 preview_board = preview.board
                 early = preview.frame(pressed_at + duration * 0.1, True, 0, offset, ())[3]
                 later = preview.frame(pressed_at + duration * 0.25, True, 0, offset, ())[3]
-                assert abs(math.hypot(*early[:2]) - 0.19) < 1e-4
-                assert abs(math.hypot(*later[:2]) - 0.4375) < 1e-4
+                assert abs(math.hypot(*early[:2]) - 0.19 * tile_size) < 1e-4
+                assert abs(math.hypot(*later[:2]) - 0.4375 * tile_size) < 1e-4
                 turn = (math.atan2(early[1], early[0]) - math.atan2(later[1], later[0])) * arc.clockwise
                 expected = duration * 0.15 / arc.initial_beat * math.pi
                 assert abs(turn % REVOLUTION - expected) < 0.001
@@ -255,7 +256,7 @@ def run_planet_opening_cases():
                 )
                 orbit = frame.orbit
                 points = unpack_smoke(frame.trail[0])
-                assert abs(math.hypot(*orbit[:2]) - expected_radius) < 1e-4
+                assert abs(math.hypot(*orbit[:2]) - expected_radius * tile_size) < 1e-4
                 assert frame.color == first_step % 2 and bool(points) == (delta > 0.0)
                 if expected_radius == 0.75:
                     accuracy = math.sqrt(0.5) / SMOKE_LAUNCH_SCALE
@@ -263,7 +264,9 @@ def run_planet_opening_cases():
                     pivot_x, pivot_y = chart.tiles[first_step]
                     assert len(points) == len(history)
                     for point, sample in zip(points, history):
-                        assert math.hypot(point[0] + pivot_x - sample[4], point[1] + pivot_y - sample[5]) <= accuracy
+                        assert math.hypot(
+                            point[0] + pivot_x - sample[4] / tile_size, point[1] + pivot_y - sample[5] / tile_size,
+                        ) <= accuracy
                     head = math.atan2(orbit[1], orbit[0])
                     assert any(
                         0.12 < (math.atan2(y, x) - head) * arc.clockwise % REVOLUTION < math.pi
@@ -280,7 +283,7 @@ def run_planet_opening_cases():
             orbit = board.frame(
                 start + elapsed, first_step, first_step, elapsed, origin, start, True, (),
             ).orbit
-            assert orbit[:2] == (1.0, 0.0)
+            assert orbit[:2] == (tile_size, 0.0)
             assert RhythmRun(chart, first_step).update(elapsed, True) == BeatGrade.X_PERFECT
             cases += 1
 

@@ -169,7 +169,7 @@ def run_camera_cases():
         step = bisect_right(steps, at) - 1
         frame = board.frame(at + 100.0, step, 0, at, 0.0, 100.0, True, ())
         focus, rotation, zoom = camera.frame(at, step)
-        assert frame.track[:2] == chart.tiles[step]
+        assert frame.track[:2] == tuple(axis * board.chart.layout.tile_size for axis in chart.tiles[step])
         assert all(not math.isnan(value) and not math.isinf(value) for value in frame.orbit + focus + (zoom,))
         assert zoom > 0 and pack_camera_word(rotation, zoom, True, 2) > 0
         zooms.add(round(zoom, 2))
@@ -258,7 +258,8 @@ def run_track_screen_case(anchor, tilt=0.0):
     view = ScreenView(state, clock, BoardChart(chart), 100.0 + at, CameraTrack(chart))
     frame = view.frame(100.0 + at, True, 0, 0.0, ())
     assert frame[0][2] == pack_camera_word(tilt, magnification, True, 0)
-    assert frame[2][:2] == chart.tiles[step] and frame[2][2] > 0
+    assert frame[2][:2] == tuple(axis * view.board.chart.layout.tile_size for axis in chart.tiles[step])
+    assert frame[2][2] > 0
     assert view.background.ready(PlrComp.Pos.GetPos(), dimension)
     view.background.draw(frame)
     assert view.background.uniforms == frame

@@ -95,8 +95,9 @@ def run_board_trail_cases():
             )
             assert frame.color == 1 and frame.trail[2] == 0
             scale = float(SMOKE_COORD_SCALE)
+            tile_size = board.chart.layout.tile_size
             assert unpack_smoke(frame.trail[0]) == [
-                (round((x - 1.0) * scale) / scale, round(y * scale) / scale, c, link)
+                (round((x / tile_size - 1.0) * scale) / scale, round(y / tile_size * scale) / scale, c, link)
                 for _, _, _, _, x, y, c, link in history
             ]
 

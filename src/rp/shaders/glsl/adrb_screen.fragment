@@ -151,38 +151,42 @@ struct BoardView {
     vec2 origin;
     vec2 axis;
     highp float zoom;
+    highp float tileSize;
 };
 
-BoardView decodeBoardView(highp vec3 word, highp vec2 focus) {
+const highp vec2 BOARD_WORLD_SCALE = BOARD_GRID_SCALE / TRACK_WORLD_REFERENCE_SIZE;
+
+BoardView decodeBoardView(highp vec3 word, highp vec2 focus, highp float tileSize) {
     highp float angle = (word.x + mod(word.y, 16.0) * 1024.0) * (6.283185307179586 / 16384.0);
     highp float scale = floor(word.y / 16.0) + 64.0 * mod(word.z, 128.0);
     highp float zoom = scale > 0.0 ? (1.0 + mod(scale, 256.0) / 256.0) * exp2(floor(scale / 256.0) - 16.0) : 0.0;
     bool authored = mod(floor(word.z / 128.0), 2.0) > 0.0;
     vec2 origin = authored ? vec2(0.5, 0.515) : BOARD_ORIGIN;
-    return BoardView(focus, origin, vec2(cos(angle), sin(angle)), zoom);
+    return BoardView(focus, origin, vec2(cos(angle), sin(angle)), zoom, tileSize);
 }
 
 highp vec2 boardPoint(vec2 p, BoardView view) {
-    highp vec2 local = (p - view.origin) / BOARD_GRID_SCALE * view.zoom;
+    highp vec2 local = (p - view.origin) / BOARD_WORLD_SCALE * view.zoom;
     highp mat2 rotate = mat2(view.axis, vec2(-view.axis.y, view.axis.x));
     return rotate * local + view.focus;
 }
 
 vec2 boardUV(vec2 tile, BoardView view) {
     highp mat2 inverseRotate = mat2(vec2(view.axis.x, -view.axis.y), view.axis.yx);
-    return view.origin + (inverseRotate * (tile - view.focus)) / view.zoom * BOARD_GRID_SCALE;
+    return view.origin + (inverseRotate * (tile - view.focus)) / view.zoom * BOARD_WORLD_SCALE;
 }
 
 vec3 drawBoard(vec3 color, vec2 p, BoardView view, highp vec3 screen, vec2 orbit, highp vec4 history, float tempoFrame) {
     if (view.zoom <= 0.0) {
         return color;
     }
-    highp vec2 gridPoint = boardPoint(p, view);
+    highp vec2 worldPoint = boardPoint(p, view);
     highp vec4 track = EXTRA_ACTOR_UNIFORM3;
     highp vec3 floorWord = decodeRenderWord(track.w);
     highp float step = floorWord.y + 1024.0 * floorWord.z;
-    color = drawTrack(color, gridPoint + track.xy, track.z, step, tempoFrame);
-    return drawPlanets(color, gridPoint, orbit, screen, history);
+    color = drawTrack(color, (worldPoint + track.xy) / view.tileSize, track.z, step, tempoFrame);
+    // 复用按一砖距编码的球体样式、虚线交接和烟尘采样。
+    return drawPlanets(color, worldPoint / view.tileSize, orbit / view.tileSize, screen, history);
 }
 
 float gradeRow(float grade) {
@@ -205,7 +209,7 @@ vec3 gradeTint(float grade) {
 vec3 drawGrade(vec3 color, vec2 p, BoardView view, float grade, float opacity, float openingStage) {
     bool hit = (grade > 1.5 && grade < 8.5) || grade > 11.5;
     vec2 tile = hit ? vec2(0.0) : directionVector(decodeRenderWord(EXTRA_ACTOR_UNIFORM3.w).x);
-    vec2 center = boardUV(tile, view) - vec2(0.0, 0.086);
+    vec2 center = boardUV(tile * view.tileSize, view) - vec2(0.0, 0.086);
     // 保留原有字宽，在 3:2 面板上等比绘制 8:1 的字图行。
     const float labelHalfWidth = 0.19;
     vec2 halfSize = vec2(labelHalfWidth, labelHalfWidth * 1.5 / 8.0) * GRADE_SCALE;
@@ -624,11 +628,11 @@ void main() {
         float grade = mod(gradeWord, 16.0);
         highp vec4 history = playing ? vec4(session.y, session.w, feedback.w, feedback.y) : vec4(1.0);
         highp vec3 cameraWord = decodeRenderWord(session.z);
+        reloadStatus = floor(cameraWord.z / 256.0);
+        BoardView view = decodeBoardView(cameraWord, EXTRA_ACTOR_UNIFORM4.zw, trackTileSize(EXTRA_ACTOR_UNIFORM3.z));
         if (!playing && !clear) {
             color = failResultBackground(p);
         }
-        reloadStatus = floor(cameraWord.z / 256.0);
-        BoardView view = decodeBoardView(cameraWord, EXTRA_ACTOR_UNIFORM4.zw);
         color = drawBoard(color, p, view, screen, EXTRA_ACTOR_UNIFORM4.xy, history, tempoFrame);
         float gradeOpacity = 0.0;
         if (playing) {
@@ -652,7 +656,7 @@ void main() {
             highp float code = floor(feedback.z / 256.0);
             vec2 center = vec2(mod(feedback.z, 256.0), mod(code, 256.0)) * (12.0 / 255.0) - 6.0;
             float opacity = floor(code / 256.0) / 255.0;
-            color = drawWrongInput(color, boardPoint(p, view), center, opacity);
+            color = drawWrongInput(color, boardPoint(p, view) / view.tileSize, center, opacity);
         }
         if (view.zoom > 0.0 && grade > 0.5 && gradeOpacity > 0.0) {
             color = drawGrade(color, p, view, grade, gradeOpacity, openingStage);

@@ -173,6 +173,7 @@ float size = trackTexel(header);
 float base = trackTexel(header + 1.0);
 vec2 factors = vec2(trackTexel(header + 2.0), trackTexel(header + 3.0));
 float longHalfWidth = trackPose(header + 4.0); // 0 表示使用轮廓图块
+float tileSize = trackPose(header + 5.0); // 世界砖距
 ```
 
 随后按当前网格坐标查找桶，读取覆盖该像素的所有砖并逐层合成：
@@ -251,11 +252,13 @@ if (session.x >= 0.0) {
 | | `y` | 游玩时为粒子状态，失败时为整首谱面的整数完成度百分比（向下取整），通关时为精准度百分比 × 100（保留两位小数） | 拖尾、完成度或精准度 |
 | | `z` | 错误输入编码，通关时为太快／太慢计数 | 错误位置标记或结算统计 |
 | | `w` | 拖尾参数，失败时为检查点可用标志，通关时为已用检查点次数 | 拖尾、继续按钮或结算统计 |
-| `EXTRA_ACTOR_UNIFORM3` | `xy` | 当前砖在轨道网格中的坐标偏移 | `drawTrack()` 对 `gridPoint` 做平移 |
+| `EXTRA_ACTOR_UNIFORM3` | `xy` | 当前支点的世界坐标 | 将当前像素定位到轨道，并以砖距为单位查询图集 |
 | | `z` | 曲目编号、检查点分支、歌曲时钟 | 查轨道图集并采样地砖补间 |
 | | `w` | 当前砖方向与绝对砖号打包值 | 当前砖方向、轨道前后层次 |
-| `EXTRA_ACTOR_UNIFORM4` | `xy` | 双球绕当前砖的相对位置 | `drawPlanets()` |
-| | `zw` | 当前砖或镜头焦点 | 把轨道坐标与屏幕坐标对齐 |
+| `EXTRA_ACTOR_UNIFORM4` | `xy` | 绕行球方向与径向长度编码，使用世界单位 | `drawPlanets()` |
+| | `zw` | 镜头焦点相对于支点的世界偏移 | 把棋盘世界坐标与屏幕坐标对齐 |
+
+局内砖距和满幅公转半径都取谱面的 `tile_shape`。`Short` 为 1.0 世界单位，`Long` 为 1.5。谱面镜头以自身缩放值投影世界坐标，轨道图集与粒子字仍以砖距为单位读取。
 
 通关页的判定计数每两项打包成一个渲染字，各占 15 位。旧检查点存档没有判定快照，结算统计显示短横线。
 

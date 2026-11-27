@@ -140,15 +140,15 @@ class ScreenView(object):
         )
         chart = self.board.chart
         pivot = board.track[:2]
+        tile_size = chart.layout.tile_size
         if self.camera_track:
             focus, rotation, zoom = self.camera.frame(elapsed + origin, step)
         else:
-            focus = self.camera.frame(now, pivot, chart.tiles[min(step + 1, chart.length)])
+            grid_pivot = tuple(axis / tile_size for axis in pivot)
+            focus = self.camera.frame(now, grid_pivot, chart.tiles[min(step + 1, chart.length)])
             rotation, zoom = 0.0, 1.0
-        orbit = board.orbit + tuple(round(value - axis, 4) for value, axis in zip(focus, pivot))
-        # 着色器按 Long 的砖距标定，将原版正交视野从世界单位换算为砖距。
-        grid_zoom = zoom * (1.5 / chart.layout.tile_size)
-        camera = pack_camera_word(rotation, grid_zoom, bool(self.camera_track), reload_status)
+        orbit = board.orbit + tuple(round(value * tile_size - axis, 4) for value, axis in zip(focus, pivot))
+        camera = pack_camera_word(rotation, zoom, bool(self.camera_track), reload_status)
         tempo_frame = int(max(0.0, elapsed + visual_lead) * TEMPO_ICON_FPS) % TEMPO_ICON_LOOP_FRAMES
         if not playing:
             name = next(name for name, path in WORLD_CHARTS[state['world']] if path == state['chart'])

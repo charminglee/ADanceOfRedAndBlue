@@ -33,7 +33,7 @@ ATLAS_WIDTH = 512
 MAX_ATLAS_HEIGHT = 4096
 CELL_BIAS = 1 << 23
 POSE_STEPS = 4096
-CHART_HEADER = 5
+CHART_HEADER = 6
 CELL_HASHES = ((7, 13), (13, 31), (31, 13), (7, 67), (7, 433), (13, 101),
                (19, 137), (31, 37), (31, 313), (37, 557), (853, 137))
 
@@ -138,7 +138,7 @@ def _tile_cells(chart, texels, shapes):
             math.hypot(0.36 * proportion + SHAPE_SHADOW, 0.24 * proportion),
         )
     else:
-        spacing = tile_size(tile_shape)
+        spacing = layout.tile_size
         style = chart.track_settings.get('track_style', "Standard")
         if style not in ("Standard", "Basic", "Minimal", "Neon", "NeonLight"):
             raise ValueError("未支持的轨道网格样式：{0}".format(style))
@@ -168,7 +168,7 @@ def _tile_cells(chart, texels, shapes):
         for col in range(math.floor(x0 - reach), math.floor(x1 + reach) + 1):
             for row in range(math.floor(y0 - reach), math.floor(y1 + reach) + 1):
                 cells[col, row].extend((tile, address))
-    return cells, max_tweens, _pose_word(long_half_width)
+    return cells, max_tweens, _pose_word(long_half_width), _pose_word(layout.tile_size)
 
 
 def _hash_cells(keys, size, factors):
@@ -199,14 +199,14 @@ def build_tracks(charts, labels, stage):
     """
     在曲名字图后存放所有谱面的空间索引和完整开始地图，并输出着色器采样布局。
     """
-    # 曲目头部存储哈希表布局和 Long 连接段半宽；非 Long 的半宽为 0。
+    # 曲目头部存储哈希表布局、Long 连接段半宽和世界砖距。
     if len(TRACK_PATHS) >= TRACK_CHART_BASE:
         raise ValueError("曲目数量超出轨道时钟字的曲目编号范围")
     texels = [0] * (CHART_HEADER * len(TRACK_PATHS))
     shapes = {}
     max_probes, max_tiles, max_tweens = 1, 1, 1
     for index, path in enumerate(TRACK_PATHS):
-        cells, tweens, long_width = _tile_cells(charts[path], texels, shapes)
+        cells, tweens, long_width, spacing = _tile_cells(charts[path], texels, shapes)
         max_tweens = max(max_tweens, tweens)
         keys = sorted(cells)
         size = 1 << (2 * len(cells) - 1).bit_length()
@@ -217,7 +217,7 @@ def build_tracks(charts, labels, stage):
         )
         offset = len(texels)
         header = index * CHART_HEADER
-        texels[header:header + CHART_HEADER] = [size, offset, *factors, long_width]
+        texels[header:header + CHART_HEADER] = [size, offset, *factors, long_width, spacing]
         texels.extend([0] * (3 * size))
         max_probes = max(max_probes, probes)
 
@@ -289,6 +289,7 @@ def build_tracks(charts, labels, stage):
         "const int TRACK_CELL_TILES = {4};\n".format(ATLAS_WIDTH, height, labels.height, max_probes, max_tiles)
         + "const int TRACK_CHANNEL_TWEENS = {0};\n".format(max_tweens)
         + "const highp float TRACK_CHART_HEADER = {0}.0;\n".format(CHART_HEADER)
+        + "const highp float TRACK_WORLD_REFERENCE_SIZE = {0};\n".format(tile_size("Long"))
         + "const highp float TRACK_POSE_STEPS = {0}.0;\n".format(POSE_STEPS)
         + "const highp float TRACK_SHAPE_ROW = {0}.0;\n".format(shape_row)
         + "const highp float TRACK_SHAPE_PIXELS = {0}.0;\n".format(SHAPE_PIXELS)

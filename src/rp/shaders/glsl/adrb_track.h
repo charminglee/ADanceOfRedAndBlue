@@ -39,6 +39,11 @@ highp float trackPose(highp float address) {
     return (trackTexel(address) - 8388608.0) / TRACK_POSE_STEPS;
 }
 
+highp float trackTileSize(highp float word) {
+    highp float chart = mod(word, TRACK_CHART_BASE);
+    return chart > 0.0 ? trackPose((chart - 1.0) * TRACK_CHART_HEADER + 5.0) : TRACK_WORLD_REFERENCE_SIZE;
+}
+
 highp float trackChannel(highp float base, highp float timeline, highp float tick) {
     if (timeline == 0.0) return base;
     highp float count = trackTexel(timeline);

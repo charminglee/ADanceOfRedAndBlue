@@ -72,8 +72,9 @@ class BoardChart(object):
         self.launch_duration = min(chart.base_beat * (5.0 / 6.0), 0.5)
         atlas = float(TRACK_NUMBERS.get(chart.path, 0))
         codes = [direction_code(angle) for angle in self.directions] + [0]
+        tile_size = self.layout.tile_size
         self.track = tuple(
-            (x, y, atlas, pack_render_word((code, step % WORD_BASE, step // WORD_BASE)))
+            (x * tile_size, y * tile_size, atlas, pack_render_word((code, step % WORD_BASE, step // WORD_BASE)))
             for step, ((x, y), code) in enumerate(zip(self.tiles, codes))
         )
 
@@ -130,19 +131,20 @@ class BoardLayer(object):
         launch_lead=START_LEAD, clear_age=0.0,
     ):
         """
-        计算棋盘上的球位、轨道进度与轨迹。
+        用世界单位计算支点、球位和拖尾，按谱面时钟更新轨道。
         """
         song_time = elapsed + origin
         opening = step == first_step
         launch_elapsed = elapsed + launch_lead
         launch_duration = self.chart.launch_duration
-        moving_radius = 1.0
+        orbit_radius = self.chart.layout.tile_size
+        moving_radius = orbit_radius
         dash_direction = 0
         if step < self.chart.length:
             arc = self.chart.arcs[step]
             heading = self._heading_at(arc, elapsed, origin, opening, launch_lead)
             if opening:
-                moving_radius = _opening_radius(launch_elapsed, launch_duration)
+                moving_radius *= _opening_radius(launch_elapsed, launch_duration)
         else:
             heading = math.radians((self.chart.directions[-1] + 180.0) % 360.0)
             if clear_age > 0.0:
@@ -154,6 +156,7 @@ class BoardLayer(object):
         track = self.chart.track[step]
         render_word, motion_time, variant = self.chart.layout.frame(int(track[2]), song_time, first_step)
         x, y = self.chart.layout.position(step, motion_time, variant)
+        x, y = x * orbit_radius, y * orbit_radius
         anchor_color = step % 2
         orbiting = playing and step < self.chart.length
         position_before = None
@@ -162,16 +165,18 @@ class BoardLayer(object):
                 """
                 回溯当前弧段上的实际转角和展开半径。
                 """
-                radius = _opening_radius(launch_elapsed - duration, launch_duration) if opening else 1.0
+                radius = orbit_radius
+                if opening:
+                    radius *= _opening_radius(launch_elapsed - duration, launch_duration)
                 heading = self._heading_at(arc, elapsed - duration, origin, opening, launch_lead)
                 return heading, radius
 
         launch_trail = opening and launch_elapsed < launch_duration + SMOKE_LIFETIME
-        trail = self.planets.smoke.frame(step, now, (x, y), 1 - anchor_color, position_before, launch_trail)
+        trail = self.planets.smoke.frame(step, now, (x, y), 1 - anchor_color, position_before, launch_trail, orbit_radius)
 
         if orbiting and (opening or song_time >= arc.motion_start or arc.start == arc.motion_start):
             dash_direction = arc.clockwise
-        moving_extent = self.planets.extent(anchor_color, now, moving_radius, dash_direction)
+        moving_extent = self.planets.extent(anchor_color, now, moving_radius, dash_direction, orbit_radius)
         cosine, sine = math.cos(heading), math.sin(heading)
 
         wrong_marker = 0.0
@@ -183,11 +188,11 @@ class BoardLayer(object):
                 wrong_opening = wrong_step == first_step
                 wrong_arc = self.chart.arcs[wrong_step]
                 wrong_heading = self._heading_at(wrong_arc, wrong_elapsed, origin, wrong_opening, launch_lead)
-                wrong_radius = 1.0
+                wrong_radius = orbit_radius
                 if wrong_opening:
-                    wrong_radius = _opening_radius(wrong_elapsed + launch_lead, launch_duration)
-                local_x = wrong_x - x + math.cos(wrong_heading) * wrong_radius
-                local_y = wrong_y - y + math.sin(wrong_heading) * wrong_radius
+                    wrong_radius *= _opening_radius(wrong_elapsed + launch_lead, launch_duration)
+                local_x = (wrong_x * orbit_radius - x + math.cos(wrong_heading) * wrong_radius) / orbit_radius
+                local_y = (wrong_y * orbit_radius - y + math.sin(wrong_heading) * wrong_radius) / orbit_radius
                 if abs(local_x) <= 6.0 and abs(local_y) <= 6.0:
                     encoded_x = int(round((local_x + 6.0) * 255.0 / 12.0))
                     encoded_y = int(round((local_y + 6.0) * 255.0 / 12.0))
