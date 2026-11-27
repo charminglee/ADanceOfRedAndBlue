@@ -239,14 +239,13 @@ class CameraTrack(object):
             execute_here = boolean(repeat.get('execute_on_current_floor', False), "RepeatEvents.execute_on_current_floor")
 
         matches = [i for i, name in enumerate(conditions.get(floor, ())) if name and name == tag]
-        hitbox = boolean(action.get('hitbox_trigger', False), "camera.hitbox_trigger")
         for index in range(count + 1):
             target = floor if interval else floor + index * gap
             if target >= len(self.tiles):
                 break
             offset = interval * index if interval else (0.0 if execute_here else entry_beats[target] - entry_beats[floor])
             cue = self._cue(action, target if execute_here else floor, offset * 180.0, base_beat)
-            if not matches and not hitbox:
+            if not matches:
                 self.automatic.append(cue)
             for name in set(tags):
                 self.tagged[name].append(cue)

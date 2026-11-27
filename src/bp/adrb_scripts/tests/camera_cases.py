@@ -158,8 +158,6 @@ def _triggers():
     assert CameraMotion(automatic, 0).frame(0.0, 1)[0] == (2.0, 0.0)
     assert not track.automatic
     assert [cue.floor for cue in repeated.automatic] == [1, 5]
-    collision = CameraTrack(_chart((_move(1, event_tag="collision", hitbox_trigger=True, zoom=200),)))
-    assert not collision.automatic and len(collision.tagged['collision']) == 1
 
 
 def run_camera_cases():

@@ -165,17 +165,26 @@ def convert_chart(source, timed_move_track_tag=None):
     if 'version' in source_settings and source_settings['version'] < 11:
         settings['legacy_cam_relative_to'] = True
 
-    # 保留原始砖号、声明顺序和缺省的镜头属性。
-    dependencies = _camera_dependencies(source['actions'])
+    # 装饰物碰撞触发的事件一律不导入，包括震动、镜头和轨道等所有类型。
+    # 在分析依赖前剔除，避免只为这些事件保留无用的重复、判定或输入绑定。
     hitbox_tags = {
         tag for decoration in source.get('decorations', ()) if decoration.get('hitbox') == "Event"
         for tag in decoration.get('hitboxEventTag', "").split()
     }
-    actions = []
     skipped = Counter()
+    source_actions = []
     for source_action in source['actions']:
         if 'active' in source_action and source_action['active'] is False:
             continue
+        if hitbox_tags.intersection(source_action.get('eventTag', "").split()):
+            skipped[source_action['eventType']] += 1
+            continue
+        source_actions.append(source_action)
+
+    # 保留其余事件的原始砖号、声明顺序和缺省镜头属性。
+    dependencies = _camera_dependencies(source_actions)
+    actions = []
+    for source_action in source_actions:
         event_type = source_action['eventType']
         if event_type not in ACTION_FIELDS or (event_type in DEPENDENCIES and id(source_action) not in dependencies):
             skipped[event_type] += 1
@@ -190,11 +199,6 @@ def convert_chart(source, timed_move_track_tag=None):
             (target, source_action[original]) for original, target in ACTION_FIELDS[event_type]
             if original in source_action
         )
-        # 保留真正的碰撞绑定，与普通分组标签区分，避免进入自动镜头时间轴。
-        if event_type in ("MoveCamera", "ShakeScreen") and hitbox_tags.intersection(
-            source_action.get('eventTag', "").split()
-        ):
-            action['hitbox_trigger'] = True
         actions.append(action)
 
     # 旧场景把镜头冲击、恢复和脉冲参数存成组件，而不是 MoveCamera 事件。
