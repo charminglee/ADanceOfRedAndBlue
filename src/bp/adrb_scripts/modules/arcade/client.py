@@ -24,12 +24,13 @@ from .menu import (
 from ...lib.chart import load_chart
 from ...common.worlds import WORLD_CHARTS, WORLD_IDS
 from .calibration import BEAT, PI, TAU, CalibrationPhase, CalibrationRank, CalibrationRun
+from .camera import ScreenCamera
 from .config import (
     CALIBRATION_OFFSETS, CALIBRATION_OFFSET_BUTTONS, CALIBRATION_SOUND, CALIBRATION_VERSION,
     MAP_BUTTON, RESTART_BUTTON, SERVER_SYSTEM, SONG_NEXT, SONG_PAGE_SIZE, SONG_PREVIOUS, SONG_ROW,
     SONG_ROW_PITCH, START_BUTTON,
 )
-from .layout import ORIENTATIONS, block_hit_uv, inside_button, screen_blocks
+from .layout import block_hit_uv, inside_button, screen_blocks
 from .playback import ScreenPlayback
 from .rhythm import RhythmRun
 from .screen_state import RUN_SYNC_FIELDS
@@ -70,7 +71,7 @@ class ArcadeClient(BaseClient):
         self.screens = {}
         self.audible_screens = set()
         self.active = ""
-        self.camera_locked = False
+        self.camera = ScreenCamera()
         self.keys_down = set()
         self.inputs = []
         self.local_run = None
@@ -93,32 +94,13 @@ class ArcadeClient(BaseClient):
         data.update({'action': action, 'screen': self.active})
         self.NotifyToServer(ClientEvent.AdrbArcadeAction, data)
 
-    @staticmethod
-    def _place_screen_camera(view, locked):
-        """
-        将摄像机放到屏幕正前方，正式游玩时同时锁定朝向。
-        """
-        x, y, z = view.center
-        nx, nz, _ = ORIENTATIONS[view.orientation]
-        camera_pos = (x + nx * 2.15, y, z + nz * 2.15)
-        camera = LvComp.Camera
-        if locked:
-            return camera.LockCamera(camera_pos, (0.0, float(view.yaw), 0.0))
-
-        # 分离相机覆盖位置和朝向锁定，菜单仍可在固定位置转向。
-        camera.DepartCamera()
-        if not camera.SetCameraPos(camera_pos):
-            return False
-        # 分离相机的零偏航与锁定相机相差 180 度。
-        return camera.SetCameraRotation((0.0, float(view.yaw + 180), 0.0))
-
     def _begin(self, screen_id, view):
         """
-        进入固定机位并暂时关闭 Minecraft 的操作和界面。
+        过渡到街机机位并暂时关闭 Minecraft 的操作和界面。
         """
-        if not self._place_screen_camera(view, False):
-            LvComp.Camera.ResetCameraPos()
-            LvComp.Camera.UnDepartCamera()
+        if not self.camera.place(view, view.state['mode'] == ScreenMode.PLAY, self.clock()):
+            self.camera.release()
+            self._restore_controls()
             self.active = screen_id
             self._send("exit")
             self.active = ""
@@ -149,20 +131,21 @@ class ArcadeClient(BaseClient):
                         self.last_run['checkpoint'] = self.last_run['checkpoint'] or -1
                     self.last_run['chart'] = path
                     break
-        operation = LvComp.Operation
-        self.controls = (
-            (operation.SetCanMove, operation.IsCanMove()),
-            (operation.SetCanJump, operation.IsCanJump()),
-            (operation.SetCanAttack, operation.IsCanAttack()),
-            (operation.SetCanWalkMode, operation.IsCanWalkMode()),
-            (operation.SetCanPerspective, operation.IsCanPerspective()),
-            (operation.SetCanPause, operation.IsCanPause()),
-            (operation.SetCanPauseScreen, operation.IsCanPauseScreen()),
-            (operation.SetCanChat, operation.IsCanChat()),
-            (operation.SetCanScreenShot, operation.IsCanScreenShot()),
-            (operation.SetCanOpenInv, operation.IsCanOpenInv()),
-            (operation.SetCanInair, operation.IsCanInair()),
-        )
+        if not self.controls:
+            operation = LvComp.Operation
+            self.controls = (
+                (operation.SetCanMove, operation.IsCanMove()),
+                (operation.SetCanJump, operation.IsCanJump()),
+                (operation.SetCanAttack, operation.IsCanAttack()),
+                (operation.SetCanWalkMode, operation.IsCanWalkMode()),
+                (operation.SetCanPerspective, operation.IsCanPerspective()),
+                (operation.SetCanPause, operation.IsCanPause()),
+                (operation.SetCanPauseScreen, operation.IsCanPauseScreen()),
+                (operation.SetCanChat, operation.IsCanChat()),
+                (operation.SetCanScreenShot, operation.IsCanScreenShot()),
+                (operation.SetCanOpenInv, operation.IsCanOpenInv()),
+                (operation.SetCanInair, operation.IsCanInair()),
+            )
         player_view = PlrComp.PlayerView
         self.hud_hidden = bool(player_view.GetToggleOption(OptionId.HIDE_HUD))
         self.hand_hidden = bool(player_view.GetToggleOption(OptionId.HIDE_HAND))
@@ -172,26 +155,30 @@ class ArcadeClient(BaseClient):
         client_api.HideHudGUI(True)
         self.crosshair = client_api.CreateUI(MOD_NAME, CROSSHAIR_UI, {'isHud': 1})
 
-    def _end(self):
+    def _end(self, transition=True):
         """
         恢复进入之前的视角、输入和界面状态。
         """
         if not self.active:
+            if not transition:
+                self.camera.release()
+                self._restore_controls()
             return
-        self.screens[self.active].stop_sound()
+        view = self.screens[self.active]
+        view.stop_sound()
         self.active = ""
         self.local_run = None
         self._clear_calibration()
         self.keys_down.clear()
         del self.inputs[:]
-        if self.camera_locked:
-            LvComp.Camera.UnLockCamera()
-            self.camera_locked = False
-        LvComp.Camera.ResetCameraPos()
-        LvComp.Camera.UnDepartCamera()
-        for set_allowed, allowed in self.controls:
-            set_allowed(allowed)
-        self.controls = ()
+        if (
+            not transition
+            or view.state['dimension'] != LvComp.Game.GetCurrentDimension()
+            or not self.camera.restore(self.clock())
+        ):
+            self.camera.release()
+        if not self.camera.transition:
+            self._restore_controls()
         PlrComp.PlayerView.SetToggleOption(OptionId.HIDE_HAND, self.hand_hidden)
         if self.crosshair:
             self.crosshair.SetRemove()
@@ -199,6 +186,14 @@ class ArcadeClient(BaseClient):
             self.crosshair_visible = False
         self.shader_reload_notice = (0, 0.0)
         client_api.HideHudGUI(self.hud_hidden)
+
+    def _restore_controls(self):
+        """
+        在相机归还后恢复玩家操作，避免返程时玩家移动机位。
+        """
+        for set_allowed, allowed in self.controls:
+            set_allowed(allowed)
+        self.controls = ()
 
     def _judge(self, view, now, key="", pressed=False, released=False):
         """
@@ -469,6 +464,8 @@ class ArcadeClient(BaseClient):
         if mode == ScreenMode.CLEAR or (mode == ScreenMode.CALIBRATION and key == ESCAPE_KEY):
             action, data = "map", {}
         else:
+            if self.camera.transition:
+                return
             action, data = self._button_action(view, touch)
         if action == "map":
             del self.inputs[:]
@@ -665,6 +662,11 @@ class ArcadeClient(BaseClient):
         now = self.clock()
         pos = PlrComp.Pos.GetPos() if self.screens else ()
         dimension = LvComp.Game.GetCurrentDimension() if pos else None
+        if not self.active and self.camera.transition:
+            if not self.camera.update(now):
+                self.camera.release()
+            if not self.camera.transition:
+                self._restore_controls()
         if self.active:
             view = self.screens[self.active]
             mode = view.state['mode']
@@ -693,16 +695,18 @@ class ArcadeClient(BaseClient):
                 self._judge(view, now)
             mode = view.state['mode']
             playing = mode == ScreenMode.PLAY
-            if playing != self.camera_locked:
-                if not self._place_screen_camera(view, playing):
-                    self._send("exit")
-                    self._end()
-                    return
-                self.camera_locked = playing
+            if playing != self.camera.playing:
+                camera_ready = self.camera.place(view, playing, now)
+            else:
+                camera_ready = self.camera.update(now)
+            if not camera_ready:
+                self._send("exit")
+                self._end(transition=False)
+                return
             if self.crosshair:
                 input_mode = PlrComp.PlayerView.GetToggleOption(OptionId.INPUT_MODE)
                 visible = (
-                    not playing and mode != ScreenMode.CLEAR
+                    not self.camera.transition and not playing and mode != ScreenMode.CLEAR
                     and input_mode in (InputMode.Mouse, InputMode.GamePad)
                     and not (self.is_windows and client_api.IsTouchWithMouse())
                 )
@@ -805,7 +809,7 @@ class ArcadeClient(BaseClient):
     # endregion
 
     def Destroy(self):
-        self._end()
+        self._end(transition=False)
         for view in self.screens.values():
             view.stop_sound()
         super(ArcadeClient, self).Destroy()

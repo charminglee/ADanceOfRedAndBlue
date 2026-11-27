@@ -1,0 +1,116 @@
+# -*- coding: utf-8 -*-
+# =================================================
+#  ⠀
+#   Author: Nuoyan <https://github.com/charminglee>
+#   Email : 1279735247@qq.com
+#   Date  : 2026-11-27
+#  ⠀
+# =================================================
+
+
+from ...nuoyanlib.client import LvComp
+from .layout import ORIENTATIONS
+
+
+TRANSITION_DURATION = 0.35
+
+
+class ScreenCamera(object):
+    """
+    接管街机的玩家摄像机，并在渲染帧之间过渡机位。
+    """
+    def __init__(self):
+        self.home = None
+        self.transition = None
+        self.locked_pose = None
+        self.playing = False
+        self.returning = False
+
+    def place(self, view, playing, now):
+        """
+        移到屏幕正前方，并在游玩机位到达后锁定摄像机。
+        """
+        x, y, z = view.center
+        nx, nz, _ = ORIENTATIONS[view.orientation]
+        position = (x + nx * 2.15, y, z + nz * 2.15)
+        self.playing = playing
+        self.returning = False
+        return self._move_to((position, (0.0, float(view.yaw + 180), 0.0)), now)
+
+    def restore(self, now):
+        """
+        回到进入街机前的机位，再恢复引擎对玩家视角的跟随。
+        """
+        self.returning = True
+        return self._move_to(self.home, now)
+
+    def _move_to(self, target, now):
+        """
+        以当前画面为起点，接续新的机位过渡。
+        """
+        camera = LvComp.Camera
+        # 原生锁定后，旋转读取仍返回分离视角的角度，因此使用已锁定的机位。
+        if self.locked_pose:
+            start = self.locked_pose
+            camera.UnLockCamera()
+            self.locked_pose = None
+        else:
+            start = (camera.GetPosition(), camera.GetCameraRotation())
+        if self.home is None:
+            self.home = start
+
+        camera.DepartCamera()
+        self.transition = (now, start, target)
+        return self.update(now)
+
+    def update(self, now):
+        """
+        按真实经过时间更新位置与朝向，旋转沿最短角度插值。
+        """
+        if not self.transition:
+            return True
+        started, (start_pos, start_rot), (target_pos, target_rot) = self.transition
+        angle_delta = tuple((end - begin + 180.0) % 360.0 - 180.0 for begin, end in zip(start_rot, target_rot))
+        if start_pos == target_pos and not any(angle_delta):
+            progress = 1.0
+        else:
+            progress = min(1.0, max(0.0, (now - started) / TRANSITION_DURATION))
+
+        if progress < 1.0:
+            eased = progress * progress * (3.0 - 2.0 * progress)
+            position = tuple(begin + (end - begin) * eased for begin, end in zip(start_pos, target_pos))
+            rotation = tuple(begin + delta * eased for begin, delta in zip(start_rot, angle_delta))
+        else:
+            position, rotation = target_pos, target_rot
+        camera = LvComp.Camera
+        if not camera.SetCameraPos(position) or not camera.SetCameraRotation(rotation):
+            return False
+        if progress < 1.0:
+            return True
+
+        self.transition = None
+        if self.returning:
+            self.release()
+        elif self.playing:
+            # LockCamera 的偏航零点与分离相机相差 180 度。
+            if not camera.LockCamera(target_pos, (0.0, target_rot[1] - 180.0, 0.0)):
+                return False
+            self.locked_pose = (target_pos, target_rot)
+        return True
+
+    def release(self):
+        """
+        立即归还相机，供正常过渡结束、失败或客户端销毁时使用。
+        """
+        if self.home is None:
+            return
+        camera = LvComp.Camera
+        if self.locked_pose:
+            camera.UnLockCamera()
+        camera.ResetCameraPos()
+        camera.UnDepartCamera()
+        self.home = None
+        self.transition = None
+        self.locked_pose = None
+        self.playing = False
+        self.returning = False
