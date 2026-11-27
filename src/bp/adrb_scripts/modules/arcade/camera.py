@@ -3,12 +3,12 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-27
+#   Date  : 2026-11-28
 #  ⠀
 # =================================================
 
 
-from ...nuoyanlib.client import LvComp
+from ...nuoyanlib.client import LvComp, PlrComp
 from .layout import ORIENTATIONS
 
 
@@ -30,6 +30,7 @@ class ScreenCamera(object):
     """
     def __init__(self):
         self.home = None
+        self._original_perspective = None
         self.transition = None
         self.locked_pose = None
         self.playing = False
@@ -61,6 +62,8 @@ class ScreenCamera(object):
         """
         回到进入街机前的机位，再恢复引擎对玩家视角的跟随。
         """
+        if self.home is None:
+            return False
         self.returning = True
         self._idle_target = None
         position, rotation = self.home
@@ -70,20 +73,20 @@ class ScreenCamera(object):
         """
         从当前机位平滑过渡到目标位置和朝向。位置传 None 时保持当前机位。
         """
-        camera = LvComp.Camera
-        # 原生锁定后，旋转读取仍返回分离视角的角度，因此使用已锁定的机位。
-        if self.locked_pose:
-            start = self.locked_pose
-            camera.UnLockCamera()
-            self.locked_pose = None
-        else:
-            start = (camera.GetPosition(), camera.GetCameraRotation())
-        if self.home is None:
-            self.home = start
-
-        camera.DepartCamera()
-        target_pos = start[0] if position is None else position
-        self.transition = (now, start, (target_pos, rotation))
+        target = (position, rotation)
+        if self.transition and self.transition[1] is None:
+            self.transition = (self.transition[0], None, target)
+            return True
+        if self._original_perspective is None:
+            player_view = PlrComp.PlayerView
+            perspective = player_view.GetPerspective()
+            if perspective != 0 and not player_view.SetPerspective(0):
+                return False
+            self._original_perspective = perspective
+            if perspective != 0:
+                self.transition = (None, None, target)
+                return True
+        self.transition = (now, None, target)
         return self.update(now)
 
     def update(self, now):
@@ -94,7 +97,28 @@ class ScreenCamera(object):
             if self._idle_target:
                 return self._update_idle(now)
             return True
-        started, (start_pos, start_rot), (target_pos, target_rot) = self.transition
+        started, start, (target_pos, target_rot) = self.transition
+        # 首次渲染回调仍能读到旧机位，留出一帧让引擎更新第一人称机位。
+        if started is None:
+            self.transition = (now, None, (target_pos, target_rot))
+            return True
+        camera = LvComp.Camera
+        if start is None:
+            # 原生锁定后，旋转读取仍返回分离视角的角度，因此使用已锁定的机位。
+            if self.locked_pose:
+                start = self.locked_pose
+                camera.UnLockCamera()
+                self.locked_pose = None
+            else:
+                start = (camera.GetPosition(), camera.GetCameraRotation())
+            if self.home is None:
+                self.home = start
+            camera.DepartCamera()
+            started = now
+            if target_pos is None:
+                target_pos = start[0]
+            self.transition = (started, start, (target_pos, target_rot))
+        start_pos, start_rot = start
         angle_delta = _rotation_delta(start_rot, target_rot)
         if start_pos == target_pos and not any(angle_delta):
             progress = 1.0
@@ -107,7 +131,6 @@ class ScreenCamera(object):
             rotation = tuple(begin + delta * eased for begin, delta in zip(start_rot, angle_delta))
         else:
             position, rotation = target_pos, target_rot
-        camera = LvComp.Camera
         if not camera.SetCameraPos(position) or not camera.SetCameraRotation(rotation):
             return False
         if progress < 1.0:
@@ -144,15 +167,20 @@ class ScreenCamera(object):
 
     def release(self):
         """
-        立即归还相机，供正常过渡结束、失败或客户端销毁时使用。
+        立即归还相机并恢复人称，供正常过渡结束、失败或客户端销毁时使用。
         """
-        if self.home is None:
+        if self._original_perspective is None:
             return
-        camera = LvComp.Camera
-        if self.locked_pose:
-            camera.UnLockCamera()
-        camera.ResetCameraPos()
-        camera.UnDepartCamera()
+        if self.home is not None:
+            camera = LvComp.Camera
+            if self.locked_pose:
+                camera.UnLockCamera()
+            camera.ResetCameraPos()
+            camera.UnDepartCamera()
+        player_view = PlrComp.PlayerView
+        if player_view.GetPerspective() != self._original_perspective:
+            player_view.SetPerspective(self._original_perspective)
+        self._original_perspective = None
         self._idle_target = None
         self.home = None
         self.transition = None
