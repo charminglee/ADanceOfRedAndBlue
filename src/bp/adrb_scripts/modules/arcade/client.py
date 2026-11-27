@@ -164,6 +164,8 @@ class ArcadeClient(BaseClient):
                 self.camera.release()
                 self._restore_controls()
             return
+        # 隐藏手部是全局设置，先恢复它，再清理当前世界的资源。
+        PlrComp.PlayerView.SetToggleOption(OptionId.HIDE_HAND, self.hand_hidden)
         view = self.screens[self.active]
         view.stop_sound()
         self.active = ""
@@ -179,7 +181,6 @@ class ArcadeClient(BaseClient):
             self.camera.release()
         if not self.camera.transition:
             self._restore_controls()
-        PlrComp.PlayerView.SetToggleOption(OptionId.HIDE_HAND, self.hand_hidden)
         if self.crosshair:
             self.crosshair.SetRemove()
             self.crosshair = None
@@ -543,6 +544,13 @@ class ArcadeClient(BaseClient):
         加载完毕后获取当前世界的屏幕列表。
         """
         self._send("sync")
+
+    @nyl.event()
+    def UnLoadClientAddonScriptsBefore(self, args):
+        """
+        在卸载街机脚本前归还视角和玩家设置。
+        """
+        self._end(transition=False)
 
     def _is_touch_input(self):
         """
