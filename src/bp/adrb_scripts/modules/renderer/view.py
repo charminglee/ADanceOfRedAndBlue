@@ -150,9 +150,11 @@ class ScreenView(object):
         grid_zoom = zoom * (1.5 / chart.layout.tile_size)
         camera = pack_camera_word(rotation, grid_zoom, bool(self.camera_track), reload_status)
         tempo_frame = int(max(0.0, elapsed + visual_lead) * TEMPO_ICON_FPS) % TEMPO_ICON_LOOP_FRAMES
-        if clear:
+        if not playing:
             name = next(name for name, path in WORLD_CHARTS[state['world']] if path == state['chart'])
-            (first, second), feedback = clear_frame(state['result'], SONG_LABEL_INDEX[name], tempo_frame)
+            song_label = SONG_LABEL_INDEX[name]
+        if clear:
+            (first, second), feedback = clear_frame(state['result'], song_label, tempo_frame)
             # 终点是定半径公转，用十位字段传送有方向的拖尾弧长，保留统计占用的粒子槽位。
             span = chart.clear_velocity * min(clear_age, SMOKE_LIFETIME)
             span = max(-CLEAR_TRAIL_MAX_SPAN, min(CLEAR_TRAIL_MAX_SPAN, span))
@@ -160,28 +162,27 @@ class ScreenView(object):
             screen = pack_screen_word(mode, self.board.planets.dash_phase, board.color, trail_phase)
             return (screen, first, camera, second), feedback, board.track, orbit
 
+        if not playing:
+            # 从整首谱面的起点计算进度，从检查点重试后仍显示整首谱面的完成度。
+            completion = (step - chart.first_step) * 100 // (chart.length - chart.first_step)
+            screen = pack_screen_word(mode, self.board.planets.dash_phase, board.color)
+            feedback = (
+                float(song_label * 32 + tempo_frame), float(completion), board.wrong,
+                float(state['checkpoint'] >= 0),
+            )
+            return (screen, 0.0, camera, 0.0), feedback, board.track, orbit
+
         # 倒数画面跟随歌曲时钟。
         arc = chart.arcs[step] if step < chart.length else None
         opening = arc if step == first_step and chart.count_in else None
         ui_grade, feedback = overlay_frame(
-            mode, elapsed + origin, opening, chart.count_in, arc, now, grade, feedback_at, state['x_score'],
+            elapsed + origin, opening, chart.count_in, arc, now, grade, feedback_at,
         )
         smoke, clock, link = board.trail
-        # 游玩时写入判定亮度和粒子时钟；失败页继续读取分数和检查点。
-        screen = pack_screen_word(
-            mode, self.board.planets.dash_phase, board.color, feedback if playing else 0.0, clock, link,
-        )
+        screen = pack_screen_word(mode, self.board.planets.dash_phase, board.color, feedback, clock, link)
         return (
-            (
-                screen,
-                smoke[0],
-                camera,
-                smoke[1],
-            ),
-            (
-                ui_grade + TEMPO_FRAME_STRIDE * tempo_frame, smoke[3] if playing else feedback, board.wrong,
-                smoke[2] if playing else float(state['checkpoint'] >= 0),
-            ),
+            (screen, smoke[0], camera, smoke[1]),
+            (ui_grade + TEMPO_FRAME_STRIDE * tempo_frame, smoke[3], board.wrong, smoke[2]),
             board.track,
             orbit,
         )

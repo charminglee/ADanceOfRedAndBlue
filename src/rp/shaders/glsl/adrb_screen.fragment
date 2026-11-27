@@ -29,8 +29,9 @@ const vec2 RELOAD_LABEL_CENTER = vec2(0.5, 0.0625);
 const vec2 RELOAD_LABEL_HALF_SIZE = vec2(128.0 / (24.0 * 1.5), 1.0) * 0.02;
 const vec4 RELOAD_LABEL = vec4(RELOAD_LABEL_CENTER - RELOAD_LABEL_HALF_SIZE, RELOAD_LABEL_CENTER + RELOAD_LABEL_HALF_SIZE);
 const float GRADE_SCALE = 0.8;
-const vec4 START_BUTTON = vec4(0.16, 0.45, 0.84, 0.69);
-const vec4 RESTART_BUTTON = vec4(0.27, 0.72, 0.73, 0.83);
+const vec4 START_BUTTON = vec4(0.385, 0.885, 0.615, 0.965);
+const vec4 RESTART_BUTTON = vec4(0.135, 0.885, 0.365, 0.965);
+const vec4 FAIL_MAP_BUTTON = vec4(0.635, 0.885, 0.865, 0.965);
 const vec4 MAP_BUTTON = vec4(0.74, 0.06, 0.95, 0.16);
 
 bool contains(vec2 p, vec4 area) {
@@ -114,14 +115,15 @@ vec3 scoreDigits(vec3 base, vec2 p, vec4 area, highp float score) {
     return mix(base, INK, texture2D(TEXTURE_0, atlas).a);
 }
 
-vec3 button(vec3 color, vec2 p, vec4 area, vec4 textArea, float row, vec3 accent) {
+vec3 button(vec3 color, vec2 p, vec4 area, float row, vec3 accent) {
     if (!contains(p, area)) {
         return color;
     }
     vec2 inner = min(p - area.xy, area.zw - p);
     float rim = 1.0 - smoothstep(0.0, 0.004, min(inner.x * 1.5, inner.y));
     vec3 fill = mix(vec3(0.09, 0.13, 0.16), accent * 0.64, rim);
-    return label(fill, p, textArea, row, INK);
+    float center = (area.x + area.z) * 0.5;
+    return label(fill, p, vec4(center - 0.19, area.y, center + 0.19, area.w), row, INK);
 }
 
 // 前两个十位整数和第三个的低三位存于尾数，其余位存于指数。
@@ -616,12 +618,15 @@ void main() {
         color = drawSongList(color, p, feedback, EXTRA_ACTOR_UNIFORM3);
     } else {
         bool clear = mode < 4.5 && !playing;
-        float tempoFrame = clear ? mod(feedback.x, 32.0) : floor(feedback.x / TEMPO_FRAME_STRIDE);
-        float gradeWord = clear ? 0.0 : feedback.x - tempoFrame * TEMPO_FRAME_STRIDE;
+        float tempoFrame = playing ? floor(feedback.x / TEMPO_FRAME_STRIDE) : mod(feedback.x, 32.0);
+        float gradeWord = playing ? feedback.x - tempoFrame * TEMPO_FRAME_STRIDE : 0.0;
         float openingStage = floor(gradeWord / 16.0);
         float grade = mod(gradeWord, 16.0);
         highp vec4 history = playing ? vec4(session.y, session.w, feedback.w, feedback.y) : vec4(1.0);
         highp vec3 cameraWord = decodeRenderWord(session.z);
+        if (!playing && !clear) {
+            color = failResultBackground(p);
+        }
         reloadStatus = floor(cameraWord.z / 256.0);
         BoardView view = decodeBoardView(cameraWord, EXTRA_ACTOR_UNIFORM4.zw);
         color = drawBoard(color, p, view, screen, EXTRA_ACTOR_UNIFORM4.xy, history, tempoFrame);
@@ -636,13 +641,11 @@ void main() {
         } else if (clear) {
             color = drawClearResult(color, p, session.yw, feedback);
         } else {
-            color = mix(color, vec3(0.027, 0.034, 0.045), 0.73);
+            color = drawFailResult(color, p, feedback);
             bool can_resume = feedback.w > 0.5;
-            color = label(color, p, vec4(0.16, 0.31, 0.60, 0.42), 26.0, MUTED);
-            color = scoreDigits(color, p, vec4(0.50, 0.32, 0.66, 0.42), feedback.y);
-            color = button(color, p, START_BUTTON, START_BUTTON, can_resume ? 10.0 : 11.0, COPPER);
+            color = button(color, p, START_BUTTON, can_resume ? 10.0 : 11.0, COPPER);
             if (can_resume) {
-                color = button(color, p, RESTART_BUTTON, RESTART_BUTTON, 12.0, MUTED);
+                color = button(color, p, RESTART_BUTTON, 12.0, MUTED);
             }
         }
         if (!clear && view.zoom > 0.0 && feedback.z > 0.0) {
@@ -656,9 +659,10 @@ void main() {
         }
     }
 
-    if (mode > 4.5 && contains(p, MAP_BUTTON)) {
+    vec4 mapButton = mode < 5.5 ? FAIL_MAP_BUTTON : MAP_BUTTON;
+    if (mode > 4.5 && contains(p, mapButton)) {
         color = vec3(0.095, 0.14, 0.18);
-        color = mapLabel(color, p, (MAP_BUTTON.xy + MAP_BUTTON.zw) * 0.5, 0.064, 4.0, INK);
+        color = mapLabel(color, p, (mapButton.xy + mapButton.zw) * 0.5, 0.064, 4.0, INK);
     }
 
     if (reloadStatus > 0.0 && contains(p, RELOAD_LABEL)) {

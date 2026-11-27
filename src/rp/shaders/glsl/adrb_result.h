@@ -65,13 +65,50 @@ highp vec2 resultCountPair(highp float word, bool available) {
     return vec2(decoded.x + 1024.0 * mod(decoded.y, 32.0), floor(decoded.y / 32.0) + 32.0 * decoded.z);
 }
 
-vec3 drawClearResult(vec3 color, vec2 p, highp vec2 counts, highp vec4 feedback) {
+vec3 drawResultTitle(vec3 color, vec2 p, highp float titleWord) {
     const vec2 songCenter = vec2(0.5, 0.084);
     highp float titleRowSize = 32.0 / TRACK_LABEL_ROWS;
-    highp float titleRow = (floor(feedback.x / 32.0) + 0.5) * titleRowSize;
+    highp float titleRow = (floor(titleWord / 32.0) + 0.5) * titleRowSize;
     vec2 songPoint = songCenter + (p - songCenter) / 1.36;
     color = songLabel(color, songPoint - RESULT_SHADOW / 1.36, songCenter, titleRow, titleRowSize, vec3(0.035));
-    color = songLabel(color, songPoint, songCenter, titleRow, titleRowSize, RESULT_WHITE);
+    return songLabel(color, songPoint, songCenter, titleRow, titleRowSize, RESULT_WHITE);
+}
+
+vec3 failResultBackground(vec2 p) {
+    vec3 color = mix(vec3(0.052, 0.056, 0.086), vec3(0.19, 0.097, 0.104), p.y * p.y);
+    highp vec2 grid = p * vec2(124.0, 82.0);
+    highp vec2 cell = floor(grid);
+    highp float seed = fract(dot(cell, vec2(0.347, 0.713)) * (1.0 + dot(cell, vec2(0.123, 0.087))));
+    vec2 center = 0.22 + 0.56 * fract(seed * vec2(13.7, 23.1));
+    float radius = mix(0.066, 0.18, seed);
+    float star = (1.0 - smoothstep(radius * 0.15, radius, distance(fract(grid), center))) * seed * seed;
+    return color + vec3(0.35, 0.32, 0.34) * star;
+}
+
+vec3 drawFailResult(vec3 color, vec2 p, highp vec4 feedback) {
+    const vec2 completionAtlas = vec2(0.0, 1664.0);
+    const vec2 glyphSize = vec2(0.061, 0.171);
+    const vec2 captionSize = vec2(0.246, glyphSize.y);
+    const float gap = 0.026;
+    float completion = feedback.y;
+    float digits = completion < 10.0 ? 1.0 : (completion < 100.0 ? 2.0 : 3.0);
+    float numberWidth = (digits + 1.0) * glyphSize.x;
+    vec2 origin = vec2(0.5 - 0.5 * (numberWidth + gap + captionSize.x), 0.645);
+    float column = clamp(floor((p.x - origin.x) / glyphSize.x), 0.0, digits);
+    float glyph = 10.0;
+    if (column < digits) {
+        float divisor = floor(pow(10.0, digits - 1.0 - column) + 0.5);
+        glyph = mod(floor(completion / divisor), 10.0);
+    }
+    color = drawResultTitle(color, p, feedback.x);
+    color = resultStamp(color, p, origin + vec2(column * glyphSize.x, 0.0), glyphSize,
+        completionAtlas + vec2(32.0 * glyph, 0.0), vec2(32.0, 64.0));
+    return resultStamp(color, p, origin + vec2(numberWidth + gap, 0.0), captionSize,
+        completionAtlas + vec2(352.0, 0.0), vec2(160.0, 64.0));
+}
+
+vec3 drawClearResult(vec3 color, vec2 p, highp vec2 counts, highp vec4 feedback) {
+    color = drawResultTitle(color, p, feedback.x);
     color = resultStamp(color, p, vec2(0.325, 0.26), vec2(0.35, 0.213), RESULT_ATLAS, vec2(128.0, 64.0));
 
     bool available = feedback.y >= 0.0;

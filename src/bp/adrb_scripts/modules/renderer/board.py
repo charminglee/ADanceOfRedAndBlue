@@ -64,6 +64,7 @@ class BoardChart(object):
         self.tiles = tuple(pose[:2] for pose in self.layout.poses)
         self.arcs = chart.arcs
         self.length = chart.length
+        self.first_step = chart.first_step
         self.count_in = chart.count_in
         final_arc = next(arc for arc in reversed(self.arcs) if not arc.auto)
         self.clear_velocity = -final_arc.clockwise * _orbit_speed(final_arc, final_arc.target)

@@ -12,6 +12,7 @@ import math
 
 from .chart_cases import FIXTURE
 from ..common.constant import BeatGrade, ScreenMode
+from ..common.worlds import SONG_LABEL_INDEX, WORLD_CHARTS, WORLD_IDS
 from ..lib.chart import Chart
 from ..modules.arcade.calibration import BEAT, CalibrationPhase, CalibrationRank, CalibrationRun, _round_even
 from ..modules.arcade.rhythm import RhythmRun
@@ -87,9 +88,10 @@ def run_calibration_cases():
         assert rounding.milliseconds() == sign * 13
 
     # 校准后的判定与画面共用落拍相位，画面微调在这个相位上叠加。
-    chart = Chart("adrb_scripts.tests.calibration_cases", FIXTURE)
+    name, path = WORLD_CHARTS[WORLD_IDS[0]][0]
+    chart = Chart(path, FIXTURE)
     state = initial_run()
-    state.update({'anchor': (0, 0, 0), 'dimension': 0})
+    state.update({'anchor': (0, 0, 0), 'dimension': 0, 'world': WORLD_IDS[0]})
     start_run(state, chart, True, 0.0)
     first_step = state['first_step']
     arc = chart.arcs[first_step]
@@ -113,7 +115,15 @@ def run_calibration_cases():
         assert view.frame(now - 0.02, True, 0, 0.02 - offset, ())[3][:2] == landing
         failed = dict(state, mode=ScreenMode.FAIL, elapsed=elapsed)
         view.apply(failed, board, clock, now)
-        assert view.frame(now + 0.1, True, 0, -offset, ())[3][:2] == landing
+        _, feedback, _, orbit = view.frame(now + 0.1, True, 0, -offset, ())
+        assert orbit[:2] == landing
+        assert feedback[0] // 32 == SONG_LABEL_INDEX[name] and feedback[1] == 0.0
+        assert feedback[3] == 0.0
+
+        failed = dict(failed, step=4, first_step=4, checkpoint=4)
+        view.apply(failed, board, clock, now)
+        feedback = view.frame(now + 0.1, True, 0, -offset, ())[1]
+        assert feedback[1] == 57.0 and feedback[3] == 1.0
     assert calibration_frame(0.0, True, (0, 12, 35, -8))[1] == (0.0, 12.0, 35.0, -8.0)
     return {
         'ok': True, 'fast_ms': fast.milliseconds(), 'long_rank': steady.rank.name, 'wrapped_ms': -113,

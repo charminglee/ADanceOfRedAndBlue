@@ -27,8 +27,8 @@ from .calibration import BEAT, PI, TAU, CalibrationPhase, CalibrationRank, Calib
 from .camera import ScreenCamera
 from .config import (
     CALIBRATION_OFFSETS, CALIBRATION_OFFSET_BUTTONS, CALIBRATION_SOUND, CALIBRATION_VERSION,
-    MAP_BUTTON, RESTART_BUTTON, SERVER_SYSTEM, SONG_NEXT, SONG_PAGE_SIZE, SONG_PREVIOUS, SONG_ROW,
-    SONG_ROW_PITCH, START_BUTTON,
+    FAIL_MAP_BUTTON, MAP_BUTTON, RESTART_BUTTON, SERVER_SYSTEM, SONG_NEXT, SONG_PAGE_SIZE,
+    SONG_PREVIOUS, SONG_ROW, SONG_ROW_PITCH, START_BUTTON,
 )
 from .layout import block_hit_uv, inside_button, screen_blocks
 from .playback import ScreenPlayback
@@ -410,7 +410,8 @@ class ArcadeClient(BaseClient):
             hit['hitPosZ'] - block_pos[2],
         )
         uv = block_hit_uv(view.anchor, view.orientation, block_pos, offset)
-        if inside_button(uv, MAP_BUTTON):
+        map_button = FAIL_MAP_BUTTON if mode == ScreenMode.FAIL else MAP_BUTTON
+        if inside_button(uv, map_button):
             return "map", {}
         if mode == ScreenMode.CALIBRATION and not self.calibration:
             for offset, direction, bounds in CALIBRATION_OFFSET_BUTTONS:
