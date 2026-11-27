@@ -123,14 +123,14 @@ py -3 -B tools/build_charts.py
 
 1. 用项目自己的 `load_chart` 编译全部已注册谱面。
 2. 预摆 `PositionTrack`，将定时 `MoveTrack` 编成按通道分开的补间，包括检查点恢复分支；按起始姿态及动画扫过的范围登记每块砖可能覆盖的网格。
-3. 为每个网格建立哈希桶，候选记录保存砖号和姿态地址。轮廓编号与方向、初始姿态和补间存一份，由所有途经的格子共同引用。
-4. 把整数写成 24 位 RGB 像素，追加到 `src/rp/textures/entity/adrb/song_labels.png` 的曲名图下方。按原版进出角生成的轮廓另存为距离场图块，同尺寸、同夹角的砖可旋转复用。
+3. 为每个网格建立哈希桶，候选记录保存砖号和姿态地址。每砖只存一份几何、初始姿态和补间：`Long` 存两端的连接方向，`Short` 存轮廓编号和旋转角。
+4. 把整数写成 24 位 RGB 像素，追加到 `src/rp/textures/entity/adrb/song_labels.png` 的曲名图下方。`Short` 按原版进出角生成的轮廓另存为距离场图块，同尺寸、同夹角的砖可旋转复用；`Long` 由着色器直接绘制切角砖芯和连接段。
 5. 生成 `src/rp/shaders/glsl/adrb_track_layout.h`，同步图集尺寸、数据与轮廓起始行、最大探测次数和单格最大砖数。
 
 生成后的常量类似：
 
 ```glsl
-const highp vec2 TRACK_ATLAS_SIZE = vec2(512.0, 1024.0);
+const highp vec2 TRACK_ATLAS_SIZE = vec2(512.0, 512.0);
 const highp float TRACK_LABEL_ROWS = 256.0;
 const int TRACK_BUCKET_PROBES = 6;
 const int TRACK_CELL_TILES = 24;
@@ -172,6 +172,7 @@ float header = (chart - 1.0) * TRACK_CHART_HEADER;
 float size = trackTexel(header);
 float base = trackTexel(header + 1.0);
 vec2 factors = vec2(trackTexel(header + 2.0), trackTexel(header + 3.0));
+float longHalfWidth = trackPose(header + 4.0); // 0 表示使用轮廓图块
 ```
 
 随后按当前网格坐标查找桶，读取覆盖该像素的所有砖并逐层合成：
