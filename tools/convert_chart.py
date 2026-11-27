@@ -283,8 +283,7 @@ def main():
     parser = argparse.ArgumentParser(description="把带 angleData 的 JSON 谱面转换为红与蓝之舞谱面")
     parser.add_argument("source", type=Path, help="源谱面文件（.txt 或 .adofai）")
     parser.add_argument("-o", "--output", type=Path, help="目标 .py 文件，默认保存为模组目录下的同名谱面")
-    parser.add_argument("--audio-segments", action="store_true", help="在新谱面中直接引用按砖号命名的音频切片")
-    parser.add_argument("--resume-audio", action="store_true", help="启用包含倒数和原曲的完整续播音频")
+    parser.add_argument("--audio-segments", action="store_true", help="在新谱面中直接引用开局和检查点的音轨")
     parser.add_argument("--time-move-track-tag", help="将指定标签的 MoveTrack 改为理论进砖时刻触发")
     args = parser.parse_args()
     output = args.output or CHARTS / (args.source.stem + ".py")
@@ -309,9 +308,6 @@ def main():
         del settings['song_filename']
         settings['audio_segment_timing'] = "entry"
         settings['audio_segments'] = tuple((step, sound) for step, _, sound in chart.music)
-
-    if args.resume_audio:
-        data['settings']['resume_audio'] = True
 
     # 完成写入后再替换目标，避免留下半份谱面。
     TEMP.mkdir(exist_ok=True)

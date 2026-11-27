@@ -3,22 +3,19 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-27
+#   Date  : 2026-11-28
 #  ⠀
 # =================================================
 
 
-from bisect import bisect_right
-
 from ...nuoyanlib.client import LvComp
-from ...lib.chart import COUNT_SOUND
 from ...common.constant import ScreenMode
 from .layout import ORIENTATIONS, screen_center
 
 
 class ScreenPlayback(object):
     """
-    保存客户端对局、时间基准及场景音乐和倒数音的播放状态。
+    保存客户端对局的歌曲时钟和音轨播放状态。
     """
     def __init__(self, state, chart, now):
         self.state = state
@@ -28,34 +25,25 @@ class ScreenPlayback(object):
         self.orientation = state['orientation']
         self.yaw = ORIENTATIONS[self.orientation][2]
         self.sound = ""
-        self.count_sound = ""
         self.menu_at = now - state['menu_elapsed']
         self._set_clock(state, now)
 
     def _set_clock(self, state, now):
         """
-        按同一个歌曲时钟安排切片和倒数。
+        为本次开局或续关选定音轨和时间基准。
         """
         self.start = now - state['elapsed']
         self.origin = 0.0
-        self.music_times = ()
-        self.music_sounds = ()
-        self.count_times = ()
-        self.resume_sound = ""
-        self.resume_started = False
-        self.last_music = -1
-        self.last_count = -1
+        self.sound_name = ""
+        self.audio_submitted = False
         if self.chart:
             first_step = state['first_step']
             self.origin = self.chart.song_origin(first_step)
-            if self.chart.resume_audio:
-                self.resume_sound = "adrb.resume.{0}.{1}".format(self.chart.id, first_step)
-            self.music_times, self.music_sounds = zip(*self.chart.music_cues(first_step))
-            self.count_times = self.chart.count_in_cues(first_step)
+            self.sound_name = next(sound for step, _, sound in self.chart.music if step == first_step)
 
     def apply(self, state, chart, now, clock_sync=False):
         """
-        新对局建立时钟；收到实际开播时刻后只更新基准，不重播音频。
+        新对局重置播放状态，同一局按实际开播时刻更新时钟。
         """
         if chart != self.chart or state['run'] != self.state['run']:
             self.stop_sound()
@@ -73,54 +61,26 @@ class ScreenPlayback(object):
 
     def stop_sound(self):
         """
-        停止该屏幕的音乐与倒数音。
+        停止该屏幕的音轨。
         """
         if self.sound:
             LvComp.CustomAudio.StopCustomMusicById(self.sound)
             self.sound = ""
-        if self.count_sound:
-            LvComp.CustomAudio.StopCustomMusicById(self.count_sound)
-            self.count_sound = ""
 
-    def play_audio(self, now):
+    def play_song(self, submitted_at, output_delay=None):
         """
-        独立发起倒数和音乐，允许两者在同一时刻播放。
-        """
-        if self.state['mode'] != ScreenMode.PLAY:
-            return
-        song_time = now - self.start + self.origin
-        music = bisect_right(self.music_times, song_time) - 1
-        if music > self.last_music:
-            self.last_music = music
-            if song_time - self.music_times[music] <= 0.14:
-                self.sound = self._play_cue(self.music_sounds[music], self.sound)
-
-        count = bisect_right(self.count_times, song_time) - 1
-        if count > self.last_count:
-            self.last_count = count
-            if song_time - self.count_times[count] <= 0.14:
-                self.count_sound = self._play_cue(COUNT_SOUND, self.count_sound)
-
-    def play_resume_audio(self, submitted_at, output_delay):
-        """
-        按输出延迟提前提交续播，以预计出声时间建立本局的歌曲时钟。
+        每局提交一次音轨。游玩端用输出延迟建立时钟，广播接收端沿用同步时钟。
         """
         if (
             self.state['mode'] != ScreenMode.PLAY
-            or self.resume_started or submitted_at < self.start - output_delay
+            or self.audio_submitted
+            or (output_delay is not None and submitted_at < self.start - output_delay)
         ):
             return
-        self.resume_started = True
-        self.sound = self._play_cue(self.resume_sound, self.sound)
-        if self.sound:
-            self.start = submitted_at + output_delay
+        self.audio_submitted = True
+        sound = LvComp.CustomAudio.PlayCustomMusic(self.sound_name, self.center)
+        if sound and not sound.startswith("-"):
+            self.sound = sound
+            if output_delay is not None:
+                self.start = submitted_at + output_delay
         return bool(self.sound)
-
-    def _play_cue(self, name, prior):
-        """
-        用相同位置播放下一段并记录有效的实例 ID。
-        """
-        if prior:
-            LvComp.CustomAudio.StopCustomMusicById(prior)
-        sound = LvComp.CustomAudio.PlayCustomMusic(name, self.center)
-        return sound if sound and not sound.startswith("-") else ""

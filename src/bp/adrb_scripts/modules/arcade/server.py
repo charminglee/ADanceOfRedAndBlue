@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-27
+#   Date  : 2026-11-28
 #  ⠀
 # =================================================
 
@@ -66,6 +66,7 @@ class ArcadeServer(BaseServer):
             'orientation': int(orientation),
             'player': "",
             'sync_at': 0.0,
+            'audio_run': -1,
         }
         screen.update(initial_run())
         self.screens[screen_id] = screen
@@ -82,12 +83,15 @@ class ArcadeServer(BaseServer):
             for screen in self.screens.values()
         ])
 
-    def _publish(self, screen, player_id="", run_sync=False, camera_judgment=(), clock_sync=False):
+    def _publish(
+        self, screen, player_id="", run_sync=False, camera_judgment=(), clock_sync=False, audio_start=False,
+    ):
         """
         同步屏幕状态和当前乐曲时间。
         """
         data = dict(screen)
         sync_at = data.pop('sync_at')
+        data.pop('audio_run')
         menu_at = data.pop('menu_at')
         now = time.time()
         data['menu_elapsed'] = now - menu_at if menu_at else 0.0
@@ -105,6 +109,8 @@ class ArcadeServer(BaseServer):
                 data['elapsed'] += now - sync_at
             self.NotifyToClient(player_id, ServerEvent.AdrbScreenUpdate, message)
         else:
+            if audio_start:
+                message['audio_start'] = True
             self.BroadcastToAllClient(ServerEvent.AdrbScreenUpdate, message)
 
     def _place(self, player_id, dimension, ground):
@@ -284,12 +290,23 @@ class ArcadeServer(BaseServer):
             # 只允许转发注册过的谱面模块路径，不读取谱面或核对判定内容。
             if state['chart'] and not any(path == state['chart'] for _, path in WORLD_CHARTS[state['world']]):
                 return
+            # 重复开播消息也带着旧进度，整条忽略。
+            audio_start = args.audio_start
+            if audio_start and (
+                state['mode'] != ScreenMode.PLAY or not state['chart'] or state['run'] <= screen['audio_run']
+            ):
+                return
             now = time.time()
             if state['menu'] != screen['menu']:
                 screen['menu_at'] = now
+            if audio_start:
+                screen['audio_run'] = state['run']
             screen.update(state)
             screen['sync_at'] = now
-            self._publish(screen, run_sync=True, camera_judgment=args.camera_judgment, clock_sync=args.clock_sync)
+            self._publish(
+                screen, run_sync=True, camera_judgment=args.camera_judgment,
+                clock_sync=args.clock_sync, audio_start=audio_start,
+            )
             return
         elif args.action == "camera_input" and mode == ScreenMode.PLAY and args.run == screen['run']:
             self.BroadcastToAllClient(ServerEvent.AdrbScreenUpdate, {

@@ -60,7 +60,6 @@ CHART = {
         'tile_shape': "Long",
         'track_style': "Standard",
         'stick_to_floors': True,
-        'resume_audio': True,
         'audio_segment_timing': "entry",
         'audio_segments': (
             (0, "adrb.chart.test_chart11.0"),

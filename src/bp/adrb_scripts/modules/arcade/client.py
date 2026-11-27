@@ -14,7 +14,8 @@ import time
 import mod.client.extraClientApi as client_api
 from mod.common.minecraftEnum import InputMode, KeyBoardType, OptionId
 
-from ...common.constant import BlockId, ClientEvent, ClientModule, Data, MOD_NAME, ScreenMode, BeatGrade
+from ...common.config import SCREEN_RANGE
+from ...common.constant import BlockId, ClientEvent, Data, MOD_NAME, ScreenMode, BeatGrade
 from ...nuoyanlib import client as nyl
 from ...nuoyanlib.client import LvComp, PlrComp, PLAYER_ID
 from .._base.client import BaseClient
@@ -38,7 +39,6 @@ from .session import apply_judgment, start_run, start_saved_run
 
 
 server_event = nyl.event(sys_name=SERVER_SYSTEM)
-renderer_event = nyl.event(sys_name=ClientModule.Renderer.value[0])
 
 
 CROSSHAIR_UI = "adrb_crosshair"
@@ -71,7 +71,6 @@ class ArcadeClient(BaseClient):
         self.is_windows = client_api.GetPlatform() == 0
         self.clock = time.clock if self.is_windows else time.time
         self.screens = {}
-        self.audible_screens = set()
         self.active = ""
         self.camera = ScreenCamera()
         self.keys_down = set()
@@ -274,7 +273,7 @@ class ArcadeClient(BaseClient):
                 if not next_is_hold:
                     self._judge(view, at, key, released=True)
 
-    def _publish_run(self, view, now, camera_judgment=(), clock_sync=False):
+    def _publish_run(self, view, now, camera_judgment=(), clock_sync=False, audio_start=False):
         """
         先刷新本地画面，再将对局快照交给服务端转发。
         """
@@ -286,7 +285,10 @@ class ArcadeClient(BaseClient):
         snapshot['grade'] = int(snapshot['grade'])
         if state['mode'] == ScreenMode.PLAY:
             snapshot['elapsed'] = self.clock() - view.start
-        self._send("run_state", state=snapshot, camera_judgment=camera_judgment, clock_sync=clock_sync)
+        self._send(
+            "run_state", state=snapshot, camera_judgment=camera_judgment,
+            clock_sync=clock_sync, audio_start=audio_start,
+        )
 
     def _publish_screen(self, view, state, now, start, origin):
         """
@@ -492,7 +494,7 @@ class ArcadeClient(BaseClient):
         """
         if key not in PLAY_INPUTS or not self.local_run or self.local_run.auto_play:
             return
-        if (view.resume_sound and not view.resume_started) or self.inputs:
+        if not view.audio_submitted or self.inputs:
             self.inputs.append((at, key, pressed))
         else:
             self._judge(view, at - view.start, key, pressed, not pressed)
@@ -604,6 +606,14 @@ class ArcadeClient(BaseClient):
         加载完毕后获取当前世界的屏幕列表。
         """
         self._send("sync")
+
+    def DimensionChangeClientEvent(self, args):
+        """
+        本地玩家离开维度时停止附近屏幕的音轨。
+        """
+        if args.playerId == PLAYER_ID:
+            for view in self.screens.values():
+                view.stop_sound()
 
     def UnLoadClientAddonScriptsBefore(self, args):
         """
@@ -741,13 +751,13 @@ class ArcadeClient(BaseClient):
         if self.active:
             view = self.screens[self.active]
             mode = view.state['mode']
-            if mode == ScreenMode.PLAY and view.resume_sound and pos:
+            if mode == ScreenMode.PLAY and pos:
                 if dimension != view.state['dimension']:
                     view.stop_sound()
                 else:
-                    started = view.play_resume_audio(self.clock(), self.offsets['output'] / 1000.0)
+                    started = view.play_song(self.clock(), self.offsets['output'] / 1000.0)
                     if started:
-                        self._publish_run(view, self.clock(), clock_sync=True)
+                        self._publish_run(view, self.clock(), clock_sync=True, audio_start=True)
                     elif started is False:
                         LvComp.Game.SetTipMessage("未能播放曲目，请重试")
                         self.local_run = None
@@ -758,7 +768,7 @@ class ArcadeClient(BaseClient):
             if mode == ScreenMode.CALIBRATION:
                 self._update_calibration(view, now)
             # 开播前的输入等待音频提交，按采集时刻在已建立的时钟上判定。
-            if not view.resume_sound or view.resume_started:
+            if view.audio_submitted:
                 if self.inputs:
                     inputs, self.inputs = self.inputs, []
                     for at, key, pressed in inputs:
@@ -804,26 +814,10 @@ class ArcadeClient(BaseClient):
                 'calibration': self._calibration_frame(now)
                 if self.active and mode == ScreenMode.CALIBRATION else (),
             })
-            for screen_id in self.audible_screens:
-                view = self.screens[screen_id]
-                if screen_id != self.active or not view.resume_sound:
-                    view.play_audio(now)
 
     # endregion
 
     # region Custom Events ==================================================
-
-    @renderer_event
-    def AdrbVisibleScreens(self, args):
-        """
-        只在已载入且位于观察范围内的屏幕播放场景音乐。
-        """
-        visible = set(args.ids)
-        for screen_id in self.audible_screens - visible:
-            view = self.screens[screen_id]
-            if screen_id != self.active or not view.resume_sound:
-                view.stop_sound()
-        self.audible_screens = visible
 
     @server_event
     def AdrbScreenUpdate(self, args):
@@ -848,27 +842,36 @@ class ArcadeClient(BaseClient):
                 self._end()
             if args.id in self.screens:
                 self.screens.pop(args.id).stop_sound()
-            self.audible_screens.discard(args.id)
             self.BroadcastEvent(ClientEvent.AdrbRenderScreenRemoved, {'id': args.id})
             return
 
         state = args.screen
         screen_id = state['id']
-        if screen_id == self.active and state['player'] == PLAYER_ID:
-            # 本地对局不消费自己的回包，也不退回到开局前发出的菜单状态。
-            if args.kind == "run_state" or state['run'] < self.screens[screen_id].state['run']:
-                return
+        view = self.screens.get(screen_id)
+        if view and (
+            state['run'] < view.state['run']
+            or (screen_id == self.active and state['player'] == PLAYER_ID and args.kind == "run_state")
+        ):
+            return
 
         now = self.clock()
         chart = load_chart(state['chart'], client_api.ImportModule) if state['chart'] else None
-        if screen_id in self.screens:
-            view = self.screens[screen_id]
+        if view:
             prior_mode = view.state['mode']
             view.apply(state, chart, now, clock_sync=args.get('clock_sync', False))
         else:
             view = ScreenPlayback(state, chart, now)
             self.screens[screen_id] = view
             prior_mode = ScreenMode.IDLE
+
+        # 开播广播只触发到达时同维度且听音范围内的客户端。
+        if args.get('audio_start') and state['player'] != PLAYER_ID:
+            pos = PlrComp.Pos.GetPos()
+            if (
+                pos and state['dimension'] == LvComp.Game.GetCurrentDimension()
+                and sum((a - b) ** 2 for a, b in zip(pos, view.center)) <= SCREEN_RANGE ** 2
+            ):
+                view.play_song(now)
 
         self._publish_screen(view, state, now, view.start, view.origin)
         if 'camera_judgment' in state:

@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-27
+#   Date  : 2026-11-28
 #  ⠀
 # =================================================
 
@@ -11,7 +11,6 @@
 import argparse
 import json
 import re
-import subprocess
 import sys
 from importlib import import_module
 from pathlib import Path
@@ -25,20 +24,17 @@ RP = ROOT / "src" / "rp"
 SOURCE_AUDIO = ROOT / "assets" / "songs"
 FONT = ROOT / "assets" / "font" / "TerrarumSansBitmap.otf"
 TEMP = ROOT / ".tmp"
-SOUND_PREFIX = "adrb.chart."
-SOUND_DIRECTORY = Path("sounds/adrb")
-DEFINITIONS_PATH = Path("sounds/sound_definitions.json")
 CHART_MODULE = re.compile(r"adrb_scripts\.lib\.charts\.[a-z][a-z0-9_]*")
 LABEL_WIDTH = 512
 LABEL_HEIGHT = 32
 
 
-# 复用游戏端的谱面解析，保持切片和实际开局使用同一时间轴。
+# 复用游戏端的谱面解析，保持音轨和实际游玩使用同一时间轴。
 sys.path.insert(0, str(ROOT / "src" / "bp"))
-from adrb_scripts.lib.chart import load_chart
+from adrb_scripts.lib.chart import CHART_SOUND_PREFIX, load_chart
 from adrb_scripts.common.worlds import SONG_LABEL_ROWS, SONG_LABELS, WORLD_IDS, WORLDS
 from build_tracks import build_tracks
-from build_resume_audio import audio_definitions, build_audio as build_resume_audio
+from build_resume_audio import DEFINITIONS_PATH, SOUND_DIRECTORY, audio_definitions, build_audio
 
 
 def build_labels():
@@ -64,48 +60,6 @@ def build_labels():
     return atlas
 
 
-def build_audio(chart, ffmpeg, stage):
-    """
-    沿谱面的播放时间轴切割原曲，并按起始砖号命名切片。
-    """
-    source = SOURCE_AUDIO / (chart.source_music or "{0}.ogg".format(chart.id))
-    if not source.is_file():
-        raise FileNotFoundError(source)
-    segments = chart.music_cues(chart.first_step)
-    # 同一时刻共用切片时，文件名使用最早引用该切片的砖号。
-    floors = {}
-    for step, _, sound in chart.music:
-        floors.setdefault(sound, step)
-
-    definitions = {}
-    outputs = []
-    for index, (at, sound) in enumerate(segments):
-        floor = floors[sound]
-        expected = "{0}{1}.{2}".format(SOUND_PREFIX, chart.id, floor)
-        if sound != expected:
-            raise ValueError("{0}: expected sound {1}, got {2}".format(chart.path, expected, sound))
-        path = SOUND_DIRECTORY / chart.id / ("{0}.ogg".format(floor))
-        target = stage / path
-        target.parent.mkdir(parents=True, exist_ok=True)
-
-        # 重新编码时 FFmpeg 在指定时刻精确切割，空乐段直接报告失败。
-        command = [ffmpeg, "-nostdin", "-hide_banner", "-loglevel", "error", "-abort_on", "empty_output",
-                   "-ss", "{0:.9f}".format(at), "-i", str(source)]
-        if index + 1 < len(segments):
-            command.extend(("-t", "{0:.9f}".format(segments[index + 1][0] - at)))
-        command.extend(("-map", "0:a:0", "-c:a", "libvorbis", "-q:a", "5", str(target)))
-        subprocess.run(command, check=True)
-
-        definitions[sound] = {
-            'category': "record",
-            'min_distance': 1,
-            'max_distance': 16,
-            'sounds': [{'name': path.with_suffix("").as_posix(), 'stream': False}],
-        }
-        outputs.append(path)
-    return definitions, outputs
-
-
 def _publish(stage, outputs):
     """
     将完成的构建产物替换到资源包。
@@ -118,7 +72,7 @@ def _publish(stage, outputs):
 
 def main():
     """
-    校验世界和谱面，生成整条轨道、选曲字图、曲目切片和音效注册。
+    校验世界和谱面，生成整条轨道、选曲字图和开局、检查点音轨。
     """
     parser = argparse.ArgumentParser(description="生成红与蓝之舞的谱面配套资源")
     parser.add_argument("--ffmpeg", default="ffmpeg", help="FFmpeg 可执行文件")
@@ -149,26 +103,24 @@ def main():
         registered = data['sound_definitions']
         base = {
             name: entry for name, entry in registered.items()
-            if not name.startswith((SOUND_PREFIX, "adrb.resume."))
+            if not name.startswith(CHART_SOUND_PREFIX)
         }
         generated = {}
         for path, chart in paths.items():
-            if chart.source_music or any(sound.startswith(SOUND_PREFIX) for _, _, sound in chart.music):
-                sounds, clips = build_audio(chart, args.ffmpeg, stage)
-                generated.update(sounds)
+            starts = chart.checkpoints | {chart.first_step}
+            sounds = [sound for step, _, sound in chart.music if step in starts]
+            if chart.source_music or any(sound.startswith(CHART_SOUND_PREFIX) for sound in sounds):
+                definitions, clips = audio_definitions(chart)
+                source = SOURCE_AUDIO / (chart.source_music or "{0}.ogg".format(chart.id))
+                if not source.is_file():
+                    raise FileNotFoundError(source)
+                build_audio(args.ffmpeg, source, chart, stage / SOUND_DIRECTORY / chart.id)
+                generated.update(definitions)
                 outputs.extend(clips)
             else:
-                for _, _, sound in chart.music:
+                for sound in sounds:
                     if sound not in base:
                         raise ValueError("{0}: unregistered sound {1}".format(path, sound))
-
-            # 玩家续播和旁观者切片必须在同一批构建中使用相同的谱面时间轴。
-            if chart.resume_audio:
-                source = SOURCE_AUDIO / (chart.source_music or "{0}.ogg".format(chart.id))
-                build_resume_audio(args.ffmpeg, source, chart, stage / SOUND_DIRECTORY / chart.id / "resume")
-                sounds, clips = audio_definitions(chart)
-                generated.update(sounds)
-                outputs.extend(clips)
 
         data['sound_definitions'] = dict(base, **generated)
         if data['sound_definitions'] != registered:
@@ -179,15 +131,12 @@ def main():
 
         _publish(stage, outputs)
 
-        # 只清理由本脚本注册、现已移除的乐段。
+        # 只清理由构建工具注册、现已移除的音轨。
         for name in registered.keys() - data['sound_definitions'].keys():
-            prefix = "adrb.resume." if name.startswith("adrb.resume.") else SOUND_PREFIX
-            chart_id, floor = name[len(prefix):].split(".")
-            if re.fullmatch(r"[a-z][a-z0-9_]*", chart_id) and floor.isdecimal():
-                directory = RP / SOUND_DIRECTORY / chart_id
-                if prefix == "adrb.resume.":
-                    directory /= "resume"
-                (directory / (floor + ".ogg")).unlink(missing_ok=True)
+            entry = re.fullmatch(r"([a-z][a-z0-9_]*)\.([0-9]+)", name[len(CHART_SOUND_PREFIX):])
+            if entry:
+                chart_id, floor = entry.groups()
+                (RP / SOUND_DIRECTORY / chart_id / (floor + ".ogg")).unlink(missing_ok=True)
     print("已生成 {0} 首谱面的轨道、选曲与音频资源。".format(len(paths)))
 
 

@@ -105,7 +105,7 @@ chart = load_chart(path, client_api.ImportModule)
 - `marks`：检查点、长按、加速、减速、旋转标记。
 - `next_steps`：人工可落砖序列，中旋砖会被跳过。
 - `checkpoints` 与 `checkpoint_targets`：续玩位置。
-- `music`、`count_in_cues()`、`music_cues()`：音乐切片和倒数时刻。
+- `music` 与 `count_in_cues()`：开局和检查点音轨入口，以及构建时混入的倒数时刻。
 
 这份编译结果用于客户端判定、音频调度和渲染。
 
@@ -378,7 +378,7 @@ error = song_time - arc.target
 
 进入待开始画面、按键开局、实际歌曲时钟建立以及每次有结果的判定之后，`ArcadeClient` 先更新本地画面，再用 `AdrbArcadeAction` 的 `run_state` 消息提交快照。快照包含对局编号、谱面路径、步号、显示等级、错误按键、分数、检查点、当前页面与歌曲经过时间；通关时附带判定统计，镜头事件随结果转发。
 
-服务端确认消息归属当前屏幕占用者，只缓存并转发快照，不加载谱面、不校验拍点或步号，也不计算分数或决定胜负。旁观端通过 `AdrbScreenUpdate` 应用快照；游玩端忽略自己的对局快照回包。新加入的旁观者收到缓存状态和按缓存时间推算的当前播放进度。
+服务端确认消息归属当前屏幕占用者，并缓存和转发快照。游玩端成功启动音轨后附上本局开播信号，服务端按对局编号转发一次。同维度、听音范围内的旁观端通过 `AdrbScreenUpdate` 触发同一条音轨。新加入的客户端只收到用于画面同步的缓存状态和经过时间。
 
 ## 谱面、判定和画面的同步时钟
 
@@ -386,7 +386,7 @@ error = song_time - arc.target
 
 - `start`：客户端本地时间轴上歌曲时间零点的位置。
 - `origin`：谱面绝对时间轴进入本地时钟时的偏移。
-- 音乐切片时刻和倒数时刻。
+- 本局的完整音轨 ID 和播放实例。
 
 待开始画面冻结在倒数前。红球停在起始砖，轨道虚线按该段公转方向旋转。音乐和漏拍检测在白名单输入后启动。待开始阶段的视觉补偿为零。
 
@@ -505,7 +505,7 @@ py -3 -B tools/build_charts.py --tracks-only
 
 1. 新建 `src/bp/adrb_scripts/lib/charts/<name>.py` 并导出 `CHART`。
 2. 在 `common/worlds.py` 注册显示名和模块路径。
-3. 准备对应音频或已注册的 `audio_segments`。
+3. 准备原曲音源或用 `audio_segments` 引用已注册的完整音轨。
 4. 运行 `tools/build_charts.py`。
 
 不能只把谱面模块放进目录。没有进入 `WORLDS` 的谱面不会出现在选曲列表，也不会进入 `TRACK_PATHS` 和轨道图集。

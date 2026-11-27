@@ -13,7 +13,7 @@ from ..common.config import COUNT_IN
 
 
 START_LEAD = 0.45
-COUNT_SOUND = "adrb.count"
+CHART_SOUND_PREFIX = "adrb.chart."
 EVENT_TYPES = ("SetSpeed", "Twirl", "Checkpoint", "Pause", "Hold")
 TRACK_EVENT_TYPES = ("PositionTrack", "MoveTrack")
 CAMERA_EVENT_TYPES = (
@@ -248,20 +248,19 @@ class Chart(object):
             timing = settings.get('audio_segment_timing', "target")
             if timing not in ("target", "entry"):
                 raise ValueError("settings.audio_segment_timing must be target or entry")
+            # 同曲的自动音轨按入口单独命名，包含早期配置中共用同一切片的入口。
+            prefix = "{0}{1}.".format(CHART_SOUND_PREFIX, self.id)
             self.music = tuple(
                 (
                     _integer(step, "settings.audio_segments.floor", 0, self.length - 1),
                     self._audio_entry_time(step) if timing == "entry" else self.arcs[step].target,
-                    sound,
+                    prefix + str(step) if sound.startswith(prefix) else sound,
                 )
                 for step, sound in settings['audio_segments']
             )
         starts = [step for step, _, _ in self.music]
         if starts != sorted(set(starts)) or any(step not in starts for step in self.checkpoints | {self.first_step}):
             raise ValueError("audio segments must be ordered and include the start and every checkpoint")
-        self.resume_audio = settings.get('resume_audio', False)
-        if type(self.resume_audio) is not bool:
-            raise ValueError("settings.resume_audio must be a boolean")
 
     @staticmethod
     def _speed_changes(actions, floor, turn, bpm):
@@ -300,37 +299,32 @@ class Chart(object):
 
     def _generated_music(self):
         """
-        复用同一歌曲时刻的切片，并用恢复砖号确定音效名。
+        为开局和每个检查点生成各自的音轨入口。
         """
-        by_time = {}
-        music = []
-        for step in sorted(self.checkpoints | {self.first_step}):
-            at = self._audio_entry_time(step)
-            sound = by_time.setdefault(at, "adrb.chart.{0}.{1}".format(self.id, step))
-            music.append((step, at, sound))
-        return tuple(music)
+        return tuple(
+            (step, self._audio_entry_time(step), "{0}{1}.{2}".format(CHART_SOUND_PREFIX, self.id, step))
+            for step in sorted(self.checkpoints | {self.first_step})
+        )
 
     def resume_music_start(self, first_step, music_start):
         """
         检查点续播按当时的拍长预播原曲，渐入至原曲入点。
         """
-        if not self.resume_audio or first_step == self.first_step or not self.count_in:
+        if first_step == self.first_step or not self.count_in:
             return music_start
 
         arc = self.arcs[first_step]
         return min(music_start, max(0.0, arc.motion_start - self.count_in * arc.initial_beat))
 
-    def song_origin(self, first_step, resume=False):
+    def song_origin(self, first_step):
         """
-        返回本次开场的谱面时刻，续播文件以最早的倒数或音乐为起点。
+        返回本次开场的谱面时刻，音轨收录从最早的预播或倒数开始。
         """
         arc = self.arcs[first_step]
         opening = arc.target - self.count_in * arc.initial_beat
         start = next(at for step, at, _ in self.music if step == first_step)
-        if resume or self.resume_audio:
-            start = self.resume_music_start(first_step, start)
-            return min((opening, start) + self.count_in_cues(first_step))
-        return min(opening, start)
+        start = self.resume_music_start(first_step, start)
+        return min((opening, start) + self.count_in_cues(first_step))
 
     def count_in_cues(self, first_step):
         """
@@ -348,12 +342,6 @@ class Chart(object):
             ticks = min(arc.countdown, int(round(wait / arc.initial_beat, 8)))
             cues.extend(arc.motion_start - i * arc.initial_beat for i in range(ticks, 0, -1))
         return tuple(sorted(set(cues)))
-
-    def music_cues(self, first_step):
-        """
-        只播放本次恢复点及之后的切片，同一时刻只开一个音效。
-        """
-        return tuple(sorted({at: sound for step, at, sound in self.music if step >= first_step}.items()))
 
 
 _loaded_charts = {}

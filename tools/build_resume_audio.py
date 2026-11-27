@@ -19,10 +19,14 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from convert_chart import ROOT, TEMP, Chart, convert_chart
+from adrb_scripts.common.config import SCREEN_RANGE
+from adrb_scripts.lib.chart import CHART_SOUND_PREFIX
 
 
-SOUNDS = ROOT / "src" / "rp" / "sounds" / "adrb"
-DEFINITIONS = ROOT / "src" / "rp" / "sounds" / "sound_definitions.json"
+SOUND_DIRECTORY = Path("sounds/adrb")
+DEFINITIONS_PATH = Path("sounds/sound_definitions.json")
+RP = ROOT / "src" / "rp"
+COUNT_AUDIO = ROOT / "assets" / "sounds" / "count.ogg"
 SAMPLE_RATE = 48000
 BITRATE = "96k"
 FFMPEG_FLAGS = ("-nostdin", "-hide_banner", "-loglevel", "error", "-xerror", "-abort_on", "empty_output")
@@ -51,21 +55,21 @@ def read_chart(path, song):
 
 def audio_definitions(chart):
     """
-    为各个完整续播文件生成音效注册和资源包相对路径。
+    为开局和各检查点的完整音轨生成音效注册和资源包相对路径。
     """
-    directory = Path("sounds/adrb") / chart.id
-    prefix = "adrb.chart."
-    if chart.resume_audio:
-        directory /= "resume"
-        prefix = "adrb.resume."
+    directory = SOUND_DIRECTORY / chart.id
+    sounds = {step: sound for step, _, sound in chart.music}
     definitions = {}
     outputs = []
     for step in sorted(chart.checkpoints | {chart.first_step}):
+        sound = "{0}{1}.{2}".format(CHART_SOUND_PREFIX, chart.id, step)
+        if sounds[step] != sound:
+            raise ValueError("{0}: expected sound {1}, got {2}".format(chart.path, sound, sounds[step]))
         path = directory / (str(step) + ".ogg")
-        definitions["{0}{1}.{2}".format(prefix, chart.id, step)] = {
+        definitions[sound] = {
             'category': "record",
             'min_distance': 1,
-            'max_distance': 16,
+            'max_distance': int(SCREEN_RANGE),
             'sounds': [{'name': path.with_suffix("").as_posix(), 'stream': False}],
         }
         outputs.append(path)
@@ -109,14 +113,14 @@ def write_countdown(path, cue_samples, params, clip):
 
 def build_audio(ffmpeg, source, chart, destination):
     """
-    生成首砖和每个恢复砖的完整续播 OGG，全部编码成功后再发布。
+    生成首砖和每个恢复砖的完整 OGG，全部编码成功后再发布。
     """
     # 在同一采样轴上定位预播起点、正式入点和各声倒数。
     entries = {}
     music_times = {step: at for step, at, _ in chart.music}
     for step in sorted(chart.checkpoints | {chart.first_step}):
         cues = chart.count_in_cues(step)
-        origin_sample = round(chart.song_origin(step, resume=True) * SAMPLE_RATE)
+        origin_sample = round(chart.song_origin(step) * SAMPLE_RATE)
         music_time = music_times[step]
         start_sample = round(chart.resume_music_start(step, music_time) * SAMPLE_RATE)
         entry_sample = round(music_time * SAMPLE_RATE)
@@ -145,7 +149,7 @@ def build_audio(ffmpeg, source, chart, destination):
         # 统一倒数音和原曲的声道数，同一批构建只解码一次倒数音。
         if any(cues for _, _, _, cues in entries.values()):
             count_path = stage / "count.wav"
-            decode_audio(ffmpeg, SOUNDS / "count.ogg", count_path, "-ac", str(channels))
+            decode_audio(ffmpeg, COUNT_AUDIO, count_path, "-ac", str(channels))
             with wave.open(str(count_path), "rb") as count:
                 count_params = count.getparams()
                 count_clip = count.readframes(count_params.nframes)
@@ -181,9 +185,9 @@ def build_audio(ffmpeg, source, chart, destination):
 
 def main():
     """
-    读取三个必填参数，将续播音频写入资源包的曲目目录。
+    读取三个必填参数，将开局和检查点音轨写入资源包的曲目目录。
     """
-    parser = argparse.ArgumentParser(description="按谱面入口生成 96 kbps OGG 完整续播音频")
+    parser = argparse.ArgumentParser(description="按谱面入口生成 96 kbps OGG 完整音轨")
     parser.add_argument("audio", type=Path, help="完整音频文件路径")
     parser.add_argument("chart", type=Path, help="谱面文件路径（原始 JSON 谱或项目的 .py 谱）")
     parser.add_argument("song", help="谱面模块名，作为 src/rp/sounds/adrb 下的目录名")
@@ -204,18 +208,17 @@ def main():
     except (OSError, KeyError, SyntaxError, TypeError, ValueError) as error:
         parser.error("谱面 {0} 读取或校验失败（{1}）".format(args.chart, error))
 
-    destination = SOUNDS / args.song
-    if chart.resume_audio:
-        destination /= "resume"
+    destination = RP / SOUND_DIRECTORY / chart.id
+    definitions = RP / DEFINITIONS_PATH
     try:
         # 音频全部成功后，再一起发布文件和注册；移除本曲目失效的恢复入口。
         TEMP.mkdir(exist_ok=True)
         with TemporaryDirectory(prefix="resume-build-", dir=TEMP) as directory:
             stage = Path(directory)
-            count = build_audio(ffmpeg, args.audio, chart, stage)
-            data = json.loads(DEFINITIONS.read_text(encoding="utf-8"))
             generated, outputs = audio_definitions(chart)
-            prefix = "adrb.{0}.{1}.".format("resume" if chart.resume_audio else "chart", chart.id)
+            count = build_audio(ffmpeg, args.audio, chart, stage)
+            data = json.loads(definitions.read_text(encoding="utf-8"))
+            prefix = "{0}{1}.".format(CHART_SOUND_PREFIX, chart.id)
             removed = {
                 name for name in data['sound_definitions']
                 if name.startswith(prefix) and name not in generated
@@ -228,7 +231,7 @@ def main():
             destination.mkdir(parents=True, exist_ok=True)
             for path in outputs:
                 (stage / path.name).replace(destination / path.name)
-            staged_definitions.replace(DEFINITIONS)
+            staged_definitions.replace(definitions)
             for name in removed:
                 floor = name[len(prefix):]
                 if floor.isdecimal():
@@ -236,7 +239,7 @@ def main():
     except subprocess.CalledProcessError as error:
         parser.error("FFmpeg 生成 {0} 失败（退出码 {1}）".format(Path(error.cmd[-1]).name, error.returncode))
     except (OSError, ValueError, wave.Error) as error:
-        parser.error("续播音频构建失败（{0}）".format(error))
+        parser.error("曲目音轨构建失败（{0}）".format(error))
     print("已生成 {0} 个 96 kbps OGG，输出到 {1}。".format(count, destination))
 
 

@@ -95,18 +95,15 @@ class RendererClient(BaseClient):
     @arcade_event
     def AdrbRenderFrame(self, args):
         """
-        先提交游玩者的画面，再刷新旁观屏和可播放场景音频的范围。
+        先提交游玩者的画面，再刷新附近的屏幕。
         """
-        visibility_changed = False
         active_id = args.active
         screens = self.screens.items()
         if active_id in self.screens:
             screens = chain(((active_id, self.screens[active_id]),), (pair for pair in screens if pair[0] != active_id))
         for screen_id, view in screens:
             if view.background.ready(args.pos, args.dimension):
-                if screen_id not in self.visible:
-                    self.visible.add(screen_id)
-                    visibility_changed = True
+                self.visible.add(screen_id)
                 active = screen_id == active_id
                 frame = view.frame(
                     args.now, active, args.reload_status if active else 0,
@@ -117,6 +114,3 @@ class RendererClient(BaseClient):
             elif screen_id in self.visible:
                 self.visible.remove(screen_id)
                 view.hide()
-                visibility_changed = True
-        if visibility_changed:
-            self.BroadcastEvent(ClientEvent.AdrbVisibleScreens, {'ids': tuple(sorted(self.visible))})
