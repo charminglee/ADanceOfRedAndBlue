@@ -588,6 +588,7 @@ class ArcadeClient(BaseClient):
             key = TOUCH_INPUT
         if key not in self.keys_down:
             self.keys_down.add(key)
+            self.camera.reset_idle_timer(now)
             self._press_screen(key, now, touch=touch)
 
     def _release_input(self, key, now):

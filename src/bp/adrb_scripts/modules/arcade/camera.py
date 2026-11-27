@@ -38,6 +38,12 @@ class ScreenCamera(object):
         self._idle_rotation = None
         self._idle_since = 0.0
 
+    def reset_idle_timer(self, now):
+        """
+        从当前时刻重新计算回正前的等待时间。
+        """
+        self._idle_since = now
+
     def place(self, view, playing, now):
         """
         移到屏幕正前方，并在游玩机位到达后锁定摄像机。
@@ -117,19 +123,19 @@ class ScreenCamera(object):
             self.locked_pose = (target_pos, target_rot)
         else:
             self._idle_rotation = target_rot
-            self._idle_since = now
+            self.reset_idle_timer(now)
         return True
 
     def _update_idle(self, now):
         """
-        视角停止转动满一秒后，保持机位并让镜头重新对准屏幕。
+        最后一次转动视角或按下鼠标键满一秒后，保持机位并回正。
         """
         camera = LvComp.Camera
         rotation = camera.GetCameraRotation()
         # 用上一次显著转动作为基准，细小的连续转动也能累计为活动。
         if any(abs(delta) > ROTATION_IDLE_EPSILON for delta in _rotation_delta(self._idle_rotation, rotation)):
             self._idle_rotation = rotation
-            self._idle_since = now
+            self.reset_idle_timer(now)
         if now - self._idle_since < IDLE_RECENTER_DELAY:
             return True
         if not any(abs(delta) > ROTATION_IDLE_EPSILON for delta in _rotation_delta(rotation, self._idle_target)):
