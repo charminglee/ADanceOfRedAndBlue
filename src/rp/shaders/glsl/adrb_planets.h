@@ -320,6 +320,9 @@ vec3 drawPlanets(vec3 color, vec2 point, vec2 orbit, highp vec3 screen, highp ve
         color = drawSmoke(color, point, movingCenter, history, floor(screen.z / 16.0), floor(screen.x / 256.0));
     }
     if (nearPlanets) {
+        float anchorDistance = length(point) / ANCHOR_BALL_RADIUS;
+        float halo = 0.36 * (1.0 - smoothstep(0.98, 1.18, anchorDistance));
+        color = mix(color, anchor, halo);
         color = sphere(color, point, movingCenter, moving, MOVING_BALL_RADIUS);
         color = sphere(color, point, vec2(0.0), anchor, ANCHOR_BALL_RADIUS);
     }
