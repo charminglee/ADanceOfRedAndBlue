@@ -13,6 +13,15 @@ from .layout import ORIENTATIONS
 
 
 TRANSITION_DURATION = 0.35
+IDLE_RECENTER_DELAY = 1.0
+ROTATION_IDLE_EPSILON = 0.05
+
+
+def _rotation_delta(start, target):
+    """
+    返回各轴的最短旋转角，统一处理偏航跨过正负 180 度的情况。
+    """
+    return tuple((end - begin + 180.0) % 360.0 - 180.0 for begin, end in zip(start, target))
 
 
 class ScreenCamera(object):
@@ -25,6 +34,9 @@ class ScreenCamera(object):
         self.locked_pose = None
         self.playing = False
         self.returning = False
+        self._idle_target = None
+        self._idle_rotation = None
+        self._idle_since = 0.0
 
     def place(self, view, playing, now):
         """
@@ -35,18 +47,22 @@ class ScreenCamera(object):
         position = (x + nx * 2.15, y, z + nz * 2.15)
         self.playing = playing
         self.returning = False
-        return self._move_to((position, (0.0, float(view.yaw + 180), 0.0)), now)
+        rotation = (0.0, float(view.yaw + 180), 0.0)
+        self._idle_target = None if playing else rotation
+        return self.set_pose(position, rotation, now)
 
     def restore(self, now):
         """
         回到进入街机前的机位，再恢复引擎对玩家视角的跟随。
         """
         self.returning = True
-        return self._move_to(self.home, now)
+        self._idle_target = None
+        position, rotation = self.home
+        return self.set_pose(position, rotation, now)
 
-    def _move_to(self, target, now):
+    def set_pose(self, position, rotation, now):
         """
-        以当前画面为起点，接续新的机位过渡。
+        从当前机位平滑过渡到目标位置和朝向。位置传 None 时保持当前机位。
         """
         camera = LvComp.Camera
         # 原生锁定后，旋转读取仍返回分离视角的角度，因此使用已锁定的机位。
@@ -60,17 +76,20 @@ class ScreenCamera(object):
             self.home = start
 
         camera.DepartCamera()
-        self.transition = (now, start, target)
+        target_pos = start[0] if position is None else position
+        self.transition = (now, start, (target_pos, rotation))
         return self.update(now)
 
     def update(self, now):
         """
-        按真实经过时间更新位置与朝向，旋转沿最短角度插值。
+        更新机位过渡，或在菜单镜头闲置后回正朝向。
         """
         if not self.transition:
+            if self._idle_target:
+                return self._update_idle(now)
             return True
         started, (start_pos, start_rot), (target_pos, target_rot) = self.transition
-        angle_delta = tuple((end - begin + 180.0) % 360.0 - 180.0 for begin, end in zip(start_rot, target_rot))
+        angle_delta = _rotation_delta(start_rot, target_rot)
         if start_pos == target_pos and not any(angle_delta):
             progress = 1.0
         else:
@@ -96,7 +115,26 @@ class ScreenCamera(object):
             if not camera.LockCamera(target_pos, (0.0, target_rot[1] - 180.0, 0.0)):
                 return False
             self.locked_pose = (target_pos, target_rot)
+        else:
+            self._idle_rotation = target_rot
+            self._idle_since = now
         return True
+
+    def _update_idle(self, now):
+        """
+        视角停止转动满一秒后，保持机位并让镜头重新对准屏幕。
+        """
+        camera = LvComp.Camera
+        rotation = camera.GetCameraRotation()
+        # 用上一次显著转动作为基准，细小的连续转动也能累计为活动。
+        if any(abs(delta) > ROTATION_IDLE_EPSILON for delta in _rotation_delta(self._idle_rotation, rotation)):
+            self._idle_rotation = rotation
+            self._idle_since = now
+        if now - self._idle_since < IDLE_RECENTER_DELAY:
+            return True
+        if not any(abs(delta) > ROTATION_IDLE_EPSILON for delta in _rotation_delta(rotation, self._idle_target)):
+            return True
+        return self.set_pose(None, self._idle_target, now)
 
     def release(self):
         """
@@ -109,6 +147,7 @@ class ScreenCamera(object):
             camera.UnLockCamera()
         camera.ResetCameraPos()
         camera.UnDepartCamera()
+        self._idle_target = None
         self.home = None
         self.transition = None
         self.locked_pose = None

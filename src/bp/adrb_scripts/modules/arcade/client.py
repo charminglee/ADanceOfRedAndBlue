@@ -556,7 +556,6 @@ class ArcadeClient(BaseClient):
         """
         self._send("sync")
 
-    @nyl.event()
     def UnLoadClientAddonScriptsBefore(self, args):
         """
         在卸载街机脚本前归还视角和玩家设置。
