@@ -312,15 +312,12 @@ class Chart(object):
 
     def resume_music_start(self, first_step, music_start):
         """
-        检查点的原曲早于末次倒数时，从进砖前预播并渐入。
+        检查点续播按当时的拍长预播原曲，渐入至原曲入点。
         """
         if not self.resume_audio or first_step == self.first_step or not self.count_in:
             return music_start
 
         arc = self.arcs[first_step]
-        # 同一拍上的微小浮点差不构成提前切入。
-        if music_start + 1.0e-9 >= arc.target - arc.initial_beat:
-            return music_start
         return min(music_start, max(0.0, arc.motion_start - self.count_in * arc.initial_beat))
 
     def song_origin(self, first_step, resume=False):

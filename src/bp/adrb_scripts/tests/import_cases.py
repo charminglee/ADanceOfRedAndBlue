@@ -57,9 +57,12 @@ def run_import_timing_cases(import_module):
         else:
             assert len(chart.count_in_cues(chart.first_step)) == 4
         for checkpoint in chart.checkpoints:
+            arc = chart.arcs[checkpoint]
             cues = chart.count_in_cues(checkpoint)
             assert len(cues) == 4
-            assert abs(cues[-1] + chart.arcs[checkpoint].initial_beat - chart.arcs[checkpoint].target) < 1.0e-9
+            assert abs(cues[-1] + arc.initial_beat - arc.target) < 1.0e-9
+            preroll = arc.motion_start - 4 * arc.initial_beat
+            assert abs(chart.song_origin(checkpoint) - preroll) < 1.0e-9
             checkpoints += 1
         if number == 12:
             assert abs(chart.song_origin(175) - 47.58925) < 1.0e-9
