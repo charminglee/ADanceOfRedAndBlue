@@ -11,7 +11,7 @@
 from collections import defaultdict, namedtuple
 
 from ...lib.chart import _integer, _number
-from .camera.cues import boolean, choice, floor_beat, floor_entries, vector
+from .camera.cues import boolean, choice, floor_beat, floor_entries, tile_size, vector
 from .camera.easing import EASE_NAMES, ease_value
 
 
@@ -153,6 +153,7 @@ class TrackLayout(object):
     """
     def __init__(self, chart):
         shape = choice(chart.track_settings.get('tile_shape', "Long"), tuple(HALF_WIDTHS), "settings.tile_shape")
+        self.tile_size = tile_size(shape)
         self.half_width = HALF_WIDTHS[shape]
         self.poses, self.sticking = _positioned_floors(chart)
         self.entries = floor_entries(chart)
