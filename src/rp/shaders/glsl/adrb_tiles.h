@@ -19,7 +19,7 @@ vec3 drawMapTile(vec3 color, vec2 point, float scale, bool hasIcon, vec3 accent)
     return hasIcon ? drawDiamondIcon(face, point, scale, accent) : face;
 }
 
-vec4 trackTileInk(sampler2D icons, vec2 q, float edge, float index, float marker, float tempoFrame) {
+vec4 trackTileInk(sampler2D icons, vec2 q, float edge, float index, float marker, float tempoFrame, bool finish) {
     if (edge >= 0.042) {
         return vec4(0.0);
     }
@@ -43,6 +43,10 @@ vec4 trackTileInk(sampler2D icons, vec2 q, float edge, float index, float marker
 
     float bevel = clamp(0.87 + 0.38 * q.y - 0.20 * q.x, 0.65, 1.12);
     vec3 ink = mix(face, edgeColor * bevel, rim);
+
+    if (finish) {
+        ink = drawFinishVortex(ink, q, edge);
+    }
 
     vec2 iconPoint = q / 1.5;
     if (marker == 2.0) {

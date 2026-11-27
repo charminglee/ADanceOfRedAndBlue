@@ -18,9 +18,8 @@ highp float trackTexel(highp float address) {
     return dot(bytes, vec3(1.0, 256.0, 65536.0));
 }
 
-highp float trackCell(highp vec2 cell, highp float header) {
+highp float trackCell(highp vec2 cell, highp float header, highp float base) {
     highp float size = trackTexel(header);
-    highp float base = trackTexel(header + 1.0);
     highp vec2 factors = vec2(trackTexel(header + 2.0), trackTexel(header + 3.0));
     highp vec2 keyed = mod(mod(cell, size) * factors, size);
     highp float bucket = mod(keyed.x + keyed.y, size);
@@ -114,9 +113,12 @@ vec3 drawTrack(vec3 background, highp vec2 point, highp float word, highp float 
     highp float header = (chart - 1.0) * TRACK_CHART_HEADER;
     highp float variant = floor(mod(word, TRACK_WORD_BASE) / TRACK_CHART_BASE);
     highp float tick = floor(word / TRACK_WORD_BASE);
-    highp float start = trackCell(floor(point), header);
+    highp float bucketBase = trackTexel(header + 1.0);
+    highp float start = trackCell(floor(point), header, bucketBase);
     if (start == 0.0) return background;
     highp float count = trackTexel(start);
+    // 空间索引紧接在最后一块地砖的 8 个数据像素之后。
+    highp float finishAddress = bucketBase - 8.0;
     float longHalfWidth = trackPose(header + 4.0);
     highp float markerBase = longHalfWidth > 0.0 ? 1048576.0 : TRACK_SHAPE_ANGLE_BASE * TRACK_SHAPE_INDEX_BASE;
     highp float extent = longHalfWidth > 0.0 ? 0.75 : TRACK_SHAPE_EXTENT;
@@ -150,7 +152,9 @@ vec3 drawTrack(vec3 background, highp vec2 point, highp float word, highp float 
         highp float relative = trackTexel(cellEntry) - step;
         float marker = relative < 0.0 ? 0.0 : floor(geometry / markerBase);
         float edge = longHalfWidth > 0.0 ? trackLongEdge(local, geometry, longHalfWidth) : trackShapeEdge(local, geometry);
-        vec4 layer = trackTileInk(TEXTURE_0, local, edge, relative, marker, tempoFrame) * opacity;
+        vec4 layer = trackTileInk(
+            TEXTURE_0, local, edge, relative, marker, tempoFrame, address == finishAddress
+        ) * opacity;
         color += transmission * layer.rgb;
         transmission *= 1.0 - layer.a;
     }
