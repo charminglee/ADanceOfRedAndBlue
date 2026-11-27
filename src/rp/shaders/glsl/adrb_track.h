@@ -62,6 +62,24 @@ highp float trackAnimatedPose(highp float pose, highp float channels, highp floa
     return trackChannel(original, trackTexel(channels + axis), tick);
 }
 
+float trackLongConnector(vec2 p, vec2 direction, float halfWidth) {
+    if (dot(direction, direction) < 0.5) {
+        return 2.0;
+    }
+    float along = dot(p, direction);
+    float side = abs(dot(p, vec2(-direction.y, direction.x)));
+    return max(max(-along, along - 0.484), side - halfWidth);
+}
+
+float trackLongEdge(vec2 local, highp float geometry, float halfWidth) {
+    vec2 entry = -directionVector(mod(geometry, 1024.0));
+    vec2 exit = directionVector(mod(floor(geometry / 1024.0), 1024.0));
+    vec2 corner = abs(local);
+    float proportion = halfWidth / 0.27;
+    float plate = max(max(corner.x, corner.y) - 0.36 * proportion, corner.x + corner.y - 0.60 * proportion);
+    return min(plate, min(trackLongConnector(local, entry, halfWidth), trackLongConnector(local, exit, halfWidth)));
+}
+
 float trackShapeEdge(highp vec2 local, highp float geometry) {
     highp float angle = mod(geometry, TRACK_SHAPE_ANGLE_BASE) * (6.283185307179586 / TRACK_SHAPE_ANGLE_STEPS);
     highp float c = cos(angle);
@@ -94,6 +112,9 @@ vec3 drawTrack(vec3 background, highp vec2 point, highp float word, highp float 
     highp float start = trackCell(floor(point), header);
     if (start == 0.0) return background;
     highp float count = trackTexel(start);
+    float longHalfWidth = trackPose(header + 4.0);
+    highp float markerBase = longHalfWidth > 0.0 ? 1048576.0 : TRACK_SHAPE_ANGLE_BASE * TRACK_SHAPE_INDEX_BASE;
+    highp float extent = longHalfWidth > 0.0 ? 0.75 : TRACK_SHAPE_EXTENT;
     vec3 color = vec3(0.0);
     float transmission = 1.0;
 
@@ -112,18 +133,18 @@ vec3 drawTrack(vec3 background, highp vec2 point, highp float word, highp float 
         highp vec2 scale = vec2(
             trackAnimatedPose(pose, channels, 3.0, tick), trackAnimatedPose(pose, channels, 4.0, tick)
         );
-        if (any(equal(scale, vec2(0.0))) || length(delta) > TRACK_SHAPE_EXTENT * max(abs(scale.x), abs(scale.y))) continue;
+        if (any(equal(scale, vec2(0.0))) || length(delta) > extent * max(abs(scale.x), abs(scale.y))) continue;
         float opacity = clamp(trackAnimatedPose(pose, channels, 5.0, tick), 0.0, 1.0);
         if (opacity == 0.0) continue;
         float angle = radians(trackAnimatedPose(pose, channels, 2.0, tick));
         float c = cos(angle);
         float s = sin(angle);
         highp vec2 local = mat2(c, -s, s, c) * delta / scale;
-        if (length(local) >= TRACK_SHAPE_EXTENT) continue;
+        if (longHalfWidth == 0.0 && length(local) >= extent) continue;
         highp float geometry = trackTexel(address);
         highp float relative = trackTexel(cellEntry) - step;
-        float marker = relative < 0.0 ? 0.0 : floor(geometry / (TRACK_SHAPE_ANGLE_BASE * TRACK_SHAPE_INDEX_BASE));
-        float edge = trackShapeEdge(local, geometry);
+        float marker = relative < 0.0 ? 0.0 : floor(geometry / markerBase);
+        float edge = longHalfWidth > 0.0 ? trackLongEdge(local, geometry, longHalfWidth) : trackShapeEdge(local, geometry);
         vec4 layer = trackTileInk(TEXTURE_0, local, edge, relative, marker, tempoFrame) * opacity;
         color += transmission * layer.rgb;
         transmission *= 1.0 - layer.a;
