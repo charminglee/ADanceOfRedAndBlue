@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-27
+#   Date  : 2026-11-28
 #  ⠀
 # =================================================
 
@@ -47,8 +47,9 @@ WORLD_CHARTS = {world['id']: world['charts'] for world in WORLDS}
 
 
 # 与选曲着色器索引对应。多世界引用同一曲名时共用字图行。
+SONG_AUTO_PLAY_LABEL = "自动模式"
 SONG_LABELS = ("选曲", "上一页", "下一页", "本世界暂无谱面", "谱面加载失败") + tuple(
     name for entry in WORLDS for name, _ in entry['charts']
-)
+) + (SONG_AUTO_PLAY_LABEL,)
 SONG_LABEL_ROWS = 1 << (len(SONG_LABELS) - 1).bit_length()
 SONG_LABEL_INDEX = {name: index for index, name in enumerate(SONG_LABELS)}

@@ -33,6 +33,7 @@ const vec4 START_BUTTON = vec4(0.385, 0.885, 0.615, 0.965);
 const vec4 RESTART_BUTTON = vec4(0.135, 0.885, 0.365, 0.965);
 const vec4 FAIL_MAP_BUTTON = vec4(0.635, 0.885, 0.865, 0.965);
 const vec4 MAP_BUTTON = vec4(0.74, 0.06, 0.95, 0.16);
+const vec4 SONG_AUTO_PLAY = vec4(0.66, 0.79, 0.86, 0.90);
 
 bool contains(vec2 p, vec4 area) {
     return all(greaterThanEqual(p, area.xy)) && all(lessThanEqual(p, area.zw));
@@ -453,19 +454,22 @@ vec3 songLabel(vec3 color, vec2 p, vec2 center, highp float row, highp float row
     return mix(color, tint, texture2D(TEXTURE_2, atlas).a);
 }
 
+vec3 songButtonFace(vec2 p, vec4 bounds, vec3 tint) {
+    vec2 inner = min(p - bounds.xy, bounds.zw - p);
+    float edge = 1.0 - smoothstep(0.001, 0.006, min(inner.x, inner.y));
+    return mix(vec3(0.095, 0.112, 0.134), tint * 0.60, edge);
+}
+
 vec3 songButton(vec3 color, vec2 p, vec4 bounds, highp float row, highp float rowSize, vec3 tint) {
     if (!contains(p, bounds)) {
         return color;
     }
     vec2 center = (bounds.xy + bounds.zw) * 0.5;
-    vec2 halfSize = (bounds.zw - bounds.xy) * 0.5;
-    vec2 d = abs(p - center) - halfSize;
-    float edge = smoothstep(-0.006, -0.001, max(d.x, d.y));
-    color = mix(vec3(0.095, 0.112, 0.134), tint * 0.60, edge);
+    color = songButtonFace(p, bounds, tint);
     return songLabel(color, p, center, row, rowSize, INK);
 }
 
-vec3 drawSongList(vec3 color, vec2 p, highp vec4 menu, highp vec4 rows) {
+vec3 drawSongList(vec3 color, vec2 p, highp vec4 menu, highp vec4 rows, highp float autoPlayRow) {
     highp float rowSize = menu.x;
     color = songLabel(color, p, vec2(0.5, 0.115), 0.5 * rowSize, rowSize, COPPER);
     for (int i = 0; i < 4; ++i) {
@@ -488,6 +492,17 @@ vec3 drawSongList(vec3 color, vec2 p, highp vec4 menu, highp vec4 rows) {
     }
     if (menu.z > 0.5) {
         color = songButton(color, p, vec4(0.40, 0.79, 0.60, 0.90), 2.5 * rowSize, rowSize, MUTED);
+    }
+    if (contains(p, SONG_AUTO_PLAY)) {
+        bool enabled = autoPlayRow > 0.0;
+        vec3 tint = enabled ? TEAL : MUTED;
+        color = songButtonFace(p, SONG_AUTO_PLAY, tint);
+        color = songLabel(color, p, vec2(0.73, 0.845), abs(autoPlayRow), rowSize, INK);
+        if (contains(p, vec4(0.797, 0.821, 0.849, 0.869))) {
+            vec2 knob = vec2(enabled ? 0.835 : 0.811, 0.845);
+            bool thumb = all(lessThanEqual(abs(p - knob), vec2(0.010, 0.016)));
+            color = thumb ? tint : tint * 0.35;
+        }
     }
     return color;
 }
@@ -621,7 +636,7 @@ void main() {
     } else if (mode > 6.5) {
         color = drawCalibration(color, p, session.w, feedback, EXTRA_ACTOR_UNIFORM3, EXTRA_ACTOR_UNIFORM4);
     } else if (mode > 5.5) {
-        color = drawSongList(color, p, feedback, EXTRA_ACTOR_UNIFORM3);
+        color = drawSongList(color, p, feedback, EXTRA_ACTOR_UNIFORM3, session.y);
     } else {
         bool clear = mode > 3.5 && mode < 4.5;
         float tempoFrame = playing ? floor(feedback.x / TEMPO_FRAME_STRIDE) : mod(feedback.x, 32.0);

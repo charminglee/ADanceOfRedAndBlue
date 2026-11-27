@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-27
+#   Date  : 2026-11-28
 #  ⠀
 # =================================================
 
@@ -11,7 +11,7 @@
 import math
 
 from ...common.constant import ScreenMode
-from ...common.worlds import SONG_LABEL_INDEX, SONG_LABEL_ROWS, WORLD_CHARTS
+from ...common.worlds import SONG_AUTO_PLAY_LABEL, SONG_LABEL_INDEX, SONG_LABEL_ROWS, WORLD_CHARTS
 from ...lib.chart import START_LEAD
 from ..arcade.config import SONG_PAGE_SIZE
 from ..arcade.menu import DIRECTIONS, INTRO_DURATION, ORBIT_PERIOD, orbit_heading, title_heading
@@ -97,7 +97,7 @@ class ScreenView(object):
                 self.camera.reset()
             self.board.planets.clear()
 
-    def frame(self, now, active, reload_status, visual_lead, calibration):
+    def frame(self, now, active, reload_status, visual_lead, calibration, auto_play=False):
         """
         将谱面位置与 UI 状态编码为现有的四组 uniform。
         """
@@ -117,8 +117,9 @@ class ScreenView(object):
                 (SONG_LABEL_INDEX[name] + 0.5) / SONG_LABEL_ROWS
                 for name, _ in songs[first:first + SONG_PAGE_SIZE]
             )
+            auto_play_row = (SONG_LABEL_INDEX[SONG_AUTO_PLAY_LABEL] + 0.5) / SONG_LABEL_ROWS
             return (
-                (pack_screen_word(mode), 0.0, progress_notice, 0.0),
+                (pack_screen_word(mode), auto_play_row if auto_play else -auto_play_row, progress_notice, 0.0),
                 (1.0 / SONG_LABEL_ROWS, float(page > 0), float(first + SONG_PAGE_SIZE < len(songs)),
                  float(state['song_error'])),
                 labels + (0.0,) * (SONG_PAGE_SIZE - len(labels)),

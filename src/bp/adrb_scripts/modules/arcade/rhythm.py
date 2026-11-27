@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-26
+#   Date  : 2026-11-28
 #  ⠀
 # =================================================
 
@@ -82,12 +82,13 @@ class RhythmRun(object):
     """
     以谱面的绝对时刻判定单局，不累积实际按键带来的时钟偏移。
     """
-    def __init__(self, chart, first_step, input_offset=0.0):
+    def __init__(self, chart, first_step, input_offset=0.0, auto_play=False):
         self.first_step = first_step
         self.step = first_step
         self.chart = chart
         self.origin = chart.song_origin(first_step)
-        self.input_offset = input_offset
+        self.judgment_origin = self.origin - input_offset
+        self.auto_play = auto_play
         self.last_grade = BeatGrade.NONE
         self.feedback_grade = BeatGrade.NONE
         self.last_feedback_at = 0.0
@@ -105,6 +106,13 @@ class RhythmRun(object):
         self.hold_keys = set()
         self.hold_started_at = 0.0
         self.finished = False
+
+    @property
+    def target_elapsed(self):
+        """
+        返回当前落点在校准后对应的按键时刻。
+        """
+        return self.chart.arcs[self.step].target - self.judgment_origin
 
     def _apply_multipress(self, elapsed, arc):
         """
@@ -146,8 +154,7 @@ class RhythmRun(object):
         next_step = self.chart.next_steps[self.step]
         next_is_hold = next_step < self.chart.length and self.chart.arcs[next_step].hold is not None
         # 判定使用校准后的谱面时间，联机反馈记录本局实际经过的时间。
-        song_time = elapsed + (self.origin - self.input_offset)
-        error = song_time - arc.target
+        error = elapsed - self.target_elapsed
         counted = max(0.065, arc.beat / 3.0)
         hold_release = released and key in self.hold_keys
         if hold_release:
@@ -168,7 +175,7 @@ class RhythmRun(object):
             grade = BeatGrade.X_PERFECT
         elif error > max(arc.beat, 2.0 * counted) or (hold_release and error <= -counted):
             grade = BeatGrade.MISS
-        elif arc.motion_start > arc.start and song_time < arc.motion_start:
+        elif arc.motion_start > arc.start and elapsed < arc.motion_start - self.judgment_origin:
             return BeatGrade.NONE
         elif arc.hold is not None and (pressed and next_is_hold or hold_release and not next_is_hold):
             grade = _input_grade(error, counted, arc.beat)
@@ -200,7 +207,8 @@ class RhythmRun(object):
             if next_is_hold and pressed:
                 self.hold_keys.update(self.press_keys)
                 self.hold_started_at = elapsed
-            self.multipress_pending = pressed and not next_is_hold
+            # 自动输入每个拍点只按一次，密集拍点仍各自判定。
+            self.multipress_pending = pressed and not next_is_hold and not self.auto_play
         else:
             self.multipress_pending = False
         if pressed and grade in WRONG_INPUT_GRADES:

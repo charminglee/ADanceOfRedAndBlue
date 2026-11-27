@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-27
+#   Date  : 2026-11-28
 #  ⠀
 # =================================================
 
@@ -27,7 +27,7 @@ from .calibration import BEAT, PI, TAU, CalibrationPhase, CalibrationRank, Calib
 from .camera import ScreenCamera
 from .config import (
     CALIBRATION_OFFSETS, CALIBRATION_OFFSET_BUTTONS, CALIBRATION_SOUND, CALIBRATION_VERSION,
-    FAIL_MAP_BUTTON, MAP_BUTTON, RESTART_BUTTON, SERVER_SYSTEM, SONG_NEXT, SONG_PAGE_SIZE,
+    FAIL_MAP_BUTTON, MAP_BUTTON, RESTART_BUTTON, SERVER_SYSTEM, SONG_AUTO_PLAY, SONG_NEXT, SONG_PAGE_SIZE,
     SONG_PREVIOUS, SONG_ROW, SONG_ROW_PITCH, START_BUTTON,
 )
 from .layout import block_hit_uv, inside_button, screen_blocks
@@ -55,6 +55,7 @@ CAMERA_INPUT_TARGETS = {str(ord(key)): ("Action1",) for key in "QWERTASDFGZXCVB"
 CAMERA_INPUT_TARGETS.update({str(ord(key)): ("Action2",) for key in "YUIOPHJKLMN"})
 CAMERA_INPUT_TARGETS[str(KeyBoardType.KEY_SPACE)] = ("Confirm",)
 PLAY_INPUTS = frozenset(CAMERA_INPUT_TARGETS).union((MOUSE_LEFT, MOUSE_RIGHT, TOUCH_INPUT))
+AUTO_PLAY_KEYS = (str(ord("F")), str(ord("J")))
 
 
 # region Arcade Client ==================================================
@@ -76,6 +77,7 @@ class ArcadeClient(BaseClient):
         self.keys_down = set()
         self.inputs = []
         self.local_run = None
+        self.auto_play = False
         self.start_key = ""
         self.calibration = None
         self.calibration_inputs = []
@@ -173,6 +175,7 @@ class ArcadeClient(BaseClient):
         view.stop_sound()
         self.active = ""
         self.local_run = None
+        self.auto_play = False
         self.start_key = ""
         self._clear_calibration()
         self.keys_down.clear()
@@ -200,16 +203,15 @@ class ArcadeClient(BaseClient):
             set_allowed(allowed)
         self.controls = ()
 
-    def _judge(self, view, now, key="", pressed=False, released=False):
+    def _judge(self, view, elapsed, key="", pressed=False, released=False):
         """
         按本地时间判定节拍，向旁观客户端同步进度。
         """
         if not self.local_run:
             return
-        elapsed = now - view.start
         run = self.local_run
         run_id = view.state['run']
-        # 输入镜头标签在打拍前处理，以便谱面的 ignoreInput 消耗这次按下。
+        # 输入标签照常触发镜头，ignoreInput 消耗玩家的物理按键。
         if (pressed or released) and view.chart.has_camera_input:
             edge = "Down" if pressed else "Up"
             targets = CAMERA_INPUT_TARGETS.get(key, ())
@@ -220,7 +222,7 @@ class ArcadeClient(BaseClient):
             self.BroadcastEvent(ClientEvent.AdrbCameraInput, data)
             if data['matched']:
                 self._send("camera_input", run=run_id, elapsed=elapsed, edge=edge, targets=targets)
-            if data['ignore']:
+            if data['ignore'] and not run.auto_play:
                 return
 
         previous = run.step
@@ -243,7 +245,31 @@ class ArcadeClient(BaseClient):
                 view.stop_sound()
         if state['mode'] == ScreenMode.CLEAR or state['checkpoint'] != prior_checkpoint:
             self._save_run(view)
-        self._publish_run(view, now, camera_judgment=camera_judgment)
+        self._publish_run(view, view.start + elapsed, camera_judgment=camera_judgment)
+
+    def _advance_auto_play(self, view, elapsed):
+        """
+        补齐本帧已经到达的拍点，并按谱面切换长按键。
+        """
+        run = self.local_run
+        chart = run.chart
+        first_key, second_key = AUTO_PLAY_KEYS
+        while not run.finished:
+            at = run.target_elapsed
+            if at > elapsed:
+                break
+            next_step = chart.next_steps[run.step]
+            next_is_hold = next_step < chart.length and chart.arcs[next_step].hold is not None
+            held = next(iter(run.hold_keys), "")
+            if chart.arcs[run.step].hold is not None and not next_is_hold:
+                self._judge(view, at, held, released=bool(held))
+            else:
+                key = second_key if held == first_key else first_key
+                self._judge(view, at, key, pressed=True)
+                if held:
+                    self._judge(view, at, held, released=True)
+                if not next_is_hold:
+                    self._judge(view, at, key, released=True)
 
     def _publish_run(self, view, now, camera_judgment=(), clock_sync=False):
         """
@@ -268,9 +294,9 @@ class ArcadeClient(BaseClient):
             'center': view.center, 'yaw': view.yaw, 'menu_at': view.menu_at,
         })
 
-    def _prepare_song(self, view, state, path, now, from_beginning=True, saved_run=()):
+    def _prepare_song(self, view, state, path, now, from_beginning=True, saved_run=(), auto_play=False):
         """
-        加载谱面并准备起点或检查点，等待玩家按键开始。
+        加载谱面和起点，自动模式选曲后直接开局。
         """
         try:
             chart = load_chart(path, client_api.ImportModule)
@@ -287,19 +313,33 @@ class ArcadeClient(BaseClient):
             start_saved_run(state, chart, saved_run['checkpoint'], saved_run['score'], now, checkpoint_statistics)
         else:
             start_run(state, chart, from_beginning, now)
-        state.update(mode=ScreenMode.READY, song_error=False, elapsed=now - state.pop('start'))
+        state.update(mode=ScreenMode.READY, auto_play=auto_play, song_error=False, elapsed=now - state.pop('start'))
         view.apply(state, chart, now)
         del self.inputs[:]
         self.local_run = None
         self.start_key = ""
-        self._save_run(view)
-        self._publish_run(view, now)
+        if auto_play:
+            self._start_play(view, now)
+        else:
+            self._save_run(view)
+            self._publish_run(view, now)
+
+    def _start_play(self, view, now):
+        """
+        使用本机校准和开场提前量启动对局。
+        """
+        state = dict(view.state, mode=ScreenMode.PLAY, elapsed=-START_LEAD)
+        view.apply(state, view.chart, now, clock_sync=True)
+        self.local_run = RhythmRun(view.chart, state['first_step'], self.offsets['input'] / 1000.0, state['auto_play'])
+        self._publish_run(view, now, clock_sync=True)
 
     def _save_run(self, view):
         """
         写入本地续玩点，通关时更新本机的最佳成绩。
         """
         state = view.state
+        if state['auto_play']:
+            return
         cleared = state['mode'] == ScreenMode.CLEAR
         self.last_run = {
             'world': state['world'], 'chart': state['chart'],
@@ -427,6 +467,8 @@ class ArcadeClient(BaseClient):
         if mode == ScreenMode.FAIL and view.state['checkpoint'] >= 0 and inside_button(uv, RESTART_BUTTON):
             return "restart", {}
         if mode == ScreenMode.SONGS:
+            if inside_button(uv, SONG_AUTO_PLAY):
+                return "auto_play", {}
             songs = WORLD_CHARTS[view.state['world']]
             page = view.state['song_page']
             first = page * SONG_PAGE_SIZE
@@ -445,12 +487,12 @@ class ArcadeClient(BaseClient):
         """
         立即判定已进入歌曲时钟的输入，开播前按收到顺序暂存。
         """
-        if key not in PLAY_INPUTS or not self.local_run:
+        if key not in PLAY_INPUTS or not self.local_run or self.local_run.auto_play:
             return
         if (view.resume_sound and not view.resume_started) or self.inputs:
             self.inputs.append((at, key, pressed))
         else:
-            self._judge(view, at, key, pressed, not pressed)
+            self._judge(view, at - view.start, key, pressed, not pressed)
 
     def _press_screen(self, key, now, touch=False):
         """
@@ -463,11 +505,8 @@ class ArcadeClient(BaseClient):
         if mode in (ScreenMode.READY, ScreenMode.CLEAR) and key not in PLAY_INPUTS:
             return
         if mode == ScreenMode.READY:
-            state = dict(view.state, mode=ScreenMode.PLAY, elapsed=-START_LEAD)
-            view.apply(state, view.chart, now, clock_sync=True)
-            self.local_run = RhythmRun(view.chart, state['first_step'], self.offsets['input'] / 1000.0)
             self.start_key = key
-            self._publish_run(view, now, clock_sync=True)
+            self._start_play(view, now)
             return
         if mode == ScreenMode.PLAY:
             self._submit_input(view, now, key, True)
@@ -488,11 +527,16 @@ class ArcadeClient(BaseClient):
             amount = 1 if FINE_OFFSET_KEY in self.keys_down else 10
             offset = data['offset']
             self._save_offset(offset, self.offsets[offset] + data['direction'] * amount)
+        elif action == "auto_play":
+            self.auto_play = not self.auto_play
         elif action == "song":
             path = WORLD_CHARTS[view.state['world']][data['index']][1]
-            self._prepare_song(view, dict(view.state), path, now)
+            self._prepare_song(view, dict(view.state), path, now, auto_play=self.auto_play)
         elif action in ("start", "restart"):
-            self._prepare_song(view, dict(view.state), view.chart.path, now, from_beginning=action == "restart")
+            self._prepare_song(
+                view, dict(view.state), view.chart.path, now,
+                from_beginning=action == "restart", auto_play=view.state['auto_play'],
+            )
         elif action:
             self._send(action, **data)
         elif mode == ScreenMode.IDLE:
@@ -712,8 +756,12 @@ class ArcadeClient(BaseClient):
                 if self.inputs:
                     inputs, self.inputs = self.inputs, []
                     for at, key, pressed in inputs:
-                        self._judge(view, at, key, pressed, not pressed)
-                self._judge(view, now)
+                        self._judge(view, at - view.start, key, pressed, not pressed)
+                elapsed = now - view.start
+                if self.local_run and self.local_run.auto_play:
+                    self._advance_auto_play(view, elapsed)
+                else:
+                    self._judge(view, elapsed)
             mode = view.state['mode']
             locked = mode in (ScreenMode.READY, ScreenMode.PLAY)
             if locked != self.camera.playing:
@@ -742,7 +790,7 @@ class ArcadeClient(BaseClient):
                 reload_status = 0
             self.BroadcastEvent(ClientEvent.AdrbRenderFrame, {
                 'pos': pos, 'dimension': dimension, 'now': now, 'active': self.active, 'reload_status': reload_status,
-                'visual_lead': visual_lead,
+                'visual_lead': visual_lead, 'auto_play': self.auto_play,
                 'calibration': self._calibration_frame(now)
                 if self.active and mode == ScreenMode.CALIBRATION else (),
             })
