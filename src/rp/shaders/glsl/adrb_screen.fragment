@@ -85,10 +85,11 @@ vec3 label(vec3 base, vec2 p, vec4 area, float row, vec3 ink) {
         return base;
     }
     vec2 local = (p - area.xy) / (area.zw - area.xy);
-    // 前十三行左侧存放独立的校准字图。
+    // 前十三行左侧存放独立的校准字图。第 23 行左侧存放开始提示。
     // 第 17–22 行右侧留给通关结算，不属于当前的整行字图。
     if ((row < 13.0 && local.x < 112.0 / 512.0)
-        || (row >= 17.0 && row <= 22.0 && local.x >= 384.0 / 512.0)) {
+        || (row >= 17.0 && row <= 22.0 && local.x >= 384.0 / 512.0)
+        || (row == 23.0 && local.x < 224.0 / 512.0)) {
         return base;
     }
     vec2 atlas = vec2(local.x, (row + clamp(local.y, 0.02, 0.98)) / 32.0);
@@ -608,20 +609,21 @@ void main() {
     highp vec3 screen = decodeRenderWord(session.x);
     float mode = mod(screen.z, 8.0);
     bool playing = mode > 2.5 && mode < 3.5;
+    bool ready = mode < 0.5;
     highp vec4 feedback = EXTRA_ACTOR_UNIFORM2;
     vec3 color = PANEL_BACKGROUND;
     float reloadStatus = floor(session.z / 2.0);
 
-    if (mode < 1.5) {
+    if (mode > 0.5 && mode < 1.5) {
         color = drawTitleScreen(p, session, screen, feedback.zw);
-    } else if (mode < 2.5) {
+    } else if (mode > 1.5 && mode < 2.5) {
         color = drawMenuMap(p, session, screen, feedback, EXTRA_ACTOR_UNIFORM3);
     } else if (mode > 6.5) {
         color = drawCalibration(color, p, session.w, feedback, EXTRA_ACTOR_UNIFORM3, EXTRA_ACTOR_UNIFORM4);
     } else if (mode > 5.5) {
         color = drawSongList(color, p, feedback, EXTRA_ACTOR_UNIFORM3);
     } else {
-        bool clear = mode < 4.5 && !playing;
+        bool clear = mode > 3.5 && mode < 4.5;
         float tempoFrame = playing ? floor(feedback.x / TEMPO_FRAME_STRIDE) : mod(feedback.x, 32.0);
         float gradeWord = playing ? feedback.x - tempoFrame * TEMPO_FRAME_STRIDE : 0.0;
         float openingStage = floor(gradeWord / 16.0);
@@ -630,7 +632,7 @@ void main() {
         highp vec3 cameraWord = decodeRenderWord(session.z);
         reloadStatus = floor(cameraWord.z / 256.0);
         BoardView view = decodeBoardView(cameraWord, EXTRA_ACTOR_UNIFORM4.zw, trackTileSize(EXTRA_ACTOR_UNIFORM3.z));
-        if (!playing && !clear) {
+        if (!playing && !clear && !ready) {
             color = failResultBackground(p);
         }
         color = drawBoard(color, p, view, screen, EXTRA_ACTOR_UNIFORM4.xy, history, tempoFrame);
@@ -642,6 +644,10 @@ void main() {
                 color = label(color, p, COUNTDOWN_LABEL, row, start ? TEAL : INK);
             }
             gradeOpacity = screen.y / 1023.0;
+        } else if (ready) {
+            color = drawResultTitle(color, p, feedback.x);
+            color = resultStamp(color, p, vec2(0.27, 0.28), vec2(0.46, 0.18),
+                vec2(0.0, 1472.0), vec2(224.0, 64.0));
         } else if (clear) {
             color = drawClearResult(color, p, session.yw, feedback);
         } else {

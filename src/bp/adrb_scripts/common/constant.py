@@ -100,6 +100,7 @@ class ScreenMode(IntEnum):
     FAIL        = auto()
     SONGS       = auto()
     CALIBRATION = auto()
+    READY       = 0
 
 
 class ScreenFacing(IntEnum):

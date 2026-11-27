@@ -298,6 +298,13 @@ vec3 drawPlanets(vec3 color, vec2 point, vec2 orbit, highp vec3 screen, highp ve
         return color;
     }
 
+    float mode = mod(screen.z, 8.0);
+    float dashPhase = mod(screen.x, 256.0) / 256.0;
+    if (mode == 0.0) {
+        color = mix(color, RED, orbitGuide(point, 1.0, dashPhase) * 0.40);
+        return sphere(color, point, vec2(0.0), RED, ANCHOR_BALL_RADIUS);
+    }
+
     bool redAtCenter = mod(floor(screen.z / 8.0), 2.0) < 0.5;
     vec3 anchor = redAtCenter ? RED : BLUE;
     vec3 moving = redAtCenter ? BLUE : RED;
@@ -307,10 +314,9 @@ vec3 drawPlanets(vec3 color, vec2 point, vec2 orbit, highp vec3 screen, highp ve
 
     if (nearPlanets) {
         float departingRadius = clamp(extent - 1.0, 0.0, 1.0);
-        float dashPhase = mod(screen.x, 256.0) / 256.0;
         color = drawOrbitGuides(color, point, movingCenter, anchor, moving, 1.0, departingRadius, dashPhase);
     }
-    if (mod(screen.z, 8.0) == 4.0) {
+    if (mode == 4.0) {
         // 通关状态的第二个字段编码 [-2.8, 2.8] 弧度，511 表示尚未生成拖尾。
         float span = (screen.y - 511.0) * (2.8 / 511.0);
         float heading = movingCenter.x == 0.0 ? sign(movingCenter.y) * 1.570796

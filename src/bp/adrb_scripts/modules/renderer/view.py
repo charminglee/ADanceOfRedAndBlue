@@ -19,7 +19,7 @@ from .background import BackgroundLayer
 from .board import BoardLayer, TEMPO_ICON_FPS, TEMPO_ICON_LOOP_FRAMES
 from .camera.motion import CameraMotion, FollowCamera
 from .packing import pack_camera_word, pack_screen_word
-from .planets import PlanetMotion, REVOLUTION, SMOKE_LIFETIME, opening_radius
+from .planets import ORBIT_DASHES_PER_SECOND, PlanetMotion, REVOLUTION, SMOKE_LIFETIME, opening_radius
 from .ui import calibration_frame, clear_frame, overlay_frame
 
 
@@ -60,19 +60,21 @@ class ScreenView(object):
         对局切换时重置局内动画，记录同步到的反馈时刻。
         """
         previous_chart = self.board.chart if self.board else None
+        mode = state['mode']
+        previous_mode = self.state['mode']
         if (
             state['run'] != self.state['run'] or chart != previous_chart or camera_track != self.camera_track
-            or (state['mode'] == ScreenMode.PLAY and state['first_step'] != self.state['first_step'])
+            or (mode == ScreenMode.PLAY and (
+                previous_mode == ScreenMode.READY or state['first_step'] != self.state['first_step']
+            ))
         ):
             self._start_scene(chart, camera_track, state)
             self.launch_at = screen['start'] - START_LEAD
-        elif state['mode'] == ScreenMode.PLAY and screen['start'] != self.start:
+        elif mode == ScreenMode.PLAY and screen['start'] != self.start:
             # 实际开播后对齐歌曲时间，保持开场发射和公转连续。
             self.board.launch_sync = (now - screen['start'], screen['start'] - self.start)
         if state['grade']:
             self.feedback_at = now
-        mode = state['mode']
-        previous_mode = self.state['mode']
         if mode != ScreenMode.PLAY:
             if self.board:
                 self.board.planets.smoke.clear()
@@ -104,7 +106,7 @@ class ScreenView(object):
         progress_notice = 2.0 * reload_status
         if mode == ScreenMode.CALIBRATION:
             return calibration_frame(progress_notice, active, calibration)
-        if mode <= ScreenMode.SELECT:
+        if mode in (ScreenMode.IDLE, ScreenMode.SELECT):
             return self._menu_frame(now, progress_notice)
 
         if mode == ScreenMode.SONGS:
@@ -127,7 +129,12 @@ class ScreenView(object):
         wrong_input = state['wrong_input']
         feedback_at = self.feedback_at
         playing = mode == ScreenMode.PLAY
+        ready = mode == ScreenMode.READY
         clear = mode == ScreenMode.CLEAR
+        if ready:
+            ready_age = max(0.0, now - self.launch_at)
+            now = self.start
+            visual_lead = 0.0
         elapsed = now - self.start if playing else state['elapsed']
         clear_age = max(0.0, now - self.start - elapsed) if clear else 0.0
 
@@ -153,6 +160,14 @@ class ScreenView(object):
         if not playing:
             name = next(name for name, path in WORLD_CHARTS[state['world']] if path == state['chart'])
             song_label = SONG_LABEL_INDEX[name]
+        if ready:
+            dash_phase = -ready_age * ORBIT_DASHES_PER_SECOND * chart.arcs[step].clockwise
+            return (
+                (pack_screen_word(mode, dash_phase), 0.0, camera, 0.0),
+                (float(song_label * 32 + tempo_frame), 0.0, 0.0, 0.0),
+                board.track,
+                (0.0, 0.0) + orbit[2:],
+            )
         if clear:
             (first, second), feedback = clear_frame(state['result'], song_label, tempo_frame)
             # 终点是定半径公转，用十位字段传送有方向的拖尾弧长，保留统计占用的粒子槽位。

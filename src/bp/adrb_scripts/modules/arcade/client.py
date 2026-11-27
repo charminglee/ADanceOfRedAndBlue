@@ -21,7 +21,7 @@ from .._base.client import BaseClient
 from .menu import (
     CONTINUE_TILE, INTRO_DURATION, MAP_TILES, adjacent_tile, landing_direction, orbit_heading, title_heading,
 )
-from ...lib.chart import load_chart
+from ...lib.chart import START_LEAD, load_chart
 from ...common.worlds import WORLD_CHARTS, WORLD_IDS
 from .calibration import BEAT, PI, TAU, CalibrationPhase, CalibrationRank, CalibrationRun
 from .camera import ScreenCamera
@@ -75,6 +75,7 @@ class ArcadeClient(BaseClient):
         self.keys_down = set()
         self.inputs = []
         self.local_run = None
+        self.start_key = ""
         self.calibration = None
         self.calibration_inputs = []
         self.calibration_audio = ""
@@ -98,7 +99,8 @@ class ArcadeClient(BaseClient):
         """
         过渡到街机机位并暂时关闭 Minecraft 的操作和界面。
         """
-        if not self.camera.place(view, view.state['mode'] == ScreenMode.PLAY, self.clock()):
+        locked = view.state['mode'] in (ScreenMode.READY, ScreenMode.PLAY)
+        if not self.camera.place(view, locked, self.clock()):
             self.camera.release()
             self._restore_controls()
             self.active = screen_id
@@ -170,6 +172,7 @@ class ArcadeClient(BaseClient):
         view.stop_sound()
         self.active = ""
         self.local_run = None
+        self.start_key = ""
         self._clear_calibration()
         self.keys_down.clear()
         del self.inputs[:]
@@ -264,9 +267,9 @@ class ArcadeClient(BaseClient):
             'center': view.center, 'yaw': view.yaw, 'menu_at': view.menu_at,
         })
 
-    def _start_song(self, view, state, path, now, from_beginning=True, saved_run=()):
+    def _prepare_song(self, view, state, path, now, from_beginning=True, saved_run=()):
         """
-        在本地加载谱面、建立歌曲时钟和判定，不等待服务端回包。
+        加载谱面并准备起点或检查点，等待玩家按键开始。
         """
         try:
             chart = load_chart(path, client_api.ImportModule)
@@ -283,11 +286,11 @@ class ArcadeClient(BaseClient):
             start_saved_run(state, chart, saved_run['checkpoint'], saved_run['score'], now, checkpoint_statistics)
         else:
             start_run(state, chart, from_beginning, now)
-        state['song_error'] = False
-        state['elapsed'] = now - state.pop('start')
+        state.update(mode=ScreenMode.READY, song_error=False, elapsed=now - state.pop('start'))
         view.apply(state, chart, now)
         del self.inputs[:]
-        self.local_run = RhythmRun(chart, state['first_step'], self.offsets['input'] / 1000.0)
+        self.local_run = None
+        self.start_key = ""
         self._save_run(view)
         self._publish_run(view, now)
 
@@ -396,7 +399,7 @@ class ArcadeClient(BaseClient):
         获取触点或准星命中的可用屏内按钮。
         """
         mode = view.state['mode']
-        if mode in (ScreenMode.IDLE, ScreenMode.SELECT, ScreenMode.PLAY, ScreenMode.CLEAR):
+        if mode in (ScreenMode.IDLE, ScreenMode.SELECT, ScreenMode.READY, ScreenMode.PLAY, ScreenMode.CLEAR):
             return "", {}
         camera = LvComp.Camera
         hit = camera.GetChosen() if touch else camera.PickFacing()
@@ -456,10 +459,17 @@ class ArcadeClient(BaseClient):
         mode = view.state['mode']
         if view.state['menu_intro'] and now - view.menu_at < INTRO_DURATION:
             return
+        if mode in (ScreenMode.READY, ScreenMode.CLEAR) and key not in PLAY_INPUTS:
+            return
+        if mode == ScreenMode.READY:
+            state = dict(view.state, mode=ScreenMode.PLAY, elapsed=-START_LEAD)
+            view.apply(state, view.chart, now, clock_sync=True)
+            self.local_run = RhythmRun(view.chart, state['first_step'], self.offsets['input'] / 1000.0)
+            self.start_key = key
+            self._publish_run(view, now, clock_sync=True)
+            return
         if mode == ScreenMode.PLAY:
             self._submit_input(view, now, key, True)
-            return
-        if mode == ScreenMode.CLEAR and key not in PLAY_INPUTS:
             return
         if mode == ScreenMode.CALIBRATION and key == FINE_OFFSET_KEY:
             return
@@ -479,9 +489,9 @@ class ArcadeClient(BaseClient):
             self._save_offset(offset, self.offsets[offset] + data['direction'] * amount)
         elif action == "song":
             path = WORLD_CHARTS[view.state['world']][data['index']][1]
-            self._start_song(view, dict(view.state), path, now)
+            self._prepare_song(view, dict(view.state), path, now)
         elif action in ("start", "restart"):
-            self._start_song(view, dict(view.state), view.chart.path, now, from_beginning=action == "restart")
+            self._prepare_song(view, dict(view.state), view.chart.path, now, from_beginning=action == "restart")
         elif action:
             self._send(action, **data)
         elif mode == ScreenMode.IDLE:
@@ -508,7 +518,7 @@ class ArcadeClient(BaseClient):
                     view.state, world=world, menu=tile + (direction, menu[3] + 1),
                     menu_intro=False, menu_elapsed=0.0, song_page=0,
                 )
-                self._start_song(view, state, path, now, saved_run=self.last_run)
+                self._prepare_song(view, state, path, now, saved_run=self.last_run)
                 return
         self._send("move", direction=direction, turn=menu[3])
 
@@ -581,7 +591,9 @@ class ArcadeClient(BaseClient):
         """
         if key in self.keys_down:
             self.keys_down.remove(key)
-            if self.active:
+            if key == self.start_key:
+                self.start_key = ""
+            elif self.active:
                 self._submit_input(self.screens[self.active], now, key, False)
 
     def LeftClickBeforeClientEvent(self, args):
@@ -703,9 +715,9 @@ class ArcadeClient(BaseClient):
                         self._judge(view, at, key, pressed, not pressed)
                 self._judge(view, now)
             mode = view.state['mode']
-            playing = mode == ScreenMode.PLAY
-            if playing != self.camera.playing:
-                camera_ready = self.camera.place(view, playing, now)
+            locked = mode in (ScreenMode.READY, ScreenMode.PLAY)
+            if locked != self.camera.playing:
+                camera_ready = self.camera.place(view, locked, now)
             else:
                 camera_ready = self.camera.update(now)
             if not camera_ready:
@@ -715,7 +727,7 @@ class ArcadeClient(BaseClient):
             if self.crosshair:
                 input_mode = PlrComp.PlayerView.GetToggleOption(OptionId.INPUT_MODE)
                 visible = (
-                    not self.camera.transition and not playing and mode != ScreenMode.CLEAR
+                    not self.camera.transition and not locked and mode != ScreenMode.CLEAR
                     and input_mode in (InputMode.Mouse, InputMode.GamePad)
                     and not (self.is_windows and client_api.IsTouchWithMouse())
                 )
