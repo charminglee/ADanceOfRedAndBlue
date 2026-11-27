@@ -1,0 +1,6758 @@
+{
+  "angleData": [
+    0,
+    60,
+    60,
+    60,
+    60,
+    60,
+    60,
+    60,
+    180,
+    240,
+    0,
+    60,
+    60,
+    60,
+    60,
+    60,
+    0,
+    0,
+    0,
+    60,
+    60,
+    60,
+    60,
+    60,
+    60,
+    60,
+    180,
+    240,
+    0,
+    60,
+    60,
+    60,
+    60,
+    180,
+    240,
+    0,
+    0,
+    0,
+    0,
+    60,
+    60,
+    60,
+    60,
+    60,
+    60,
+    60,
+    180,
+    240,
+    0,
+    60,
+    60,
+    60,
+    60,
+    60,
+    0,
+    0,
+    0,
+    240,
+    0,
+    0,
+    240,
+    0,
+    0,
+    240,
+    0,
+    240,
+    0,
+    0,
+    240,
+    0,
+    0,
+    240,
+    0,
+    240,
+    240,
+    240,
+    240,
+    240,
+    240,
+    0,
+    0,
+    240,
+    240,
+    240,
+    240,
+    240,
+    0,
+    0,
+    0,
+    240,
+    240,
+    240,
+    240,
+    240,
+    240,
+    0,
+    0,
+    240,
+    240,
+    240,
+    240,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    60,
+    120,
+    180,
+    180,
+    180,
+    180,
+    180,
+    180,
+    180,
+    120,
+    60,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    60,
+    120,
+    180,
+    240,
+    300,
+    0,
+    0,
+    0,
+    0,
+    240,
+    0,
+    0,
+    0,
+    0,
+    60,
+    120,
+    180,
+    180,
+    180,
+    120,
+    60,
+    0,
+    0,
+    0,
+    60,
+    120,
+    180,
+    240,
+    300,
+    0,
+    0,
+    0,
+    240,
+    0,
+    0,
+    240,
+    0,
+    0,
+    240,
+    0,
+    240,
+    0,
+    0,
+    240,
+    0,
+    0,
+    240,
+    0,
+    0,
+    240,
+    240,
+    0,
+    0,
+    60,
+    60,
+    0,
+    0,
+    240,
+    240,
+    0,
+    0,
+    60,
+    60,
+    0,
+    0,
+    240,
+    240,
+    0,
+    0,
+    60,
+    60,
+    0,
+    0,
+    240,
+    240,
+    240,
+    240,
+    0,
+    0,
+    0,
+    0,
+    240,
+    240,
+    240,
+    0,
+    60,
+    60,
+    0,
+    0,
+    240,
+    240,
+    240,
+    0,
+    60,
+    60,
+    0,
+    0,
+    240,
+    240,
+    240,
+    0,
+    60,
+    60,
+    0,
+    0,
+    240,
+    240,
+    240,
+    0,
+    60,
+    60,
+    0,
+    0,
+    0,
+    60,
+    120,
+    180,
+    180,
+    180,
+    120,
+    60,
+    0,
+    0,
+    0,
+    60,
+    120,
+    180,
+    240,
+    300,
+    0,
+    0,
+    0,
+    240,
+    0,
+    0,
+    240,
+    0,
+    0,
+    240,
+    0,
+    240,
+    0,
+    0,
+    240,
+    0,
+    0,
+    0,
+    0,
+    60,
+    60,
+    60,
+    60,
+    60,
+    60,
+    60,
+    60,
+    60,
+    60,
+    60,
+    60,
+    60,
+    60,
+    60,
+    180,
+    240,
+    0,
+    60,
+    60,
+    60,
+    180,
+    240,
+    0,
+    60,
+    60,
+    60,
+    180,
+    240,
+    0,
+    60,
+    60,
+    60,
+    60,
+    60,
+    120,
+    180,
+    240,
+    300,
+    0,
+    0
+  ],
+  "pathData": "RTTTTTTTLFRTTTTTRRRTTTTTTTLFRTTTTLFRRRRTTTTTTTLFRTTTTTRRRFRRFRRFRFRRFRRFRFFFFFFRRFFFFFRRRFFFFFFRRFFFFRRRRRRRRRRTGLLLLLLL/GTRRRRRRR/TGLFBRRRRFRRRRTGLLL/GTRRR/TGLFBRRRFRRFRRFRFRRFRRFRRFFRRTTRRFFRRTTRRFFRRTTRRFFFFRRRRFFFRTTRRFFFRTTRRFFFRTTRRFFFRTTRRRTGLLL/GTRRR/TGLFBRRRFRRFRRFRFRRFRRRRTTTTTTTTTTTTTTTLFRTTTLFRTTTLFRTTTTTGLFBRR",
+  "settings": {
+    "version": 15,
+    "artist": "",
+    "specialArtistType": "None",
+    "artistPermission": "",
+    "song": "Jungle City",
+    "author": "",
+    "separateCountdownTime": false,
+    "previewImage": "",
+    "previewIcon": "",
+    "previewIconColor": "003f52",
+    "previewSongStart": 0,
+    "previewSongDuration": 10,
+    "seizureWarning": false,
+    "levelDesc": "",
+    "levelTags": "",
+    "artistLinks": "",
+    "speedTrialAim": 0,
+    "difficulty": 5,
+    "requiredMods": [],
+    "songFilename": "test_chart8.ogg",
+    "bpm": 200.0,
+    "volume": 100,
+    "offset": 0.0,
+    "pitch": 100,
+    "hitsound": "Kick",
+    "hitsoundVolume": 38.0,
+    "countdownTicks": 4,
+    "tileShape": "Long",
+    "trackColorType": "Single",
+    "trackColor": "cab0fdff",
+    "secondaryTrackColor": "ffffff",
+    "trackColorAnimDuration": 2,
+    "trackColorPulse": "None",
+    "trackPulseLength": 10,
+    "trackStyle": "Standard",
+    "trackTexture": "",
+    "trackTextureScale": 1,
+    "trackGlowIntensity": 100,
+    "trackAnimation": "None",
+    "beatsAhead": 3,
+    "trackDisappearAnimation": "None",
+    "beatsBehind": 4,
+    "backgroundColor": "3f4c68",
+    "showDefaultBGIfNoImage": true,
+    "showDefaultBGTile": false,
+    "defaultBGTileColor": "101121",
+    "defaultBGShapeType": "Disabled",
+    "defaultBGShapeColor": "ffffff",
+    "bgImage": "",
+    "bgImageColor": "ffffff",
+    "parallax": [
+      100,
+      100
+    ],
+    "bgDisplayMode": "FitToScreen",
+    "imageSmoothing": true,
+    "lockRot": false,
+    "loopBG": false,
+    "scalingRatio": 100,
+    "relativeTo": "Player",
+    "position": [
+      0,
+      0
+    ],
+    "rotation": 0,
+    "zoom": 150,
+    "pulseOnFloor": true,
+    "startCamLowVFX": false,
+    "bgVideo": "",
+    "loopVideo": false,
+    "vidOffset": 0,
+    "floorIconOutlines": true,
+    "stickToFloors": true,
+    "planetEase": "Linear",
+    "planetEaseParts": 1,
+    "planetEasePartBehavior": "Mirror",
+    "customClass": "",
+    "defaultTextColor": "ffffffff",
+    "defaultTextShadowColor": "00000050",
+    "congratsText": "",
+    "perfectText": "",
+    "legacyFlash": false,
+    "legacyCamRelativeTo": false,
+    "legacySpriteTiles": true,
+    "legacyTween": false,
+    "disableV15Features": false
+  },
+  "actions": [
+    {
+      "floor": 57,
+      "eventType": "MoveCamera",
+      "duration": 1.0,
+      "angleOffset": 0.0,
+      "ease": "OutCubic",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.0,
+        0.0
+      ],
+      "rotation": 0.0,
+      "zoom": 75.0,
+      "relativeTo": "Player"
+    },
+    {
+      "floor": 65,
+      "eventType": "MoveCamera",
+      "duration": 1.0,
+      "angleOffset": 0.0,
+      "ease": "OutCubic",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.0,
+        0.0
+      ],
+      "rotation": 0.0,
+      "zoom": 69.999999,
+      "relativeTo": "Player"
+    },
+    {
+      "floor": 73,
+      "eventType": "MoveCamera",
+      "duration": 1.0,
+      "angleOffset": 0.0,
+      "ease": "OutCubic",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.0,
+        0.0
+      ],
+      "rotation": 0.0,
+      "zoom": 100.0,
+      "relativeTo": "Player"
+    },
+    {
+      "floor": 103,
+      "eventType": "MoveCamera",
+      "duration": 3.0,
+      "angleOffset": 0.0,
+      "ease": "InOutSine",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        52.5,
+        7.794228
+      ],
+      "rotation": 0.0,
+      "zoom": 100.0,
+      "relativeTo": "Global"
+    },
+    {
+      "floor": 119,
+      "eventType": "Twirl"
+    },
+    {
+      "floor": 128,
+      "eventType": "Twirl"
+    },
+    {
+      "floor": 136,
+      "eventType": "MoveCamera",
+      "duration": 4.0,
+      "angleOffset": 0.0,
+      "ease": "InOutSine",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        66.0,
+        12.99038
+      ],
+      "rotation": 0.0,
+      "zoom": 100.0,
+      "relativeTo": "Global"
+    },
+    {
+      "floor": 147,
+      "eventType": "Twirl"
+    },
+    {
+      "floor": 152,
+      "eventType": "Twirl"
+    },
+    {
+      "floor": 161,
+      "eventType": "MoveCamera",
+      "duration": 1.0,
+      "angleOffset": 0.0,
+      "ease": "OutCubic",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.0,
+        0.0
+      ],
+      "rotation": 0.0,
+      "zoom": 75.0,
+      "relativeTo": "Player"
+    },
+    {
+      "floor": 169,
+      "eventType": "MoveCamera",
+      "duration": 1.0,
+      "angleOffset": 0.0,
+      "ease": "OutCubic",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.0,
+        0.0
+      ],
+      "rotation": 0.0,
+      "zoom": 69.999999,
+      "relativeTo": "Player"
+    },
+    {
+      "floor": 176,
+      "eventType": "Checkpoint",
+      "tileOffset": 0
+    },
+    {
+      "floor": 177,
+      "eventType": "MoveCamera",
+      "duration": 1.0,
+      "angleOffset": 0.0,
+      "ease": "OutCubic",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.0,
+        0.0
+      ],
+      "rotation": 0.0,
+      "zoom": 100.0,
+      "relativeTo": "Player"
+    },
+    {
+      "floor": 247,
+      "eventType": "Twirl"
+    },
+    {
+      "floor": 252,
+      "eventType": "Twirl"
+    },
+    {
+      "floor": 279,
+      "eventType": "MoveCamera",
+      "duration": 3.0,
+      "angleOffset": 0.0,
+      "ease": "OutSine",
+      "dontDisable": true,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        4.0,
+        4.0
+      ],
+      "rotation": 0.0,
+      "zoom": 100.0,
+      "relativeTo": "Player"
+    }
+  ],
+  "decorations": [],
+  "_source": {
+    "title": "Jungle City",
+    "unityScene": "Assets/scenes/Levels/8-X.unity",
+    "serializedScene": "level14",
+    "levelMakerPathId": 6266,
+    "controllerPathId": 6871,
+    "conductorPathId": 4864,
+    "floorCount": 319,
+    "angleCount": 318,
+    "mappedEffectCount": 10,
+    "sceneOnlyEffectCount": 175,
+    "renamedFrom": "8-X.txt"
+  },
+  "_sceneOnlyEffects": [
+    {
+      "type": "ffxFlash",
+      "pathId": 5207,
+      "gameObjectId": 17,
+      "gameObject": "FloorR",
+      "floor": 65,
+      "order": 5206,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "flashstyle": 0,
+        "reverse": 0,
+        "kill": 0,
+        "timeInCrotchets": 0.0,
+        "color": {
+          "hex": "ffffff67"
+        },
+        "secondaryColor": {
+          "hex": "ffffffff"
+        }
+      }
+    },
+    {
+      "type": "ffxFlash",
+      "pathId": 5226,
+      "gameObjectId": 31,
+      "gameObject": "FloorR",
+      "floor": 261,
+      "order": 5225,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "flashstyle": 0,
+        "reverse": 0,
+        "kill": 0,
+        "timeInCrotchets": 0.0,
+        "color": {
+          "hex": "ffffff67"
+        },
+        "secondaryColor": {
+          "hex": "ffffffff"
+        }
+      }
+    },
+    {
+      "type": "ffxFadeIn",
+      "pathId": 5241,
+      "gameObjectId": 38,
+      "gameObject": "Floor",
+      "floor": 316,
+      "order": 5240,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 182,
+          "name": "swingswing_lights_2 (2)"
+        },
+        "time": 0.0,
+        "value": 1.0,
+        "includeChildren": 1
+      }
+    },
+    {
+      "type": "ffxFadeIn",
+      "pathId": 5242,
+      "gameObjectId": 38,
+      "gameObject": "Floor",
+      "floor": 316,
+      "order": 5241,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 386,
+          "name": "swingswing_lights_2 (1)"
+        },
+        "time": 0.0,
+        "value": 1.0,
+        "includeChildren": 1
+      }
+    },
+    {
+      "type": "ffxFlashSprite",
+      "pathId": 5300,
+      "gameObjectId": 81,
+      "gameObject": "Floor",
+      "floor": 12,
+      "order": 5299,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 177,
+          "name": "swingswing_lights_1"
+        },
+        "time": 0.5
+      }
+    },
+    {
+      "type": "ffxFlashSprite",
+      "pathId": 5301,
+      "gameObjectId": 81,
+      "gameObject": "Floor",
+      "floor": 12,
+      "order": 5300,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 158,
+          "name": "swingswing_lights_1"
+        },
+        "time": 0.5
+      }
+    },
+    {
+      "type": "ffxFadeIn",
+      "pathId": 5311,
+      "gameObjectId": 103,
+      "gameObject": "FloorR",
+      "floor": 177,
+      "order": 5310,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 75,
+          "name": "jungle_neonsign_2"
+        },
+        "time": 0.30000001192092896,
+        "value": 1.0,
+        "includeChildren": 1
+      }
+    },
+    {
+      "type": "ffxFadeIn",
+      "pathId": 5312,
+      "gameObjectId": 103,
+      "gameObject": "FloorR",
+      "floor": 177,
+      "order": 5311,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 528,
+          "name": "jungle_neonsign_1"
+        },
+        "time": 0.30000001192092896,
+        "value": 1.0,
+        "includeChildren": 1
+      }
+    },
+    {
+      "type": "ffxBgColor",
+      "pathId": 5313,
+      "gameObjectId": 103,
+      "gameObject": "FloorR",
+      "floor": 177,
+      "order": 5312,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "color": {
+          "hex": "345535ff"
+        },
+        "fadeTime": 0.0
+      }
+    },
+    {
+      "type": "ffxHueSpriteTween",
+      "pathId": 5314,
+      "gameObjectId": 103,
+      "gameObject": "FloorR",
+      "floor": 177,
+      "order": 5313,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "spriteObject": {
+          "pathId": 133,
+          "name": "gradient_transparent"
+        },
+        "color": {
+          "hex": "94644d66"
+        },
+        "time": 0.5,
+        "tweenChildren": 1
+      }
+    },
+    {
+      "type": "ffxFadeIn",
+      "pathId": 5315,
+      "gameObjectId": 103,
+      "gameObject": "FloorR",
+      "floor": 177,
+      "order": 5314,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 358,
+          "name": "jungle_neonsign_4"
+        },
+        "time": 0.30000001192092896,
+        "value": 1.0,
+        "includeChildren": 1
+      }
+    },
+    {
+      "type": "ffxFadeIn",
+      "pathId": 5316,
+      "gameObjectId": 103,
+      "gameObject": "FloorR",
+      "floor": 177,
+      "order": 5315,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 286,
+          "name": "jungle_neonsign_3"
+        },
+        "time": 0.30000001192092896,
+        "value": 1.0,
+        "includeChildren": 1
+      }
+    },
+    {
+      "type": "ffxHueSpriteTween",
+      "pathId": 5317,
+      "gameObjectId": 103,
+      "gameObject": "FloorR",
+      "floor": 177,
+      "order": 5316,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "spriteObject": {
+          "pathId": 125,
+          "name": "BG_Buildings_Far"
+        },
+        "color": {
+          "hex": "8ecd98ff"
+        },
+        "time": 0.4000000059604645,
+        "tweenChildren": 1
+      }
+    },
+    {
+      "type": "ffxHueSpriteTween",
+      "pathId": 5318,
+      "gameObjectId": 103,
+      "gameObject": "FloorR",
+      "floor": 177,
+      "order": 5317,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "spriteObject": {
+          "pathId": 360,
+          "name": "BG_Buildings_Far (2)"
+        },
+        "color": {
+          "hex": "8ecd98ff"
+        },
+        "time": 0.4000000059604645,
+        "tweenChildren": 1
+      }
+    },
+    {
+      "type": "ffxHueSpriteTween",
+      "pathId": 5319,
+      "gameObjectId": 103,
+      "gameObject": "FloorR",
+      "floor": 177,
+      "order": 5318,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "spriteObject": {
+          "pathId": 357,
+          "name": "BG_Buildings_Far (1)"
+        },
+        "color": {
+          "hex": "8ecd98ff"
+        },
+        "time": 0.4000000059604645,
+        "tweenChildren": 1
+      }
+    },
+    {
+      "type": "ffxHueSpriteTween",
+      "pathId": 5320,
+      "gameObjectId": 103,
+      "gameObject": "FloorR",
+      "floor": 177,
+      "order": 5319,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "spriteObject": {
+          "pathId": 77,
+          "name": "jungle_tree_3 (1)"
+        },
+        "color": {
+          "hex": "a1ddb6ff"
+        },
+        "time": 0.4000000059604645,
+        "tweenChildren": 1
+      }
+    },
+    {
+      "type": "ffxHueSpriteTween",
+      "pathId": 5321,
+      "gameObjectId": 103,
+      "gameObject": "FloorR",
+      "floor": 177,
+      "order": 5320,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "spriteObject": {
+          "pathId": 224,
+          "name": "jungle_tree_3 (1)"
+        },
+        "color": {
+          "hex": "a1ddb6ff"
+        },
+        "time": 0.4000000059604645,
+        "tweenChildren": 1
+      }
+    },
+    {
+      "type": "ffxHueSpriteTween",
+      "pathId": 5322,
+      "gameObjectId": 103,
+      "gameObject": "FloorR",
+      "floor": 177,
+      "order": 5321,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "spriteObject": {
+          "pathId": 82,
+          "name": "jungle_tree_1"
+        },
+        "color": {
+          "hex": "a5ddb9ff"
+        },
+        "time": 0.4000000059604645,
+        "tweenChildren": 1
+      }
+    },
+    {
+      "type": "ffxHueSpriteTween",
+      "pathId": 5323,
+      "gameObjectId": 103,
+      "gameObject": "FloorR",
+      "floor": 177,
+      "order": 5322,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "spriteObject": {
+          "pathId": 580,
+          "name": "jungle_tree_1"
+        },
+        "color": {
+          "hex": "a7ddbaff"
+        },
+        "time": 0.4000000059604645,
+        "tweenChildren": 1
+      }
+    },
+    {
+      "type": "ffxHueSpriteTween",
+      "pathId": 5324,
+      "gameObjectId": 103,
+      "gameObject": "FloorR",
+      "floor": 177,
+      "order": 5323,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "spriteObject": {
+          "pathId": 462,
+          "name": "jungle_tree_2"
+        },
+        "color": {
+          "hex": "536b5cff"
+        },
+        "time": 0.4000000059604645,
+        "tweenChildren": 1
+      }
+    },
+    {
+      "type": "ffxHueSpriteTween",
+      "pathId": 5325,
+      "gameObjectId": 103,
+      "gameObject": "FloorR",
+      "floor": 177,
+      "order": 5324,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "spriteObject": {
+          "pathId": 521,
+          "name": "jungle_tree_2"
+        },
+        "color": {
+          "hex": "536b5cff"
+        },
+        "time": 0.4000000059604645,
+        "tweenChildren": 1
+      }
+    },
+    {
+      "type": "ffxHueSpriteTween",
+      "pathId": 5326,
+      "gameObjectId": 103,
+      "gameObject": "FloorR",
+      "floor": 177,
+      "order": 5325,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "spriteObject": {
+          "pathId": 472,
+          "name": "jungle_tree_2"
+        },
+        "color": {
+          "hex": "536b5cff"
+        },
+        "time": 0.4000000059604645,
+        "tweenChildren": 1
+      }
+    },
+    {
+      "type": "ffxHueSpriteTween",
+      "pathId": 5327,
+      "gameObjectId": 103,
+      "gameObject": "FloorR",
+      "floor": 177,
+      "order": 5326,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "spriteObject": {
+          "pathId": 63,
+          "name": "BG_Buildings"
+        },
+        "color": {
+          "hex": "89ab9bff"
+        },
+        "time": 0.4000000059604645,
+        "tweenChildren": 1
+      }
+    },
+    {
+      "type": "ffxFlashSprite",
+      "pathId": 5387,
+      "gameObjectId": 122,
+      "gameObject": "Floor",
+      "floor": 52,
+      "order": 5386,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 158,
+          "name": "swingswing_lights_1"
+        },
+        "time": 0.5
+      }
+    },
+    {
+      "type": "ffxFlashSprite",
+      "pathId": 5388,
+      "gameObjectId": 122,
+      "gameObject": "Floor",
+      "floor": 52,
+      "order": 5387,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 177,
+          "name": "swingswing_lights_1"
+        },
+        "time": 0.5
+      }
+    },
+    {
+      "type": "ffxFlashSprite",
+      "pathId": 5416,
+      "gameObjectId": 140,
+      "gameObject": "FloorR",
+      "floor": 307,
+      "order": 5415,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 55,
+          "name": "swingswing_lights_2"
+        },
+        "time": 0.5
+      }
+    },
+    {
+      "type": "ffxFlashSprite",
+      "pathId": 5417,
+      "gameObjectId": 140,
+      "gameObject": "FloorR",
+      "floor": 307,
+      "order": 5416,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 51,
+          "name": "swingswing_lights_2"
+        },
+        "time": 0.5
+      }
+    },
+    {
+      "type": "ffxFlashSprite",
+      "pathId": 5418,
+      "gameObjectId": 140,
+      "gameObject": "FloorR",
+      "floor": 307,
+      "order": 5417,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 192,
+          "name": "swingswing_lights_1"
+        },
+        "time": 0.5
+      }
+    },
+    {
+      "type": "ffxFlashSprite",
+      "pathId": 5419,
+      "gameObjectId": 140,
+      "gameObject": "FloorR",
+      "floor": 307,
+      "order": 5418,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 571,
+          "name": "swingswing_lights_1"
+        },
+        "time": 0.5
+      }
+    },
+    {
+      "type": "ffxFlashSprite",
+      "pathId": 5420,
+      "gameObjectId": 140,
+      "gameObject": "FloorR",
+      "floor": 307,
+      "order": 5419,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 409,
+          "name": "swingswing_lights_1"
+        },
+        "time": 0.5
+      }
+    },
+    {
+      "type": "ffxFlashSprite",
+      "pathId": 5421,
+      "gameObjectId": 140,
+      "gameObject": "FloorR",
+      "floor": 307,
+      "order": 5420,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 331,
+          "name": "swingswing_lights_1"
+        },
+        "time": 0.5
+      }
+    },
+    {
+      "type": "ffxFlashSprite",
+      "pathId": 5422,
+      "gameObjectId": 140,
+      "gameObject": "FloorR",
+      "floor": 307,
+      "order": 5421,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 7,
+          "name": "swingswing_lights_2"
+        },
+        "time": 0.5
+      }
+    },
+    {
+      "type": "ffxFlashSprite",
+      "pathId": 5423,
+      "gameObjectId": 140,
+      "gameObject": "FloorR",
+      "floor": 307,
+      "order": 5422,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 177,
+          "name": "swingswing_lights_1"
+        },
+        "time": 0.5
+      }
+    },
+    {
+      "type": "ffxFlash",
+      "pathId": 5428,
+      "gameObjectId": 143,
+      "gameObject": "FloorR",
+      "floor": 267,
+      "order": 5427,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "flashstyle": 0,
+        "reverse": 0,
+        "kill": 0,
+        "timeInCrotchets": 0.0,
+        "color": {
+          "hex": "ffffff67"
+        },
+        "secondaryColor": {
+          "hex": "ffffffff"
+        }
+      }
+    },
+    {
+      "type": "ffxFlashSprite",
+      "pathId": 5459,
+      "gameObjectId": 162,
+      "gameObject": "Floor",
+      "floor": 32,
+      "order": 5458,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 331,
+          "name": "swingswing_lights_1"
+        },
+        "time": 0.5
+      }
+    },
+    {
+      "type": "ffxFlashSprite",
+      "pathId": 5460,
+      "gameObjectId": 162,
+      "gameObject": "Floor",
+      "floor": 32,
+      "order": 5459,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 7,
+          "name": "swingswing_lights_2"
+        },
+        "time": 0.5
+      }
+    },
+    {
+      "type": "ffxFlashSprite",
+      "pathId": 5461,
+      "gameObjectId": 162,
+      "gameObject": "Floor",
+      "floor": 32,
+      "order": 5460,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 177,
+          "name": "swingswing_lights_1"
+        },
+        "time": 0.5
+      }
+    },
+    {
+      "type": "ffxFlashSprite",
+      "pathId": 5462,
+      "gameObjectId": 162,
+      "gameObject": "Floor",
+      "floor": 32,
+      "order": 5461,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 158,
+          "name": "swingswing_lights_1"
+        },
+        "time": 0.5
+      }
+    },
+    {
+      "type": "ffxFadeIn",
+      "pathId": 5489,
+      "gameObjectId": 183,
+      "gameObject": "Floor",
+      "floor": 313,
+      "order": 5488,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 230,
+          "name": "swingswing_lights_2 (1)"
+        },
+        "time": 0.0,
+        "value": 1.0,
+        "includeChildren": 1
+      }
+    },
+    {
+      "type": "ffxFlash",
+      "pathId": 5500,
+      "gameObjectId": 189,
+      "gameObject": "FloorR",
+      "floor": 269,
+      "order": 5499,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "flashstyle": 0,
+        "reverse": 0,
+        "kill": 0,
+        "timeInCrotchets": 0.0,
+        "color": {
+          "hex": "ffffff67"
+        },
+        "secondaryColor": {
+          "hex": "ffffffff"
+        }
+      }
+    },
+    {
+      "type": "ffxFadeInPlus",
+      "pathId": 5515,
+      "gameObjectId": 198,
+      "gameObject": "Floor",
+      "floor": 281,
+      "order": 5514,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 60.0,
+        "conditionalInfo": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 168,
+          "name": "swingswing_lights_1 (1)"
+        },
+        "time": 0.0,
+        "value": 0.0
+      }
+    },
+    {
+      "type": "ffxFadeInPlus",
+      "pathId": 5516,
+      "gameObjectId": 198,
+      "gameObject": "Floor",
+      "floor": 281,
+      "order": 5515,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 60.0,
+        "conditionalInfo": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 230,
+          "name": "swingswing_lights_2 (1)"
+        },
+        "time": 0.0,
+        "value": 0.0
+      }
+    },
+    {
+      "type": "ffxFlashSprite",
+      "pathId": 5519,
+      "gameObjectId": 199,
+      "gameObject": "Floor",
+      "floor": 54,
+      "order": 5518,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 158,
+          "name": "swingswing_lights_1"
+        },
+        "time": 0.5
+      }
+    },
+    {
+      "type": "ffxFlashSprite",
+      "pathId": 5520,
+      "gameObjectId": 199,
+      "gameObject": "Floor",
+      "floor": 54,
+      "order": 5519,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 177,
+          "name": "swingswing_lights_1"
+        },
+        "time": 0.5
+      }
+    },
+    {
+      "type": "ffxFlashSprite",
+      "pathId": 5553,
+      "gameObjectId": 220,
+      "gameObject": "Floor",
+      "floor": 40,
+      "order": 5552,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 409,
+          "name": "swingswing_lights_1"
+        },
+        "time": 0.5
+      }
+    },
+    {
+      "type": "ffxFlashSprite",
+      "pathId": 5554,
+      "gameObjectId": 220,
+      "gameObject": "Floor",
+      "floor": 40,
+      "order": 5553,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 331,
+          "name": "swingswing_lights_1"
+        },
+        "time": 0.5
+      }
+    },
+    {
+      "type": "ffxFlashSprite",
+      "pathId": 5555,
+      "gameObjectId": 220,
+      "gameObject": "Floor",
+      "floor": 40,
+      "order": 5554,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 185,
+          "name": "swingswing_lights_2"
+        },
+        "time": 0.5
+      }
+    },
+    {
+      "type": "ffxFadeInPlus",
+      "pathId": 5565,
+      "gameObjectId": 226,
+      "gameObject": "Floor",
+      "floor": 289,
+      "order": 5564,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 60.0,
+        "conditionalInfo": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 22,
+          "name": "swingswing_lights_1 (2)"
+        },
+        "time": 0.0,
+        "value": 0.0
+      }
+    },
+    {
+      "type": "ffxFadeInPlus",
+      "pathId": 5566,
+      "gameObjectId": 226,
+      "gameObject": "Floor",
+      "floor": 289,
+      "order": 5565,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 60.0,
+        "conditionalInfo": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 10,
+          "name": "swingswing_lights_1 (1)"
+        },
+        "time": 0.0,
+        "value": 0.0
+      }
+    },
+    {
+      "type": "ffxFadeInPlus",
+      "pathId": 5567,
+      "gameObjectId": 226,
+      "gameObject": "Floor",
+      "floor": 289,
+      "order": 5566,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 60.0,
+        "conditionalInfo": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 256,
+          "name": "swingswing_lights_1 (2)"
+        },
+        "time": 0.0,
+        "value": 0.0
+      }
+    },
+    {
+      "type": "ffxFadeInPlus",
+      "pathId": 5568,
+      "gameObjectId": 226,
+      "gameObject": "Floor",
+      "floor": 289,
+      "order": 5567,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 60.0,
+        "conditionalInfo": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 176,
+          "name": "swingswing_lights_1 (1)"
+        },
+        "time": 0.0,
+        "value": 0.0
+      }
+    },
+    {
+      "type": "ffxFlashSprite",
+      "pathId": 5573,
+      "gameObjectId": 228,
+      "gameObject": "FloorR",
+      "floor": 29,
+      "order": 5572,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 331,
+          "name": "swingswing_lights_1"
+        },
+        "time": 0.30000001192092896
+      }
+    },
+    {
+      "type": "ffxFlashSprite",
+      "pathId": 5574,
+      "gameObjectId": 228,
+      "gameObject": "FloorR",
+      "floor": 29,
+      "order": 5573,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 7,
+          "name": "swingswing_lights_2"
+        },
+        "time": 0.30000001192092896
+      }
+    },
+    {
+      "type": "ffxFlashSprite",
+      "pathId": 5575,
+      "gameObjectId": 228,
+      "gameObject": "FloorR",
+      "floor": 29,
+      "order": 5574,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 177,
+          "name": "swingswing_lights_1"
+        },
+        "time": 0.30000001192092896
+      }
+    },
+    {
+      "type": "ffxFlashSprite",
+      "pathId": 5576,
+      "gameObjectId": 228,
+      "gameObject": "FloorR",
+      "floor": 29,
+      "order": 5575,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 158,
+          "name": "swingswing_lights_1"
+        },
+        "time": 0.30000001192092896
+      }
+    },
+    {
+      "type": "ffxChangeTrack",
+      "pathId": 5587,
+      "gameObjectId": 235,
+      "gameObject": "Floor",
+      "floor": 219,
+      "order": 5586,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "floor": {
+          "pathId": 0
+        },
+        "color1": {
+          "hex": "038c03ff"
+        },
+        "color2": {
+          "hex": "00000000"
+        },
+        "colorType": 0,
+        "colorAnimDuration": 0.0,
+        "pulseType": 0,
+        "pulseLength": 10,
+        "startOfColorChange": -1,
+        "animationType": 3,
+        "animationType2": 3,
+        "tilesAhead": 4.0,
+        "tilesBehind": 5.0,
+        "texture": {
+          "pathId": 0
+        }
+      }
+    },
+    {
+      "type": "ffxFlashSprite",
+      "pathId": 5592,
+      "gameObjectId": 237,
+      "gameObject": "FloorL",
+      "floor": 34,
+      "order": 5591,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 331,
+          "name": "swingswing_lights_1"
+        },
+        "time": 0.5
+      }
+    },
+    {
+      "type": "ffxFlashSprite",
+      "pathId": 5593,
+      "gameObjectId": 237,
+      "gameObject": "FloorL",
+      "floor": 34,
+      "order": 5592,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 7,
+          "name": "swingswing_lights_2"
+        },
+        "time": 0.5
+      }
+    },
+    {
+      "type": "ffxFlashSprite",
+      "pathId": 5594,
+      "gameObjectId": 237,
+      "gameObject": "FloorL",
+      "floor": 34,
+      "order": 5593,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 177,
+          "name": "swingswing_lights_1"
+        },
+        "time": 0.5
+      }
+    },
+    {
+      "type": "ffxFlashSprite",
+      "pathId": 5595,
+      "gameObjectId": 237,
+      "gameObject": "FloorL",
+      "floor": 34,
+      "order": 5594,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 158,
+          "name": "swingswing_lights_1"
+        },
+        "time": 0.5
+      }
+    },
+    {
+      "type": "ffxFlashSprite",
+      "pathId": 5602,
+      "gameObjectId": 240,
+      "gameObject": "Floor",
+      "floor": 30,
+      "order": 5601,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 331,
+          "name": "swingswing_lights_1"
+        },
+        "time": 0.30000001192092896
+      }
+    },
+    {
+      "type": "ffxFlashSprite",
+      "pathId": 5603,
+      "gameObjectId": 240,
+      "gameObject": "Floor",
+      "floor": 30,
+      "order": 5602,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 7,
+          "name": "swingswing_lights_2"
+        },
+        "time": 0.30000001192092896
+      }
+    },
+    {
+      "type": "ffxFlashSprite",
+      "pathId": 5604,
+      "gameObjectId": 240,
+      "gameObject": "Floor",
+      "floor": 30,
+      "order": 5603,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 177,
+          "name": "swingswing_lights_1"
+        },
+        "time": 0.30000001192092896
+      }
+    },
+    {
+      "type": "ffxFlashSprite",
+      "pathId": 5605,
+      "gameObjectId": 240,
+      "gameObject": "Floor",
+      "floor": 30,
+      "order": 5604,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 158,
+          "name": "swingswing_lights_1"
+        },
+        "time": 0.30000001192092896
+      }
+    },
+    {
+      "type": "ffxChangeTrack",
+      "pathId": 5609,
+      "gameObjectId": 242,
+      "gameObject": "FloorR",
+      "floor": 233,
+      "order": 5608,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "floor": {
+          "pathId": 0
+        },
+        "color1": {
+          "hex": "038c03ff"
+        },
+        "color2": {
+          "hex": "00000000"
+        },
+        "colorType": 0,
+        "colorAnimDuration": 0.0,
+        "pulseType": 0,
+        "pulseLength": 10,
+        "startOfColorChange": -1,
+        "animationType": 3,
+        "animationType2": 0,
+        "tilesAhead": 4.0,
+        "tilesBehind": 5.0,
+        "texture": {
+          "pathId": 0
+        }
+      }
+    },
+    {
+      "type": "ffxFlashSprite",
+      "pathId": 5632,
+      "gameObjectId": 255,
+      "gameObject": "Floor",
+      "floor": 22,
+      "order": 5631,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 185,
+          "name": "swingswing_lights_2"
+        },
+        "time": 0.5
+      }
+    },
+    {
+      "type": "ffxFlashSprite",
+      "pathId": 5633,
+      "gameObjectId": 255,
+      "gameObject": "Floor",
+      "floor": 22,
+      "order": 5632,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 409,
+          "name": "swingswing_lights_1"
+        },
+        "time": 0.5
+      }
+    },
+    {
+      "type": "ffxFlashSprite",
+      "pathId": 5634,
+      "gameObjectId": 255,
+      "gameObject": "Floor",
+      "floor": 22,
+      "order": 5633,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 331,
+          "name": "swingswing_lights_1"
+        },
+        "time": 0.5
+      }
+    },
+    {
+      "type": "ffxFadeIn",
+      "pathId": 5639,
+      "gameObjectId": 258,
+      "gameObject": "FloorL",
+      "floor": 314,
+      "order": 5638,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 256,
+          "name": "swingswing_lights_1 (2)"
+        },
+        "time": 0.0,
+        "value": 1.0,
+        "includeChildren": 1
+      }
+    },
+    {
+      "type": "ffxFadeIn",
+      "pathId": 5640,
+      "gameObjectId": 258,
+      "gameObject": "FloorL",
+      "floor": 314,
+      "order": 5639,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 176,
+          "name": "swingswing_lights_1 (1)"
+        },
+        "time": 0.0,
+        "value": 1.0,
+        "includeChildren": 1
+      }
+    },
+    {
+      "type": "ffxFlashSprite",
+      "pathId": 5659,
+      "gameObjectId": 268,
+      "gameObject": "Floor",
+      "floor": 42,
+      "order": 5658,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 409,
+          "name": "swingswing_lights_1"
+        },
+        "time": 0.5
+      }
+    },
+    {
+      "type": "ffxFlashSprite",
+      "pathId": 5660,
+      "gameObjectId": 268,
+      "gameObject": "Floor",
+      "floor": 42,
+      "order": 5659,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 331,
+          "name": "swingswing_lights_1"
+        },
+        "time": 0.5
+      }
+    },
+    {
+      "type": "ffxFlashSprite",
+      "pathId": 5661,
+      "gameObjectId": 268,
+      "gameObject": "Floor",
+      "floor": 42,
+      "order": 5660,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 185,
+          "name": "swingswing_lights_2"
+        },
+        "time": 0.5
+      }
+    },
+    {
+      "type": "ffxFlash",
+      "pathId": 5680,
+      "gameObjectId": 278,
+      "gameObject": "FloorR",
+      "floor": 60,
+      "order": 5679,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "flashstyle": 0,
+        "reverse": 0,
+        "kill": 0,
+        "timeInCrotchets": 0.0,
+        "color": {
+          "hex": "ffffff67"
+        },
+        "secondaryColor": {
+          "hex": "ffffffff"
+        }
+      }
+    },
+    {
+      "type": "ffxFadeIn",
+      "pathId": 5716,
+      "gameObjectId": 300,
+      "gameObject": "Floor",
+      "floor": 312,
+      "order": 5715,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 168,
+          "name": "swingswing_lights_1 (1)"
+        },
+        "time": 0.0,
+        "value": 1.0,
+        "includeChildren": 1
+      }
+    },
+    {
+      "type": "ffxFlashSprite",
+      "pathId": 5773,
+      "gameObjectId": 335,
+      "gameObject": "Floor",
+      "floor": 4,
+      "order": 5772,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 185,
+          "name": "swingswing_lights_2"
+        },
+        "time": 0.5
+      }
+    },
+    {
+      "type": "ffxFlashSprite",
+      "pathId": 5774,
+      "gameObjectId": 335,
+      "gameObject": "Floor",
+      "floor": 4,
+      "order": 5773,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 409,
+          "name": "swingswing_lights_1"
+        },
+        "time": 0.5
+      }
+    },
+    {
+      "type": "ffxFlashSprite",
+      "pathId": 5775,
+      "gameObjectId": 335,
+      "gameObject": "Floor",
+      "floor": 4,
+      "order": 5774,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 331,
+          "name": "swingswing_lights_1"
+        },
+        "time": 0.5
+      }
+    },
+    {
+      "type": "ffxFlash",
+      "pathId": 5778,
+      "gameObjectId": 336,
+      "gameObject": "FloorR",
+      "floor": 172,
+      "order": 5777,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "flashstyle": 0,
+        "reverse": 0,
+        "kill": 0,
+        "timeInCrotchets": 0.0,
+        "color": {
+          "hex": "ffffff67"
+        },
+        "secondaryColor": {
+          "hex": "ffffffff"
+        }
+      }
+    },
+    {
+      "type": "ffxChangeTrack",
+      "pathId": 5786,
+      "gameObjectId": 341,
+      "gameObject": "FloorR",
+      "floor": 241,
+      "order": 5785,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "floor": {
+          "pathId": 0
+        },
+        "color1": {
+          "hex": "00000000"
+        },
+        "color2": {
+          "hex": "00000000"
+        },
+        "colorType": 0,
+        "colorAnimDuration": 0.0,
+        "pulseType": 0,
+        "pulseLength": 10,
+        "startOfColorChange": -1,
+        "animationType": 0,
+        "animationType2": 0,
+        "tilesAhead": 4.0,
+        "tilesBehind": 5.0,
+        "texture": {
+          "pathId": 0
+        }
+      }
+    },
+    {
+      "type": "ffxFlashSpritePlus",
+      "pathId": 5838,
+      "gameObjectId": 377,
+      "gameObject": "Floor",
+      "floor": 309,
+      "order": 5837,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 60.0,
+        "conditionalInfo": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 55,
+          "name": "swingswing_lights_2"
+        },
+        "time": 0.5
+      }
+    },
+    {
+      "type": "ffxFlashSpritePlus",
+      "pathId": 5839,
+      "gameObjectId": 377,
+      "gameObject": "Floor",
+      "floor": 309,
+      "order": 5838,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 60.0,
+        "conditionalInfo": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 51,
+          "name": "swingswing_lights_2"
+        },
+        "time": 0.5
+      }
+    },
+    {
+      "type": "ffxFlashSpritePlus",
+      "pathId": 5840,
+      "gameObjectId": 377,
+      "gameObject": "Floor",
+      "floor": 309,
+      "order": 5839,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 60.0,
+        "conditionalInfo": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 192,
+          "name": "swingswing_lights_1"
+        },
+        "time": 0.5
+      }
+    },
+    {
+      "type": "ffxFlashSpritePlus",
+      "pathId": 5841,
+      "gameObjectId": 377,
+      "gameObject": "Floor",
+      "floor": 309,
+      "order": 5840,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 60.0,
+        "conditionalInfo": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 571,
+          "name": "swingswing_lights_1"
+        },
+        "time": 0.5
+      }
+    },
+    {
+      "type": "ffxFlashSpritePlus",
+      "pathId": 5842,
+      "gameObjectId": 377,
+      "gameObject": "Floor",
+      "floor": 309,
+      "order": 5841,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 60.0,
+        "conditionalInfo": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 409,
+          "name": "swingswing_lights_1"
+        },
+        "time": 0.5
+      }
+    },
+    {
+      "type": "ffxFlashSpritePlus",
+      "pathId": 5843,
+      "gameObjectId": 377,
+      "gameObject": "Floor",
+      "floor": 309,
+      "order": 5842,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 60.0,
+        "conditionalInfo": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 331,
+          "name": "swingswing_lights_1"
+        },
+        "time": 0.5
+      }
+    },
+    {
+      "type": "ffxFlashSpritePlus",
+      "pathId": 5844,
+      "gameObjectId": 377,
+      "gameObject": "Floor",
+      "floor": 309,
+      "order": 5843,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 60.0,
+        "conditionalInfo": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 7,
+          "name": "swingswing_lights_2"
+        },
+        "time": 0.5
+      }
+    },
+    {
+      "type": "ffxFlashSpritePlus",
+      "pathId": 5845,
+      "gameObjectId": 377,
+      "gameObject": "Floor",
+      "floor": 309,
+      "order": 5844,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 60.0,
+        "conditionalInfo": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 177,
+          "name": "swingswing_lights_1"
+        },
+        "time": 0.5
+      }
+    },
+    {
+      "type": "ffxChangeTrack",
+      "pathId": 5879,
+      "gameObjectId": 397,
+      "gameObject": "FloorR",
+      "floor": 178,
+      "order": 5878,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "floor": {
+          "pathId": 0
+        },
+        "color1": {
+          "hex": "038c03ff"
+        },
+        "color2": {
+          "hex": "00000000"
+        },
+        "colorType": 0,
+        "colorAnimDuration": 0.0,
+        "pulseType": 0,
+        "pulseLength": 10,
+        "startOfColorChange": -1,
+        "animationType": 0,
+        "animationType2": 3,
+        "tilesAhead": 4.0,
+        "tilesBehind": 5.0,
+        "texture": {
+          "pathId": 0
+        }
+      }
+    },
+    {
+      "type": "ffxFlash",
+      "pathId": 5882,
+      "gameObjectId": 398,
+      "gameObject": "FloorR",
+      "floor": 175,
+      "order": 5881,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "flashstyle": 0,
+        "reverse": 0,
+        "kill": 0,
+        "timeInCrotchets": 0.0,
+        "color": {
+          "hex": "ffffff67"
+        },
+        "secondaryColor": {
+          "hex": "ffffffff"
+        }
+      }
+    },
+    {
+      "type": "ffxFlash",
+      "pathId": 5888,
+      "gameObjectId": 401,
+      "gameObject": "FloorR",
+      "floor": 264,
+      "order": 5887,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "flashstyle": 0,
+        "reverse": 0,
+        "kill": 0,
+        "timeInCrotchets": 0.0,
+        "color": {
+          "hex": "ffffff67"
+        },
+        "secondaryColor": {
+          "hex": "ffffffff"
+        }
+      }
+    },
+    {
+      "type": "ffxFadeInPlus",
+      "pathId": 5894,
+      "gameObjectId": 404,
+      "gameObject": "Floor",
+      "floor": 7,
+      "order": 5893,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 0
+        },
+        "time": 0.0,
+        "value": 0.0
+      }
+    },
+    {
+      "type": "ffxFlash",
+      "pathId": 5897,
+      "gameObjectId": 405,
+      "gameObject": "FloorR",
+      "floor": 272,
+      "order": 5896,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "flashstyle": 0,
+        "reverse": 0,
+        "kill": 0,
+        "timeInCrotchets": 0.0,
+        "color": {
+          "hex": "ffffff67"
+        },
+        "secondaryColor": {
+          "hex": "ffffffff"
+        }
+      }
+    },
+    {
+      "type": "ffxFlashSprite",
+      "pathId": 5903,
+      "gameObjectId": 408,
+      "gameObject": "Floor",
+      "floor": 20,
+      "order": 5902,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 185,
+          "name": "swingswing_lights_2"
+        },
+        "time": 0.5
+      }
+    },
+    {
+      "type": "ffxFlashSprite",
+      "pathId": 5904,
+      "gameObjectId": 408,
+      "gameObject": "Floor",
+      "floor": 20,
+      "order": 5903,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 409,
+          "name": "swingswing_lights_1"
+        },
+        "time": 0.5
+      }
+    },
+    {
+      "type": "ffxFlashSprite",
+      "pathId": 5905,
+      "gameObjectId": 408,
+      "gameObject": "Floor",
+      "floor": 20,
+      "order": 5904,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 331,
+          "name": "swingswing_lights_1"
+        },
+        "time": 0.5
+      }
+    },
+    {
+      "type": "ffxFlashSprite",
+      "pathId": 5909,
+      "gameObjectId": 411,
+      "gameObject": "FloorR",
+      "floor": 301,
+      "order": 5908,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 55,
+          "name": "swingswing_lights_2"
+        },
+        "time": 0.5
+      }
+    },
+    {
+      "type": "ffxFlashSprite",
+      "pathId": 5910,
+      "gameObjectId": 411,
+      "gameObject": "FloorR",
+      "floor": 301,
+      "order": 5909,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 51,
+          "name": "swingswing_lights_2"
+        },
+        "time": 0.5
+      }
+    },
+    {
+      "type": "ffxFlashSprite",
+      "pathId": 5911,
+      "gameObjectId": 411,
+      "gameObject": "FloorR",
+      "floor": 301,
+      "order": 5910,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 192,
+          "name": "swingswing_lights_1"
+        },
+        "time": 0.5
+      }
+    },
+    {
+      "type": "ffxFlashSprite",
+      "pathId": 5912,
+      "gameObjectId": 411,
+      "gameObject": "FloorR",
+      "floor": 301,
+      "order": 5911,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 571,
+          "name": "swingswing_lights_1"
+        },
+        "time": 0.5
+      }
+    },
+    {
+      "type": "ffxFlashSprite",
+      "pathId": 5913,
+      "gameObjectId": 411,
+      "gameObject": "FloorR",
+      "floor": 301,
+      "order": 5912,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 409,
+          "name": "swingswing_lights_1"
+        },
+        "time": 0.5
+      }
+    },
+    {
+      "type": "ffxFlashSprite",
+      "pathId": 5914,
+      "gameObjectId": 411,
+      "gameObject": "FloorR",
+      "floor": 301,
+      "order": 5913,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 331,
+          "name": "swingswing_lights_1"
+        },
+        "time": 0.5
+      }
+    },
+    {
+      "type": "ffxFlashSprite",
+      "pathId": 5915,
+      "gameObjectId": 411,
+      "gameObject": "FloorR",
+      "floor": 301,
+      "order": 5914,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 7,
+          "name": "swingswing_lights_2"
+        },
+        "time": 0.5
+      }
+    },
+    {
+      "type": "ffxFlashSprite",
+      "pathId": 5916,
+      "gameObjectId": 411,
+      "gameObject": "FloorR",
+      "floor": 301,
+      "order": 5915,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 177,
+          "name": "swingswing_lights_1"
+        },
+        "time": 0.5
+      }
+    },
+    {
+      "type": "ffxFlashSprite",
+      "pathId": 5923,
+      "gameObjectId": 414,
+      "gameObject": "FloorR",
+      "floor": 295,
+      "order": 5922,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 55,
+          "name": "swingswing_lights_2"
+        },
+        "time": 0.5
+      }
+    },
+    {
+      "type": "ffxFlashSprite",
+      "pathId": 5924,
+      "gameObjectId": 414,
+      "gameObject": "FloorR",
+      "floor": 295,
+      "order": 5923,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 51,
+          "name": "swingswing_lights_2"
+        },
+        "time": 0.5
+      }
+    },
+    {
+      "type": "ffxFlashSprite",
+      "pathId": 5925,
+      "gameObjectId": 414,
+      "gameObject": "FloorR",
+      "floor": 295,
+      "order": 5924,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 192,
+          "name": "swingswing_lights_1"
+        },
+        "time": 0.5
+      }
+    },
+    {
+      "type": "ffxFlashSprite",
+      "pathId": 5926,
+      "gameObjectId": 414,
+      "gameObject": "FloorR",
+      "floor": 295,
+      "order": 5925,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 571,
+          "name": "swingswing_lights_1"
+        },
+        "time": 0.5
+      }
+    },
+    {
+      "type": "ffxFlashSprite",
+      "pathId": 5927,
+      "gameObjectId": 414,
+      "gameObject": "FloorR",
+      "floor": 295,
+      "order": 5926,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 409,
+          "name": "swingswing_lights_1"
+        },
+        "time": 0.5
+      }
+    },
+    {
+      "type": "ffxFlashSprite",
+      "pathId": 5928,
+      "gameObjectId": 414,
+      "gameObject": "FloorR",
+      "floor": 295,
+      "order": 5927,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 331,
+          "name": "swingswing_lights_1"
+        },
+        "time": 0.5
+      }
+    },
+    {
+      "type": "ffxFlashSprite",
+      "pathId": 5929,
+      "gameObjectId": 414,
+      "gameObject": "FloorR",
+      "floor": 295,
+      "order": 5928,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 7,
+          "name": "swingswing_lights_2"
+        },
+        "time": 0.5
+      }
+    },
+    {
+      "type": "ffxFlashSprite",
+      "pathId": 5930,
+      "gameObjectId": 414,
+      "gameObject": "FloorR",
+      "floor": 295,
+      "order": 5929,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 177,
+          "name": "swingswing_lights_1"
+        },
+        "time": 0.5
+      }
+    },
+    {
+      "type": "ffxFadeInPlus",
+      "pathId": 5933,
+      "gameObjectId": 415,
+      "gameObject": "Floor",
+      "floor": 285,
+      "order": 5932,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 60.0,
+        "conditionalInfo": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 366,
+          "name": "swingswing_lights_1 (1)"
+        },
+        "time": 0.0,
+        "value": 0.0
+      }
+    },
+    {
+      "type": "ffxFadeInPlus",
+      "pathId": 5934,
+      "gameObjectId": 415,
+      "gameObject": "Floor",
+      "floor": 285,
+      "order": 5933,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 60.0,
+        "conditionalInfo": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 182,
+          "name": "swingswing_lights_2 (2)"
+        },
+        "time": 0.0,
+        "value": 0.0
+      }
+    },
+    {
+      "type": "ffxFadeInPlus",
+      "pathId": 5935,
+      "gameObjectId": 415,
+      "gameObject": "Floor",
+      "floor": 285,
+      "order": 5934,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 60.0,
+        "conditionalInfo": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 386,
+          "name": "swingswing_lights_2 (1)"
+        },
+        "time": 0.0,
+        "value": 0.0
+      }
+    },
+    {
+      "type": "ffxFlash",
+      "pathId": 5939,
+      "gameObjectId": 416,
+      "gameObject": "FloorR",
+      "floor": 169,
+      "order": 5938,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "flashstyle": 0,
+        "reverse": 0,
+        "kill": 0,
+        "timeInCrotchets": 0.0,
+        "color": {
+          "hex": "ffffff67"
+        },
+        "secondaryColor": {
+          "hex": "ffffffff"
+        }
+      }
+    },
+    {
+      "type": "ffxFlashSprite",
+      "pathId": 5965,
+      "gameObjectId": 429,
+      "gameObject": "Floor",
+      "floor": 16,
+      "order": 5964,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 177,
+          "name": "swingswing_lights_1"
+        },
+        "time": 0.5
+      }
+    },
+    {
+      "type": "ffxFlashSprite",
+      "pathId": 5966,
+      "gameObjectId": 429,
+      "gameObject": "Floor",
+      "floor": 16,
+      "order": 5965,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 158,
+          "name": "swingswing_lights_1"
+        },
+        "time": 0.5
+      }
+    },
+    {
+      "type": "ffxFlash",
+      "pathId": 5981,
+      "gameObjectId": 438,
+      "gameObject": "FloorR",
+      "floor": 71,
+      "order": 5980,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "flashstyle": 0,
+        "reverse": 0,
+        "kill": 0,
+        "timeInCrotchets": 0.0,
+        "color": {
+          "hex": "ffffff67"
+        },
+        "secondaryColor": {
+          "hex": "ffffffff"
+        }
+      }
+    },
+    {
+      "type": "ffxFlash",
+      "pathId": 5996,
+      "gameObjectId": 446,
+      "gameObject": "FloorR",
+      "floor": 167,
+      "order": 5995,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "flashstyle": 0,
+        "reverse": 0,
+        "kill": 0,
+        "timeInCrotchets": 0.0,
+        "color": {
+          "hex": "ffffff67"
+        },
+        "secondaryColor": {
+          "hex": "ffffffff"
+        }
+      }
+    },
+    {
+      "type": "ffxChangeTrack",
+      "pathId": 6049,
+      "gameObjectId": 482,
+      "gameObject": "FloorR",
+      "floor": 201,
+      "order": 6048,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "floor": {
+          "pathId": 0
+        },
+        "color1": {
+          "hex": "00000000"
+        },
+        "color2": {
+          "hex": "00000000"
+        },
+        "colorType": 0,
+        "colorAnimDuration": 0.0,
+        "pulseType": 0,
+        "pulseLength": 10,
+        "startOfColorChange": -1,
+        "animationType": 0,
+        "animationType2": 0,
+        "tilesAhead": 4.0,
+        "tilesBehind": 5.0,
+        "texture": {
+          "pathId": 0
+        }
+      }
+    },
+    {
+      "type": "ffxFlashSprite",
+      "pathId": 6059,
+      "gameObjectId": 488,
+      "gameObject": "Floor",
+      "floor": 24,
+      "order": 6058,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 185,
+          "name": "swingswing_lights_2"
+        },
+        "time": 0.5
+      }
+    },
+    {
+      "type": "ffxFlashSprite",
+      "pathId": 6060,
+      "gameObjectId": 488,
+      "gameObject": "Floor",
+      "floor": 24,
+      "order": 6059,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 409,
+          "name": "swingswing_lights_1"
+        },
+        "time": 0.5
+      }
+    },
+    {
+      "type": "ffxFlashSprite",
+      "pathId": 6061,
+      "gameObjectId": 488,
+      "gameObject": "Floor",
+      "floor": 24,
+      "order": 6060,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 331,
+          "name": "swingswing_lights_1"
+        },
+        "time": 0.5
+      }
+    },
+    {
+      "type": "ffxBgColor",
+      "pathId": 6071,
+      "gameObjectId": 497,
+      "gameObject": "FloorR",
+      "floor": 73,
+      "order": 6070,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "color": {
+          "hex": "446b41ff"
+        },
+        "fadeTime": 0.0
+      }
+    },
+    {
+      "type": "ffxHueSpriteTween",
+      "pathId": 6072,
+      "gameObjectId": 497,
+      "gameObject": "FloorR",
+      "floor": 73,
+      "order": 6071,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "spriteObject": {
+          "pathId": 483,
+          "name": "swingswing_buildings2 (2)"
+        },
+        "color": {
+          "hex": "659d60ff"
+        },
+        "time": 0.6000000238418579,
+        "tweenChildren": 1
+      }
+    },
+    {
+      "type": "ffxHueSpriteTween",
+      "pathId": 6073,
+      "gameObjectId": 497,
+      "gameObject": "FloorR",
+      "floor": 73,
+      "order": 6072,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "spriteObject": {
+          "pathId": 334,
+          "name": "swingswing_buildings3"
+        },
+        "color": {
+          "hex": "659d60ff"
+        },
+        "time": 0.6000000238418579,
+        "tweenChildren": 1
+      }
+    },
+    {
+      "type": "ffxHueSpriteTween",
+      "pathId": 6074,
+      "gameObjectId": 497,
+      "gameObject": "FloorR",
+      "floor": 73,
+      "order": 6073,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "spriteObject": {
+          "pathId": 133,
+          "name": "gradient_transparent"
+        },
+        "color": {
+          "hex": "ffff80e6"
+        },
+        "time": 0.20000000298023224,
+        "tweenChildren": 1
+      }
+    },
+    {
+      "type": "ffxHueSpriteTween",
+      "pathId": 6075,
+      "gameObjectId": 497,
+      "gameObject": "FloorR",
+      "floor": 73,
+      "order": 6074,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "spriteObject": {
+          "pathId": 527,
+          "name": "Blank Flats"
+        },
+        "color": {
+          "hex": "659d60ff"
+        },
+        "time": 0.6000000238418579,
+        "tweenChildren": 1
+      }
+    },
+    {
+      "type": "ffxHueSpriteTween",
+      "pathId": 6076,
+      "gameObjectId": 497,
+      "gameObject": "FloorR",
+      "floor": 73,
+      "order": 6075,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "spriteObject": {
+          "pathId": 388,
+          "name": "swingswing_buildings1 (11)"
+        },
+        "color": {
+          "hex": "659d60ff"
+        },
+        "time": 0.6000000238418579,
+        "tweenChildren": 1
+      }
+    },
+    {
+      "type": "ffxHueSpriteTween",
+      "pathId": 6077,
+      "gameObjectId": 497,
+      "gameObject": "FloorR",
+      "floor": 73,
+      "order": 6076,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "spriteObject": {
+          "pathId": 48,
+          "name": "swingswing_buildings3 (1)"
+        },
+        "color": {
+          "hex": "659d60ff"
+        },
+        "time": 0.6000000238418579,
+        "tweenChildren": 1
+      }
+    },
+    {
+      "type": "ffxHueSpriteTween",
+      "pathId": 6078,
+      "gameObjectId": 497,
+      "gameObject": "FloorR",
+      "floor": 73,
+      "order": 6077,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "spriteObject": {
+          "pathId": 493,
+          "name": "swingswing_buildings2 (4)"
+        },
+        "color": {
+          "hex": "659d60ff"
+        },
+        "time": 0.6000000238418579,
+        "tweenChildren": 1
+      }
+    },
+    {
+      "type": "ffxHueSpriteTween",
+      "pathId": 6079,
+      "gameObjectId": 497,
+      "gameObject": "FloorR",
+      "floor": 73,
+      "order": 6078,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "spriteObject": {
+          "pathId": 351,
+          "name": "Blank Diagonals"
+        },
+        "color": {
+          "hex": "659d60ff"
+        },
+        "time": 0.6000000238418579,
+        "tweenChildren": 1
+      }
+    },
+    {
+      "type": "ffxHueSpriteTween",
+      "pathId": 6080,
+      "gameObjectId": 497,
+      "gameObject": "FloorR",
+      "floor": 73,
+      "order": 6079,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "spriteObject": {
+          "pathId": 58,
+          "name": "swingswing_buildings1 (7)"
+        },
+        "color": {
+          "hex": "659d60ff"
+        },
+        "time": 0.6000000238418579,
+        "tweenChildren": 1
+      }
+    },
+    {
+      "type": "ffxHueSpriteTween",
+      "pathId": 6081,
+      "gameObjectId": 497,
+      "gameObject": "FloorR",
+      "floor": 73,
+      "order": 6080,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "spriteObject": {
+          "pathId": 492,
+          "name": "swingswing_buildings2"
+        },
+        "color": {
+          "hex": "659d60ff"
+        },
+        "time": 0.6000000238418579,
+        "tweenChildren": 1
+      }
+    },
+    {
+      "type": "ffxHueSpriteTween",
+      "pathId": 6082,
+      "gameObjectId": 497,
+      "gameObject": "FloorR",
+      "floor": 73,
+      "order": 6081,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "spriteObject": {
+          "pathId": 63,
+          "name": "BG_Buildings"
+        },
+        "color": {
+          "hex": "b8e493ff"
+        },
+        "time": 0.5,
+        "tweenChildren": 1
+      }
+    },
+    {
+      "type": "ffxHueSpriteTween",
+      "pathId": 6083,
+      "gameObjectId": 497,
+      "gameObject": "FloorR",
+      "floor": 73,
+      "order": 6082,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "spriteObject": {
+          "pathId": 360,
+          "name": "BG_Buildings_Far (2)"
+        },
+        "color": {
+          "hex": "e4ffb1ff"
+        },
+        "time": 0.30000001192092896,
+        "tweenChildren": 1
+      }
+    },
+    {
+      "type": "ffxHueSpriteTween",
+      "pathId": 6084,
+      "gameObjectId": 497,
+      "gameObject": "FloorR",
+      "floor": 73,
+      "order": 6083,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "spriteObject": {
+          "pathId": 357,
+          "name": "BG_Buildings_Far (1)"
+        },
+        "color": {
+          "hex": "e4ffb1ff"
+        },
+        "time": 0.30000001192092896,
+        "tweenChildren": 1
+      }
+    },
+    {
+      "type": "ffxHueSpriteTween",
+      "pathId": 6085,
+      "gameObjectId": 497,
+      "gameObject": "FloorR",
+      "floor": 73,
+      "order": 6084,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "spriteObject": {
+          "pathId": 125,
+          "name": "BG_Buildings_Far"
+        },
+        "color": {
+          "hex": "e4ffb1ff"
+        },
+        "time": 0.30000001192092896,
+        "tweenChildren": 1
+      }
+    },
+    {
+      "type": "ffxCallFunction",
+      "pathId": 6086,
+      "gameObjectId": 497,
+      "gameObject": "FloorR",
+      "floor": 73,
+      "order": 6085,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "ue": {
+          "inspectorListHeight": 513.0,
+          "persistentCalls": {
+            "calls": [
+              {
+                "genericMenuData": {
+                  "selectedComponent": 3,
+                  "selectedMember": 46,
+                  "isDynamic": 0
+                },
+                "target": {
+                  "pathId": 6237,
+                  "name": ""
+                },
+                "memberName": "DOPlay",
+                "memberType": 8,
+                "argument": {
+                  "supportedType": 0,
+                  "stringArgument": "",
+                  "intArgument": 0,
+                  "floatArgument": 0.0,
+                  "boolArgument": 0,
+                  "colorArgument": {
+                    "hex": "00000000"
+                  },
+                  "vector2Argument": [
+                    0.0,
+                    0.0
+                  ],
+                  "vector3Argument": [
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  "objectArgument": {
+                    "pathId": 0
+                  },
+                  "gameObjectArgument": {
+                    "pathId": 0
+                  },
+                  "transformArgument": {
+                    "pathId": 0
+                  }
+                },
+                "isDynamic": 0,
+                "isCallEnabled": 1,
+                "actionGroup": {}
+              },
+              {
+                "genericMenuData": {
+                  "selectedComponent": 3,
+                  "selectedMember": 46,
+                  "isDynamic": 0
+                },
+                "target": {
+                  "pathId": 5562,
+                  "name": ""
+                },
+                "memberName": "DOPlay",
+                "memberType": 8,
+                "argument": {
+                  "supportedType": 0,
+                  "stringArgument": "",
+                  "intArgument": 0,
+                  "floatArgument": 0.0,
+                  "boolArgument": 0,
+                  "colorArgument": {
+                    "hex": "00000000"
+                  },
+                  "vector2Argument": [
+                    0.0,
+                    0.0
+                  ],
+                  "vector3Argument": [
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  "objectArgument": {
+                    "pathId": 0
+                  },
+                  "gameObjectArgument": {
+                    "pathId": 0
+                  },
+                  "transformArgument": {
+                    "pathId": 0
+                  }
+                },
+                "isDynamic": 0,
+                "isCallEnabled": 1,
+                "actionGroup": {}
+              },
+              {
+                "genericMenuData": {
+                  "selectedComponent": 3,
+                  "selectedMember": 46,
+                  "isDynamic": 0
+                },
+                "target": {
+                  "pathId": 5294,
+                  "name": ""
+                },
+                "memberName": "DOPlay",
+                "memberType": 8,
+                "argument": {
+                  "supportedType": 0,
+                  "stringArgument": "",
+                  "intArgument": 0,
+                  "floatArgument": 0.0,
+                  "boolArgument": 0,
+                  "colorArgument": {
+                    "hex": "00000000"
+                  },
+                  "vector2Argument": [
+                    0.0,
+                    0.0
+                  ],
+                  "vector3Argument": [
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  "objectArgument": {
+                    "pathId": 0
+                  },
+                  "gameObjectArgument": {
+                    "pathId": 0
+                  },
+                  "transformArgument": {
+                    "pathId": 0
+                  }
+                },
+                "isDynamic": 0,
+                "isCallEnabled": 1,
+                "actionGroup": {}
+              },
+              {
+                "genericMenuData": {
+                  "selectedComponent": 3,
+                  "selectedMember": 46,
+                  "isDynamic": 0
+                },
+                "target": {
+                  "pathId": 6032,
+                  "name": ""
+                },
+                "memberName": "DOPlay",
+                "memberType": 8,
+                "argument": {
+                  "supportedType": 0,
+                  "stringArgument": "",
+                  "intArgument": 0,
+                  "floatArgument": 0.0,
+                  "boolArgument": 0,
+                  "colorArgument": {
+                    "hex": "00000000"
+                  },
+                  "vector2Argument": [
+                    0.0,
+                    0.0
+                  ],
+                  "vector3Argument": [
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  "objectArgument": {
+                    "pathId": 0
+                  },
+                  "gameObjectArgument": {
+                    "pathId": 0
+                  },
+                  "transformArgument": {
+                    "pathId": 0
+                  }
+                },
+                "isDynamic": 0,
+                "isCallEnabled": 1,
+                "actionGroup": {}
+              },
+              {
+                "genericMenuData": {
+                  "selectedComponent": 3,
+                  "selectedMember": 46,
+                  "isDynamic": 0
+                },
+                "target": {
+                  "pathId": 6138,
+                  "name": ""
+                },
+                "memberName": "DOPlay",
+                "memberType": 8,
+                "argument": {
+                  "supportedType": 0,
+                  "stringArgument": "",
+                  "intArgument": 0,
+                  "floatArgument": 0.0,
+                  "boolArgument": 0,
+                  "colorArgument": {
+                    "hex": "00000000"
+                  },
+                  "vector2Argument": [
+                    0.0,
+                    0.0
+                  ],
+                  "vector3Argument": [
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  "objectArgument": {
+                    "pathId": 0
+                  },
+                  "gameObjectArgument": {
+                    "pathId": 0
+                  },
+                  "transformArgument": {
+                    "pathId": 0
+                  }
+                },
+                "isDynamic": 0,
+                "isCallEnabled": 1,
+                "actionGroup": {}
+              },
+              {
+                "genericMenuData": {
+                  "selectedComponent": 3,
+                  "selectedMember": 46,
+                  "isDynamic": 0
+                },
+                "target": {
+                  "pathId": 6017,
+                  "name": ""
+                },
+                "memberName": "DOPlay",
+                "memberType": 8,
+                "argument": {
+                  "supportedType": 0,
+                  "stringArgument": "",
+                  "intArgument": 0,
+                  "floatArgument": 0.0,
+                  "boolArgument": 0,
+                  "colorArgument": {
+                    "hex": "00000000"
+                  },
+                  "vector2Argument": [
+                    0.0,
+                    0.0
+                  ],
+                  "vector3Argument": [
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  "objectArgument": {
+                    "pathId": 0
+                  },
+                  "gameObjectArgument": {
+                    "pathId": 0
+                  },
+                  "transformArgument": {
+                    "pathId": 0
+                  }
+                },
+                "isDynamic": 0,
+                "isCallEnabled": 1,
+                "actionGroup": {}
+              },
+              {
+                "genericMenuData": {
+                  "selectedComponent": 3,
+                  "selectedMember": 46,
+                  "isDynamic": 0
+                },
+                "target": {
+                  "pathId": 5304,
+                  "name": ""
+                },
+                "memberName": "DOPlay",
+                "memberType": 8,
+                "argument": {
+                  "supportedType": 0,
+                  "stringArgument": "",
+                  "intArgument": 0,
+                  "floatArgument": 0.0,
+                  "boolArgument": 0,
+                  "colorArgument": {
+                    "hex": "00000000"
+                  },
+                  "vector2Argument": [
+                    0.0,
+                    0.0
+                  ],
+                  "vector3Argument": [
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  "objectArgument": {
+                    "pathId": 0
+                  },
+                  "gameObjectArgument": {
+                    "pathId": 0
+                  },
+                  "transformArgument": {
+                    "pathId": 0
+                  }
+                },
+                "isDynamic": 0,
+                "isCallEnabled": 1,
+                "actionGroup": {}
+              },
+              {
+                "genericMenuData": {
+                  "selectedComponent": 3,
+                  "selectedMember": 46,
+                  "isDynamic": 0
+                },
+                "target": {
+                  "pathId": 5225,
+                  "name": ""
+                },
+                "memberName": "DOPlay",
+                "memberType": 8,
+                "argument": {
+                  "supportedType": 0,
+                  "stringArgument": "",
+                  "intArgument": 0,
+                  "floatArgument": 0.0,
+                  "boolArgument": 0,
+                  "colorArgument": {
+                    "hex": "00000000"
+                  },
+                  "vector2Argument": [
+                    0.0,
+                    0.0
+                  ],
+                  "vector3Argument": [
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  "objectArgument": {
+                    "pathId": 0
+                  },
+                  "gameObjectArgument": {
+                    "pathId": 0
+                  },
+                  "transformArgument": {
+                    "pathId": 0
+                  }
+                },
+                "isDynamic": 0,
+                "isCallEnabled": 1,
+                "actionGroup": {}
+              },
+              {
+                "genericMenuData": {
+                  "selectedComponent": 3,
+                  "selectedMember": 46,
+                  "isDynamic": 0
+                },
+                "target": {
+                  "pathId": 5189,
+                  "name": ""
+                },
+                "memberName": "DOPlay",
+                "memberType": 8,
+                "argument": {
+                  "supportedType": 0,
+                  "stringArgument": "",
+                  "intArgument": 0,
+                  "floatArgument": 0.0,
+                  "boolArgument": 0,
+                  "colorArgument": {
+                    "hex": "00000000"
+                  },
+                  "vector2Argument": [
+                    0.0,
+                    0.0
+                  ],
+                  "vector3Argument": [
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  "objectArgument": {
+                    "pathId": 0
+                  },
+                  "gameObjectArgument": {
+                    "pathId": 0
+                  },
+                  "transformArgument": {
+                    "pathId": 0
+                  }
+                },
+                "isDynamic": 0,
+                "isCallEnabled": 1,
+                "actionGroup": {}
+              },
+              {
+                "genericMenuData": {
+                  "selectedComponent": 3,
+                  "selectedMember": 46,
+                  "isDynamic": 0
+                },
+                "target": {
+                  "pathId": 5450,
+                  "name": ""
+                },
+                "memberName": "DOPlay",
+                "memberType": 8,
+                "argument": {
+                  "supportedType": 0,
+                  "stringArgument": "",
+                  "intArgument": 0,
+                  "floatArgument": 0.0,
+                  "boolArgument": 0,
+                  "colorArgument": {
+                    "hex": "00000000"
+                  },
+                  "vector2Argument": [
+                    0.0,
+                    0.0
+                  ],
+                  "vector3Argument": [
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  "objectArgument": {
+                    "pathId": 0
+                  },
+                  "gameObjectArgument": {
+                    "pathId": 0
+                  },
+                  "transformArgument": {
+                    "pathId": 0
+                  }
+                },
+                "isDynamic": 0,
+                "isCallEnabled": 1,
+                "actionGroup": {}
+              },
+              {
+                "genericMenuData": {
+                  "selectedComponent": 3,
+                  "selectedMember": 46,
+                  "isDynamic": 0
+                },
+                "target": {
+                  "pathId": 5299,
+                  "name": ""
+                },
+                "memberName": "DOPlay",
+                "memberType": 8,
+                "argument": {
+                  "supportedType": 0,
+                  "stringArgument": "",
+                  "intArgument": 0,
+                  "floatArgument": 0.0,
+                  "boolArgument": 0,
+                  "colorArgument": {
+                    "hex": "00000000"
+                  },
+                  "vector2Argument": [
+                    0.0,
+                    0.0
+                  ],
+                  "vector3Argument": [
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  "objectArgument": {
+                    "pathId": 0
+                  },
+                  "gameObjectArgument": {
+                    "pathId": 0
+                  },
+                  "transformArgument": {
+                    "pathId": 0
+                  }
+                },
+                "isDynamic": 0,
+                "isCallEnabled": 1,
+                "actionGroup": {}
+              },
+              {
+                "genericMenuData": {
+                  "selectedComponent": 3,
+                  "selectedMember": 46,
+                  "isDynamic": 0
+                },
+                "target": {
+                  "pathId": 6166,
+                  "name": ""
+                },
+                "memberName": "DOPlay",
+                "memberType": 8,
+                "argument": {
+                  "supportedType": 0,
+                  "stringArgument": "",
+                  "intArgument": 0,
+                  "floatArgument": 0.0,
+                  "boolArgument": 0,
+                  "colorArgument": {
+                    "hex": "00000000"
+                  },
+                  "vector2Argument": [
+                    0.0,
+                    0.0
+                  ],
+                  "vector3Argument": [
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  "objectArgument": {
+                    "pathId": 0
+                  },
+                  "gameObjectArgument": {
+                    "pathId": 0
+                  },
+                  "transformArgument": {
+                    "pathId": 0
+                  }
+                },
+                "isDynamic": 0,
+                "isCallEnabled": 1,
+                "actionGroup": {}
+              },
+              {
+                "genericMenuData": {
+                  "selectedComponent": 3,
+                  "selectedMember": 46,
+                  "isDynamic": 0
+                },
+                "target": {
+                  "pathId": 5529,
+                  "name": ""
+                },
+                "memberName": "DOPlay",
+                "memberType": 8,
+                "argument": {
+                  "supportedType": 0,
+                  "stringArgument": "",
+                  "intArgument": 0,
+                  "floatArgument": 0.0,
+                  "boolArgument": 0,
+                  "colorArgument": {
+                    "hex": "00000000"
+                  },
+                  "vector2Argument": [
+                    0.0,
+                    0.0
+                  ],
+                  "vector3Argument": [
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  "objectArgument": {
+                    "pathId": 0
+                  },
+                  "gameObjectArgument": {
+                    "pathId": 0
+                  },
+                  "transformArgument": {
+                    "pathId": 0
+                  }
+                },
+                "isDynamic": 0,
+                "isCallEnabled": 1,
+                "actionGroup": {}
+              },
+              {
+                "genericMenuData": {
+                  "selectedComponent": 3,
+                  "selectedMember": 46,
+                  "isDynamic": 0
+                },
+                "target": {
+                  "pathId": 5539,
+                  "name": ""
+                },
+                "memberName": "DOPlay",
+                "memberType": 8,
+                "argument": {
+                  "supportedType": 0,
+                  "stringArgument": "",
+                  "intArgument": 0,
+                  "floatArgument": 0.0,
+                  "boolArgument": 0,
+                  "colorArgument": {
+                    "hex": "00000000"
+                  },
+                  "vector2Argument": [
+                    0.0,
+                    0.0
+                  ],
+                  "vector3Argument": [
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  "objectArgument": {
+                    "pathId": 0
+                  },
+                  "gameObjectArgument": {
+                    "pathId": 0
+                  },
+                  "transformArgument": {
+                    "pathId": 0
+                  }
+                },
+                "isDynamic": 0,
+                "isCallEnabled": 1,
+                "actionGroup": {}
+              },
+              {
+                "genericMenuData": {
+                  "selectedComponent": 3,
+                  "selectedMember": 46,
+                  "isDynamic": 0
+                },
+                "target": {
+                  "pathId": 6163,
+                  "name": ""
+                },
+                "memberName": "DOPlay",
+                "memberType": 8,
+                "argument": {
+                  "supportedType": 0,
+                  "stringArgument": "",
+                  "intArgument": 0,
+                  "floatArgument": 0.0,
+                  "boolArgument": 0,
+                  "colorArgument": {
+                    "hex": "00000000"
+                  },
+                  "vector2Argument": [
+                    0.0,
+                    0.0
+                  ],
+                  "vector3Argument": [
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  "objectArgument": {
+                    "pathId": 0
+                  },
+                  "gameObjectArgument": {
+                    "pathId": 0
+                  },
+                  "transformArgument": {
+                    "pathId": 0
+                  }
+                },
+                "isDynamic": 0,
+                "isCallEnabled": 1,
+                "actionGroup": {}
+              },
+              {
+                "genericMenuData": {
+                  "selectedComponent": 3,
+                  "selectedMember": 46,
+                  "isDynamic": 0
+                },
+                "target": {
+                  "pathId": 5995,
+                  "name": ""
+                },
+                "memberName": "DOPlay",
+                "memberType": 8,
+                "argument": {
+                  "supportedType": 0,
+                  "stringArgument": "",
+                  "intArgument": 0,
+                  "floatArgument": 0.0,
+                  "boolArgument": 0,
+                  "colorArgument": {
+                    "hex": "00000000"
+                  },
+                  "vector2Argument": [
+                    0.0,
+                    0.0
+                  ],
+                  "vector3Argument": [
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  "objectArgument": {
+                    "pathId": 0
+                  },
+                  "gameObjectArgument": {
+                    "pathId": 0
+                  },
+                  "transformArgument": {
+                    "pathId": 0
+                  }
+                },
+                "isDynamic": 0,
+                "isCallEnabled": 1,
+                "actionGroup": {}
+              },
+              {
+                "genericMenuData": {
+                  "selectedComponent": 3,
+                  "selectedMember": 46,
+                  "isDynamic": 0
+                },
+                "target": {
+                  "pathId": 5306,
+                  "name": ""
+                },
+                "memberName": "DOPlay",
+                "memberType": 8,
+                "argument": {
+                  "supportedType": 0,
+                  "stringArgument": "",
+                  "intArgument": 0,
+                  "floatArgument": 0.0,
+                  "boolArgument": 0,
+                  "colorArgument": {
+                    "hex": "00000000"
+                  },
+                  "vector2Argument": [
+                    0.0,
+                    0.0
+                  ],
+                  "vector3Argument": [
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  "objectArgument": {
+                    "pathId": 0
+                  },
+                  "gameObjectArgument": {
+                    "pathId": 0
+                  },
+                  "transformArgument": {
+                    "pathId": 0
+                  }
+                },
+                "isDynamic": 0,
+                "isCallEnabled": 1,
+                "actionGroup": {}
+              },
+              {
+                "genericMenuData": {
+                  "selectedComponent": 3,
+                  "selectedMember": 46,
+                  "isDynamic": 0
+                },
+                "target": {
+                  "pathId": 5586,
+                  "name": ""
+                },
+                "memberName": "DOPlay",
+                "memberType": 8,
+                "argument": {
+                  "supportedType": 0,
+                  "stringArgument": "",
+                  "intArgument": 0,
+                  "floatArgument": 0.0,
+                  "boolArgument": 0,
+                  "colorArgument": {
+                    "hex": "00000000"
+                  },
+                  "vector2Argument": [
+                    0.0,
+                    0.0
+                  ],
+                  "vector3Argument": [
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  "objectArgument": {
+                    "pathId": 0
+                  },
+                  "gameObjectArgument": {
+                    "pathId": 0
+                  },
+                  "transformArgument": {
+                    "pathId": 0
+                  }
+                },
+                "isDynamic": 0,
+                "isCallEnabled": 1,
+                "actionGroup": {}
+              },
+              {
+                "genericMenuData": {
+                  "selectedComponent": 3,
+                  "selectedMember": 46,
+                  "isDynamic": 0
+                },
+                "target": {
+                  "pathId": 6151,
+                  "name": ""
+                },
+                "memberName": "DOPlay",
+                "memberType": 8,
+                "argument": {
+                  "supportedType": 0,
+                  "stringArgument": "",
+                  "intArgument": 0,
+                  "floatArgument": 0.0,
+                  "boolArgument": 0,
+                  "colorArgument": {
+                    "hex": "00000000"
+                  },
+                  "vector2Argument": [
+                    0.0,
+                    0.0
+                  ],
+                  "vector3Argument": [
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  "objectArgument": {
+                    "pathId": 0
+                  },
+                  "gameObjectArgument": {
+                    "pathId": 0
+                  },
+                  "transformArgument": {
+                    "pathId": 0
+                  }
+                },
+                "isDynamic": 0,
+                "isCallEnabled": 1,
+                "actionGroup": {}
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "type": "ffxFlashSprite",
+      "pathId": 6092,
+      "gameObjectId": 499,
+      "gameObject": "FloorL",
+      "floor": 27,
+      "order": 6091,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 331,
+          "name": "swingswing_lights_1"
+        },
+        "time": 0.30000001192092896
+      }
+    },
+    {
+      "type": "ffxFlashSprite",
+      "pathId": 6093,
+      "gameObjectId": 499,
+      "gameObject": "FloorL",
+      "floor": 27,
+      "order": 6092,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 7,
+          "name": "swingswing_lights_2"
+        },
+        "time": 0.30000001192092896
+      }
+    },
+    {
+      "type": "ffxFlashSprite",
+      "pathId": 6094,
+      "gameObjectId": 499,
+      "gameObject": "FloorL",
+      "floor": 27,
+      "order": 6093,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 177,
+          "name": "swingswing_lights_1"
+        },
+        "time": 0.30000001192092896
+      }
+    },
+    {
+      "type": "ffxFlashSprite",
+      "pathId": 6095,
+      "gameObjectId": 499,
+      "gameObject": "FloorL",
+      "floor": 27,
+      "order": 6094,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 158,
+          "name": "swingswing_lights_1"
+        },
+        "time": 0.30000001192092896
+      }
+    },
+    {
+      "type": "ffxFlash",
+      "pathId": 6105,
+      "gameObjectId": 504,
+      "gameObject": "FloorR",
+      "floor": 57,
+      "order": 6104,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "flashstyle": 0,
+        "reverse": 0,
+        "kill": 0,
+        "timeInCrotchets": 0.0,
+        "color": {
+          "hex": "ffffff67"
+        },
+        "secondaryColor": {
+          "hex": "ffffffff"
+        }
+      }
+    },
+    {
+      "type": "ffxFadeIn",
+      "pathId": 6108,
+      "gameObjectId": 505,
+      "gameObject": "Floor",
+      "floor": 315,
+      "order": 6107,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 22,
+          "name": "swingswing_lights_1 (2)"
+        },
+        "time": 0.0,
+        "value": 1.0,
+        "includeChildren": 1
+      }
+    },
+    {
+      "type": "ffxFadeIn",
+      "pathId": 6109,
+      "gameObjectId": 505,
+      "gameObject": "Floor",
+      "floor": 315,
+      "order": 6108,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 10,
+          "name": "swingswing_lights_1 (1)"
+        },
+        "time": 0.0,
+        "value": 1.0,
+        "includeChildren": 1
+      }
+    },
+    {
+      "type": "ffxFlash",
+      "pathId": 6132,
+      "gameObjectId": 518,
+      "gameObject": "FloorR",
+      "floor": 161,
+      "order": 6131,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "flashstyle": 0,
+        "reverse": 0,
+        "kill": 0,
+        "timeInCrotchets": 0.0,
+        "color": {
+          "hex": "ffffff67"
+        },
+        "secondaryColor": {
+          "hex": "ffffffff"
+        }
+      }
+    },
+    {
+      "type": "ffxFlash",
+      "pathId": 6143,
+      "gameObjectId": 525,
+      "gameObject": "FloorR",
+      "floor": 63,
+      "order": 6142,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "flashstyle": 0,
+        "reverse": 0,
+        "kill": 0,
+        "timeInCrotchets": 0.0,
+        "color": {
+          "hex": "ffffff67"
+        },
+        "secondaryColor": {
+          "hex": "ffffffff"
+        }
+      }
+    },
+    {
+      "type": "ffxFlashSprite",
+      "pathId": 6168,
+      "gameObjectId": 541,
+      "gameObject": "Floor",
+      "floor": 50,
+      "order": 6167,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 158,
+          "name": "swingswing_lights_1"
+        },
+        "time": 0.5
+      }
+    },
+    {
+      "type": "ffxFlashSprite",
+      "pathId": 6169,
+      "gameObjectId": 541,
+      "gameObject": "Floor",
+      "floor": 50,
+      "order": 6168,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 177,
+          "name": "swingswing_lights_1"
+        },
+        "time": 0.5
+      }
+    },
+    {
+      "type": "ffxPulseMag",
+      "pathId": 6195,
+      "gameObjectId": 557,
+      "gameObject": "FloorR",
+      "floor": 105,
+      "order": 6194,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "pulsemag": 0.20000000298023224,
+        "justOnce": 0
+      }
+    },
+    {
+      "type": "ffxChangeTrack",
+      "pathId": 6204,
+      "gameObjectId": 560,
+      "gameObject": "FloorR",
+      "floor": 186,
+      "order": 6203,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "floor": {
+          "pathId": 0
+        },
+        "color1": {
+          "hex": "038c03ff"
+        },
+        "color2": {
+          "hex": "00000000"
+        },
+        "colorType": 0,
+        "colorAnimDuration": 0.0,
+        "pulseType": 0,
+        "pulseLength": 10,
+        "startOfColorChange": -1,
+        "animationType": 3,
+        "animationType2": 3,
+        "tilesAhead": 4.0,
+        "tilesBehind": 5.0,
+        "texture": {
+          "pathId": 0
+        }
+      }
+    },
+    {
+      "type": "ffxFlash",
+      "pathId": 6212,
+      "gameObjectId": 564,
+      "gameObject": "FloorR",
+      "floor": 68,
+      "order": 6211,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "flashstyle": 0,
+        "reverse": 0,
+        "kill": 0,
+        "timeInCrotchets": 0.0,
+        "color": {
+          "hex": "ffffff67"
+        },
+        "secondaryColor": {
+          "hex": "ffffffff"
+        }
+      }
+    },
+    {
+      "type": "ffxFadeIn",
+      "pathId": 6228,
+      "gameObjectId": 574,
+      "gameObject": "FloorR",
+      "floor": 317,
+      "order": 6227,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 366,
+          "name": "swingswing_lights_1 (1)"
+        },
+        "time": 0.0,
+        "value": 1.0,
+        "includeChildren": 1
+      }
+    },
+    {
+      "type": "ffxFadeInPlus",
+      "pathId": 6244,
+      "gameObjectId": 585,
+      "gameObject": "Floor(Clone)",
+      "floor": 0,
+      "order": 6243,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 18,
+          "name": "swingswing_lights_1 (1)"
+        },
+        "time": 0.0,
+        "value": 0.5
+      }
+    },
+    {
+      "type": "ffxFadeInPlus",
+      "pathId": 6245,
+      "gameObjectId": 585,
+      "gameObject": "Floor(Clone)",
+      "floor": 0,
+      "order": 6244,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 540.0,
+        "conditionalInfo": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 256,
+          "name": "swingswing_lights_1 (2)"
+        },
+        "time": 0.0,
+        "value": 0.5
+      }
+    },
+    {
+      "type": "ffxFadeInPlus",
+      "pathId": 6246,
+      "gameObjectId": 585,
+      "gameObject": "Floor(Clone)",
+      "floor": 0,
+      "order": 6245,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 540.0,
+        "conditionalInfo": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 176,
+          "name": "swingswing_lights_1 (1)"
+        },
+        "time": 0.0,
+        "value": 0.5
+      }
+    },
+    {
+      "type": "ffxFadeInPlus",
+      "pathId": 6247,
+      "gameObjectId": 585,
+      "gameObject": "Floor(Clone)",
+      "floor": 0,
+      "order": 6246,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 540.0,
+        "conditionalInfo": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 168,
+          "name": "swingswing_lights_1 (1)"
+        },
+        "time": 0.0,
+        "value": 0.5
+      }
+    },
+    {
+      "type": "ffxFadeInPlus",
+      "pathId": 6248,
+      "gameObjectId": 585,
+      "gameObject": "Floor(Clone)",
+      "floor": 0,
+      "order": 6247,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 360.0,
+        "conditionalInfo": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 72,
+          "name": "swingswing_lights_2 (1)"
+        },
+        "time": 0.0,
+        "value": 0.5
+      }
+    },
+    {
+      "type": "ffxFadeInPlus",
+      "pathId": 6249,
+      "gameObjectId": 585,
+      "gameObject": "Floor(Clone)",
+      "floor": 0,
+      "order": 6248,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 180.0,
+        "conditionalInfo": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 230,
+          "name": "swingswing_lights_2 (1)"
+        },
+        "time": 0.0,
+        "value": 0.5
+      }
+    },
+    {
+      "type": "ffxChangeTrack",
+      "pathId": 6252,
+      "gameObjectId": 586,
+      "gameObject": "FloorR",
+      "floor": 210,
+      "order": 6251,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "floor": {
+          "pathId": 0
+        },
+        "color1": {
+          "hex": "038c03ff"
+        },
+        "color2": {
+          "hex": "00000000"
+        },
+        "colorType": 0,
+        "colorAnimDuration": 0.0,
+        "pulseType": 0,
+        "pulseLength": 10,
+        "startOfColorChange": -1,
+        "animationType": 0,
+        "animationType2": 3,
+        "tilesAhead": 4.0,
+        "tilesBehind": 5.0,
+        "texture": {
+          "pathId": 0
+        }
+      }
+    },
+    {
+      "type": "ffxFlashSprite",
+      "pathId": 6256,
+      "gameObjectId": 588,
+      "gameObject": "Floor",
+      "floor": 6,
+      "order": 6255,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 185,
+          "name": "swingswing_lights_2"
+        },
+        "time": 0.5
+      }
+    },
+    {
+      "type": "ffxFlashSprite",
+      "pathId": 6257,
+      "gameObjectId": 588,
+      "gameObject": "Floor",
+      "floor": 6,
+      "order": 6256,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 409,
+          "name": "swingswing_lights_1"
+        },
+        "time": 0.5
+      }
+    },
+    {
+      "type": "ffxFlashSprite",
+      "pathId": 6258,
+      "gameObjectId": 588,
+      "gameObject": "Floor",
+      "floor": 6,
+      "order": 6257,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 331,
+          "name": "swingswing_lights_1"
+        },
+        "time": 0.5
+      }
+    },
+    {
+      "type": "ffxChangeTrack",
+      "pathId": 6282,
+      "gameObjectId": 602,
+      "gameObject": "FloorR",
+      "floor": 193,
+      "order": 6281,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "floor": {
+          "pathId": 0
+        },
+        "color1": {
+          "hex": "038c03ff"
+        },
+        "color2": {
+          "hex": "00000000"
+        },
+        "colorType": 0,
+        "colorAnimDuration": 0.0,
+        "pulseType": 0,
+        "pulseLength": 10,
+        "startOfColorChange": -1,
+        "animationType": 3,
+        "animationType2": 0,
+        "tilesAhead": 4.0,
+        "tilesBehind": 5.0,
+        "texture": {
+          "pathId": 0
+        }
+      }
+    },
+    {
+      "type": "ffxFlashSprite",
+      "pathId": 6285,
+      "gameObjectId": 603,
+      "gameObject": "Floor",
+      "floor": 14,
+      "order": 6284,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 177,
+          "name": "swingswing_lights_1"
+        },
+        "time": 0.5
+      }
+    },
+    {
+      "type": "ffxFlashSprite",
+      "pathId": 6286,
+      "gameObjectId": 603,
+      "gameObject": "Floor",
+      "floor": 14,
+      "order": 6285,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 158,
+          "name": "swingswing_lights_1"
+        },
+        "time": 0.5
+      }
+    },
+    {
+      "type": "ffxFlashSprite",
+      "pathId": 6289,
+      "gameObjectId": 604,
+      "gameObject": "Floor",
+      "floor": 2,
+      "order": 6288,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 185,
+          "name": "swingswing_lights_2"
+        },
+        "time": 0.5
+      }
+    },
+    {
+      "type": "ffxFlashSprite",
+      "pathId": 6290,
+      "gameObjectId": 604,
+      "gameObject": "Floor",
+      "floor": 2,
+      "order": 6289,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 409,
+          "name": "swingswing_lights_1"
+        },
+        "time": 0.5
+      }
+    },
+    {
+      "type": "ffxFlashSprite",
+      "pathId": 6291,
+      "gameObjectId": 604,
+      "gameObject": "Floor",
+      "floor": 2,
+      "order": 6290,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 331,
+          "name": "swingswing_lights_1"
+        },
+        "time": 0.5
+      }
+    },
+    {
+      "type": "ffxFlashSprite",
+      "pathId": 6295,
+      "gameObjectId": 606,
+      "gameObject": "Floor",
+      "floor": 44,
+      "order": 6294,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 409,
+          "name": "swingswing_lights_1"
+        },
+        "time": 0.5
+      }
+    },
+    {
+      "type": "ffxFlashSprite",
+      "pathId": 6296,
+      "gameObjectId": 606,
+      "gameObject": "Floor",
+      "floor": 44,
+      "order": 6295,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 331,
+          "name": "swingswing_lights_1"
+        },
+        "time": 0.5
+      }
+    },
+    {
+      "type": "ffxFlashSprite",
+      "pathId": 6297,
+      "gameObjectId": 606,
+      "gameObject": "Floor",
+      "floor": 44,
+      "order": 6296,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 185,
+          "name": "swingswing_lights_2"
+        },
+        "time": 0.5
+      }
+    },
+    {
+      "type": "ffxFlash",
+      "pathId": 6302,
+      "gameObjectId": 608,
+      "gameObject": "FloorR",
+      "floor": 164,
+      "order": 6301,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "flashstyle": 0,
+        "reverse": 0,
+        "kill": 0,
+        "timeInCrotchets": 0.0,
+        "color": {
+          "hex": "ffffff67"
+        },
+        "secondaryColor": {
+          "hex": "ffffffff"
+        }
+      }
+    }
+  ]
+}

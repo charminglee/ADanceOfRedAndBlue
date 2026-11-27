@@ -1,0 +1,5698 @@
+{
+  "angleData": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    270,
+    180,
+    180,
+    180,
+    180,
+    180,
+    180,
+    270,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    270,
+    180,
+    180,
+    180,
+    270,
+    0,
+    90,
+    180,
+    180,
+    180,
+    240,
+    300,
+    0,
+    0,
+    90,
+    180,
+    180,
+    180,
+    180,
+    180,
+    180,
+    180,
+    180,
+    180,
+    225,
+    0,
+    45,
+    135,
+    180,
+    180,
+    225,
+    0,
+    45,
+    135,
+    180,
+    180,
+    180,
+    180,
+    180,
+    180,
+    180,
+    180,
+    180,
+    180,
+    180,
+    180,
+    180,
+    180,
+    180,
+    180,
+    270,
+    0,
+    90,
+    180,
+    225,
+    270,
+    0,
+    315,
+    270,
+    180,
+    225,
+    270,
+    0,
+    315,
+    270,
+    180,
+    180,
+    180,
+    180,
+    180,
+    180,
+    90,
+    0,
+    270,
+    180,
+    180,
+    180,
+    180,
+    120,
+    60,
+    120,
+    60,
+    0,
+    300,
+    240,
+    180,
+    180,
+    180,
+    120,
+    60,
+    120,
+    60,
+    0,
+    0,
+    0,
+    0,
+    0,
+    60,
+    120,
+    60,
+    120,
+    180,
+    240,
+    300,
+    0,
+    0,
+    0,
+    60,
+    120,
+    180,
+    90,
+    0,
+    0,
+    0,
+    60,
+    120,
+    60,
+    120,
+    180,
+    240,
+    300,
+    0,
+    0,
+    0,
+    60,
+    120,
+    60,
+    120,
+    180,
+    180,
+    180,
+    180,
+    180,
+    120,
+    60,
+    0,
+    60,
+    120,
+    180,
+    120,
+    60,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    90,
+    180,
+    180,
+    135,
+    90,
+    0,
+    45,
+    90,
+    180,
+    135,
+    90,
+    0,
+    270,
+    180,
+    180,
+    180,
+    180,
+    180,
+    180,
+    180,
+    180,
+    90,
+    0,
+    270,
+    180,
+    135,
+    90,
+    0,
+    45,
+    90,
+    180,
+    180,
+    180,
+    270,
+    0,
+    90,
+    180,
+    180,
+    180,
+    180,
+    90,
+    0,
+    0,
+    0,
+    0,
+    90,
+    180,
+    180,
+    180,
+    180,
+    90,
+    0,
+    0,
+    0,
+    0,
+    90,
+    180,
+    135,
+    90,
+    0,
+    0,
+    0,
+    45,
+    90,
+    180,
+    180,
+    180,
+    180,
+    180,
+    180,
+    180,
+    90,
+    0,
+    270,
+    180,
+    180,
+    180,
+    90,
+    90,
+    90,
+    90,
+    90,
+    90,
+    90,
+    0,
+    0,
+    45,
+    90,
+    180,
+    135,
+    90,
+    0,
+    45,
+    90,
+    180,
+    270,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    90,
+    180,
+    270,
+    0,
+    45,
+    90,
+    180,
+    135,
+    90,
+    0,
+    0,
+    0,
+    270,
+    180,
+    90,
+    0,
+    0,
+    0,
+    270,
+    180,
+    90,
+    0,
+    0,
+    0,
+    270,
+    180,
+    90,
+    0,
+    0,
+    0,
+    270,
+    180,
+    90,
+    0,
+    0,
+    0,
+    270,
+    180,
+    90,
+    0,
+    315,
+    270,
+    180,
+    225,
+    270,
+    0,
+    315,
+    270,
+    180,
+    225,
+    270,
+    0,
+    0,
+    0,
+    90,
+    90,
+    0,
+    0,
+    315,
+    225,
+    180,
+    90,
+    0,
+    0,
+    315,
+    225,
+    180,
+    90,
+    0,
+    0,
+    315,
+    225,
+    180,
+    90,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    315,
+    225,
+    180,
+    90,
+    0,
+    0,
+    315,
+    225,
+    180,
+    90,
+    0,
+    0,
+    315,
+    225,
+    180,
+    90,
+    0,
+    0,
+    0,
+    90,
+    0,
+    0,
+    270,
+    270,
+    180,
+    90,
+    0,
+    0,
+    270,
+    270,
+    180,
+    90,
+    0,
+    0,
+    270,
+    270,
+    180,
+    90,
+    0,
+    0,
+    0,
+    270,
+    180,
+    90,
+    0,
+    315,
+    270,
+    180,
+    225,
+    270,
+    0,
+    315,
+    270,
+    180,
+    225,
+    270,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "pathData": "RRRRRRRRRRRRRRRRR>DL/LLLLLDRRRRRRRRRDL/LLDRULLLFBR<RULLLLLLLLLZREQLLZREQLL>LLLLLLLLLLLLLLDRULZDR/CDL/ZDR/CDLLLLLLURDLLLLGTGTRBFLLLGTGTR/RRRRTGTGLFBRRRTGL-UR_RRTGTGLFBRRRTGTGL/LLLLGTR/TGL/GTR/RRRR%R*RRRRRRUL/LQUR/EUL/QURDLLLLLLLLURDLQUR/EULLLDRULL/LLURR/RRULL/LLURR/RRUL/QURRR/EULLLL/LLLURDLLLUUUUUUUR/REUL/QUR/EULDRRRRRRRRULDREUL/QURRRDLURRRDLURRRDLURRRDLURRRDLURCDL/ZDR/CDL/ZDR<RRU/UR>RCZLURRCZLURRCZLURRRRRRCZLURRCZLURRCZLURRRURRDDLURRDDLURRDDLURRRDLURCDL/ZDR/CDL/ZDRRRRR%R",
+  "settings": {
+    "version": 15,
+    "artist": "",
+    "specialArtistType": "None",
+    "artistPermission": "",
+    "song": "Heracles",
+    "author": "",
+    "separateCountdownTime": true,
+    "previewImage": "",
+    "previewIcon": "",
+    "previewIconColor": "003f52",
+    "previewSongStart": 0,
+    "previewSongDuration": 10,
+    "seizureWarning": false,
+    "levelDesc": "",
+    "levelTags": "",
+    "artistLinks": "",
+    "speedTrialAim": 0,
+    "difficulty": 6,
+    "requiredMods": [],
+    "songFilename": "test_chart11.ogg",
+    "bpm": 96.5,
+    "volume": 100,
+    "offset": 0.0,
+    "pitch": 100,
+    "hitsound": "Kick",
+    "hitsoundVolume": 100.0,
+    "countdownTicks": 4,
+    "tileShape": "Long",
+    "trackColorType": "Single",
+    "trackColor": "ffffffff",
+    "secondaryTrackColor": "ffffff",
+    "trackColorAnimDuration": 2,
+    "trackColorPulse": "None",
+    "trackPulseLength": 10,
+    "trackStyle": "Standard",
+    "trackTexture": "",
+    "trackTextureScale": 1,
+    "trackGlowIntensity": 100,
+    "trackAnimation": "None",
+    "beatsAhead": 3,
+    "trackDisappearAnimation": "None",
+    "beatsBehind": 4,
+    "backgroundColor": "2a282b",
+    "showDefaultBGIfNoImage": true,
+    "showDefaultBGTile": false,
+    "defaultBGTileColor": "101121",
+    "defaultBGShapeType": "Disabled",
+    "defaultBGShapeColor": "ffffff",
+    "bgImage": "",
+    "bgImageColor": "ffffff",
+    "parallax": [
+      100,
+      100
+    ],
+    "bgDisplayMode": "FitToScreen",
+    "imageSmoothing": true,
+    "lockRot": false,
+    "loopBG": false,
+    "scalingRatio": 100,
+    "relativeTo": "Player",
+    "position": [
+      0,
+      0
+    ],
+    "rotation": 0,
+    "zoom": 150,
+    "pulseOnFloor": true,
+    "startCamLowVFX": false,
+    "bgVideo": "",
+    "loopVideo": false,
+    "vidOffset": 0,
+    "floorIconOutlines": true,
+    "stickToFloors": true,
+    "planetEase": "Linear",
+    "planetEaseParts": 1,
+    "planetEasePartBehavior": "Mirror",
+    "customClass": "",
+    "defaultTextColor": "ffffffff",
+    "defaultTextShadowColor": "00000050",
+    "congratsText": "",
+    "perfectText": "",
+    "legacyFlash": false,
+    "legacyCamRelativeTo": false,
+    "legacySpriteTiles": true,
+    "legacyTween": false,
+    "disableV15Features": false
+  },
+  "actions": [
+    {
+      "floor": 17,
+      "eventType": "SetSpeed",
+      "speedType": "Bpm",
+      "beatsPerMinute": 193.0,
+      "bpmMultiplier": 1,
+      "angleOffset": 0,
+      "eventTag": ""
+    },
+    {
+      "floor": 19,
+      "eventType": "Twirl"
+    },
+    {
+      "floor": 36,
+      "eventType": "Twirl"
+    },
+    {
+      "floor": 47,
+      "eventType": "SetSpeed",
+      "speedType": "Bpm",
+      "beatsPerMinute": 96.5,
+      "bpmMultiplier": 1,
+      "angleOffset": 0,
+      "eventTag": ""
+    },
+    {
+      "floor": 69,
+      "eventType": "Checkpoint",
+      "tileOffset": 0
+    },
+    {
+      "floor": 70,
+      "eventType": "SetSpeed",
+      "speedType": "Bpm",
+      "beatsPerMinute": 193.0,
+      "bpmMultiplier": 1,
+      "angleOffset": 0,
+      "eventTag": ""
+    },
+    {
+      "floor": 70,
+      "eventType": "MoveCamera",
+      "duration": 14.0,
+      "angleOffset": 0.0,
+      "ease": "Linear",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.0,
+        0.0
+      ],
+      "rotation": 0.0,
+      "zoom": 150.0,
+      "relativeTo": "Player"
+    },
+    {
+      "floor": 84,
+      "eventType": "MoveCamera",
+      "duration": 10.0,
+      "angleOffset": 0.0,
+      "ease": "Linear",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.0,
+        0.0
+      ],
+      "rotation": 0.0,
+      "zoom": 100.0,
+      "relativeTo": "Player"
+    },
+    {
+      "floor": 91,
+      "eventType": "Twirl"
+    },
+    {
+      "floor": 94,
+      "eventType": "Twirl"
+    },
+    {
+      "floor": 97,
+      "eventType": "Twirl"
+    },
+    {
+      "floor": 100,
+      "eventType": "MoveCamera",
+      "duration": 5.0,
+      "angleOffset": 0.0,
+      "ease": "InOutSine",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.0,
+        0.0
+      ],
+      "rotation": 0.0,
+      "zoom": 60.000002,
+      "relativeTo": "Player"
+    },
+    {
+      "floor": 105,
+      "eventType": "MoveCamera",
+      "duration": 0.0,
+      "angleOffset": 0.0,
+      "ease": "Linear",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.0,
+        0.0
+      ],
+      "rotation": 0.0,
+      "zoom": 69.999999,
+      "relativeTo": "Player"
+    },
+    {
+      "floor": 106,
+      "eventType": "MoveCamera",
+      "duration": 0.0,
+      "angleOffset": 0.0,
+      "ease": "Linear",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.0,
+        0.0
+      ],
+      "rotation": 0.0,
+      "zoom": 80.000001,
+      "relativeTo": "Player"
+    },
+    {
+      "floor": 107,
+      "eventType": "MoveCamera",
+      "duration": 0.0,
+      "angleOffset": 0.0,
+      "ease": "Linear",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.0,
+        0.0
+      ],
+      "rotation": 0.0,
+      "zoom": 89.999998,
+      "relativeTo": "Player"
+    },
+    {
+      "floor": 108,
+      "eventType": "MoveCamera",
+      "duration": 0.0,
+      "angleOffset": 0.0,
+      "ease": "Linear",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.0,
+        0.0
+      ],
+      "rotation": 0.0,
+      "zoom": 100.0,
+      "relativeTo": "Tile"
+    },
+    {
+      "floor": 109,
+      "eventType": "MoveCamera",
+      "duration": 0.0,
+      "angleOffset": 0.0,
+      "ease": "Linear",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.0,
+        0.0
+      ],
+      "rotation": 0.0,
+      "zoom": 110.000002,
+      "relativeTo": "Player"
+    },
+    {
+      "floor": 110,
+      "eventType": "MoveCamera",
+      "duration": 0.5,
+      "angleOffset": 0.0,
+      "ease": "Linear",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.0,
+        0.0
+      ],
+      "rotation": 0.0,
+      "zoom": 150.0,
+      "relativeTo": "LastPosition"
+    },
+    {
+      "floor": 111,
+      "eventType": "MoveCamera",
+      "duration": 1.0,
+      "angleOffset": 0.0,
+      "ease": "Linear",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        -1.0,
+        0.0
+      ],
+      "rotation": 0.0,
+      "zoom": 100.0,
+      "relativeTo": "Tile"
+    },
+    {
+      "floor": 112,
+      "eventType": "MoveCamera",
+      "duration": 0.5,
+      "angleOffset": 0.0,
+      "ease": "OutCubic",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        1.0,
+        0.0
+      ],
+      "rotation": 0.0,
+      "zoom": 80.000001,
+      "relativeTo": "Tile"
+    },
+    {
+      "floor": 113,
+      "eventType": "MoveCamera",
+      "duration": 0.5,
+      "angleOffset": 0.0,
+      "ease": "OutCubic",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.0,
+        0.0
+      ],
+      "rotation": 0.0,
+      "zoom": 80.000001,
+      "relativeTo": "Tile"
+    },
+    {
+      "floor": 114,
+      "eventType": "MoveCamera",
+      "duration": 0.5,
+      "angleOffset": 0.0,
+      "ease": "OutCubic",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.0,
+        0.0
+      ],
+      "rotation": 0.0,
+      "zoom": 80.000001,
+      "relativeTo": "Tile"
+    },
+    {
+      "floor": 115,
+      "eventType": "MoveCamera",
+      "duration": 0.5,
+      "angleOffset": 0.0,
+      "ease": "OutCubic",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.0,
+        0.0
+      ],
+      "rotation": 0.0,
+      "zoom": 80.000001,
+      "relativeTo": "Tile"
+    },
+    {
+      "floor": 116,
+      "eventType": "MoveCamera",
+      "duration": 0.5,
+      "angleOffset": 0.0,
+      "ease": "OutCubic",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.0,
+        0.0
+      ],
+      "rotation": 0.0,
+      "zoom": 80.000001,
+      "relativeTo": "Tile"
+    },
+    {
+      "floor": 117,
+      "eventType": "MoveCamera",
+      "duration": 0.5,
+      "angleOffset": 0.0,
+      "ease": "OutCubic",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.0,
+        0.0
+      ],
+      "rotation": 0.0,
+      "zoom": 80.000001,
+      "relativeTo": "Tile"
+    },
+    {
+      "floor": 118,
+      "eventType": "MoveCamera",
+      "duration": 0.5,
+      "angleOffset": 0.0,
+      "ease": "OutCubic",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.0,
+        0.0
+      ],
+      "rotation": 0.0,
+      "zoom": 80.000001,
+      "relativeTo": "Tile"
+    },
+    {
+      "floor": 119,
+      "eventType": "MoveCamera",
+      "duration": 0.5,
+      "angleOffset": 0.0,
+      "ease": "OutCubic",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.0,
+        0.0
+      ],
+      "rotation": 0.0,
+      "zoom": 80.000001,
+      "relativeTo": "Tile"
+    },
+    {
+      "floor": 120,
+      "eventType": "MoveCamera",
+      "duration": 0.5,
+      "angleOffset": 0.0,
+      "ease": "OutCubic",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.0,
+        0.0
+      ],
+      "rotation": 0.0,
+      "zoom": 129.999995,
+      "relativeTo": "LastPosition"
+    },
+    {
+      "floor": 121,
+      "eventType": "MoveCamera",
+      "duration": 1.0,
+      "angleOffset": 0.0,
+      "ease": "Linear",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        -1.0,
+        0.0
+      ],
+      "rotation": 0.0,
+      "zoom": 80.000001,
+      "relativeTo": "Player"
+    },
+    {
+      "floor": 122,
+      "eventType": "MoveCamera",
+      "duration": 0.5,
+      "angleOffset": 0.0,
+      "ease": "OutCubic",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.0,
+        0.0
+      ],
+      "rotation": 0.0,
+      "zoom": 80.000001,
+      "relativeTo": "Tile"
+    },
+    {
+      "floor": 123,
+      "eventType": "MoveCamera",
+      "duration": 0.5,
+      "angleOffset": 0.0,
+      "ease": "OutCubic",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.0,
+        0.0
+      ],
+      "rotation": 0.0,
+      "zoom": 80.000001,
+      "relativeTo": "Tile"
+    },
+    {
+      "floor": 124,
+      "eventType": "MoveCamera",
+      "duration": 0.5,
+      "angleOffset": 0.0,
+      "ease": "OutCubic",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.0,
+        0.0
+      ],
+      "rotation": 0.0,
+      "zoom": 80.000001,
+      "relativeTo": "Tile"
+    },
+    {
+      "floor": 125,
+      "eventType": "MoveCamera",
+      "duration": 0.5,
+      "angleOffset": 0.0,
+      "ease": "OutCubic",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.0,
+        0.0
+      ],
+      "rotation": 0.0,
+      "zoom": 80.000001,
+      "relativeTo": "Tile"
+    },
+    {
+      "floor": 126,
+      "eventType": "MoveCamera",
+      "duration": 0.5,
+      "angleOffset": 0.0,
+      "ease": "OutCubic",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.0,
+        0.0
+      ],
+      "rotation": 0.0,
+      "zoom": 80.000001,
+      "relativeTo": "Tile"
+    },
+    {
+      "floor": 127,
+      "eventType": "Twirl"
+    },
+    {
+      "floor": 127,
+      "eventType": "MoveCamera",
+      "duration": 0.5,
+      "angleOffset": 0.0,
+      "ease": "OutCubic",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.0,
+        0.0
+      ],
+      "rotation": 0.0,
+      "zoom": 64.999998,
+      "relativeTo": "Player"
+    },
+    {
+      "floor": 128,
+      "eventType": "MoveCamera",
+      "duration": 0.5,
+      "angleOffset": 0.0,
+      "ease": "OutCubic",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.0,
+        0.0
+      ],
+      "rotation": 0.0,
+      "zoom": 50.0,
+      "relativeTo": "Player"
+    },
+    {
+      "floor": 129,
+      "eventType": "MoveCamera",
+      "duration": 0.5,
+      "angleOffset": 0.0,
+      "ease": "OutCubic",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.0,
+        0.0
+      ],
+      "rotation": 0.0,
+      "zoom": 100.0,
+      "relativeTo": "Player"
+    },
+    {
+      "floor": 131,
+      "eventType": "MoveCamera",
+      "duration": 0.5,
+      "angleOffset": 0.0,
+      "ease": "OutCubic",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.0,
+        0.0
+      ],
+      "rotation": 0.0,
+      "zoom": 80.000001,
+      "relativeTo": "Tile"
+    },
+    {
+      "floor": 132,
+      "eventType": "MoveCamera",
+      "duration": 0.5,
+      "angleOffset": 0.0,
+      "ease": "OutCubic",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.0,
+        0.0
+      ],
+      "rotation": 0.0,
+      "zoom": 80.000001,
+      "relativeTo": "Tile"
+    },
+    {
+      "floor": 133,
+      "eventType": "MoveCamera",
+      "duration": 0.5,
+      "angleOffset": 0.0,
+      "ease": "OutCubic",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.0,
+        0.0
+      ],
+      "rotation": 0.0,
+      "zoom": 80.000001,
+      "relativeTo": "Tile"
+    },
+    {
+      "floor": 134,
+      "eventType": "MoveCamera",
+      "duration": 0.5,
+      "angleOffset": 0.0,
+      "ease": "OutCubic",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.0,
+        0.0
+      ],
+      "rotation": 0.0,
+      "zoom": 80.000001,
+      "relativeTo": "Tile"
+    },
+    {
+      "floor": 135,
+      "eventType": "MoveCamera",
+      "duration": 0.5,
+      "angleOffset": 0.0,
+      "ease": "OutCubic",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.0,
+        0.0
+      ],
+      "rotation": 0.0,
+      "zoom": 80.000001,
+      "relativeTo": "Tile"
+    },
+    {
+      "floor": 136,
+      "eventType": "MoveCamera",
+      "duration": 0.5,
+      "angleOffset": 0.0,
+      "ease": "OutCubic",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.0,
+        0.0
+      ],
+      "rotation": 0.0,
+      "zoom": 80.000001,
+      "relativeTo": "Tile"
+    },
+    {
+      "floor": 137,
+      "eventType": "MoveCamera",
+      "duration": 0.5,
+      "angleOffset": 0.0,
+      "ease": "OutCubic",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.0,
+        0.0
+      ],
+      "rotation": 0.0,
+      "zoom": 80.000001,
+      "relativeTo": "Tile"
+    },
+    {
+      "floor": 138,
+      "eventType": "MoveCamera",
+      "duration": 0.5,
+      "angleOffset": 0.0,
+      "ease": "OutCubic",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.0,
+        0.0
+      ],
+      "rotation": 0.0,
+      "zoom": 80.000001,
+      "relativeTo": "Tile"
+    },
+    {
+      "floor": 139,
+      "eventType": "MoveCamera",
+      "duration": 0.5,
+      "angleOffset": 0.0,
+      "ease": "OutCubic",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.0,
+        0.0
+      ],
+      "rotation": 0.0,
+      "zoom": 129.999995,
+      "relativeTo": "LastPosition"
+    },
+    {
+      "floor": 140,
+      "eventType": "MoveCamera",
+      "duration": 1.0,
+      "angleOffset": 0.0,
+      "ease": "Linear",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        1.0,
+        0.0
+      ],
+      "rotation": 0.0,
+      "zoom": 80.000001,
+      "relativeTo": "Player"
+    },
+    {
+      "floor": 141,
+      "eventType": "MoveCamera",
+      "duration": 0.5,
+      "angleOffset": 0.0,
+      "ease": "OutCubic",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.0,
+        0.0
+      ],
+      "rotation": 0.0,
+      "zoom": 80.000001,
+      "relativeTo": "Tile"
+    },
+    {
+      "floor": 142,
+      "eventType": "MoveCamera",
+      "duration": 0.5,
+      "angleOffset": 0.0,
+      "ease": "OutCubic",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.0,
+        0.0
+      ],
+      "rotation": 0.0,
+      "zoom": 80.000001,
+      "relativeTo": "Tile"
+    },
+    {
+      "floor": 143,
+      "eventType": "MoveCamera",
+      "duration": 0.5,
+      "angleOffset": 0.0,
+      "ease": "OutCubic",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.0,
+        0.0
+      ],
+      "rotation": 0.0,
+      "zoom": 80.000001,
+      "relativeTo": "Tile"
+    },
+    {
+      "floor": 144,
+      "eventType": "SetSpeed",
+      "speedType": "Bpm",
+      "beatsPerMinute": 144.75,
+      "bpmMultiplier": 1,
+      "angleOffset": 0,
+      "eventTag": ""
+    },
+    {
+      "floor": 144,
+      "eventType": "MoveCamera",
+      "duration": 0.5,
+      "angleOffset": 0.0,
+      "ease": "OutCubic",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        -4.0,
+        0.0
+      ],
+      "rotation": 0.0,
+      "zoom": 100.0,
+      "relativeTo": "Tile"
+    },
+    {
+      "floor": 146,
+      "eventType": "SetSpeed",
+      "speedType": "Bpm",
+      "beatsPerMinute": 193.0,
+      "bpmMultiplier": 1,
+      "angleOffset": 0,
+      "eventTag": ""
+    },
+    {
+      "floor": 147,
+      "eventType": "MoveCamera",
+      "duration": 1.0,
+      "angleOffset": 0.0,
+      "ease": "OutCubic",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.0,
+        0.0
+      ],
+      "rotation": 0.0,
+      "zoom": 100.0,
+      "relativeTo": "Player"
+    },
+    {
+      "floor": 148,
+      "eventType": "MoveCamera",
+      "duration": 0.5,
+      "angleOffset": 0.0,
+      "ease": "OutCubic",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.0,
+        0.0
+      ],
+      "rotation": 0.0,
+      "zoom": 80.000001,
+      "relativeTo": "Tile"
+    },
+    {
+      "floor": 149,
+      "eventType": "MoveCamera",
+      "duration": 0.5,
+      "angleOffset": 0.0,
+      "ease": "OutCubic",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.0,
+        0.0
+      ],
+      "rotation": 0.0,
+      "zoom": 80.000001,
+      "relativeTo": "Tile"
+    },
+    {
+      "floor": 150,
+      "eventType": "MoveCamera",
+      "duration": 0.5,
+      "angleOffset": 0.0,
+      "ease": "OutCubic",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.0,
+        0.0
+      ],
+      "rotation": 0.0,
+      "zoom": 80.000001,
+      "relativeTo": "Tile"
+    },
+    {
+      "floor": 151,
+      "eventType": "MoveCamera",
+      "duration": 0.5,
+      "angleOffset": 0.0,
+      "ease": "OutCubic",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.0,
+        0.0
+      ],
+      "rotation": 0.0,
+      "zoom": 80.000001,
+      "relativeTo": "Tile"
+    },
+    {
+      "floor": 152,
+      "eventType": "MoveCamera",
+      "duration": 0.5,
+      "angleOffset": 0.0,
+      "ease": "OutCubic",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.0,
+        0.0
+      ],
+      "rotation": 0.0,
+      "zoom": 80.000001,
+      "relativeTo": "Tile"
+    },
+    {
+      "floor": 153,
+      "eventType": "MoveCamera",
+      "duration": 0.5,
+      "angleOffset": 0.0,
+      "ease": "OutCubic",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.0,
+        0.0
+      ],
+      "rotation": 0.0,
+      "zoom": 80.000001,
+      "relativeTo": "Tile"
+    },
+    {
+      "floor": 154,
+      "eventType": "MoveCamera",
+      "duration": 0.5,
+      "angleOffset": 0.0,
+      "ease": "OutCubic",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.0,
+        0.0
+      ],
+      "rotation": 0.0,
+      "zoom": 80.000001,
+      "relativeTo": "Tile"
+    },
+    {
+      "floor": 155,
+      "eventType": "MoveCamera",
+      "duration": 0.5,
+      "angleOffset": 0.0,
+      "ease": "OutCubic",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.0,
+        0.0
+      ],
+      "rotation": 0.0,
+      "zoom": 80.000001,
+      "relativeTo": "Tile"
+    },
+    {
+      "floor": 156,
+      "eventType": "MoveCamera",
+      "duration": 0.5,
+      "angleOffset": 0.0,
+      "ease": "OutCubic",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.0,
+        0.0
+      ],
+      "rotation": 0.0,
+      "zoom": 129.999995,
+      "relativeTo": "LastPosition"
+    },
+    {
+      "floor": 157,
+      "eventType": "MoveCamera",
+      "duration": 1.0,
+      "angleOffset": 0.0,
+      "ease": "Linear",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        1.0,
+        0.0
+      ],
+      "rotation": 0.0,
+      "zoom": 80.000001,
+      "relativeTo": "Player"
+    },
+    {
+      "floor": 158,
+      "eventType": "MoveCamera",
+      "duration": 0.5,
+      "angleOffset": 0.0,
+      "ease": "OutCubic",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.0,
+        0.0
+      ],
+      "rotation": 0.0,
+      "zoom": 80.000001,
+      "relativeTo": "Tile"
+    },
+    {
+      "floor": 159,
+      "eventType": "MoveCamera",
+      "duration": 0.5,
+      "angleOffset": 0.0,
+      "ease": "OutCubic",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.0,
+        0.0
+      ],
+      "rotation": 0.0,
+      "zoom": 80.000001,
+      "relativeTo": "Tile"
+    },
+    {
+      "floor": 160,
+      "eventType": "MoveCamera",
+      "duration": 0.5,
+      "angleOffset": 0.0,
+      "ease": "OutCubic",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.0,
+        0.0
+      ],
+      "rotation": 0.0,
+      "zoom": 80.000001,
+      "relativeTo": "Tile"
+    },
+    {
+      "floor": 161,
+      "eventType": "MoveCamera",
+      "duration": 0.5,
+      "angleOffset": 0.0,
+      "ease": "OutCubic",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.0,
+        0.0
+      ],
+      "rotation": 0.0,
+      "zoom": 80.000001,
+      "relativeTo": "Tile"
+    },
+    {
+      "floor": 162,
+      "eventType": "MoveCamera",
+      "duration": 0.5,
+      "angleOffset": 0.0,
+      "ease": "OutCubic",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.0,
+        0.0
+      ],
+      "rotation": 0.0,
+      "zoom": 80.000001,
+      "relativeTo": "Tile"
+    },
+    {
+      "floor": 163,
+      "eventType": "Twirl"
+    },
+    {
+      "floor": 163,
+      "eventType": "MoveCamera",
+      "duration": 0.5,
+      "angleOffset": 0.0,
+      "ease": "OutCubic",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.0,
+        0.0
+      ],
+      "rotation": 0.0,
+      "zoom": 64.999998,
+      "relativeTo": "Player"
+    },
+    {
+      "floor": 164,
+      "eventType": "MoveCamera",
+      "duration": 0.5,
+      "angleOffset": 0.0,
+      "ease": "OutCubic",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.0,
+        0.0
+      ],
+      "rotation": 0.0,
+      "zoom": 50.0,
+      "relativeTo": "Player"
+    },
+    {
+      "floor": 165,
+      "eventType": "MoveCamera",
+      "duration": 2.0,
+      "angleOffset": 0.0,
+      "ease": "OutCubic",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        -4.0,
+        3.5
+      ],
+      "rotation": 0.0,
+      "zoom": 100.0,
+      "relativeTo": "Tile"
+    },
+    {
+      "floor": 166,
+      "eventType": "Checkpoint",
+      "tileOffset": 0
+    },
+    {
+      "floor": 170,
+      "eventType": "Twirl"
+    },
+    {
+      "floor": 173,
+      "eventType": "Twirl"
+    },
+    {
+      "floor": 176,
+      "eventType": "Twirl"
+    },
+    {
+      "floor": 177,
+      "eventType": "MoveCamera",
+      "duration": 2.0,
+      "angleOffset": 0.0,
+      "ease": "OutCubic",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.0,
+        0.0
+      ],
+      "rotation": 0.0,
+      "zoom": 100.0,
+      "relativeTo": "Player"
+    },
+    {
+      "floor": 180,
+      "eventType": "SetSpeed",
+      "speedType": "Bpm",
+      "beatsPerMinute": 48.25,
+      "bpmMultiplier": 1,
+      "angleOffset": 0,
+      "eventTag": ""
+    },
+    {
+      "floor": 181,
+      "eventType": "SetSpeed",
+      "speedType": "Bpm",
+      "beatsPerMinute": 193.0,
+      "bpmMultiplier": 1,
+      "angleOffset": 0,
+      "eventTag": ""
+    },
+    {
+      "floor": 181,
+      "eventType": "Flash",
+      "duration": 1.0,
+      "plane": "Background",
+      "startColor": "ffffff",
+      "startOpacity": 36.470589,
+      "endColor": "000000",
+      "endOpacity": 0.0,
+      "angleOffset": 0.0,
+      "ease": "Linear",
+      "eventTag": ""
+    },
+    {
+      "floor": 187,
+      "eventType": "MoveCamera",
+      "duration": 2.0,
+      "angleOffset": 0.0,
+      "ease": "OutCubic",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        -2.5,
+        4.0
+      ],
+      "rotation": 0.0,
+      "zoom": 100.0,
+      "relativeTo": "Tile"
+    },
+    {
+      "floor": 189,
+      "eventType": "Twirl"
+    },
+    {
+      "floor": 193,
+      "eventType": "Twirl"
+    },
+    {
+      "floor": 196,
+      "eventType": "Twirl"
+    },
+    {
+      "floor": 202,
+      "eventType": "MoveCamera",
+      "duration": 1.0,
+      "angleOffset": 0.0,
+      "ease": "OutCubic",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.0,
+        0.0
+      ],
+      "rotation": 0.0,
+      "zoom": 100.0,
+      "relativeTo": "Player"
+    },
+    {
+      "floor": 208,
+      "eventType": "MoveCamera",
+      "duration": 2.0,
+      "angleOffset": 0.0,
+      "ease": "OutCubic",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        1.0,
+        3.0
+      ],
+      "rotation": 0.0,
+      "zoom": 100.0,
+      "relativeTo": "Tile"
+    },
+    {
+      "floor": 215,
+      "eventType": "Twirl"
+    },
+    {
+      "floor": 224,
+      "eventType": "MoveCamera",
+      "duration": 1.0,
+      "angleOffset": 0.0,
+      "ease": "OutCubic",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.0,
+        0.0
+      ],
+      "rotation": 0.0,
+      "zoom": 100.0,
+      "relativeTo": "Player"
+    },
+    {
+      "floor": 225,
+      "eventType": "Twirl"
+    },
+    {
+      "floor": 230,
+      "eventType": "Twirl"
+    },
+    {
+      "floor": 235,
+      "eventType": "Twirl"
+    },
+    {
+      "floor": 240,
+      "eventType": "Twirl"
+    },
+    {
+      "floor": 244,
+      "eventType": "Twirl"
+    },
+    {
+      "floor": 244,
+      "eventType": "MoveCamera",
+      "duration": 0.5,
+      "angleOffset": 0.0,
+      "ease": "OutCubic",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.0,
+        0.0
+      ],
+      "rotation": 0.0,
+      "zoom": 80.000001,
+      "relativeTo": "Player"
+    },
+    {
+      "floor": 249,
+      "eventType": "Twirl"
+    },
+    {
+      "floor": 249,
+      "eventType": "MoveCamera",
+      "duration": 0.5,
+      "angleOffset": 0.0,
+      "ease": "OutCubic",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.0,
+        0.0
+      ],
+      "rotation": 0.0,
+      "zoom": 64.999998,
+      "relativeTo": "Player"
+    },
+    {
+      "floor": 254,
+      "eventType": "MoveCamera",
+      "duration": 0.5,
+      "angleOffset": 0.0,
+      "ease": "OutCubic",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.0,
+        0.0
+      ],
+      "rotation": 0.0,
+      "zoom": 50.0,
+      "relativeTo": "Player"
+    },
+    {
+      "floor": 255,
+      "eventType": "Twirl"
+    },
+    {
+      "floor": 256,
+      "eventType": "MoveCamera",
+      "duration": 1.0,
+      "angleOffset": 0.0,
+      "ease": "OutCubic",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.0,
+        0.0
+      ],
+      "rotation": 0.0,
+      "zoom": 100.0,
+      "relativeTo": "Player"
+    },
+    {
+      "floor": 265,
+      "eventType": "MoveCamera",
+      "duration": 6.0,
+      "angleOffset": 0.0,
+      "ease": "OutQuad",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        -2.0,
+        0.0
+      ],
+      "rotation": 0.0,
+      "zoom": 200.0,
+      "relativeTo": "Player"
+    },
+    {
+      "floor": 272,
+      "eventType": "Twirl"
+    },
+    {
+      "floor": 272,
+      "eventType": "MoveCamera",
+      "duration": 1.0,
+      "angleOffset": 0.0,
+      "ease": "Linear",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.0,
+        0.0
+      ],
+      "rotation": 0.0,
+      "zoom": 100.0,
+      "relativeTo": "Player"
+    },
+    {
+      "floor": 273,
+      "eventType": "MoveCamera",
+      "duration": 1.0,
+      "angleOffset": 0.0,
+      "ease": "OutCubic",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.5,
+        2.5
+      ],
+      "rotation": 0.0,
+      "zoom": 100.0,
+      "relativeTo": "Tile"
+    },
+    {
+      "floor": 276,
+      "eventType": "Twirl"
+    },
+    {
+      "floor": 279,
+      "eventType": "Twirl"
+    },
+    {
+      "floor": 285,
+      "eventType": "MoveCamera",
+      "duration": 1.0,
+      "angleOffset": 0.0,
+      "ease": "OutCubic",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.0,
+        0.0
+      ],
+      "rotation": 0.0,
+      "zoom": 100.0,
+      "relativeTo": "Player"
+    },
+    {
+      "floor": 298,
+      "eventType": "Twirl"
+    },
+    {
+      "floor": 307,
+      "eventType": "Flash",
+      "duration": 1.0,
+      "plane": "Background",
+      "startColor": "ffffff",
+      "startOpacity": 39.215687,
+      "endColor": "000000",
+      "endOpacity": 0.0,
+      "angleOffset": 0.0,
+      "ease": "Linear",
+      "eventTag": ""
+    },
+    {
+      "floor": 313,
+      "eventType": "Flash",
+      "duration": 1.0,
+      "plane": "Background",
+      "startColor": "ffffff",
+      "startOpacity": 39.215687,
+      "endColor": "000000",
+      "endOpacity": 0.0,
+      "angleOffset": 0.0,
+      "ease": "Linear",
+      "eventTag": ""
+    },
+    {
+      "floor": 319,
+      "eventType": "Flash",
+      "duration": 1.0,
+      "plane": "Background",
+      "startColor": "ffffff",
+      "startOpacity": 39.215687,
+      "endColor": "000000",
+      "endOpacity": 0.0,
+      "angleOffset": 0.0,
+      "ease": "Linear",
+      "eventTag": ""
+    },
+    {
+      "floor": 325,
+      "eventType": "Flash",
+      "duration": 1.0,
+      "plane": "Background",
+      "startColor": "ffffff",
+      "startOpacity": 39.215687,
+      "endColor": "000000",
+      "endOpacity": 0.0,
+      "angleOffset": 0.0,
+      "ease": "Linear",
+      "eventTag": ""
+    },
+    {
+      "floor": 331,
+      "eventType": "MoveCamera",
+      "duration": 0.5,
+      "angleOffset": 0.0,
+      "ease": "OutCubic",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.0,
+        -1.0
+      ],
+      "rotation": 0.0,
+      "zoom": 80.000001,
+      "relativeTo": "Tile"
+    },
+    {
+      "floor": 331,
+      "eventType": "Flash",
+      "duration": 1.0,
+      "plane": "Background",
+      "startColor": "ffffff",
+      "startOpacity": 39.215687,
+      "endColor": "000000",
+      "endOpacity": 0.0,
+      "angleOffset": 0.0,
+      "ease": "Linear",
+      "eventTag": ""
+    },
+    {
+      "floor": 334,
+      "eventType": "Twirl"
+    },
+    {
+      "floor": 334,
+      "eventType": "MoveCamera",
+      "duration": 0.5,
+      "angleOffset": 0.0,
+      "ease": "OutCubic",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.0,
+        -1.0
+      ],
+      "rotation": 0.0,
+      "zoom": 80.000001,
+      "relativeTo": "Tile"
+    },
+    {
+      "floor": 334,
+      "eventType": "Flash",
+      "duration": 1.0,
+      "plane": "Background",
+      "startColor": "ffffff",
+      "startOpacity": 39.215687,
+      "endColor": "000000",
+      "endOpacity": 0.0,
+      "angleOffset": 0.0,
+      "ease": "Linear",
+      "eventTag": ""
+    },
+    {
+      "floor": 337,
+      "eventType": "Twirl"
+    },
+    {
+      "floor": 337,
+      "eventType": "MoveCamera",
+      "duration": 0.5,
+      "angleOffset": 0.0,
+      "ease": "OutCubic",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.0,
+        -1.0
+      ],
+      "rotation": 0.0,
+      "zoom": 80.000001,
+      "relativeTo": "Tile"
+    },
+    {
+      "floor": 337,
+      "eventType": "Flash",
+      "duration": 1.0,
+      "plane": "Background",
+      "startColor": "ffffff",
+      "startOpacity": 39.215687,
+      "endColor": "000000",
+      "endOpacity": 0.0,
+      "angleOffset": 0.0,
+      "ease": "Linear",
+      "eventTag": ""
+    },
+    {
+      "floor": 340,
+      "eventType": "Twirl"
+    },
+    {
+      "floor": 340,
+      "eventType": "MoveCamera",
+      "duration": 0.5,
+      "angleOffset": 0.0,
+      "ease": "OutCubic",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.0,
+        -1.0
+      ],
+      "rotation": 0.0,
+      "zoom": 80.000001,
+      "relativeTo": "Tile"
+    },
+    {
+      "floor": 340,
+      "eventType": "Flash",
+      "duration": 1.0,
+      "plane": "Background",
+      "startColor": "ffffff",
+      "startOpacity": 39.215687,
+      "endColor": "000000",
+      "endOpacity": 0.0,
+      "angleOffset": 0.0,
+      "ease": "Linear",
+      "eventTag": ""
+    },
+    {
+      "floor": 343,
+      "eventType": "SetSpeed",
+      "speedType": "Bpm",
+      "beatsPerMinute": 96.5,
+      "bpmMultiplier": 1,
+      "angleOffset": 0,
+      "eventTag": ""
+    },
+    {
+      "floor": 343,
+      "eventType": "MoveCamera",
+      "duration": 1.0,
+      "angleOffset": 0.0,
+      "ease": "OutCubic",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.0,
+        0.0
+      ],
+      "rotation": 0.0,
+      "zoom": 100.0,
+      "relativeTo": "Player"
+    },
+    {
+      "floor": 343,
+      "eventType": "Flash",
+      "duration": 1.0,
+      "plane": "Background",
+      "startColor": "ffffff",
+      "startOpacity": 39.215687,
+      "endColor": "000000",
+      "endOpacity": 0.0,
+      "angleOffset": 0.0,
+      "ease": "Linear",
+      "eventTag": ""
+    },
+    {
+      "floor": 346,
+      "eventType": "Twirl"
+    },
+    {
+      "floor": 348,
+      "eventType": "SetSpeed",
+      "speedType": "Bpm",
+      "beatsPerMinute": 193.0,
+      "bpmMultiplier": 1,
+      "angleOffset": 0,
+      "eventTag": ""
+    },
+    {
+      "floor": 348,
+      "eventType": "MoveCamera",
+      "duration": 0.5,
+      "angleOffset": 0.0,
+      "ease": "OutCubic",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.5,
+        -1.0
+      ],
+      "rotation": 0.0,
+      "zoom": 80.000001,
+      "relativeTo": "Tile"
+    },
+    {
+      "floor": 354,
+      "eventType": "MoveCamera",
+      "duration": 0.5,
+      "angleOffset": 0.0,
+      "ease": "OutCubic",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.5,
+        -1.0
+      ],
+      "rotation": 0.0,
+      "zoom": 80.000001,
+      "relativeTo": "Tile"
+    },
+    {
+      "floor": 360,
+      "eventType": "MoveCamera",
+      "duration": 0.5,
+      "angleOffset": 0.0,
+      "ease": "OutCubic",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.5,
+        -1.0
+      ],
+      "rotation": 0.0,
+      "zoom": 80.000001,
+      "relativeTo": "Tile"
+    },
+    {
+      "floor": 366,
+      "eventType": "MoveCamera",
+      "duration": 0.5,
+      "angleOffset": 0.0,
+      "ease": "OutCubic",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.0,
+        0.0
+      ],
+      "rotation": 0.0,
+      "zoom": 100.0,
+      "relativeTo": "Player"
+    },
+    {
+      "floor": 370,
+      "eventType": "MoveCamera",
+      "duration": 0.5,
+      "angleOffset": 0.0,
+      "ease": "OutCubic",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.5,
+        -1.0
+      ],
+      "rotation": 0.0,
+      "zoom": 80.000001,
+      "relativeTo": "Tile"
+    },
+    {
+      "floor": 376,
+      "eventType": "MoveCamera",
+      "duration": 0.5,
+      "angleOffset": 0.0,
+      "ease": "OutCubic",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.5,
+        -1.0
+      ],
+      "rotation": 0.0,
+      "zoom": 80.000001,
+      "relativeTo": "Tile"
+    },
+    {
+      "floor": 382,
+      "eventType": "MoveCamera",
+      "duration": 0.5,
+      "angleOffset": 0.0,
+      "ease": "OutCubic",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.5,
+        -1.0
+      ],
+      "rotation": 0.0,
+      "zoom": 80.000001,
+      "relativeTo": "Tile"
+    },
+    {
+      "floor": 388,
+      "eventType": "MoveCamera",
+      "duration": 0.5,
+      "angleOffset": 0.0,
+      "ease": "OutCubic",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.0,
+        0.0
+      ],
+      "rotation": 0.0,
+      "zoom": 100.0,
+      "relativeTo": "Player"
+    },
+    {
+      "floor": 392,
+      "eventType": "MoveCamera",
+      "duration": 0.5,
+      "angleOffset": 0.0,
+      "ease": "OutCubic",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.5,
+        -1.5
+      ],
+      "rotation": 0.0,
+      "zoom": 80.000001,
+      "relativeTo": "Tile"
+    },
+    {
+      "floor": 398,
+      "eventType": "MoveCamera",
+      "duration": 0.5,
+      "angleOffset": 0.0,
+      "ease": "OutCubic",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.5,
+        -1.5
+      ],
+      "rotation": 0.0,
+      "zoom": 80.000001,
+      "relativeTo": "Tile"
+    },
+    {
+      "floor": 404,
+      "eventType": "MoveCamera",
+      "duration": 0.5,
+      "angleOffset": 0.0,
+      "ease": "OutCubic",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.5,
+        -1.5
+      ],
+      "rotation": 0.0,
+      "zoom": 80.000001,
+      "relativeTo": "Tile"
+    },
+    {
+      "floor": 410,
+      "eventType": "MoveCamera",
+      "duration": 0.5,
+      "angleOffset": 0.0,
+      "ease": "OutCubic",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.0,
+        0.0
+      ],
+      "rotation": 0.0,
+      "zoom": 100.0,
+      "relativeTo": "Player"
+    },
+    {
+      "floor": 416,
+      "eventType": "MoveCamera",
+      "duration": 0.5,
+      "angleOffset": 0.0,
+      "ease": "OutCubic",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.0,
+        -1.0
+      ],
+      "rotation": 0.0,
+      "zoom": 80.000001,
+      "relativeTo": "Tile"
+    },
+    {
+      "floor": 419,
+      "eventType": "Twirl"
+    },
+    {
+      "floor": 419,
+      "eventType": "MoveCamera",
+      "duration": 0.5,
+      "angleOffset": 0.0,
+      "ease": "OutCubic",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.0,
+        -1.0
+      ],
+      "rotation": 0.0,
+      "zoom": 69.999999,
+      "relativeTo": "Tile"
+    },
+    {
+      "floor": 422,
+      "eventType": "Twirl"
+    },
+    {
+      "floor": 422,
+      "eventType": "MoveCamera",
+      "duration": 0.5,
+      "angleOffset": 0.0,
+      "ease": "OutCubic",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.0,
+        -1.0
+      ],
+      "rotation": 0.0,
+      "zoom": 60.000002,
+      "relativeTo": "Tile"
+    },
+    {
+      "floor": 425,
+      "eventType": "Twirl"
+    },
+    {
+      "floor": 425,
+      "eventType": "MoveCamera",
+      "duration": 0.5,
+      "angleOffset": 0.0,
+      "ease": "OutCubic",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.0,
+        -1.0
+      ],
+      "rotation": 0.0,
+      "zoom": 50.0,
+      "relativeTo": "Tile"
+    },
+    {
+      "floor": 428,
+      "eventType": "MoveCamera",
+      "duration": 1.0,
+      "angleOffset": 0.0,
+      "ease": "OutCubic",
+      "dontDisable": false,
+      "minVfxOnly": false,
+      "eventTag": "",
+      "position": [
+        0.0,
+        0.0
+      ],
+      "rotation": 0.0,
+      "zoom": 100.0,
+      "relativeTo": "Player"
+    },
+    {
+      "floor": 432,
+      "eventType": "SetSpeed",
+      "speedType": "Bpm",
+      "beatsPerMinute": 48.25,
+      "bpmMultiplier": 1,
+      "angleOffset": 0,
+      "eventTag": ""
+    },
+    {
+      "floor": 432,
+      "eventType": "Flash",
+      "duration": 1.0,
+      "plane": "Foreground",
+      "startColor": "ffffff",
+      "startOpacity": 0.0,
+      "endColor": "ffffff",
+      "endOpacity": 100.0,
+      "angleOffset": 0.0,
+      "ease": "Linear",
+      "eventTag": ""
+    },
+    {
+      "floor": 433,
+      "eventType": "Flash",
+      "duration": 1.0,
+      "plane": "Foreground",
+      "startColor": "ffffff",
+      "startOpacity": 100.0,
+      "endColor": "ffffff",
+      "endOpacity": 0.0,
+      "angleOffset": 1.0,
+      "ease": "Linear",
+      "eventTag": ""
+    }
+  ],
+  "decorations": [],
+  "_source": {
+    "title": "Heracles",
+    "unityScene": "Assets/scenes/Levels/11-X.unity",
+    "serializedScene": "level17",
+    "levelMakerPathId": 6370,
+    "controllerPathId": 6959,
+    "conductorPathId": 4734,
+    "floorCount": 434,
+    "angleCount": 433,
+    "mappedEffectCount": 110,
+    "sceneOnlyEffectCount": 103,
+    "renamedFrom": "11-X.txt"
+  },
+  "_sceneOnlyEffects": [
+    {
+      "type": "ffxDamageRat",
+      "pathId": 5180,
+      "gameObjectId": 4,
+      "gameObject": "FloorR",
+      "floor": 382,
+      "order": 5179,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "target": {
+          "pathId": 1856
+        },
+        "floorCount": 6,
+        "durationBeats": 1.0
+      }
+    },
+    {
+      "type": "ffxDamageRat",
+      "pathId": 5186,
+      "gameObjectId": 6,
+      "gameObject": "FloorU",
+      "floor": 270,
+      "order": 5185,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "target": {
+          "pathId": 1856
+        },
+        "floorCount": 5,
+        "durationBeats": 1.5
+      }
+    },
+    {
+      "type": "ffxHueSpriteTween",
+      "pathId": 5195,
+      "gameObjectId": 9,
+      "gameObject": "FloorL",
+      "floor": 110,
+      "order": 5194,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 1,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "spriteObject": {
+          "pathId": 79,
+          "name": "ratking1"
+        },
+        "color": {
+          "hex": "ffffffff"
+        },
+        "time": 0.20000000298023224,
+        "tweenChildren": 0
+      }
+    },
+    {
+      "type": "ffxHueSpriteTween",
+      "pathId": 5196,
+      "gameObjectId": 9,
+      "gameObject": "FloorL",
+      "floor": 110,
+      "order": 5195,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "spriteObject": {
+          "pathId": 18,
+          "name": "rat_statue_lowres_b (2)"
+        },
+        "color": {
+          "hex": "4d4854ff"
+        },
+        "time": 0.20000000298023224,
+        "tweenChildren": 1
+      }
+    },
+    {
+      "type": "ffxHueSpriteTween",
+      "pathId": 5197,
+      "gameObjectId": 9,
+      "gameObject": "FloorL",
+      "floor": 110,
+      "order": 5196,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "spriteObject": {
+          "pathId": 144,
+          "name": "rat_statue_lowres_b (1)"
+        },
+        "color": {
+          "hex": "4d4854ff"
+        },
+        "time": 0.20000000298023224,
+        "tweenChildren": 1
+      }
+    },
+    {
+      "type": "ffxHueSpriteTween",
+      "pathId": 5198,
+      "gameObjectId": 9,
+      "gameObject": "FloorL",
+      "floor": 110,
+      "order": 5197,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "spriteObject": {
+          "pathId": 314,
+          "name": "rat_statue_lowres_d (3)"
+        },
+        "color": {
+          "hex": "4d4854ff"
+        },
+        "time": 0.20000000298023224,
+        "tweenChildren": 1
+      }
+    },
+    {
+      "type": "ffxHueSpriteTween",
+      "pathId": 5199,
+      "gameObjectId": 9,
+      "gameObject": "FloorL",
+      "floor": 110,
+      "order": 5198,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "spriteObject": {
+          "pathId": 275,
+          "name": "rat_statue_lowres_d (2)"
+        },
+        "color": {
+          "hex": "4d4854ff"
+        },
+        "time": 0.20000000298023224,
+        "tweenChildren": 1
+      }
+    },
+    {
+      "type": "ffxHueSpriteTween",
+      "pathId": 5200,
+      "gameObjectId": 9,
+      "gameObject": "FloorL",
+      "floor": 110,
+      "order": 5199,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "spriteObject": {
+          "pathId": 570,
+          "name": "rat_glitches_a0001"
+        },
+        "color": {
+          "hex": "ffffffff"
+        },
+        "time": 0.10000000149011612,
+        "tweenChildren": 1
+      }
+    },
+    {
+      "type": "ffxHueSpriteTween",
+      "pathId": 5201,
+      "gameObjectId": 9,
+      "gameObject": "FloorL",
+      "floor": 110,
+      "order": 5200,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "spriteObject": {
+          "pathId": 435,
+          "name": "spiral_bg"
+        },
+        "color": {
+          "hex": "9045b014"
+        },
+        "time": 0.1599999964237213,
+        "tweenChildren": 1
+      }
+    },
+    {
+      "type": "ffxHueSpriteTween",
+      "pathId": 5202,
+      "gameObjectId": 9,
+      "gameObject": "FloorL",
+      "floor": 110,
+      "order": 5201,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "spriteObject": {
+          "pathId": 372,
+          "name": "spin_bg"
+        },
+        "color": {
+          "hex": "241630ff"
+        },
+        "time": 0.15000000596046448,
+        "tweenChildren": 1
+      }
+    },
+    {
+      "type": "ffxHueSpriteTween",
+      "pathId": 5203,
+      "gameObjectId": 9,
+      "gameObject": "FloorL",
+      "floor": 110,
+      "order": 5202,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "spriteObject": {
+          "pathId": 433,
+          "name": "rat_glitches_b0001"
+        },
+        "color": {
+          "hex": "ffffffff"
+        },
+        "time": 0.10000000149011612,
+        "tweenChildren": 1
+      }
+    },
+    {
+      "type": "ffxHueSpriteTween",
+      "pathId": 5204,
+      "gameObjectId": 9,
+      "gameObject": "FloorL",
+      "floor": 110,
+      "order": 5203,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "spriteObject": {
+          "pathId": 323,
+          "name": "rat_glitches_a0001 (1)"
+        },
+        "color": {
+          "hex": "ffffffff"
+        },
+        "time": 0.10000000149011612,
+        "tweenChildren": 1
+      }
+    },
+    {
+      "type": "ffxHueSpriteTween",
+      "pathId": 5205,
+      "gameObjectId": 9,
+      "gameObject": "FloorL",
+      "floor": 110,
+      "order": 5204,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 1,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "spriteObject": {
+          "pathId": 251,
+          "name": "electroswing_light (1)"
+        },
+        "color": {
+          "hex": "fa5cff47"
+        },
+        "time": 0.25,
+        "tweenChildren": 1
+      }
+    },
+    {
+      "type": "ffxHueSpriteTween",
+      "pathId": 5206,
+      "gameObjectId": 9,
+      "gameObject": "FloorL",
+      "floor": 110,
+      "order": 5205,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 1,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "spriteObject": {
+          "pathId": 205,
+          "name": "electroswing_light"
+        },
+        "color": {
+          "hex": "fa5cff47"
+        },
+        "time": 0.25,
+        "tweenChildren": 1
+      }
+    },
+    {
+      "type": "ffxHueSpriteTween",
+      "pathId": 5207,
+      "gameObjectId": 9,
+      "gameObject": "FloorL",
+      "floor": 110,
+      "order": 5206,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "spriteObject": {
+          "pathId": 131,
+          "name": "rat_glitches_c0001 (7)"
+        },
+        "color": {
+          "hex": "ffffffff"
+        },
+        "time": 0.10000000149011612,
+        "tweenChildren": 1
+      }
+    },
+    {
+      "type": "ffxHueSpriteTween",
+      "pathId": 5208,
+      "gameObjectId": 9,
+      "gameObject": "FloorL",
+      "floor": 110,
+      "order": 5207,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "spriteObject": {
+          "pathId": 531,
+          "name": "rat_statue_jesterhat (2)"
+        },
+        "color": {
+          "hex": "ffffffff"
+        },
+        "time": 0.20000000298023224,
+        "tweenChildren": 1
+      }
+    },
+    {
+      "type": "ffxHueSpriteTween",
+      "pathId": 5209,
+      "gameObjectId": 9,
+      "gameObject": "FloorL",
+      "floor": 110,
+      "order": 5208,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "spriteObject": {
+          "pathId": 539,
+          "name": "rat_statue_lowres_b (4)"
+        },
+        "color": {
+          "hex": "646670ff"
+        },
+        "time": 0.20000000298023224,
+        "tweenChildren": 1
+      }
+    },
+    {
+      "type": "ffxHueSpriteTween",
+      "pathId": 5210,
+      "gameObjectId": 9,
+      "gameObject": "FloorL",
+      "floor": 110,
+      "order": 5209,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "spriteObject": {
+          "pathId": 78,
+          "name": "rat_glitches_b0001 (4)"
+        },
+        "color": {
+          "hex": "ffffffff"
+        },
+        "time": 0.10000000149011612,
+        "tweenChildren": 1
+      }
+    },
+    {
+      "type": "ffxRatPhase",
+      "pathId": 5216,
+      "gameObjectId": 11,
+      "gameObject": "FloorR",
+      "floor": 176,
+      "order": 5215,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "target": {
+          "pathId": 4056
+        },
+        "newSprite": {
+          "pathId": 409,
+          "name": "ratking2"
+        },
+        "newEyeColor": {
+          "hex": "ff5cb147"
+        }
+      }
+    },
+    {
+      "type": "ffxHueSpriteTween",
+      "pathId": 5239,
+      "gameObjectId": 24,
+      "gameObject": "FloorR",
+      "floor": 272,
+      "order": 5238,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "spriteObject": {
+          "pathId": 372,
+          "name": "spin_bg"
+        },
+        "color": {
+          "hex": "3c2249ff"
+        },
+        "time": 0.4000000059604645,
+        "tweenChildren": 1
+      }
+    },
+    {
+      "type": "ffxHueSpriteTween",
+      "pathId": 5240,
+      "gameObjectId": 24,
+      "gameObject": "FloorR",
+      "floor": 272,
+      "order": 5239,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "spriteObject": {
+          "pathId": 435,
+          "name": "spiral_bg"
+        },
+        "color": {
+          "hex": "c652d814"
+        },
+        "time": 0.4000000059604645,
+        "tweenChildren": 1
+      }
+    },
+    {
+      "type": "ffxRatPhase",
+      "pathId": 5241,
+      "gameObjectId": 24,
+      "gameObject": "FloorR",
+      "floor": 272,
+      "order": 5240,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "target": {
+          "pathId": 4056
+        },
+        "newSprite": {
+          "pathId": 409,
+          "name": "ratking2"
+        },
+        "newEyeColor": {
+          "hex": "ff5c5c47"
+        }
+      }
+    },
+    {
+      "type": "ffxDamageRat",
+      "pathId": 5272,
+      "gameObjectId": 41,
+      "gameObject": "FloorR",
+      "floor": 398,
+      "order": 5271,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "target": {
+          "pathId": 1856
+        },
+        "floorCount": 6,
+        "durationBeats": 1.0
+      }
+    },
+    {
+      "type": "ffxDamageRat",
+      "pathId": 5290,
+      "gameObjectId": 50,
+      "gameObject": "FloorL",
+      "floor": 298,
+      "order": 5289,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "target": {
+          "pathId": 1856
+        },
+        "floorCount": 7,
+        "durationBeats": 1.0
+      }
+    },
+    {
+      "type": "ffxFlash",
+      "pathId": 5314,
+      "gameObjectId": 61,
+      "gameObject": "FloorR",
+      "floor": 321,
+      "order": 5313,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "flashstyle": 0,
+        "reverse": 0,
+        "kill": 0,
+        "timeInCrotchets": 0.0,
+        "color": {
+          "hex": "ffffff7d"
+        },
+        "secondaryColor": {
+          "hex": "ffffffff"
+        }
+      }
+    },
+    {
+      "type": "ffxHueSpriteTween",
+      "pathId": 5317,
+      "gameObjectId": 63,
+      "gameObject": "FloorL",
+      "floor": 104,
+      "order": 5316,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 1,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "spriteObject": {
+          "pathId": 251,
+          "name": "electroswing_light (1)"
+        },
+        "color": {
+          "hex": "fa5cffff"
+        },
+        "time": 0.25,
+        "tweenChildren": 1
+      }
+    },
+    {
+      "type": "ffxHueSpriteTween",
+      "pathId": 5318,
+      "gameObjectId": 63,
+      "gameObject": "FloorL",
+      "floor": 104,
+      "order": 5317,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 1,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "spriteObject": {
+          "pathId": 205,
+          "name": "electroswing_light"
+        },
+        "color": {
+          "hex": "fa5cffff"
+        },
+        "time": 0.25,
+        "tweenChildren": 1
+      }
+    },
+    {
+      "type": "ffxFlashSprite",
+      "pathId": 5319,
+      "gameObjectId": 63,
+      "gameObject": "FloorL",
+      "floor": 104,
+      "order": 5318,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 1,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 388,
+          "name": "world4_lightning 1"
+        },
+        "time": 0.8999999761581421
+      }
+    },
+    {
+      "type": "ffxDamageRat",
+      "pathId": 5324,
+      "gameObjectId": 65,
+      "gameObject": "FloorR",
+      "floor": 360,
+      "order": 5323,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "target": {
+          "pathId": 1856
+        },
+        "floorCount": 6,
+        "durationBeats": 1.0
+      }
+    },
+    {
+      "type": "ffxDamageRat",
+      "pathId": 5331,
+      "gameObjectId": 67,
+      "gameObject": "FloorL",
+      "floor": 226,
+      "order": 5330,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "target": {
+          "pathId": 1856
+        },
+        "floorCount": 8,
+        "durationBeats": 2.0
+      }
+    },
+    {
+      "type": "ffxDamageRat",
+      "pathId": 5342,
+      "gameObjectId": 73,
+      "gameObject": "FloorR",
+      "floor": 410,
+      "order": 5341,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "target": {
+          "pathId": 1856
+        },
+        "floorCount": 6,
+        "durationBeats": 1.0
+      }
+    },
+    {
+      "type": "ffxDamageRat",
+      "pathId": 5346,
+      "gameObjectId": 74,
+      "gameObject": "FloorR",
+      "floor": 301,
+      "order": 5345,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "target": {
+          "pathId": 1856
+        },
+        "floorCount": 3,
+        "durationBeats": 1.0
+      }
+    },
+    {
+      "type": "ffxDamageRat",
+      "pathId": 5444,
+      "gameObjectId": 126,
+      "gameObject": "FloorR",
+      "floor": 215,
+      "order": 5443,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "target": {
+          "pathId": 1856
+        },
+        "floorCount": 7,
+        "durationBeats": 2.0
+      }
+    },
+    {
+      "type": "ffxHueSpriteTween",
+      "pathId": 5477,
+      "gameObjectId": 143,
+      "gameObject": "FloorU",
+      "floor": 265,
+      "order": 5476,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "spriteObject": {
+          "pathId": 435,
+          "name": "spiral_bg"
+        },
+        "color": {
+          "hex": "4f2a7614"
+        },
+        "time": 0.4000000059604645,
+        "tweenChildren": 1
+      }
+    },
+    {
+      "type": "ffxHueSpriteTween",
+      "pathId": 5478,
+      "gameObjectId": 143,
+      "gameObject": "FloorU",
+      "floor": 265,
+      "order": 5477,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "spriteObject": {
+          "pathId": 372,
+          "name": "spin_bg"
+        },
+        "color": {
+          "hex": "191629ff"
+        },
+        "time": 0.4000000059604645,
+        "tweenChildren": 1
+      }
+    },
+    {
+      "type": "ffxDamageRat",
+      "pathId": 5500,
+      "gameObjectId": 153,
+      "gameObject": "FloorR",
+      "floor": 376,
+      "order": 5499,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "target": {
+          "pathId": 1856
+        },
+        "floorCount": 6,
+        "durationBeats": 1.0
+      }
+    },
+    {
+      "type": "ffxDamageRat",
+      "pathId": 5521,
+      "gameObjectId": 162,
+      "gameObject": "FloorR",
+      "floor": 404,
+      "order": 5520,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "target": {
+          "pathId": 1856
+        },
+        "floorCount": 6,
+        "durationBeats": 1.0
+      }
+    },
+    {
+      "type": "ffxFlashSprite",
+      "pathId": 5553,
+      "gameObjectId": 176,
+      "gameObject": "FloorL",
+      "floor": 69,
+      "order": 5552,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 1,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 388,
+          "name": "world4_lightning 1"
+        },
+        "time": 1.7999999523162842
+      }
+    },
+    {
+      "type": "ffxDamageRat",
+      "pathId": 5560,
+      "gameObjectId": 180,
+      "gameObject": "FloorR",
+      "floor": 325,
+      "order": 5559,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "target": {
+          "pathId": 1856
+        },
+        "floorCount": 5,
+        "durationBeats": 1.0
+      }
+    },
+    {
+      "type": "ffxDamageRat",
+      "pathId": 5567,
+      "gameObjectId": 182,
+      "gameObject": "FloorL",
+      "floor": 276,
+      "order": 5566,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "target": {
+          "pathId": 1856
+        },
+        "floorCount": 5,
+        "durationBeats": 1.0
+      }
+    },
+    {
+      "type": "ffxDamageRat",
+      "pathId": 5605,
+      "gameObjectId": 202,
+      "gameObject": "FloorU",
+      "floor": 145,
+      "order": 5604,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "target": {
+          "pathId": 1856
+        },
+        "floorCount": 14,
+        "durationBeats": 1.5
+      }
+    },
+    {
+      "type": "ffxDamageRat",
+      "pathId": 5657,
+      "gameObjectId": 227,
+      "gameObject": "FloorR",
+      "floor": 313,
+      "order": 5656,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "target": {
+          "pathId": 1856
+        },
+        "floorCount": 5,
+        "durationBeats": 1.0
+      }
+    },
+    {
+      "type": "ffxDamageRat",
+      "pathId": 5705,
+      "gameObjectId": 248,
+      "gameObject": "FloorR",
+      "floor": 366,
+      "order": 5704,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "target": {
+          "pathId": 1856
+        },
+        "floorCount": 6,
+        "durationBeats": 1.0
+      }
+    },
+    {
+      "type": "ffxFlashSprite",
+      "pathId": 5716,
+      "gameObjectId": 253,
+      "gameObject": "FloorL",
+      "floor": 24,
+      "order": 5715,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 1,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 388,
+          "name": "world4_lightning 1"
+        },
+        "time": 1.5
+      }
+    },
+    {
+      "type": "ffxDamageRat",
+      "pathId": 5732,
+      "gameObjectId": 262,
+      "gameObject": "FloorR",
+      "floor": 354,
+      "order": 5731,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "target": {
+          "pathId": 1856
+        },
+        "floorCount": 6,
+        "durationBeats": 1.0
+      }
+    },
+    {
+      "type": "ffxDamageRat",
+      "pathId": 5759,
+      "gameObjectId": 276,
+      "gameObject": "FloorR",
+      "floor": 231,
+      "order": 5758,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "target": {
+          "pathId": 1856
+        },
+        "floorCount": 5,
+        "durationBeats": 2.0
+      }
+    },
+    {
+      "type": "ffxDamageRat",
+      "pathId": 5783,
+      "gameObjectId": 287,
+      "gameObject": "FloorR",
+      "floor": 279,
+      "order": 5782,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "target": {
+          "pathId": 1856
+        },
+        "floorCount": 3,
+        "durationBeats": 1.0
+      }
+    },
+    {
+      "type": "ffxDamageRat",
+      "pathId": 5823,
+      "gameObjectId": 308,
+      "gameObject": "FloorL",
+      "floor": 252,
+      "order": 5822,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "target": {
+          "pathId": 1856
+        },
+        "floorCount": 5,
+        "durationBeats": 2.0
+      }
+    },
+    {
+      "type": "ffxDamageRat",
+      "pathId": 5847,
+      "gameObjectId": 320,
+      "gameObject": "FloorR",
+      "floor": 193,
+      "order": 5846,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "target": {
+          "pathId": 1856
+        },
+        "floorCount": 3,
+        "durationBeats": 2.0
+      }
+    },
+    {
+      "type": "ffxFlashSprite",
+      "pathId": 5874,
+      "gameObjectId": 334,
+      "gameObject": "FloorL",
+      "floor": 50,
+      "order": 5873,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 1,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "objFade": {
+          "pathId": 388,
+          "name": "world4_lightning 1"
+        },
+        "time": 1.7999999523162842
+      }
+    },
+    {
+      "type": "ffxDamageRat",
+      "pathId": 5944,
+      "gameObjectId": 371,
+      "gameObject": "FloorL",
+      "floor": 236,
+      "order": 5943,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "target": {
+          "pathId": 1856
+        },
+        "floorCount": 5,
+        "durationBeats": 2.0
+      }
+    },
+    {
+      "type": "ffxDamageRat",
+      "pathId": 5972,
+      "gameObjectId": 385,
+      "gameObject": "FloorR",
+      "floor": 170,
+      "order": 5971,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "target": {
+          "pathId": 1856
+        },
+        "floorCount": 3,
+        "durationBeats": 2.0
+      }
+    },
+    {
+      "type": "ffxDamageRat",
+      "pathId": 6005,
+      "gameObjectId": 401,
+      "gameObject": "FloorR",
+      "floor": 241,
+      "order": 6004,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "target": {
+          "pathId": 1856
+        },
+        "floorCount": 5,
+        "durationBeats": 2.0
+      }
+    },
+    {
+      "type": "ffxHueSpriteTween",
+      "pathId": 6011,
+      "gameObjectId": 404,
+      "gameObject": "FloorR",
+      "floor": 17,
+      "order": 6010,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 1,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "spriteObject": {
+          "pathId": 130,
+          "name": "rat_statue_lowres_a"
+        },
+        "color": {
+          "hex": "5f616bff"
+        },
+        "time": 0.2800000011920929,
+        "tweenChildren": 1
+      }
+    },
+    {
+      "type": "ffxHueSpriteTween",
+      "pathId": 6012,
+      "gameObjectId": 404,
+      "gameObject": "FloorR",
+      "floor": 17,
+      "order": 6011,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 1,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "spriteObject": {
+          "pathId": 451,
+          "name": "rat_statue_lowres_a (1)"
+        },
+        "color": {
+          "hex": "5f616bff"
+        },
+        "time": 0.2800000011920929,
+        "tweenChildren": 1
+      }
+    },
+    {
+      "type": "ffxHueSpriteTween",
+      "pathId": 6013,
+      "gameObjectId": 404,
+      "gameObject": "FloorR",
+      "floor": 17,
+      "order": 6012,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 1,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "spriteObject": {
+          "pathId": 327,
+          "name": "rat_statue_lowres_b"
+        },
+        "color": {
+          "hex": "5f616bff"
+        },
+        "time": 0.2800000011920929,
+        "tweenChildren": 1
+      }
+    },
+    {
+      "type": "ffxHueSpriteTween",
+      "pathId": 6014,
+      "gameObjectId": 404,
+      "gameObject": "FloorR",
+      "floor": 17,
+      "order": 6013,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 1,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "spriteObject": {
+          "pathId": 346,
+          "name": "ruins_C_enhance"
+        },
+        "color": {
+          "hex": "000000ff"
+        },
+        "time": 0.2800000011920929,
+        "tweenChildren": 1
+      }
+    },
+    {
+      "type": "ffxHueSpriteTween",
+      "pathId": 6015,
+      "gameObjectId": 404,
+      "gameObject": "FloorR",
+      "floor": 17,
+      "order": 6014,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 1,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "spriteObject": {
+          "pathId": 524,
+          "name": "world2_clouds_enhance"
+        },
+        "color": {
+          "hex": "422a4d73"
+        },
+        "time": 0.25,
+        "tweenChildren": 1
+      }
+    },
+    {
+      "type": "ffxHueSpriteTween",
+      "pathId": 6016,
+      "gameObjectId": 404,
+      "gameObject": "FloorR",
+      "floor": 17,
+      "order": 6015,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 1,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "spriteObject": {
+          "pathId": 475,
+          "name": "Cloud (10)"
+        },
+        "color": {
+          "hex": "352340c7"
+        },
+        "time": 0.25,
+        "tweenChildren": 1
+      }
+    },
+    {
+      "type": "ffxHueSpriteTween",
+      "pathId": 6017,
+      "gameObjectId": 404,
+      "gameObject": "FloorR",
+      "floor": 17,
+      "order": 6016,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 1,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "spriteObject": {
+          "pathId": 127,
+          "name": "Cloud (8)"
+        },
+        "color": {
+          "hex": "352340c7"
+        },
+        "time": 0.25,
+        "tweenChildren": 1
+      }
+    },
+    {
+      "type": "ffxHueSpriteTween",
+      "pathId": 6018,
+      "gameObjectId": 404,
+      "gameObject": "FloorR",
+      "floor": 17,
+      "order": 6017,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 1,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "spriteObject": {
+          "pathId": 368,
+          "name": "Cloud (9)"
+        },
+        "color": {
+          "hex": "352340c7"
+        },
+        "time": 0.25,
+        "tweenChildren": 1
+      }
+    },
+    {
+      "type": "ffxHueSpriteTween",
+      "pathId": 6019,
+      "gameObjectId": 404,
+      "gameObject": "FloorR",
+      "floor": 17,
+      "order": 6018,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 1,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "spriteObject": {
+          "pathId": 317,
+          "name": "Cloud (7)"
+        },
+        "color": {
+          "hex": "352340c7"
+        },
+        "time": 0.25,
+        "tweenChildren": 1
+      }
+    },
+    {
+      "type": "ffxHueSpriteTween",
+      "pathId": 6020,
+      "gameObjectId": 404,
+      "gameObject": "FloorR",
+      "floor": 17,
+      "order": 6019,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 1,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "spriteObject": {
+          "pathId": 43,
+          "name": "Cloud (6)"
+        },
+        "color": {
+          "hex": "352340c7"
+        },
+        "time": 0.25,
+        "tweenChildren": 1
+      }
+    },
+    {
+      "type": "ffxHueSpriteTween",
+      "pathId": 6021,
+      "gameObjectId": 404,
+      "gameObject": "FloorR",
+      "floor": 17,
+      "order": 6020,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 1,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "spriteObject": {
+          "pathId": 431,
+          "name": "Cloud (4)"
+        },
+        "color": {
+          "hex": "352340c7"
+        },
+        "time": 0.25,
+        "tweenChildren": 1
+      }
+    },
+    {
+      "type": "ffxHueSpriteTween",
+      "pathId": 6022,
+      "gameObjectId": 404,
+      "gameObject": "FloorR",
+      "floor": 17,
+      "order": 6021,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 1,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "spriteObject": {
+          "pathId": 270,
+          "name": "Cloud (3)"
+        },
+        "color": {
+          "hex": "352340c7"
+        },
+        "time": 0.25,
+        "tweenChildren": 1
+      }
+    },
+    {
+      "type": "ffxHueSpriteTween",
+      "pathId": 6023,
+      "gameObjectId": 404,
+      "gameObject": "FloorR",
+      "floor": 17,
+      "order": 6022,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 1,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "spriteObject": {
+          "pathId": 283,
+          "name": "Cloud (2)"
+        },
+        "color": {
+          "hex": "352340c7"
+        },
+        "time": 0.25,
+        "tweenChildren": 1
+      }
+    },
+    {
+      "type": "ffxHueSpriteTween",
+      "pathId": 6024,
+      "gameObjectId": 404,
+      "gameObject": "FloorR",
+      "floor": 17,
+      "order": 6023,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 1,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "spriteObject": {
+          "pathId": 283,
+          "name": "Cloud (2)"
+        },
+        "color": {
+          "hex": "352340c7"
+        },
+        "time": 0.25,
+        "tweenChildren": 1
+      }
+    },
+    {
+      "type": "ffxHueSpriteTween",
+      "pathId": 6025,
+      "gameObjectId": 404,
+      "gameObject": "FloorR",
+      "floor": 17,
+      "order": 6024,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 1,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "spriteObject": {
+          "pathId": 528,
+          "name": "Cloud (1)"
+        },
+        "color": {
+          "hex": "352340c7"
+        },
+        "time": 0.25,
+        "tweenChildren": 1
+      }
+    },
+    {
+      "type": "ffxHueSpriteTween",
+      "pathId": 6026,
+      "gameObjectId": 404,
+      "gameObject": "FloorR",
+      "floor": 17,
+      "order": 6025,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 1,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "spriteObject": {
+          "pathId": 26,
+          "name": "Cloud"
+        },
+        "color": {
+          "hex": "352340c7"
+        },
+        "time": 0.25,
+        "tweenChildren": 1
+      }
+    },
+    {
+      "type": "ffxHueSpriteTween",
+      "pathId": 6027,
+      "gameObjectId": 404,
+      "gameObject": "FloorR",
+      "floor": 17,
+      "order": 6026,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 1,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "spriteObject": {
+          "pathId": 450,
+          "name": "fluffy_cloud_bg (3)"
+        },
+        "color": {
+          "hex": "1f1526e6"
+        },
+        "time": 0.25,
+        "tweenChildren": 1
+      }
+    },
+    {
+      "type": "ffxHueSpriteTween",
+      "pathId": 6028,
+      "gameObjectId": 404,
+      "gameObject": "FloorR",
+      "floor": 17,
+      "order": 6027,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 1,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "spriteObject": {
+          "pathId": 220,
+          "name": "fluffy_cloud_bg"
+        },
+        "color": {
+          "hex": "1f1526e6"
+        },
+        "time": 0.25,
+        "tweenChildren": 1
+      }
+    },
+    {
+      "type": "ffxHueSpriteTween",
+      "pathId": 6029,
+      "gameObjectId": 404,
+      "gameObject": "FloorR",
+      "floor": 17,
+      "order": 6028,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 1,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "spriteObject": {
+          "pathId": 32,
+          "name": "fluffy_cloud_bg (1)"
+        },
+        "color": {
+          "hex": "211526e6"
+        },
+        "time": 0.25,
+        "tweenChildren": 1
+      }
+    },
+    {
+      "type": "ffxHueSpriteTween",
+      "pathId": 6030,
+      "gameObjectId": 404,
+      "gameObject": "FloorR",
+      "floor": 17,
+      "order": 6029,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 1,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "spriteObject": {
+          "pathId": 17,
+          "name": "world2_skycolor"
+        },
+        "color": {
+          "hex": "713b6cff"
+        },
+        "time": 0.25,
+        "tweenChildren": 1
+      }
+    },
+    {
+      "type": "ffxHueSpriteTween",
+      "pathId": 6031,
+      "gameObjectId": 404,
+      "gameObject": "FloorR",
+      "floor": 17,
+      "order": 6030,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 1,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "spriteObject": {
+          "pathId": 419,
+          "name": "ruins_B_enhance"
+        },
+        "color": {
+          "hex": "000000ff"
+        },
+        "time": 0.2800000011920929,
+        "tweenChildren": 1
+      }
+    },
+    {
+      "type": "ffxHueSpriteTween",
+      "pathId": 6032,
+      "gameObjectId": 404,
+      "gameObject": "FloorR",
+      "floor": 17,
+      "order": 6031,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 1,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "spriteObject": {
+          "pathId": 520,
+          "name": "ruins_D_enhance"
+        },
+        "color": {
+          "hex": "000000ff"
+        },
+        "time": 0.2800000011920929,
+        "tweenChildren": 1
+      }
+    },
+    {
+      "type": "ffxHueSpriteTween",
+      "pathId": 6033,
+      "gameObjectId": 404,
+      "gameObject": "FloorR",
+      "floor": 17,
+      "order": 6032,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 1,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "spriteObject": {
+          "pathId": 199,
+          "name": "rat_statue_lowres_c (1)"
+        },
+        "color": {
+          "hex": "5f616bff"
+        },
+        "time": 0.2800000011920929,
+        "tweenChildren": 1
+      }
+    },
+    {
+      "type": "ffxHueSpriteTween",
+      "pathId": 6034,
+      "gameObjectId": 404,
+      "gameObject": "FloorR",
+      "floor": 17,
+      "order": 6033,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 1,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "spriteObject": {
+          "pathId": 198,
+          "name": "rat_statue_lowres_d"
+        },
+        "color": {
+          "hex": "5f616bff"
+        },
+        "time": 0.2800000011920929,
+        "tweenChildren": 1
+      }
+    },
+    {
+      "type": "ffxHueSpriteTween",
+      "pathId": 6035,
+      "gameObjectId": 404,
+      "gameObject": "FloorR",
+      "floor": 17,
+      "order": 6034,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 1,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "spriteObject": {
+          "pathId": 281,
+          "name": "rat_statue_lowres_c"
+        },
+        "color": {
+          "hex": "5f616bff"
+        },
+        "time": 0.2800000011920929,
+        "tweenChildren": 1
+      }
+    },
+    {
+      "type": "ffxHueSpriteTween",
+      "pathId": 6036,
+      "gameObjectId": 404,
+      "gameObject": "FloorR",
+      "floor": 17,
+      "order": 6035,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 1,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "spriteObject": {
+          "pathId": 174,
+          "name": "rat_statue_lowres_c (2)"
+        },
+        "color": {
+          "hex": "5f616bff"
+        },
+        "time": 0.2800000011920929,
+        "tweenChildren": 1
+      }
+    },
+    {
+      "type": "ffxHueSpriteTween",
+      "pathId": 6037,
+      "gameObjectId": 404,
+      "gameObject": "FloorR",
+      "floor": 17,
+      "order": 6036,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 1,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "spriteObject": {
+          "pathId": 111,
+          "name": "rat_statue_lowres_d (1)"
+        },
+        "color": {
+          "hex": "5f616bff"
+        },
+        "time": 0.2800000011920929,
+        "tweenChildren": 1
+      }
+    },
+    {
+      "type": "ffxHueSpriteTween",
+      "pathId": 6038,
+      "gameObjectId": 404,
+      "gameObject": "FloorR",
+      "floor": 17,
+      "order": 6037,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 1,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "spriteObject": {
+          "pathId": 506,
+          "name": "rat_statue_jesterhat"
+        },
+        "color": {
+          "hex": "ffffffff"
+        },
+        "time": 0.2800000011920929,
+        "tweenChildren": 1
+      }
+    },
+    {
+      "type": "ffxHueSpriteTween",
+      "pathId": 6039,
+      "gameObjectId": 404,
+      "gameObject": "FloorR",
+      "floor": 17,
+      "order": 6038,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 1,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "spriteObject": {
+          "pathId": 367,
+          "name": "rat_statue_jesterhat (1)"
+        },
+        "color": {
+          "hex": "ffffffff"
+        },
+        "time": 0.2800000011920929,
+        "tweenChildren": 1
+      }
+    },
+    {
+      "type": "ffxHueSpriteTween",
+      "pathId": 6040,
+      "gameObjectId": 404,
+      "gameObject": "FloorR",
+      "floor": 17,
+      "order": 6039,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 1,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "spriteObject": {
+          "pathId": 370,
+          "name": "Cloud (5)"
+        },
+        "color": {
+          "hex": "352340c7"
+        },
+        "time": 0.25,
+        "tweenChildren": 1
+      }
+    },
+    {
+      "type": "ffxHueSpriteTween",
+      "pathId": 6041,
+      "gameObjectId": 404,
+      "gameObject": "FloorR",
+      "floor": 17,
+      "order": 6040,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 1,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "spriteObject": {
+          "pathId": 357,
+          "name": "rat_statue_jesterhat"
+        },
+        "color": {
+          "hex": "ffffffff"
+        },
+        "time": 0.2800000011920929,
+        "tweenChildren": 1
+      }
+    },
+    {
+      "type": "ffxHueSpriteTween",
+      "pathId": 6042,
+      "gameObjectId": 404,
+      "gameObject": "FloorR",
+      "floor": 17,
+      "order": 6041,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 1,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "spriteObject": {
+          "pathId": 550,
+          "name": "rat_statue_lowres_d (2)"
+        },
+        "color": {
+          "hex": "5f616bff"
+        },
+        "time": 0.2800000011920929,
+        "tweenChildren": 1
+      }
+    },
+    {
+      "type": "ffxHueSpriteTween",
+      "pathId": 6043,
+      "gameObjectId": 404,
+      "gameObject": "FloorR",
+      "floor": 17,
+      "order": 6042,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 1,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "spriteObject": {
+          "pathId": 168,
+          "name": "rat_statue_lowres_c (3)"
+        },
+        "color": {
+          "hex": "5f616bff"
+        },
+        "time": 0.2800000011920929,
+        "tweenChildren": 1
+      }
+    },
+    {
+      "type": "ffxHueSpriteTween",
+      "pathId": 6044,
+      "gameObjectId": 404,
+      "gameObject": "FloorR",
+      "floor": 17,
+      "order": 6043,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 1,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "spriteObject": {
+          "pathId": 407,
+          "name": "rat_statue_lowres_a (2)"
+        },
+        "color": {
+          "hex": "5f616bff"
+        },
+        "time": 0.2800000011920929,
+        "tweenChildren": 1
+      }
+    },
+    {
+      "type": "ffxHueSpriteTween",
+      "pathId": 6045,
+      "gameObjectId": 404,
+      "gameObject": "FloorR",
+      "floor": 17,
+      "order": 6044,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 1,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "spriteObject": {
+          "pathId": 342,
+          "name": "rat_statue_lowres_b (1)"
+        },
+        "color": {
+          "hex": "5f616bff"
+        },
+        "time": 0.2800000011920929,
+        "tweenChildren": 1
+      }
+    },
+    {
+      "type": "ffxHueSpriteTween",
+      "pathId": 6046,
+      "gameObjectId": 404,
+      "gameObject": "FloorR",
+      "floor": 17,
+      "order": 6045,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 1,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "spriteObject": {
+          "pathId": 299,
+          "name": "fluffy_cloud_bg (2)"
+        },
+        "color": {
+          "hex": "1f1526e6"
+        },
+        "time": 0.25,
+        "tweenChildren": 1
+      }
+    },
+    {
+      "type": "ffxDamageRat",
+      "pathId": 6120,
+      "gameObjectId": 441,
+      "gameObject": "FloorL",
+      "floor": 196,
+      "order": 6119,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "target": {
+          "pathId": 1856
+        },
+        "floorCount": 3,
+        "durationBeats": 2.0
+      }
+    },
+    {
+      "type": "ffxDamageRat",
+      "pathId": 6123,
+      "gameObjectId": 442,
+      "gameObject": "FloorL",
+      "floor": 173,
+      "order": 6122,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "target": {
+          "pathId": 1856
+        },
+        "floorCount": 3,
+        "durationBeats": 2.0
+      }
+    },
+    {
+      "type": "ffxRatPhase",
+      "pathId": 6148,
+      "gameObjectId": 457,
+      "gameObject": "FloorR",
+      "floor": 433,
+      "order": 6147,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "target": {
+          "pathId": 4056
+        },
+        "newSprite": {
+          "pathId": 368,
+          "name": "ratking4"
+        },
+        "newEyeColor": {
+          "hex": "ff625c00"
+        }
+      }
+    },
+    {
+      "type": "ffxDamageRat",
+      "pathId": 6202,
+      "gameObjectId": 482,
+      "gameObject": "FloorR",
+      "floor": 388,
+      "order": 6201,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "target": {
+          "pathId": 1856
+        },
+        "floorCount": 6,
+        "durationBeats": 1.0
+      }
+    },
+    {
+      "type": "ffxDamageRat",
+      "pathId": 6216,
+      "gameObjectId": 488,
+      "gameObject": "FloorL",
+      "floor": 254,
+      "order": 6215,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "target": {
+          "pathId": 1856
+        },
+        "floorCount": 2,
+        "durationBeats": 2.0
+      }
+    },
+    {
+      "type": "ffxDamageRat",
+      "pathId": 6232,
+      "gameObjectId": 495,
+      "gameObject": "FloorR",
+      "floor": 319,
+      "order": 6231,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "target": {
+          "pathId": 1856
+        },
+        "floorCount": 5,
+        "durationBeats": 1.0
+      }
+    },
+    {
+      "type": "ffxFlash",
+      "pathId": 6233,
+      "gameObjectId": 495,
+      "gameObject": "FloorR",
+      "floor": 319,
+      "order": 6232,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "flashstyle": 0,
+        "reverse": 0,
+        "kill": 0,
+        "timeInCrotchets": 0.0,
+        "color": {
+          "hex": "ffffff7d"
+        },
+        "secondaryColor": {
+          "hex": "ffffffff"
+        }
+      }
+    },
+    {
+      "type": "ffxDamageRat",
+      "pathId": 6242,
+      "gameObjectId": 499,
+      "gameObject": "FloorL",
+      "floor": 218,
+      "order": 6241,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "target": {
+          "pathId": 1856
+        },
+        "floorCount": 3,
+        "durationBeats": 2.0
+      }
+    },
+    {
+      "type": "ffxDamageRat",
+      "pathId": 6261,
+      "gameObjectId": 510,
+      "gameObject": "FloorR",
+      "floor": 247,
+      "order": 6260,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "target": {
+          "pathId": 1856
+        },
+        "floorCount": 6,
+        "durationBeats": 2.0
+      }
+    },
+    {
+      "type": "ffxDamageRat",
+      "pathId": 6284,
+      "gameObjectId": 521,
+      "gameObject": "FloorR",
+      "floor": 432,
+      "order": 6283,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "target": {
+          "pathId": 1856
+        },
+        "floorCount": 16,
+        "durationBeats": 1.0
+      }
+    },
+    {
+      "type": "ffxGlitchFilter",
+      "pathId": 6301,
+      "gameObjectId": 530,
+      "gameObject": "FloorR",
+      "floor": 180,
+      "order": 6300,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 1,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "enable": 1
+      }
+    },
+    {
+      "type": "ffxRatPhase",
+      "pathId": 6323,
+      "gameObjectId": 540,
+      "gameObject": "FloorR",
+      "floor": 326,
+      "order": 6322,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "target": {
+          "pathId": 4056
+        },
+        "newSprite": {
+          "pathId": 513,
+          "name": "ratking3"
+        },
+        "newEyeColor": {
+          "hex": "ff625c00"
+        }
+      }
+    },
+    {
+      "type": "ffxDamageRat",
+      "pathId": 6387,
+      "gameObjectId": 574,
+      "gameObject": "FloorR",
+      "floor": 307,
+      "order": 6386,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "target": {
+          "pathId": 1856
+        },
+        "floorCount": 5,
+        "durationBeats": 1.0
+      }
+    },
+    {
+      "type": "ffxGlitchFilter",
+      "pathId": 6394,
+      "gameObjectId": 576,
+      "gameObject": "FloorR",
+      "floor": 181,
+      "order": 6393,
+      "fields": {
+        "m_Enabled": 1,
+        "m_Name": "",
+        "hifiEffect": 0,
+        "disableIfMinFx": 0,
+        "disableIfMaxFx": 0,
+        "startTime": 0.0,
+        "startEffectOffset": 0.0,
+        "duration": 0.0,
+        "ease": 1,
+        "triggered": 0,
+        "degreeOffset": 0.0,
+        "conditionalInfo": [],
+        "runManually": 0,
+        "enable": 0
+      }
+    }
+  ]
+}
