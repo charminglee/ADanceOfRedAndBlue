@@ -334,7 +334,7 @@ vec3 decodeRenderWord(float word)
 
 选曲、校准页面通过右上角的地图按钮回到开始地图，失败页面的地图按钮位于底部；退出游戏需走到地图上的退出格。
 
-鼠标和触屏使用 `LvComp.Camera.GetChosen()` 取得命中的方块。键盘使用准星方向的 `PickFacing()`。
+选曲、校准和失败结算有可瞄准的屏内按钮。鼠标和手柄在这些页面显示准星，通过 `LvComp.Camera.PickFacing()` 取得命中方块。触屏直接通过 `GetChosen()` 取得触点命中的方块。过渡期间隐藏准星。
 
 命中方块后，`block_hit_uv()` 把 3×2 的六个方块面归一化到同一个 `0..1` 屏幕 UV；`inside_button()` 再判断是否落在着色器绘制的按钮区域内。
 

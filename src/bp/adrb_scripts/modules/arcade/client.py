@@ -42,6 +42,7 @@ renderer_event = nyl.event(sys_name=ClientModule.Renderer.value[0])
 
 
 CROSSHAIR_UI = "adrb_crosshair"
+BUTTON_MODES = (ScreenMode.SONGS, ScreenMode.CALIBRATION, ScreenMode.FAIL)
 SHADER_RELOAD_KEY = str(KeyBoardType.KEY_F10)
 MOUSE_LEFT = str(KeyBoardType.KEY_MOUSE_LEFT)
 MOUSE_RIGHT = str(KeyBoardType.KEY_MOUSE_RIGHT)
@@ -399,7 +400,7 @@ class ArcadeClient(BaseClient):
         获取触点或准星命中的可用屏内按钮。
         """
         mode = view.state['mode']
-        if mode in (ScreenMode.IDLE, ScreenMode.SELECT, ScreenMode.READY, ScreenMode.PLAY, ScreenMode.CLEAR):
+        if mode not in BUTTON_MODES:
             return "", {}
         camera = LvComp.Camera
         hit = camera.GetChosen() if touch else camera.PickFacing()
@@ -725,10 +726,10 @@ class ArcadeClient(BaseClient):
                 self._end(transition=False)
                 return
             if self.crosshair:
-                input_mode = PlrComp.PlayerView.GetToggleOption(OptionId.INPUT_MODE)
                 visible = (
-                    not self.camera.transition and not locked and mode != ScreenMode.CLEAR
-                    and input_mode in (InputMode.Mouse, InputMode.GamePad)
+                    mode in BUTTON_MODES
+                    and not self.camera.transition
+                    and PlrComp.PlayerView.GetToggleOption(OptionId.INPUT_MODE) in (InputMode.Mouse, InputMode.GamePad)
                     and not (self.is_windows and client_api.IsTouchWithMouse())
                 )
                 if visible != self.crosshair_visible:
