@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-26
+#   Date  : 2026-11-27
 #  ⠀
 # =================================================
 
@@ -18,7 +18,6 @@ from .easing import ease_value
 
 
 CAMERA_FOLLOW_RATE = 16.0
-PULSE_DEPTH = 0.2 / 5.0
 PULSE_DURATION = 1.0
 ZERO = (0.0, 0.0)
 NO_TIME = float("-inf")
@@ -153,6 +152,9 @@ class CameraMotion(object):
         self.parent = [Tween(0.0, 0.0), Tween(0.0, 0.0)]
         self.rotation = Tween(0.0, 0.0)
         self.zoom = Tween(1.0, 1.0)
+        self.size = Tween(track.size, track.size)
+        self.pulsing = track.pulse
+        self.pulse_magnitude = track.pulse_magnitude
         self.shake = None
         self.rng = random.Random(0)
         self.next_cue = 0
@@ -182,12 +184,14 @@ class CameraMotion(object):
         self.step = step
         self.player = self.track.tiles[step]
         if self.following:
-            duration = 2.0 * self.track.beats[step]
+            duration = 2.0 * (self.track.beats[step] if self.track.follow_speed_changes else self.track.base_beat)
             self.follow = tuple(
                 Tween(channel.value(at), target, at, duration) for channel, target in zip(self.follow, self.player)
             )
-        if self.track.pulse and not self.minimum_vfx:
+        if self.pulsing and not self.minimum_vfx:
             self.pulse_at = at
+            self.size = Tween(self.track.size, self.track.size)
+        self.trigger(self.track.hit_cues.get(step, ()), at)
 
     def _start_effect(self, cue, at, scheduled=True):
         """
@@ -202,6 +206,35 @@ class CameraMotion(object):
                 self._move(cue, at)
         elif kind == "ShakeScreen" and not self.minimum_vfx and cue.duration:
             self.shake = _Shake(cue, at, self.track.tile_size, self.rng)
+        elif kind == "JerkCamera" and not self.minimum_vfx:
+            # 原场景在命中砖锁定镜头，用一秒从指定尺寸收缩 0.3。
+            self.following = False
+            self.reference = "Tile"
+            self.tile_floor = cue.floor
+            self.parent = [Tween(axis, axis) for axis in self.track.tiles[cue.floor]]
+            self.pulsing = False
+            self.pulse_at = NO_TIME
+            self.size = Tween(action['size'], action['size'] - 0.3, at, 1.0)
+            if action['should_skew_angle']:
+                self.rotation = Tween(2.5, 5.0, at, 1.0)
+        elif kind == "RestoreCamera":
+            focus = tuple(channel.value(at) for channel in self.parent)
+            if self.following:
+                focus = tuple(axis + channel.value(at) for axis, channel in zip(focus, self.follow))
+            duration = 2.0 * (self.track.beats[cue.floor] if self.track.follow_speed_changes else self.track.base_beat)
+            self.following = True
+            self.reference = "Player"
+            self.parent = [Tween(0.0, 0.0), Tween(0.0, 0.0)]
+            self.follow = tuple(Tween(axis, target, at, duration) for axis, target in zip(focus, self.player))
+            self.rotation = Tween(0.0, 0.0)
+            self.size = Tween(self.track.size, self.track.size)
+            self.pulsing = True
+            self.pulse_at = at
+        elif kind == "SetCameraPulse" and not self.minimum_vfx:
+            self.pulsing = True
+            self.pulse_magnitude = action['magnitude']
+            self.pulse_at = at
+            self.size = Tween(self.track.size, self.track.size)
 
     def _move(self, cue, at):
         """
@@ -325,4 +358,5 @@ class CameraMotion(object):
         follow = tuple(channel.value(at) for channel in self.follow) if self.following else ZERO
         focus = tuple(channel.value(at) + axis + shift for channel, axis, shift in zip(self.parent, follow, shake))
         pulse = max(0.0, 1.0 - (at - self.pulse_at) / PULSE_DURATION)
-        return focus, self.rotation.value(at), self.zoom.value(at) * (1.0 - pulse * PULSE_DEPTH)
+        zoom = self.zoom.value(at) * (self.size.value(at) / 5.0)
+        return focus, self.rotation.value(at), zoom * (1.0 - pulse * self.pulse_magnitude / self.track.size)

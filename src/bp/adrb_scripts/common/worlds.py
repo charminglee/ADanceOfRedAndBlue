@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-25
+#   Date  : 2026-11-27
 #  ⠀
 # =================================================
 
@@ -25,9 +25,18 @@ WORLDS = (
     {
         'id': "copper_circuit",
         'charts': (
-            ("铜线回路", "adrb_scripts.lib.charts.copper_circuit"),
-            ("测试谱面", "adrb_scripts.lib.charts.test_chart"),
-            ("测试谱面2", "adrb_scripts.lib.charts.test_chart2"),
+            ("A Dance of Fire and Ice", "adrb_scripts.lib.charts.test_chart1"),
+            ("Offbeats", "adrb_scripts.lib.charts.test_chart2"),
+            ("3-X THE WIND-UP", "adrb_scripts.lib.charts.test_chart3"),
+            ("Love Letters", "adrb_scripts.lib.charts.test_chart4"),
+            ("5-X The Midnight Train", "adrb_scripts.lib.charts.test_chart5"),
+            ("PULSE", "adrb_scripts.lib.charts.test_chart6"),
+            ("Spin 2 Win", "adrb_scripts.lib.charts.test_chart7"),
+            ("Jungle City", "adrb_scripts.lib.charts.test_chart8"),
+            ("Classic Pursuit", "adrb_scripts.lib.charts.test_chart9"),
+            ("Butterfly Planet", "adrb_scripts.lib.charts.test_chart10"),
+            ("Heracles", "adrb_scripts.lib.charts.test_chart11"),
+            ("Artificial Chariot", "adrb_scripts.lib.charts.test_chart12"),
         ),
     },
 )

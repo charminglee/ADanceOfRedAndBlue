@@ -394,7 +394,10 @@
       0
     ],
     "rotation": 0,
-    "zoom": 150,
+    "zoom": 100,
+    "cameraSize": 5.0,
+    "pulseMagnitude": 0.1,
+    "followSpeedChanges": false,
     "pulseOnFloor": true,
     "startCamLowVFX": false,
     "bgVideo": "",
@@ -453,15 +456,15 @@
     {
       "floor": 39,
       "eventType": "MoveCamera",
-      "duration": 4.0,
+      "duration": 10.666666667,
       "angleOffset": 0.0,
       "ease": "InOutSine",
       "dontDisable": false,
       "minVfxOnly": false,
       "eventTag": "",
       "position": [
-        4.5,
-        8.0
+        3.0,
+        5.333333
       ],
       "rotation": 0.0,
       "zoom": 200.0,
@@ -483,7 +486,7 @@
     {
       "floor": 85,
       "eventType": "MoveCamera",
-      "duration": 4.0,
+      "duration": 10.666666667,
       "angleOffset": 0.0,
       "ease": "OutQuad",
       "dontDisable": false,
@@ -500,7 +503,7 @@
     {
       "floor": 107,
       "eventType": "MoveCamera",
-      "duration": 1.0,
+      "duration": 2.666666667,
       "angleOffset": 0.0,
       "ease": "OutSine",
       "dontDisable": false,
@@ -534,7 +537,7 @@
     {
       "floor": 108,
       "eventType": "MoveCamera",
-      "duration": 1.0,
+      "duration": 2.666666667,
       "angleOffset": 0.0,
       "ease": "OutSine",
       "dontDisable": false,
@@ -568,7 +571,7 @@
     {
       "floor": 109,
       "eventType": "MoveCamera",
-      "duration": 1.0,
+      "duration": 2.666666667,
       "angleOffset": 0.0,
       "ease": "OutSine",
       "dontDisable": false,
@@ -602,7 +605,7 @@
     {
       "floor": 112,
       "eventType": "MoveCamera",
-      "duration": 1.0,
+      "duration": 2.666666667,
       "angleOffset": 0.0,
       "ease": "OutSine",
       "dontDisable": false,
@@ -636,7 +639,7 @@
     {
       "floor": 113,
       "eventType": "MoveCamera",
-      "duration": 1.0,
+      "duration": 2.666666667,
       "angleOffset": 0.0,
       "ease": "OutSine",
       "dontDisable": false,
@@ -670,7 +673,7 @@
     {
       "floor": 114,
       "eventType": "MoveCamera",
-      "duration": 1.0,
+      "duration": 2.666666667,
       "angleOffset": 45.0,
       "ease": "OutSine",
       "dontDisable": false,
@@ -704,7 +707,7 @@
     {
       "floor": 115,
       "eventType": "MoveCamera",
-      "duration": 1.0,
+      "duration": 2.666666667,
       "angleOffset": 90.0,
       "ease": "OutSine",
       "dontDisable": false,
@@ -738,7 +741,7 @@
     {
       "floor": 118,
       "eventType": "MoveCamera",
-      "duration": 1.0,
+      "duration": 2.666666667,
       "angleOffset": 0.0,
       "ease": "OutSine",
       "dontDisable": false,
@@ -772,7 +775,7 @@
     {
       "floor": 119,
       "eventType": "MoveCamera",
-      "duration": 1.0,
+      "duration": 2.666666667,
       "angleOffset": 0.0,
       "ease": "OutSine",
       "dontDisable": false,
@@ -806,7 +809,7 @@
     {
       "floor": 120,
       "eventType": "MoveCamera",
-      "duration": 1.0,
+      "duration": 2.666666667,
       "angleOffset": 0.0,
       "ease": "OutSine",
       "dontDisable": false,
@@ -840,7 +843,7 @@
     {
       "floor": 121,
       "eventType": "MoveCamera",
-      "duration": 1.0,
+      "duration": 2.666666667,
       "angleOffset": 0.0,
       "ease": "OutSine",
       "dontDisable": false,
@@ -874,7 +877,7 @@
     {
       "floor": 122,
       "eventType": "MoveCamera",
-      "duration": 1.0,
+      "duration": 2.666666667,
       "angleOffset": 0.0,
       "ease": "OutSine",
       "dontDisable": false,
@@ -921,7 +924,7 @@
     {
       "floor": 127,
       "eventType": "MoveCamera",
-      "duration": 1.0,
+      "duration": 2.666666667,
       "angleOffset": 0.0,
       "ease": "OutQuad",
       "dontDisable": false,
@@ -942,15 +945,15 @@
     {
       "floor": 129,
       "eventType": "MoveCamera",
-      "duration": 1.0,
+      "duration": 2.666666667,
       "angleOffset": 0.0,
       "ease": "OutQuad",
       "dontDisable": false,
       "minVfxOnly": false,
       "eventTag": "",
       "position": [
-        0.5,
-        -0.5
+        0.333333,
+        -0.333333
       ],
       "rotation": 0.0,
       "zoom": 179.999995,
@@ -959,15 +962,15 @@
     {
       "floor": 133,
       "eventType": "MoveCamera",
-      "duration": 1.0,
+      "duration": 2.666666667,
       "angleOffset": 0.0,
       "ease": "OutQuad",
       "dontDisable": false,
       "minVfxOnly": false,
       "eventTag": "",
       "position": [
-        0.5,
-        -0.5
+        0.333333,
+        -0.333333
       ],
       "rotation": 0.0,
       "zoom": 170.000005,
@@ -976,15 +979,15 @@
     {
       "floor": 137,
       "eventType": "MoveCamera",
-      "duration": 1.0,
+      "duration": 2.666666667,
       "angleOffset": 0.0,
       "ease": "OutQuad",
       "dontDisable": false,
       "minVfxOnly": false,
       "eventTag": "",
       "position": [
-        0.5,
-        -0.5
+        0.333333,
+        -0.333333
       ],
       "rotation": 0.0,
       "zoom": 160.000002,
@@ -993,15 +996,15 @@
     {
       "floor": 141,
       "eventType": "MoveCamera",
-      "duration": 1.0,
+      "duration": 2.666666667,
       "angleOffset": 0.0,
       "ease": "OutQuad",
       "dontDisable": false,
       "minVfxOnly": false,
       "eventTag": "",
       "position": [
-        0.5,
-        -0.5
+        0.333333,
+        -0.333333
       ],
       "rotation": 0.0,
       "zoom": 150.0,
@@ -1010,7 +1013,7 @@
     {
       "floor": 145,
       "eventType": "MoveCamera",
-      "duration": 1.0,
+      "duration": 2.666666667,
       "angleOffset": 0.0,
       "ease": "OutQuad",
       "dontDisable": false,
@@ -1027,7 +1030,7 @@
     {
       "floor": 147,
       "eventType": "MoveCamera",
-      "duration": 2.0,
+      "duration": 5.333333333,
       "angleOffset": 90.0,
       "ease": "OutQuad",
       "dontDisable": false,
@@ -1061,7 +1064,7 @@
     {
       "floor": 153,
       "eventType": "MoveCamera",
-      "duration": 2.0,
+      "duration": 5.333333333,
       "angleOffset": 0.0,
       "ease": "OutQuad",
       "dontDisable": false,
@@ -1078,7 +1081,7 @@
     {
       "floor": 153,
       "eventType": "MoveCamera",
-      "duration": 1.0,
+      "duration": 2.666666667,
       "angleOffset": 0.0,
       "ease": "OutQuad",
       "dontDisable": false,
@@ -1095,7 +1098,7 @@
     {
       "floor": 156,
       "eventType": "MoveCamera",
-      "duration": 0.5,
+      "duration": 1.333333333,
       "angleOffset": 0.0,
       "ease": "OutCubic",
       "dontDisable": false,
@@ -1112,7 +1115,7 @@
     {
       "floor": 157,
       "eventType": "MoveCamera",
-      "duration": 0.5,
+      "duration": 1.333333333,
       "angleOffset": 0.0,
       "ease": "OutCubic",
       "dontDisable": false,
@@ -1129,7 +1132,7 @@
     {
       "floor": 158,
       "eventType": "MoveCamera",
-      "duration": 0.5,
+      "duration": 1.333333333,
       "angleOffset": 0.0,
       "ease": "OutCubic",
       "dontDisable": false,
@@ -1146,7 +1149,7 @@
     {
       "floor": 159,
       "eventType": "MoveCamera",
-      "duration": 0.5,
+      "duration": 1.333333333,
       "angleOffset": 0.0,
       "ease": "OutBack",
       "dontDisable": false,
@@ -1163,7 +1166,7 @@
     {
       "floor": 160,
       "eventType": "MoveCamera",
-      "duration": 0.5,
+      "duration": 1.333333333,
       "angleOffset": 0.0,
       "ease": "OutBack",
       "dontDisable": false,
@@ -1180,7 +1183,7 @@
     {
       "floor": 161,
       "eventType": "MoveCamera",
-      "duration": 0.5,
+      "duration": 1.333333333,
       "angleOffset": 0.0,
       "ease": "OutCubic",
       "dontDisable": false,
@@ -1197,7 +1200,7 @@
     {
       "floor": 162,
       "eventType": "MoveCamera",
-      "duration": 0.5,
+      "duration": 1.333333333,
       "angleOffset": 0.0,
       "ease": "OutBack",
       "dontDisable": false,
@@ -1214,7 +1217,7 @@
     {
       "floor": 163,
       "eventType": "MoveCamera",
-      "duration": 0.5,
+      "duration": 1.333333333,
       "angleOffset": 0.0,
       "ease": "OutBack",
       "dontDisable": false,
@@ -1231,7 +1234,7 @@
     {
       "floor": 164,
       "eventType": "MoveCamera",
-      "duration": 0.5,
+      "duration": 1.333333333,
       "angleOffset": 0.0,
       "ease": "OutCubic",
       "dontDisable": false,
@@ -1248,7 +1251,7 @@
     {
       "floor": 165,
       "eventType": "MoveCamera",
-      "duration": 0.5,
+      "duration": 1.333333333,
       "angleOffset": 0.0,
       "ease": "OutBack",
       "dontDisable": false,
@@ -1265,7 +1268,7 @@
     {
       "floor": 166,
       "eventType": "MoveCamera",
-      "duration": 0.5,
+      "duration": 1.333333333,
       "angleOffset": 0.0,
       "ease": "OutCubic",
       "dontDisable": false,
@@ -1282,7 +1285,7 @@
     {
       "floor": 169,
       "eventType": "MoveCamera",
-      "duration": 2.0,
+      "duration": 5.333333333,
       "angleOffset": 0.0,
       "ease": "OutQuad",
       "dontDisable": false,
@@ -1316,7 +1319,7 @@
     {
       "floor": 172,
       "eventType": "MoveCamera",
-      "duration": 2.0,
+      "duration": 5.333333333,
       "angleOffset": 0.0,
       "ease": "InOutBack",
       "dontDisable": false,
@@ -1333,7 +1336,7 @@
     {
       "floor": 174,
       "eventType": "MoveCamera",
-      "duration": 0.75,
+      "duration": 2.0,
       "angleOffset": 0.0,
       "ease": "OutQuad",
       "dontDisable": false,
@@ -1372,7 +1375,7 @@
     {
       "floor": 175,
       "eventType": "MoveCamera",
-      "duration": 1.0,
+      "duration": 2.666666667,
       "angleOffset": 0.0,
       "ease": "OutBack",
       "dontDisable": false,
@@ -1393,7 +1396,7 @@
     {
       "floor": 176,
       "eventType": "MoveCamera",
-      "duration": 1.0,
+      "duration": 2.666666667,
       "angleOffset": 0.0,
       "ease": "OutQuad",
       "dontDisable": false,
@@ -1410,15 +1413,15 @@
     {
       "floor": 245,
       "eventType": "MoveCamera",
-      "duration": 1.0,
+      "duration": 2.666666667,
       "angleOffset": 0.0,
       "ease": "OutBack",
       "dontDisable": false,
       "minVfxOnly": false,
       "eventTag": "",
       "position": [
-        2.0,
-        1.0
+        1.333333,
+        0.666667
       ],
       "rotation": -5.0,
       "zoom": 125.0,
@@ -1427,15 +1430,15 @@
     {
       "floor": 251,
       "eventType": "MoveCamera",
-      "duration": 1.0,
+      "duration": 2.666666667,
       "angleOffset": 0.0,
       "ease": "OutBack",
       "dontDisable": false,
       "minVfxOnly": false,
       "eventTag": "",
       "position": [
-        -0.5,
-        -0.5
+        -0.333333,
+        -0.333333
       ],
       "rotation": -5.0,
       "zoom": 120.000005,
@@ -1444,7 +1447,7 @@
     {
       "floor": 253,
       "eventType": "MoveCamera",
-      "duration": 1.0,
+      "duration": 2.666666667,
       "angleOffset": 0.0,
       "ease": "OutQuad",
       "dontDisable": false,
@@ -1461,7 +1464,7 @@
     {
       "floor": 267,
       "eventType": "MoveCamera",
-      "duration": 2.0,
+      "duration": 5.333333333,
       "angleOffset": 0.0,
       "ease": "OutQuad",
       "dontDisable": false,
@@ -1478,7 +1481,7 @@
     {
       "floor": 312,
       "eventType": "MoveCamera",
-      "duration": 2.0,
+      "duration": 5.333333333,
       "angleOffset": 0.0,
       "ease": "OutQuad",
       "dontDisable": false,

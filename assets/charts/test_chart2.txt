@@ -213,7 +213,10 @@
       0
     ],
     "rotation": 0,
-    "zoom": 150,
+    "zoom": 100,
+    "cameraSize": 5.0,
+    "pulseMagnitude": 0.1,
+    "followSpeedChanges": false,
     "pulseOnFloor": true,
     "startCamLowVFX": false,
     "bgVideo": "",

@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-26
+#   Date  : 2026-11-27
 #  ⠀
 # =================================================
 
@@ -24,6 +24,7 @@ TEMP = ROOT / ".tmp"
 SETTING_FIELDS = (
     ('offset', 'offset'),
     ('countdownTicks', 'countdown_ticks'),
+    ('separateCountdownTime', 'separate_countdown_time'),
     ('relativeTo', 'relative_to'),
     ('position', 'position'),
     ('rotation', 'rotation'),
@@ -31,6 +32,9 @@ SETTING_FIELDS = (
     ('pulseOnFloor', 'pulse_on_floor'),
     ('startCamLowVFX', 'start_cam_low_vfx'),
     ('legacyCamRelativeTo', 'legacy_cam_relative_to'),
+    ('cameraSize', 'camera_size'),
+    ('pulseMagnitude', 'pulse_magnitude'),
+    ('followSpeedChanges', 'follow_speed_changes'),
     ('tileShape', 'tile_shape'),
     ('trackStyle', 'track_style'),
     ('stickToFloors', 'stick_to_floors'),
@@ -89,6 +93,8 @@ SPEED_FIELDS = {
     'multiplier': ('bpmMultiplier', 'bpm_multiplier'),
 }
 BOOL_FIELDS = (
+    'separate_countdown_time',
+    'follow_speed_changes',
     'pulse_on_floor', 'start_cam_low_vfx', 'dont_disable', 'min_vfx_only', 'fade_out',
     'execute_on_current_floor', 'ignore_input', 'just_this_tile', 'editor_only', 'stick_to_floors', 'max_vfx_only',
 )
@@ -180,6 +186,25 @@ def convert_chart(source, timed_move_track_tag=None):
             (target, source_action[original]) for original, target in ACTION_FIELDS[event_type]
             if original in source_action
         )
+        actions.append(action)
+
+    # 旧场景把镜头冲击、恢复和脉冲参数存成组件，而不是 MoveCamera 事件。
+    for entry in source.get('_sceneOnlyEffects', ()):
+        kind = entry['type']
+        if kind not in ("ffxJerkCam", "ffxCamRestore", "ffxPulseMag") or entry['floor'] is None:
+            continue
+        fields = entry['fields']
+        if not fields['m_Enabled']:
+            continue
+        action = {'floor': entry['floor'], 'angle_offset': fields['degreeOffset']}
+        if kind == "ffxJerkCam":
+            action.update(event_type="JerkCamera", size=fields['size'], should_skew_angle=bool(fields['shouldSkewAngle']))
+        elif kind == "ffxCamRestore":
+            action['event_type'] = "RestoreCamera"
+        else:
+            if fields['justOnce']:
+                raise ValueError("ffxPulseMag.justOnce is not supported")
+            action.update(event_type="SetCameraPulse", magnitude=fields['pulsemag'])
         actions.append(action)
 
     # 指定标签的轨道动作改走原版按砖入场时刻调度的定时通道。

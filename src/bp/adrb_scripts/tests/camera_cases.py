@@ -5,8 +5,8 @@ import math
 from bisect import bisect_right
 
 from ..lib.chart import Chart
-from ..lib.charts.copper_circuit import CHART as COPPER_CIRCUIT
-from ..lib.charts.test_chart2 import CHART
+from ..lib.charts.test_chart1 import CHART as FIRST_CHART
+from ..lib.charts.test_chart11 import CHART
 from ..modules.renderer.board import BoardChart, BoardLayer
 from ..modules.renderer.camera.cues import CameraTrack
 from ..modules.renderer.camera.easing import EASE_NAMES, ease_value
@@ -150,13 +150,13 @@ def _triggers():
 
 def run_camera_cases():
     """
-    MCDK 自检：验证镜头通道、时间轴、续玩、触发器及 test_chart2 的所有帧。
+    MCDK 自检：验证镜头通道、时间轴、续玩、触发器及 test_chart11 的所有帧。
     """
     _channels()
     _timing_and_vfx()
     _triggers()
 
-    chart = Chart("adrb_scripts.lib.charts.test_chart2", CHART)
+    chart = Chart("adrb_scripts.lib.charts.test_chart11", CHART)
     board = BoardLayer(BoardChart(chart))
     track = CameraTrack(chart)
     camera = CameraMotion(track, chart.first_step)
@@ -195,10 +195,10 @@ def run_camera_screen_case(anchor):
         {'event_type': "SetInputEvent", 'floor': 1, 'target': "Action1", 'state': "Down",
          'target_event_tag': "input", 'ignore_input': True},
     )
-    reference = Chart("adrb_scripts.lib.charts.copper_circuit", dict(
-        COPPER_CIRCUIT,
-        settings=dict(COPPER_CIRCUIT['settings'], countdown_ticks=0, pulse_on_floor=False),
-        actions=COPPER_CIRCUIT['actions'] + actions,
+    reference = Chart("adrb_scripts.lib.charts.test_chart1", dict(
+        FIRST_CHART,
+        settings=dict(FIRST_CHART['settings'], countdown_ticks=0, pulse_on_floor=False),
+        actions=FIRST_CHART['actions'] + actions,
     ))
     screen_id = "mcdk-camera-projection"
     dimension = LvComp.Game.GetCurrentDimension()
@@ -240,7 +240,7 @@ def run_track_screen_case(anchor, tilt=0.0):
 
     position = (8, 0)
     magnification = 2.0
-    chart = Chart("adrb_scripts.lib.charts.test_chart2", dict(
+    chart = Chart("adrb_scripts.lib.charts.test_chart11", dict(
         CHART,
         settings=dict(CHART['settings'], relative_to="Global", position=position, rotation=tilt, zoom=200,
                       pulse_on_floor=False),

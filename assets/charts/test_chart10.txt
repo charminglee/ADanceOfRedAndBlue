@@ -351,7 +351,10 @@
       0
     ],
     "rotation": 0,
-    "zoom": 150,
+    "zoom": 100,
+    "cameraSize": 7.0,
+    "pulseMagnitude": 0.0,
+    "followSpeedChanges": false,
     "pulseOnFloor": true,
     "startCamLowVFX": false,
     "bgVideo": "",
@@ -418,15 +421,15 @@
     {
       "floor": 70,
       "eventType": "MoveCamera",
-      "duration": 5.0,
+      "duration": 17.5,
       "angleOffset": 0.0,
       "ease": "Linear",
       "dontDisable": false,
       "minVfxOnly": false,
       "eventTag": "",
       "position": [
-        3.6,
-        8.0
+        2.4,
+        5.333333
       ],
       "rotation": 0.0,
       "zoom": 150.0,
@@ -443,7 +446,7 @@
     {
       "floor": 95,
       "eventType": "MoveCamera",
-      "duration": 6.0,
+      "duration": 21.0,
       "angleOffset": 0.0,
       "ease": "Linear",
       "dontDisable": false,

@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 
 from ..lib.chart import Chart
-from ..lib.charts.test_chart import CHART as WIND_UP
-from ..lib.charts.test_chart2 import CHART as HERACLES
+from ..lib.charts.test_chart3 import CHART as WIND_UP
+from ..lib.charts.test_chart11 import CHART as HERACLES
 from ..modules.renderer.board import BoardChart, BoardLayer
 from ..modules.renderer.track_motion import CLOCK_ZERO, TRACK_CHART_BASE, TRACK_WORD_BASE, TrackLayout
 
@@ -11,12 +11,12 @@ def run_track_motion_cases():
     """
     离线／MCDK 自检：核对原谱预摆、补间起止与检查点时钟字。
     """
-    chart = Chart("adrb_scripts.lib.charts.test_chart", WIND_UP)
+    chart = Chart("adrb_scripts.lib.charts.test_chart3", WIND_UP)
     layout = TrackLayout(chart)
     first, checkpoint = layout.variants
     assert len(chart.track_actions) == 82
     assert layout.half_width == 0.413
-    assert TrackLayout(Chart("adrb_scripts.lib.charts.test_chart2", HERACLES)).half_width == 0.4125 / 1.5
+    assert TrackLayout(Chart("adrb_scripts.lib.charts.test_chart11", HERACLES)).half_width == 0.4125 / 1.5
     assert layout.poses[24][2] == -3 and layout.poses[25][2] == 2
     assert layout.poses[24][:2] == chart.tiles[24]
     for floor in (33, 97):

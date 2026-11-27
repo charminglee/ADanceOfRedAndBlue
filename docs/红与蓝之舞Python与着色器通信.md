@@ -79,7 +79,7 @@ CHART = {
 `worlds.py` 保存曲名到模块路径的映射：
 
 ```python
-(("铜线回路", "adrb_scripts.lib.charts.copper_circuit"),)
+(("A Dance of Fire and Ice", "adrb_scripts.lib.charts.test_chart1"),)
 ```
 
 游玩端和旁观端都通过客户端的 `ImportModule` 加载该路径，再读取模块中的 `CHART`：

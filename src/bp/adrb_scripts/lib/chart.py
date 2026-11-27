@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-26
+#   Date  : 2026-11-27
 #  ⠀
 # =================================================
 
@@ -18,10 +18,12 @@ EVENT_TYPES = ("SetSpeed", "Twirl", "Checkpoint", "Pause", "Hold")
 TRACK_EVENT_TYPES = ("PositionTrack", "MoveTrack")
 CAMERA_EVENT_TYPES = (
     "MoveCamera", "ShakeScreen", "RepeatEvents", "SetConditionalEvents", "SetInputEvent",
+    "JerkCamera", "RestoreCamera", "SetCameraPulse",
 )
 CAMERA_SETTING_FIELDS = (
     'relative_to', 'position', 'rotation', 'zoom', 'pulse_on_floor', 'start_cam_low_vfx',
     'legacy_cam_relative_to', 'tile_shape',
+    'camera_size', 'pulse_magnitude', 'follow_speed_changes',
 )
 COUNTERCLOCKWISE_MARK = 1
 CHECKPOINT_MARK = 2
@@ -120,10 +122,16 @@ class Chart(object):
         self.length = len(angles)
         self.offset = _number(settings.get('offset', 0), "settings.offset") / 1000.0
         self.count_in = _integer(settings.get('countdown_ticks', COUNT_IN), "settings.countdown_ticks", 0)
+        self.separate_countdown_time = settings.get('separate_countdown_time', True)
+        if type(self.separate_countdown_time) is not bool:
+            raise ValueError("settings.separate_countdown_time must be a boolean")
         bpm = _number(settings['bpm'], "settings.bpm", 0.0)
         if not 0.0 < bpm * 3.0 < float("inf") or math.isinf(60.0 / bpm):
             raise ValueError("settings.bpm must be positive and finite")
         self.base_beat = 60.0 / bpm
+        # 原曲自带倒数时，第一拍在音源的倒数之后；独立倒数的音源从第一拍开始。
+        if not self.separate_countdown_time:
+            self.offset += self.count_in * self.base_beat
 
         # 镜头动作沿用源谱面顺序，也可以挂在最后一块砖上。
         self.camera_settings = {key: settings[key] for key in CAMERA_SETTING_FIELDS if key in settings}
@@ -320,7 +328,11 @@ class Chart(object):
         """
         first = self.arcs[first_step]
         opening = first.target - self.count_in * first.initial_beat
-        cues = [opening + i * first.initial_beat for i in range(self.count_in)]
+        # 开局复用原曲已有的倒数，检查点重试仍需生成独立倒数。
+        cues = (
+            [opening + i * first.initial_beat for i in range(self.count_in)]
+            if self.separate_countdown_time or first_step != self.first_step else []
+        )
         for arc in self.arcs[first_step:]:
             wait = arc.motion_start - arc.start
             ticks = min(arc.countdown, int(round(wait / arc.initial_beat, 8)))

@@ -386,7 +386,10 @@
       0
     ],
     "rotation": 0,
-    "zoom": 150,
+    "zoom": 100,
+    "cameraSize": 7.0,
+    "pulseMagnitude": 0.0,
+    "followSpeedChanges": false,
     "pulseOnFloor": true,
     "startCamLowVFX": false,
     "bgVideo": "",
@@ -412,7 +415,7 @@
     {
       "floor": 57,
       "eventType": "MoveCamera",
-      "duration": 1.0,
+      "duration": 3.333333333,
       "angleOffset": 0.0,
       "ease": "OutCubic",
       "dontDisable": false,
@@ -429,7 +432,7 @@
     {
       "floor": 65,
       "eventType": "MoveCamera",
-      "duration": 1.0,
+      "duration": 3.333333333,
       "angleOffset": 0.0,
       "ease": "OutCubic",
       "dontDisable": false,
@@ -446,7 +449,7 @@
     {
       "floor": 73,
       "eventType": "MoveCamera",
-      "duration": 1.0,
+      "duration": 3.333333333,
       "angleOffset": 0.0,
       "ease": "OutCubic",
       "dontDisable": false,
@@ -463,15 +466,15 @@
     {
       "floor": 103,
       "eventType": "MoveCamera",
-      "duration": 3.0,
+      "duration": 10.0,
       "angleOffset": 0.0,
       "ease": "InOutSine",
       "dontDisable": false,
       "minVfxOnly": false,
       "eventTag": "",
       "position": [
-        52.5,
-        7.794228
+        35.0,
+        5.196152
       ],
       "rotation": 0.0,
       "zoom": 100.0,
@@ -488,15 +491,15 @@
     {
       "floor": 136,
       "eventType": "MoveCamera",
-      "duration": 4.0,
+      "duration": 13.333333333,
       "angleOffset": 0.0,
       "ease": "InOutSine",
       "dontDisable": false,
       "minVfxOnly": false,
       "eventTag": "",
       "position": [
-        66.0,
-        12.99038
+        44.0,
+        8.660253
       ],
       "rotation": 0.0,
       "zoom": 100.0,
@@ -513,7 +516,7 @@
     {
       "floor": 161,
       "eventType": "MoveCamera",
-      "duration": 1.0,
+      "duration": 3.333333333,
       "angleOffset": 0.0,
       "ease": "OutCubic",
       "dontDisable": false,
@@ -530,7 +533,7 @@
     {
       "floor": 169,
       "eventType": "MoveCamera",
-      "duration": 1.0,
+      "duration": 3.333333333,
       "angleOffset": 0.0,
       "ease": "OutCubic",
       "dontDisable": false,
@@ -552,7 +555,7 @@
     {
       "floor": 177,
       "eventType": "MoveCamera",
-      "duration": 1.0,
+      "duration": 3.333333333,
       "angleOffset": 0.0,
       "ease": "OutCubic",
       "dontDisable": false,
@@ -577,15 +580,15 @@
     {
       "floor": 279,
       "eventType": "MoveCamera",
-      "duration": 3.0,
+      "duration": 10.0,
       "angleOffset": 0.0,
       "ease": "OutSine",
       "dontDisable": true,
       "minVfxOnly": false,
       "eventTag": "",
       "position": [
-        4.0,
-        4.0
+        2.666667,
+        2.666667
       ],
       "rotation": 0.0,
       "zoom": 100.0,

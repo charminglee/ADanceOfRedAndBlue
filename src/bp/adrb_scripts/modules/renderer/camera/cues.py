@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-26
+#   Date  : 2026-11-27
 #  ⠀
 # =================================================
 
@@ -20,6 +20,7 @@ LAST_REFERENCES = REFERENCES[3:]
 INPUT_TARGETS = ("Any", "Action1", "Action2", "Confirm", "Up", "Down", "Left", "Right")
 INPUT_STATES = ("Down", "Up")
 MOVEMENT_TYPES = ("MoveCamera", "ShakeScreen")
+HIT_MOVEMENT_TYPES = ("JerkCamera", "RestoreCamera", "SetCameraPulse")
 CONDITIONS = (
     ('perfect_tag',),
     ('early_perfect_tag', 'hit_tag'),
@@ -117,6 +118,12 @@ class CameraTrack(object):
         self.tiles = chart.tiles if tiles is None else tiles
         self.first_step = chart.first_step
         self.pulse = boolean(settings.get('pulse_on_floor', True), "settings.pulse_on_floor")
+        self.size = _number(settings.get('camera_size', 5.0), "settings.camera_size", 0.0)
+        if not self.size:
+            raise ValueError("settings.camera_size must be positive")
+        self.pulse_magnitude = _number(settings.get('pulse_magnitude', 0.2), "settings.pulse_magnitude", 0.0)
+        self.follow_speed_changes = boolean(settings.get('follow_speed_changes', True), "settings.follow_speed_changes")
+        self.base_beat = chart.base_beat
         self.legacy = boolean(settings.get('legacy_cam_relative_to', False), "settings.legacy_cam_relative_to")
         self.tile_size = tile_size(settings.get('tile_shape', "Long"))
         self.beats = tuple(floor_beat(arc) for arc in chart.arcs) + (chart.arcs[-1].beat,)
@@ -148,6 +155,7 @@ class CameraTrack(object):
                 conditions[floor] = _condition_tags(action)
 
         self.automatic = []
+        self.hit_cues = defaultdict(list)
         self.tagged = defaultdict(list)
         self.conditions = {floor: [[] for _ in CONDITIONS] for floor in conditions}
         inputs = []
@@ -155,6 +163,8 @@ class CameraTrack(object):
             kind = action['event_type']
             if kind == "SetInputEvent":
                 inputs.append(self._cue(action, action['floor'], 0.0, chart.base_beat))
+            elif kind in HIT_MOVEMENT_TYPES:
+                self.hit_cues[action['floor']].append(self._cue(action, action['floor'], 0.0, chart.base_beat))
             elif kind in MOVEMENT_TYPES:
                 self._add_effect(action, repeats, conditions, entry_beats, chart.base_beat)
 
@@ -196,6 +206,11 @@ class CameraTrack(object):
             action['strength'] = _number(action.get('strength', 100.0), field + 'strength', 0.0) / 100.0
             action['intensity'] = _number(action.get('intensity', 100.0), field + 'intensity', 0.0) / 100.0
             action['fade_out'] = boolean(action.get('fade_out', True), field + 'fade_out')
+        elif kind == "JerkCamera":
+            action['size'] = _number(action['size'], field + 'size', 0.3)
+            action['should_skew_angle'] = boolean(action['should_skew_angle'], field + 'should_skew_angle')
+        elif kind == "SetCameraPulse":
+            action['magnitude'] = _number(action['magnitude'], field + 'magnitude', 0.0)
 
         # SetStartTime 用 floor.speed 作除数，StartEffectWithOffset 的延时用它作乘数。
         at = self.entries[floor] + angle * beat / 180.0
