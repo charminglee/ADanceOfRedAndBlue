@@ -39,6 +39,16 @@ SETTING_FIELDS = (
     ('trackStyle', 'track_style'),
     ('stickToFloors', 'stick_to_floors'),
 )
+TRACK_RANGE_FIELDS = (
+    ('startTile', 'start_tile'), ('endTile', 'end_tile'), ('gapLength', 'gap_length'),
+    ('duration', 'duration'), ('angleOffset', 'angle_offset'),
+)
+TRACK_COLOR_FIELDS = (('trackColor', 'track_color'), ('trackColorType', 'track_color_type'))
+TRACK_ANIMATION_FIELDS = (
+    ('trackAnimation', 'track_animation'), ('trackDisappearAnimation', 'track_disappear_animation'),
+    ('beatsAhead', 'beats_ahead'), ('beatsBehind', 'beats_behind'),
+)
+TRACK_SINGLE_TILE = (('justThisTile', 'just_this_tile'),)
 ACTION_FIELDS = {
     'SetSpeed': (('angleOffset', 'angle_offset'),),
     'Twirl': (),
@@ -66,12 +76,16 @@ ACTION_FIELDS = {
         ('scale', 'scale'), ('opacity', 'opacity'), ('justThisTile', 'just_this_tile'),
         ('editorOnly', 'editor_only'), ('stickToFloors', 'stick_to_floors'),
     ),
-    'MoveTrack': (
-        ('startTile', 'start_tile'), ('endTile', 'end_tile'), ('gapLength', 'gap_length'),
-        ('duration', 'duration'), ('positionOffset', 'position_offset'), ('rotationOffset', 'rotation_offset'),
-        ('scale', 'scale'), ('opacity', 'opacity'), ('angleOffset', 'angle_offset'), ('ease', 'ease'),
+    'MoveTrack': TRACK_RANGE_FIELDS + (
+        ('positionOffset', 'position_offset'), ('rotationOffset', 'rotation_offset'),
+        ('scale', 'scale'), ('opacity', 'opacity'), ('ease', 'ease'),
         ('maxVfxOnly', 'max_vfx_only'), ('eventTag', 'event_tag'),
     ),
+    'ColorTrack': TRACK_COLOR_FIELDS + TRACK_SINGLE_TILE,
+    'AnimateTrack': TRACK_ANIMATION_FIELDS + TRACK_SINGLE_TILE,
+    'ChangeTrack': TRACK_COLOR_FIELDS + TRACK_ANIMATION_FIELDS + TRACK_SINGLE_TILE,
+    'LightBridge': TRACK_RANGE_FIELDS + (('brightness', 'brightness'), ('turnOff', 'turn_off')),
+    'CollectTrack': TRACK_RANGE_FIELDS + (('targetPosition', 'target_position'), ('rotation', 'rotation')),
     'RepeatEvents': (
         ('repeatType', 'repeat_type'), ('repetitions', 'repetitions'), ('floorCount', 'floor_count'),
         ('interval', 'interval'), ('gapLength', 'gap_length'), ('executeOnCurrentFloor', 'execute_on_current_floor'),
@@ -97,6 +111,7 @@ BOOL_FIELDS = (
     'follow_speed_changes',
     'pulse_on_floor', 'start_cam_low_vfx', 'dont_disable', 'min_vfx_only', 'fade_out',
     'execute_on_current_floor', 'ignore_input', 'just_this_tile', 'editor_only', 'stick_to_floors', 'max_vfx_only',
+    'turn_off',
 )
 DEPENDENCIES = ("RepeatEvents", "SetConditionalEvents", "SetInputEvent")
 

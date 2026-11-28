@@ -3,17 +3,18 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-26
+#   Date  : 2026-11-28
 #  ⠀
 # =================================================
 
 
-from collections import defaultdict, namedtuple
+from collections import defaultdict
 
 from ....common.worlds import WORLDS
-from ....lib.chart import _integer, _number
+from ....lib.chart import _number
 from ..camera.cues import boolean, choice, floor_beat, floor_entries, tile_size, vector
 from ..camera.easing import EASE_NAMES, ease_value
+from .track_effects import Tween, compile_effects, tile_index, timed_range
 
 
 ANGLE_TICKS = 1020
@@ -28,7 +29,6 @@ TRACK_WORD_BASE = 128
 TRACK_FLOOR_BASE = 1 << 18
 CLOCK_MAX = (1 << 24) // TRACK_WORD_BASE - 1
 CHANNELS = ('x', 'y', 'rotation', 'scale_x', 'scale_y', 'opacity')
-Tween = namedtuple('Tween', 'at end initial target ease')
 
 
 def direction_code(angle):
@@ -36,16 +36,6 @@ def direction_code(angle):
     量化砖边的连接方向，0 留给轨道首尾的空连接。
     """
     return 1 + int(round(angle * ANGLE_TICKS / 360.0)) % ANGLE_TICKS
-
-
-def _tile_index(reference, floor, last):
-    """
-    按 IDFromTile 的参照和首尾裁切规则解析砖号。
-    """
-    offset, kind = reference
-    offset = _integer(offset, "track tile offset", -(1 << 31), (1 << 31) - 1)
-    origin = {'ThisTile': floor, 'Start': 0, 'End': last}[kind]
-    return max(0, min(last, origin + offset))
 
 
 def _positioned_floors(chart):
@@ -73,7 +63,7 @@ def _positioned_floors(chart):
                 dy = _number(dy, "PositionTrack.position_offset.y")
                 local[0] += dx
                 local[1] += dy
-                reference = _tile_index(action.get('relative_to', (0, "ThisTile")), floor, chart.length)
+                reference = tile_index(action.get('relative_to', (0, "ThisTile")), floor, chart.length)
                 if reference != floor:
                     ref_x, ref_y = positions[reference]
                     local[0] += ref_x - x - persistent[0]
@@ -100,20 +90,13 @@ def _movement(action, entries, beats, last):
     """
     读取 ffxMoveFloorPlus 的范围、歌曲时刻和六个独立补间通道。
     """
-    floor = action['floor']
-    start = _tile_index(action.get('start_tile', (0, "ThisTile")), floor, last)
-    end = _tile_index(action.get('end_tile', (0, "ThisTile")), floor, last)
-    low, high = sorted((start, end))
-    gap = _integer(action.get('gap_length', 0), "MoveTrack.gap_length", 0)
-    beat = beats[floor]
-    at = entries[floor] + _number(action.get('angle_offset', 0), "MoveTrack.angle_offset") * beat / 180.0
-    duration = _number(action.get('duration', 1), "MoveTrack.duration", 0.0) * beat
+    at, duration, tiles = timed_range(action, entries, beats, last)
     ease = choice(action.get('ease', "Linear"), EASE_NAMES, "MoveTrack.ease")
     dx, dy = vector(action.get('position_offset', (None, None)), "MoveTrack.position_offset")
     sx, sy = vector(action.get('scale', (None, None)), "MoveTrack.scale")
     rotation = _number(action['rotation_offset'], "MoveTrack.rotation_offset") if 'rotation_offset' in action else None
     opacity = _number(action['opacity'], "MoveTrack.opacity") / 100.0 if 'opacity' in action else None
-    return at, floor, duration, ease, range(low, high + 1, 1 + gap), (
+    return at, action['floor'], duration, ease, tiles, (
         dx, dy, rotation, sx / 100.0 if sx is not None else None, sy / 100.0 if sy is not None else None, opacity,
     )
 
@@ -161,7 +144,7 @@ def _position_at(pose, track, at):
 
 class TrackLayout(object):
     """
-    为 CPU 星球位置和 GPU 轨道图集共享原版预摆与定时 MoveTrack 数据。
+    编译星球使用的轨道姿态和 GPU 使用的地砖演出。
     """
     def __init__(self, chart):
         shape = choice(chart.track_settings.get('tile_shape', "Long"), tuple(HALF_WIDTHS), "settings.tile_shape")
@@ -175,6 +158,7 @@ class TrackLayout(object):
         automatic = []
         resets = defaultdict(list)
         beats = tuple(floor_beat(arc) for arc in chart.arcs) + (chart.arcs[-1].beat,)
+        self.effects = compile_effects(chart, self.poses, self.entries, beats)
         recovery_tags = {
             action['floor']: action.get('on_checkpoint_tag') for action in chart.camera_actions
             if action['event_type'] == "SetConditionalEvents"
@@ -194,7 +178,7 @@ class TrackLayout(object):
             else:
                 raise ValueError("MoveTrack on floor {0}: bake hit-triggered actions before loading".format(floor))
 
-        self.moves = bool(automatic or resets)
+        self.animated = bool(automatic or resets or any(effect.tracks for effect in self.effects.values()))
         self.variants = [_timelines(self.poses, automatic)]
         if resets:
             self.checkpoints = tuple(sorted(set(chart.checkpoints) - {chart.first_step}))
@@ -212,7 +196,7 @@ class TrackLayout(object):
         variant = self.checkpoints.index(first_step) + 1 if first_step in self.checkpoints else 0
         if variant:
             at = max(at, self.entries[first_step])
-        if not chart_id or not self.moves:
+        if not chart_id or not self.animated:
             return float(chart_id), at, variant
         ticks = max(0, min(CLOCK_MAX, int(round(at * CLOCK_RATE)) + CLOCK_ZERO))
         return float(chart_id + variant * TRACK_CHART_BASE + ticks * TRACK_WORD_BASE), (ticks - CLOCK_ZERO) / float(CLOCK_RATE), variant

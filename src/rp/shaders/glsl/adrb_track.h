@@ -116,12 +116,89 @@ float trackShapeEdge(highp vec2 local, highp float geometry) {
     return (mix(a, b, weight.y) * 255.0 - 128.0) / 1024.0;
 }
 
+float trackEffectProgress(highp float from, highp float tick) {
+    highp float end = trackTexel(from + 1.0);
+    if (tick >= end) return 1.0;
+    highp float start = trackTexel(from);
+    if (tick <= start) return 0.0;
+    return (tick - start) / (end - start);
+}
+
+float trackEffectLinear(float base, highp float timeline, highp float tick) {
+    if (timeline == 0.0) return base;
+    highp float count = trackTexel(timeline);
+    for (int i = 0; i < TRACK_EFFECT_TWEENS; ++i) {
+        if (float(i) >= count) break;
+        highp float from = timeline + 1.0 + (count - 1.0 - float(i)) * 5.0;
+        highp float start = trackTexel(from);
+        if (tick < start) continue;
+        highp float end = trackTexel(from + 1.0);
+        float target = trackPose(from + 3.0);
+        if (tick >= end) return target;
+        return mix(trackPose(from + 2.0), target, (tick - start) / (end - start));
+    }
+    return base;
+}
+
+void applyTrackEffect(
+    highp float address, highp float tick, inout highp vec2 center, inout highp vec2 scale,
+    inout float angle, inout float opacity, out vec4 tint, out float flash
+) {
+    highp float mode = trackTexel(address);
+    highp float channels = trackTexel(address + 1.0);
+    float alpha = trackTexel(address + 3.0);
+    tint = vec4(0.0);
+    flash = 0.0;
+    if (alpha > 0.0) {
+        highp float rgb = trackTexel(address + 2.0);
+        tint = vec4(mod(floor(rgb / vec3(1.0, 256.0, 65536.0)), 256.0) / 255.0, 1.0);
+        opacity *= (alpha - 1.0) / 255.0;
+    }
+    if (channels == 0.0) return;
+
+    float appearType = mod(mode, 4.0);
+    float disappearType = mod(floor(mode / 4.0), 4.0);
+    if (appearType > 0.0) {
+        float appear = trackEffectProgress(trackTexel(channels) + 1.0, tick);
+        if (appearType == 1.0) {
+            opacity *= appear;
+        } else {
+            appear = sin(appear * 1.57079632679);
+            center += vec2(trackPose(address + 4.0), trackPose(address + 5.0)) * (1.0 - appear);
+            scale *= appear;
+        }
+    }
+    if (disappearType > 0.0) {
+        float disappear = trackEffectProgress(trackTexel(channels + 1.0) + 1.0, tick);
+        if (disappearType == 1.0) {
+            opacity *= 1.0 - disappear;
+        } else {
+            disappear = sin(disappear * 1.57079632679);
+            center += vec2(trackPose(address + 6.0), trackPose(address + 7.0)) * disappear;
+            scale *= 1.0 - disappear;
+        }
+    }
+    opacity *= trackEffectLinear(floor(mode / 16.0), trackTexel(channels + 2.0), tick);
+    flash = trackEffectLinear(0.0, trackTexel(channels + 3.0), tick);
+
+    highp float collectTimeline = trackTexel(channels + 4.0);
+    float collect = collectTimeline > 0.0 ? trackEffectProgress(collectTimeline + 1.0, tick) : 0.0;
+    if (collect > 0.0) {
+        collect = collect * collect * collect;
+        vec2 target = vec2(trackPose(address + 8.0), trackPose(address + 9.0));
+        center = mix(center, target, collect);
+        angle += radians(trackPose(address + 10.0)) * collect;
+        scale *= 1.0 - smoothstep(0.65, 1.0, collect);
+    }
+}
+
 vec3 drawTrack(vec3 background, highp vec2 point, highp float word, highp float step, float tempoFrame) {
     highp float chart = mod(word, TRACK_CHART_BASE);
     if (chart < 0.5) return background;
     highp float header = (chart - 1.0) * TRACK_CHART_HEADER;
     highp float variant = floor(mod(word, TRACK_WORD_BASE) / TRACK_CHART_BASE);
     highp float tick = floor(word / TRACK_WORD_BASE);
+    highp float effectRoot = TRACK_EFFECT_INDEX > 0.0 ? trackTexel(TRACK_EFFECT_INDEX + chart - 1.0) : 0.0;
     highp float bucketBase = trackTexel(header + 1.0);
     highp float start = trackCell(floor(point), header, bucketBase);
     if (start == 0.0) return background;
@@ -141,25 +218,37 @@ vec3 drawTrack(vec3 background, highp vec2 point, highp float word, highp float 
         highp float address = trackTexel(cellEntry + 1.0);
         highp float pose = address + 1.0;
         highp float channels = trackPoseChannels(address, variant);
+        highp float tileIndex = 0.0;
         highp vec2 center = trackCenter(pose, channels, tick);
-        highp vec2 delta = point - center;
         highp vec2 scale = vec2(
             trackAnimatedPose(pose, channels, 3.0, tick), trackAnimatedPose(pose, channels, 4.0, tick)
         );
-        if (any(equal(scale, vec2(0.0))) || length(delta) > extent * max(abs(scale.x), abs(scale.y))) continue;
-        float opacity = clamp(trackAnimatedPose(pose, channels, 5.0, tick), 0.0, 1.0);
+        vec4 tint = vec4(0.0);
+        float flash = 0.0;
+        float effectRotation = 0.0;
+        float effectOpacity = 1.0;
+        if (effectRoot > 0.0) {
+            tileIndex = trackTexel(cellEntry);
+            highp float effect = trackTexel(effectRoot + tileIndex);
+            if (effect > 0.0) {
+                applyTrackEffect(effect, tick, center, scale, effectRotation, effectOpacity, tint, flash);
+            }
+        }
+        highp vec2 delta = point - center;
+        if (effectOpacity == 0.0 || any(equal(scale, vec2(0.0))) || length(delta) > extent * max(abs(scale.x), abs(scale.y))) continue;
+        float opacity = clamp(trackAnimatedPose(pose, channels, 5.0, tick), 0.0, 1.0) * effectOpacity;
         if (opacity == 0.0) continue;
-        float angle = radians(trackAnimatedPose(pose, channels, 2.0, tick));
+        float angle = radians(trackAnimatedPose(pose, channels, 2.0, tick)) + effectRotation;
         float c = cos(angle);
         float s = sin(angle);
         highp vec2 local = mat2(c, -s, s, c) * delta / scale;
         if (longHalfWidth == 0.0 && length(local) >= extent) continue;
         highp float geometry = trackTexel(address);
-        highp float relative = trackTexel(cellEntry) - step;
+        highp float relative = (effectRoot > 0.0 ? tileIndex : trackTexel(cellEntry)) - step;
         float marker = relative < 0.0 ? 0.0 : floor(geometry / markerBase);
         float edge = longHalfWidth > 0.0 ? trackLongEdge(local, geometry, longHalfWidth) : trackShapeEdge(local, geometry);
         vec4 layer = trackTileInk(
-            TEXTURE_0, local, edge, relative, marker, tempoFrame, address == finishAddress
+            TEXTURE_0, local, edge, relative, marker, tempoFrame, address == finishAddress, tint, flash
         ) * opacity;
         color += transmission * layer.rgb;
         transmission *= 1.0 - layer.a;

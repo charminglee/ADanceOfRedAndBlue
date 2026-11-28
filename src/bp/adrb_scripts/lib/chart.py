@@ -15,7 +15,9 @@ from ..common.config import COUNT_IN
 START_LEAD = 0.45
 CHART_SOUND_PREFIX = "adrb.chart."
 EVENT_TYPES = ("SetSpeed", "Twirl", "Checkpoint", "Pause", "Hold")
-TRACK_EVENT_TYPES = ("PositionTrack", "MoveTrack")
+TRACK_APPEARANCE_TYPES = ("ColorTrack", "AnimateTrack", "ChangeTrack")
+TRACK_EFFECT_TYPES = TRACK_APPEARANCE_TYPES + ("LightBridge", "CollectTrack")
+TRACK_EVENT_TYPES = ("PositionTrack", "MoveTrack") + TRACK_EFFECT_TYPES
 CAMERA_EVENT_TYPES = (
     "MoveCamera", "ShakeScreen", "RepeatEvents", "SetConditionalEvents", "SetInputEvent",
     "JerkCamera", "RestoreCamera", "SetCameraPulse", "RotateCamera",

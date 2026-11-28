@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-26
+#   Date  : 2026-11-28
 #  ⠀
 # =================================================
 
@@ -22,6 +22,7 @@ from adrb_scripts.modules.renderer.board.track import (
     CHANNELS, CLOCK_MAX, CLOCK_RATE, CLOCK_ZERO, TRACK_CHART_BASE, TRACK_FLOOR_BASE, TRACK_PATHS,
     TRACK_WORD_BASE, TrackLayout, direction_code,
 )
+from adrb_scripts.modules.renderer.board.track_effects import EFFECT_CHANNELS
 from track_shapes import (
     SHAPE_ANGLE_BASE, SHAPE_ANGLE_STEPS, SHAPE_INDEX_BASE, SHAPE_PIXELS, SHAPE_SHADOW, floor_polygon, shape_image,
 )
@@ -54,7 +55,7 @@ def _clock_word(seconds):
     """
     tick = round(seconds * CLOCK_RATE) + CLOCK_ZERO
     if not 0 <= tick <= CLOCK_MAX:
-        raise ValueError("MoveTrack 时间超出图集时钟范围：{0}".format(seconds))
+        raise ValueError("地砖动作时间超出图集时钟范围：{0}".format(seconds))
     return tick
 
 
@@ -71,14 +72,13 @@ def _channel_bounds(initial, variants, channel):
     return min(values), max(values)
 
 
-def _encode_tweens(texels, variants):
+def _encode_tweens(texels, variants, width):
     """
-    每个检查点分支保存六个通道地址；只序列化真正发生变化的通道。
+    每个分支保存通道地址，只序列化发生变化的通道。
     """
     if not any(variants):
         return 0, 0
     start = len(texels)
-    width = len(CHANNELS)
     texels.extend([0] * (len(variants) * width))
     longest = 0
     for index, variant in enumerate(variants):
@@ -91,6 +91,27 @@ def _encode_tweens(texels, variants):
                     _clock_word(motion.at), _clock_word(motion.end), _pose_word(motion.initial),
                     _pose_word(motion.target), EASE_NAMES.index(motion.ease),
                 ))
+    return start, longest
+
+
+def _encode_effects(texels, layout):
+    """
+    写入按砖号索引的外观与特效补间，普通谱面不分配此段图集空间。
+    """
+    if not layout.effects:
+        return 0, 0
+    start = len(texels)
+    texels.extend([0] * len(layout.poses))
+    longest = 0
+    for tile, effect in sorted(layout.effects.items()):
+        tracks = {channel: effect.tracks[name] for channel, name in enumerate(EFFECT_CHANNELS) if name in effect.tracks}
+        channels, count = _encode_tweens(texels, (tracks,), len(EFFECT_CHANNELS))
+        longest = max(longest, count)
+        texels[start + tile] = len(texels)
+        red, green, blue, alpha = effect.color or (0, 0, 0, -1)
+        mode = effect.appear + 4 * effect.disappear + 16 * effect.bridge_visible
+        texels.extend((mode, channels, red + 256 * green + 65536 * blue, alpha + 1))
+        texels.extend(map(_pose_word, effect.arrival + effect.departure + effect.target + (effect.spin,)))
     return start, longest
 
 
@@ -156,13 +177,22 @@ def _tile_cells(chart, layout, texels, shapes):
         else:
             geometry, outline = _contour_geometry(chart, tile, marker, length, width, shapes)
         variants = [track[tile] for track in layout.variants]
-        motion, longest = _encode_tweens(texels, variants)
+        motion, longest = _encode_tweens(texels, variants, len(CHANNELS))
         max_tweens = max(longest, max_tweens)
         address = len(texels)
         addresses.append(address)
         texels.extend((geometry, *map(_pose_word, pose), motion))
         x0, x1 = _channel_bounds(pose[0], variants, 0)
         y0, y1 = _channel_bounds(pose[1], variants, 1)
+        if tile in layout.effects:
+            effect = layout.effects[tile]
+            dx, dy = zip(effect.arrival, effect.departure)
+            x0, x1 = x0 + sum(min(0, v) for v in dx), x1 + sum(max(0, v) for v in dx)
+            y0, y1 = y0 + sum(min(0, v) for v in dy), y1 + sum(max(0, v) for v in dy)
+            if 'collect' in effect.tracks:
+                target_x, target_y = effect.target
+                x0, x1 = min(x0, target_x), max(x1, target_x)
+                y0, y1 = min(y0, target_y), max(y1, target_y)
         scales = _channel_bounds(pose[3], variants, 3) + _channel_bounds(pose[4], variants, 4)
         # 使用原始轮廓的外接圆覆盖动画旋转和非等比缩放后的所有候选格。
         reach = max(map(abs, scales)) * outline + 2.0 / POSE_STEPS
@@ -205,12 +235,16 @@ def build_tracks(charts, labels, stage):
         raise ValueError("曲目数量超出轨道时钟字的曲目编号范围")
     texels = [0] * (CHART_HEADER * len(TRACK_PATHS))
     shapes = {}
-    max_probes, max_tiles, max_tweens = 1, 1, 1
+    effect_roots = []
+    max_probes, max_tiles, max_tweens, max_effect_tweens = 1, 1, 1, 1
     for index, path in enumerate(TRACK_PATHS):
         chart = charts[path]
         layout = TrackLayout(chart)
+        root, effect_tweens = _encode_effects(texels, layout)
+        effect_roots.append(root)
         cells, addresses, tweens, long_width, spacing = _tile_cells(chart, layout, texels, shapes)
         max_tweens = max(max_tweens, tweens)
+        max_effect_tweens = max(max_effect_tweens, effect_tweens)
         keys = sorted(cells)
         size = 1 << (2 * len(cells) - 1).bit_length()
         # 选取连续冲突最短的表。每轴乘法限制在 highp float 的精确整数范围内。
@@ -256,7 +290,11 @@ def build_tracks(charts, labels, stage):
         for y in range(min_y, max_y + 1)
         for x in range(min_x, max_x + 1)
     )
+    effect_index = len(texels) if any(effect_roots) else 0
+    if effect_index:
+        texels.extend(effect_roots)
     map_layout = [
+        "const highp float TRACK_EFFECT_INDEX = {0}.0;".format(effect_index),
         "const highp float MENU_MAP_OFFSET = {0}.0;".format(map_offset),
         "const highp vec2 MENU_MAP_ORIGIN = vec2({0}.0, {1}.0);".format(min_x, min_y),
         "const highp vec2 MENU_MAP_SIZE = vec2({0}.0, {1}.0);".format(map_width, map_height),
@@ -297,6 +335,7 @@ def build_tracks(charts, labels, stage):
         "const int TRACK_BUCKET_PROBES = {3};\n"
         "const int TRACK_CELL_TILES = {4};\n".format(ATLAS_WIDTH, height, labels.height, max_probes, max_tiles)
         + "const int TRACK_CHANNEL_TWEENS = {0};\n".format(max_tweens)
+        + "const int TRACK_EFFECT_TWEENS = {0};\n".format(max_effect_tweens)
         + "const highp float TRACK_CHART_HEADER = {0}.0;\n".format(CHART_HEADER)
         + "const highp float TRACK_WORLD_REFERENCE_SIZE = {0};\n".format(tile_size("Long"))
         + "const highp float TRACK_POSE_STEPS = {0}.0;\n".format(POSE_STEPS)
