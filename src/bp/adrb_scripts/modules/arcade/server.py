@@ -150,6 +150,19 @@ class ArcadeServer(BaseServer):
         if screen['player']:
             self.NotifyToClient(player, ServerEvent.AdrbScreenUpdate, {'kind': "busy"})
             return False
+
+        # 旧存档补建的附属方块实体没有有效 ID，客户端不会绘制判定文字。
+        block_info = LvComp.BlockInfo
+        dimension = screen['dimension']
+        for pos in screen_blocks(screen['anchor'], screen['orientation'])[1:]:
+            block = block_info.GetBlockNew(pos, dimension)
+            if not block or block['name'] != BlockId.ADRB_SCREEN_PART:
+                continue
+            entity = block_info.GetBlockEntityData(dimension, pos)
+            if entity and entity['_uniqueId']['__value__'] == -1:
+                if block_info.SetBlockNew(pos, AIR, dimensionId=dimension):
+                    block_info.SetBlockNew(pos, block, dimensionId=dimension)
+
         screen['player'] = player
         self.player_screens[player] = screen['id']
         self._publish(screen)
