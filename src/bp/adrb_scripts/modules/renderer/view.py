@@ -17,7 +17,9 @@ from ...nuoyanlib.client import LvComp
 from ..arcade.config import FAIL_ANIMATION_DURATION, FAIL_RESULT_TIME, SONG_PAGE_SIZE
 from ..arcade.menu import DIRECTIONS, INTRO_DURATION, ORBIT_PERIOD, orbit_heading, title_heading
 from .board.board import BoardLayer, TEMPO_ICON_FPS, TEMPO_ICON_LOOP_FRAMES
-from .board.planets import ORBIT_DASHES_PER_SECOND, PlanetMotion, REVOLUTION, SMOKE_LIFETIME, opening_radius
+from .board.planets import (
+    ORBIT_DASHES_PER_SECOND, PlanetMotion, REVOLUTION, opening_radius, pack_circular_planets,
+)
 from .camera.motion import CameraMotion, FollowCamera
 from .judgments import JUDGMENT_LIMIT, pack_board_frame
 from .packing import pack_camera_word, pack_screen_word
@@ -25,7 +27,6 @@ from .ui import calibration_frame, clear_frame, countdown_stage
 
 
 TEMPO_FRAME_STRIDE = 6
-CLEAR_TRAIL_MAX_SPAN = 2.8
 
 
 class ScreenView(object):
@@ -132,7 +133,7 @@ class ScreenView(object):
         mode = state['mode']
         progress_notice = 2.0 * reload_status
         if mode == ScreenMode.CALIBRATION:
-            return calibration_frame(progress_notice, active, calibration)
+            return calibration_frame(progress_notice, active, calibration, now)
         if mode in (ScreenMode.IDLE, ScreenMode.SELECT):
             return self._menu_frame(now, progress_notice)
 
@@ -205,11 +206,9 @@ class ScreenView(object):
             )
         if clear:
             (first, second), feedback = clear_frame(state['result'], song_label, tempo_frame)
-            # 终点是定半径公转，用十位字段传送有方向的拖尾弧长，保留统计占用的粒子槽位。
-            span = chart.clear_velocity * min(clear_age, SMOKE_LIFETIME)
-            span = max(-CLEAR_TRAIL_MAX_SPAN, min(CLEAR_TRAIL_MAX_SPAN, span))
-            trail_phase = (511 + int(round(511 * span / CLEAR_TRAIL_MAX_SPAN))) / 1023.0
-            screen = pack_screen_word(mode, self.board.planets.dash_phase, board.color, trail_phase)
+            screen = pack_circular_planets(
+                mode, self.board.planets.dash_phase, board.color, chart.clear_velocity, clear_age,
+            )
             return (screen, first, camera, second), feedback, board.track, orbit
 
         if not playing:

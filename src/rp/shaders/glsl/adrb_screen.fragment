@@ -498,7 +498,8 @@ vec3 calibrationMarkers(vec3 color, vec2 p, highp vec4 marks, float count) {
 }
 
 vec3 drawCalibration(
-    vec3 color, vec2 p, float heading, highp vec4 status, highp vec4 firstMarks, highp vec4 lastMarks
+    vec3 color, vec2 p, float heading, highp vec3 screen, highp vec4 status,
+    highp vec4 firstMarks, highp vec4 lastMarks
 ) {
     float phase = status.x;
     color = mapLabel(color, p, vec2(0.5, 0.155), 0.084, 2.0, BLUE);
@@ -520,7 +521,7 @@ vec3 drawCalibration(
             float axis = 1.0 - smoothstep(0.0, 0.022, abs(dot(normal, point)));
             color = mix(color, TEAL, axis * (1.0 - smoothstep(0.95, 1.15, radius)) * 0.56);
         }
-        color = drawCalibrationPlanets(color, point, heading);
+        color = drawPlanets(color, point, vec2(cos(heading), sin(heading)), screen, vec4(1.0));
         if (abs(radius - 1.0) < 0.075) {
             color = calibrationMarkers(color, point, firstMarks, status.z);
             color = calibrationMarkers(color, point, lastMarks, status.z - 8.0);
@@ -571,7 +572,7 @@ void main() {
     } else if (mode > 1.5 && mode < 2.5) {
         color = drawMenuMap(p, session, screen, feedback, EXTRA_ACTOR_UNIFORM3);
     } else if (mode > 6.5) {
-        color = drawCalibration(color, p, session.w, feedback, EXTRA_ACTOR_UNIFORM3, EXTRA_ACTOR_UNIFORM4);
+        color = drawCalibration(color, p, session.w, screen, feedback, EXTRA_ACTOR_UNIFORM3, EXTRA_ACTOR_UNIFORM4);
     } else if (mode > 5.5) {
         color = drawSongList(color, p, feedback, EXTRA_ACTOR_UNIFORM3, session.y);
     } else {

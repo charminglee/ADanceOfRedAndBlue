@@ -62,7 +62,7 @@ def run_calibration_cases():
         median.update(median.start + beat * BEAT + offset, True)
     assert median.milliseconds() == 230 and median.outliers == {0, 2}
     marks = tuple((heading, i in median.outliers) for i, (heading, _) in enumerate(median.samples))
-    frame = calibration_frame(0.0, True, (int(median.phase), 230, int(median.rank), 0.0, 0.0, marks))
+    frame = calibration_frame(0.0, True, (int(median.phase), 230, int(median.rank), 0.0, 0.0, marks), 0.0)
     assert frame[1][2] == 4.0 and all(word % 2048 >= 1024 for word in frame[2][:2])
     assert all(word // 2048 < 1024 for word in frame[2][:2])
 
@@ -128,7 +128,7 @@ def run_calibration_cases():
         view.apply(failed, board, clock, now)
         feedback = view.frame(result_at, True, 0, offset, ())[1]
         assert feedback[1] == 57.0 and feedback[3] == 1.0
-    assert calibration_frame(0.0, True, (int(CalibrationPhase.READY), 12))[1] == (0.0, 12.0, 0.0, 0.0)
+    assert calibration_frame(0.0, True, (int(CalibrationPhase.READY), 12), 0.0)[1] == (0.0, 12.0, 0.0, 0.0)
     return {
         'ok': True, 'fast_ms': fast.milliseconds(), 'long_rank': steady.rank.name, 'wrapped_ms': -113,
         'aligned_offsets_ms': [-120, 120],

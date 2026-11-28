@@ -22,51 +22,6 @@ vec3 sphere(vec3 color, vec2 p, vec2 center, vec3 accent, float radius) {
     return mix(color, accent * light, body);
 }
 
-vec3 shadeSmoke(vec3 color, vec3 accent, float age, float distance, float puffA, float puffB) {
-    // 头部略宽于球体，尾端逐渐收尖。
-    float taper = 1.0 - 0.90 * pow(age, 1.25);
-    float halfWidth = 0.26 * taper * (1.0 + 0.10 * puffB * age);
-    if (distance >= halfWidth) {
-        return color;
-    }
-    float radialFalloff = 1.0 - smoothstep(0.05, 1.0, distance / halfWidth);
-    float lifeAlpha = 1.0 - pow(age, 1.35);
-    float density = 0.93 + 0.07 * puffA;
-    vec3 trailColor = mix(accent, accent * 0.45, age);
-    float alpha = clamp(1.14 * radialFalloff * lifeAlpha * density, 0.0, 1.0);
-    return mix(color, trailColor, alpha);
-}
-
-vec3 smokeTrail(vec3 color, vec2 p, vec2 pivot, vec3 accent, float heading, float span, float elapsed) {
-    float spanAbs = abs(span);
-    vec2 local = p - pivot;
-    float radiusSquared = dot(local, local);
-    if (spanAbs < 0.001 || elapsed >= 1.0 || radiusSquared < 0.30 || radiusSquared > 2.20) {
-        return color;
-    }
-    float radius = sqrt(radiusSquared);
-    float theta = local.x == 0.0 ? sign(local.y) * 1.570796 : atan(local.y, local.x);
-    float dir = sign(span);
-    float angleDiff = mod((heading - theta) * dir + 3.14159265, 6.2831853) - 3.14159265;
-    if (angleDiff < -0.30 || angleDiff > spanAbs) {
-        return color;
-    }
-    float u = clamp(angleDiff / spanAbs, 0.0, 1.0);
-    float age = u + elapsed;
-    if (age >= 1.0) {
-        return color;
-    }
-    // 叠加多频柔和扰动，还原粒子圆盘发射带来的蓬松边缘质感
-    float puffA = sin(angleDiff * 19.0 + heading * 3.0);
-    float puffB = cos(angleDiff * 33.0 - heading * 5.0);
-    float radialShift = (puffA * 0.6 + puffB * 0.4) * 0.024 * (0.25 + 0.75 * age);
-    float radialDist = abs(radius - (1.0 + radialShift));
-    if (angleDiff < 0.0) {
-        radialDist = length(vec2(angleDiff, radialDist));
-    }
-    return shadeSmoke(color, accent, age, radialDist, puffA, puffB);
-}
-
 vec2 smokeCoverage(vec2 offset, float age, float clock) {
     float radius = mix(MOVING_BALL_RADIUS, SMOKE_RADIUS, smoothstep(0.0, 0.14, age)) * (1.0 - 0.48 * age);
     float bounds = radius * (1.0 + SMOKE_ROUGHNESS);
@@ -234,29 +189,24 @@ vec4 sprayTrailSparks(vec4 layer, vec2 point, float age, float slot, float blue)
     return layer;
 }
 
-vec3 drawSmoke(
-    vec3 color, vec2 point, vec2 movingCenter, highp vec4 history, float clock, float liveLink, bool shrinking
+void unpackSmokeSamples(
+    highp vec4 history, vec2 movingCenter, float liveLink, bool shrinking,
+    out vec4 samples[8], out vec4 arcFits[8]
 ) {
     bool opening = history.x < 0.0;
-    highp vec4 packedHistory = history;
-    history = abs(history);
-    if (all(equal(history, vec4(1.0)))) {
-        return color;
-    }
     float coordinateScale = opening ? 31.0 : 8.0;
-    vec4 samples[8];
     // 当前圆弧用球的实际支点。旧圆弧用同一组采样估算共享圆心，避免在格点处折转。
-    vec4 arcFits[8];
     vec3 fit = vec3(0.0);
     vec3 next = vec3(movingCenter, liveLink);
     vec2 arcEnd = movingCenter;
     bool activeArc = liveLink > 1.5;
     for (int i = 3; i >= 0; --i) {
-        if (shrinking) coordinateScale = packedHistory[i] < 0.0 ? 31.0 : 8.0;
+        if (shrinking) coordinateScale = history[i] < 0.0 ? 31.0 : 8.0;
         highp vec2 codes = vec2(0.0);
-        if (history[i] > 1.0) {
+        highp float word = abs(history[i]);
+        if (word > 1.0) {
             // 两个十五位采样点跨越中间的十位字段。
-            highp vec3 digits = decodeRenderWord(history[i]);
+            highp vec3 digits = decodeRenderWord(word);
             codes = vec2(digits.x + 1024.0 * mod(digits.y, 32.0), floor(digits.y / 32.0) + 32.0 * digits.z);
         }
         for (int j = 1; j >= 0; --j) {
@@ -285,9 +235,50 @@ vec3 drawSmoke(
             next = vec3(center, link);
         }
     }
+}
 
+vec3 drawSmoke(
+    vec3 color, vec2 point, vec2 movingCenter, highp vec4 history, highp vec3 screen, float mode
+) {
+    float clock = floor(screen.z / 16.0);
+    float liveLink = floor(screen.x / 256.0);
     const float interval = 0.125;
     float phase = mod(clock, 8.0) * interval;
+    bool shrinking = mode == 5.0;
+    bool circular = mode == 4.0 || mode == 7.0;
+    bool opening = !circular && history.x < 0.0;
+    vec4 samples[8];
+    vec4 arcFits[8];
+    if (circular) {
+        bool full = mod(liveLink, 2.0) > 0.5;
+        bool separated = liveLink >= 2.0;
+        float count = full ? 8.0 : floor(clock / 8.0);
+        highp float turn = (screen.y - 512.0) * (6.283185307179586 / 1024.0);
+        if (count < 0.5 || (turn == 0.0 && !separated)) {
+            return color;
+        }
+        liveLink = separated ? 0.0 : (turn < 0.0 ? 2.0 : 3.0);
+        float blue = 1.0 - mod(floor(screen.z / 8.0), 2.0);
+        // 快速跳过半圈时保留离散粒子。转角以八分之一采样间隔编码。
+        if (separated) turn *= 8.0;
+        highp float angle = -turn * (7.0 + phase);
+        highp vec2 oldest = vec2(cos(angle), sin(angle));
+        highp vec2 step = vec2(cos(turn), sin(turn));
+        highp vec2 center = mat2(oldest, vec2(-oldest.y, oldest.x)) * movingCenter;
+        highp mat2 advance = mat2(step, vec2(-step.y, step.x));
+        for (int i = 0; i < 8; ++i) {
+            float link = 7.0 - float(i) < count ? liveLink : -1.0;
+            samples[i] = vec4(center, link, blue);
+            arcFits[i] = vec4(0.0, 0.0, 0.0, liveLink > 0.5 ? 1.0 : 0.0);
+            center = advance * center;
+        }
+    } else {
+        if (all(equal(abs(history), vec4(1.0)))) {
+            return color;
+        }
+        unpackSmokeSamples(history, movingCenter, liveLink, shrinking, samples, arcFits);
+    }
+
     float cycle = clock * (1.0 / 64.0);
     vec2 previousPoint = vec2(0.0);
     vec2 beforePreviousPoint = vec2(0.0);
@@ -426,11 +417,8 @@ vec3 drawPlanets(vec3 color, vec2 point, vec2 orbit, highp vec3 screen, highp ve
 
     float mode = mod(screen.z, 8.0);
     float dashPhase = mod(screen.x, 256.0) / 256.0;
-    if (mode == 0.0) {
-        color = mix(color, RED, orbitGuide(point, 1.0, dashPhase) * 0.40);
-        return sphere(color, point, vec2(0.0), RED, ANCHOR_BALL_RADIUS);
-    }
-
+    bool ready = mode == 0.0;
+    bool failing = mode == 5.0;
     bool redAtCenter = mod(floor(screen.z / 8.0), 2.0) < 0.5;
     vec3 anchor = redAtCenter ? RED : BLUE;
     vec3 moving = redAtCenter ? BLUE : RED;
@@ -439,39 +427,21 @@ vec3 drawPlanets(vec3 color, vec2 point, vec2 orbit, highp vec3 screen, highp ve
     bool nearPlanets = dot(point, point) <= 6.25;
 
     if (nearPlanets) {
-        bool failing = mode == 5.0;
         float departingRadius = failing ? 0.0 : clamp(extent - 1.0, 0.0, 1.0);
         color = drawOrbitGuides(color, point, movingCenter, anchor, moving, failing ? min(extent, 1.0) : 1.0,
             departingRadius, dashPhase);
     }
-    if (mode == 4.0) {
-        // 通关状态的第二个字段编码 [-2.8, 2.8] 弧度，511 表示尚未生成拖尾。
-        float span = (screen.y - 511.0) * (2.8 / 511.0);
-        float heading = movingCenter.x == 0.0 ? sign(movingCenter.y) * 1.570796
-            : atan(movingCenter.y, movingCenter.x);
-        color = smokeTrail(color, point, vec2(0.0), moving, heading, span, 0.0);
-    } else {
-        color = drawSmoke(color, point, movingCenter, history, floor(screen.z / 16.0), floor(screen.x / 256.0), mode == 5.0);
-    }
+    color = drawSmoke(color, point, movingCenter, history, screen, mode);
     if (nearPlanets) {
         float anchorDistance = length(point) / ANCHOR_BALL_RADIUS;
         float halo = 0.36 * (1.0 - smoothstep(0.98, 1.18, anchorDistance));
         color = mix(color, anchor, halo);
-        color = sphere(color, point, movingCenter, moving, MOVING_BALL_RADIUS);
+        if (!ready) {
+            color = sphere(color, point, movingCenter, moving, MOVING_BALL_RADIUS);
+        }
         color = sphere(color, point, vec2(0.0), anchor, ANCHOR_BALL_RADIUS);
     }
     return color;
-}
-
-vec3 drawCalibrationPlanets(vec3 color, vec2 point, float heading) {
-    if (dot(point, point) > 6.25) {
-        return color;
-    }
-    vec2 movingCenter = vec2(cos(heading), sin(heading));
-    color = drawOrbitGuides(color, point, movingCenter, RED, BLUE, 1.0, 0.0, 0.0);
-    color = smokeTrail(color, point, vec2(0.0), BLUE, heading, -0.78, 0.0);
-    color = sphere(color, point, movingCenter, BLUE, MOVING_BALL_RADIUS);
-    return sphere(color, point, vec2(0.0), RED, ANCHOR_BALL_RADIUS);
 }
 
 #endif
