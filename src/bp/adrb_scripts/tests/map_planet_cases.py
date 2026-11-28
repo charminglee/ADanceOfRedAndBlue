@@ -19,9 +19,9 @@ from ..modules.arcade.menu import (
 from ..modules.arcade.rhythm import RhythmRun
 from ..modules.arcade.screen_state import initial_run
 from ..modules.arcade.session import start_saved_run
-from ..modules.renderer.board import BoardChart, BoardLayer
+from ..modules.renderer.board.board import BoardChart, BoardLayer
 from ..modules.renderer.packing import DASH_PHASE_STEPS, WORD_BASE
-from ..modules.renderer.planets import REVOLUTION, SMOKE_LAUNCH_SCALE
+from ..modules.renderer.board.planets import REVOLUTION, SMOKE_LAUNCH_SCALE
 from ..modules.renderer.view import ScreenView, TEMPO_FRAME_STRIDE
 from .board_trail_cases import unpack_smoke, unpack_word
 

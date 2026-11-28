@@ -18,9 +18,9 @@ from adrb_scripts.common.worlds import WORLD_IDS
 from adrb_scripts.modules.arcade.menu import CALIBRATION_TILE, CONTINUE_TILE, EXIT_TILE, MAP_TILES, WORLD_TILES
 from adrb_scripts.modules.renderer.camera.cues import tile_size
 from adrb_scripts.modules.renderer.camera.easing import EASE_NAMES
-from adrb_scripts.modules.renderer.track import TRACK_PATHS, direction_code
-from adrb_scripts.modules.renderer.track_motion import (
-    CHANNELS, CLOCK_MAX, CLOCK_RATE, CLOCK_ZERO, TRACK_CHART_BASE, TRACK_WORD_BASE, TrackLayout,
+from adrb_scripts.modules.renderer.board.track import (
+    CHANNELS, CLOCK_MAX, CLOCK_RATE, CLOCK_ZERO, TRACK_CHART_BASE, TRACK_PATHS, TRACK_WORD_BASE, TrackLayout,
+    direction_code,
 )
 from track_shapes import (
     SHAPE_ANGLE_BASE, SHAPE_ANGLE_STEPS, SHAPE_INDEX_BASE, SHAPE_PIXELS, SHAPE_SHADOW, floor_polygon, shape_image,

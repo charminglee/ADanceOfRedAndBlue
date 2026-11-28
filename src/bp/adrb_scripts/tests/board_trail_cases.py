@@ -13,9 +13,9 @@ import math
 from ..common.constant import BeatGrade
 from ..lib.chart import Chart
 from ..modules.arcade.rhythm import RhythmRun
-from ..modules.renderer.board import BoardChart, BoardLayer
+from ..modules.renderer.board.board import BoardChart, BoardLayer
 from ..modules.renderer.packing import MANTISSA_SIZE
-from ..modules.renderer.planets import (
+from ..modules.renderer.board.planets import (
     SMOKE_COORD_BASE,
     SMOKE_COORD_SCALE,
     SMOKE_LAUNCH_SCALE,

@@ -3,19 +3,22 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-27
+#   Date  : 2026-11-26
 #  ⠀
 # =================================================
 
 
 from collections import defaultdict, namedtuple
 
-from ...lib.chart import _integer, _number
-from .camera.cues import boolean, choice, floor_beat, floor_entries, tile_size, vector
-from .camera.easing import EASE_NAMES, ease_value
+from ....common.worlds import WORLDS
+from ....lib.chart import _integer, _number
+from ..camera.cues import boolean, choice, floor_beat, floor_entries, tile_size, vector
+from ..camera.easing import EASE_NAMES, ease_value
 
 
-# 坐标以砖距为单位，砖距是原版基础半长的两倍。
+ANGLE_TICKS = 1020
+TRACK_PATHS = tuple(sorted({path for world in WORLDS for _, path in world['charts']}))
+TRACK_NUMBERS = {path: index + 1 for index, path in enumerate(TRACK_PATHS)}
 HALF_WIDTHS = {"Short": 0.413 / 1.0, "Long": 0.4125 / 1.5}
 CLOCK_RATE = 256
 CLOCK_ZERO = 8 * CLOCK_RATE
@@ -24,6 +27,13 @@ TRACK_WORD_BASE = 128
 CLOCK_MAX = (1 << 24) // TRACK_WORD_BASE - 1
 CHANNELS = ('x', 'y', 'rotation', 'scale_x', 'scale_y', 'opacity')
 Tween = namedtuple('Tween', 'at end initial target ease')
+
+
+def direction_code(angle):
+    """
+    量化砖边的连接方向，0 留给轨道首尾的空连接。
+    """
+    return 1 + int(round(angle * ANGLE_TICKS / 360.0)) % ANGLE_TICKS
 
 
 def _tile_index(reference, floor, last):

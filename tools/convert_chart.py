@@ -105,7 +105,7 @@ DEPENDENCIES = ("RepeatEvents", "SetConditionalEvents", "SetInputEvent")
 sys.path.insert(0, str(BP))
 from adrb_scripts.lib.chart import Chart
 from adrb_scripts.modules.renderer.camera.cues import CameraTrack
-from adrb_scripts.modules.renderer.track_motion import TrackLayout
+from adrb_scripts.modules.renderer.board.track import TrackLayout
 
 
 def _camera_dependencies(source_actions):

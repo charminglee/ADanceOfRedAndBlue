@@ -8,11 +8,11 @@
 # =================================================
 
 
-from ...common.constant import BlockId
-from ...common.config import SCREEN_RANGE
-from ...nuoyanlib.client import LvComp
-from ..arcade.layout import ORIENTATIONS, screen_blocks
-from .packing import pack_render_word
+from ....common.constant import BlockId
+from ....common.config import SCREEN_RANGE
+from ....nuoyanlib.client import LvComp
+from ...arcade.layout import ORIENTATIONS, screen_blocks
+from ..packing import pack_render_word
 
 
 JUDGMENTS_PER_PANEL = 16

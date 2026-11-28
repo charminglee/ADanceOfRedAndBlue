@@ -16,7 +16,7 @@ from ...lib.chart import load_chart
 from ...common.constant import BeatGrade, ClientEvent, ClientModule
 from ...nuoyanlib import client as nyl
 from .._base.client import BaseClient
-from .board import BoardChart
+from .board.board import BoardChart
 from .camera.cues import CameraTrack
 from .view import ScreenView
 

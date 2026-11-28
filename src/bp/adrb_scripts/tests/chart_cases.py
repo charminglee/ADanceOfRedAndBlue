@@ -13,7 +13,7 @@ from ..common.constant import BeatGrade, ScreenMode
 from ..modules.arcade.rhythm import MULTIPRESS_WINDOW, RhythmRun, is_hit
 from ..modules.arcade.screen_state import initial_run
 from ..modules.arcade.session import apply_judgment, start_run
-from ..modules.renderer.board import BoardChart
+from ..modules.renderer.board.board import BoardChart
 
 
 FIXTURE = {

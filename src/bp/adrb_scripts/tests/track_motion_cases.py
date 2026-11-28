@@ -3,8 +3,8 @@
 from ..lib.chart import Chart
 from ..lib.charts.test_chart3 import CHART as WIND_UP
 from ..lib.charts.test_chart11 import CHART as HERACLES
-from ..modules.renderer.board import BoardChart, BoardLayer
-from ..modules.renderer.track_motion import CLOCK_ZERO, TRACK_CHART_BASE, TRACK_WORD_BASE, TrackLayout
+from ..modules.renderer.board.board import BoardChart, BoardLayer
+from ..modules.renderer.board.track import CLOCK_ZERO, TRACK_CHART_BASE, TRACK_WORD_BASE, TrackLayout
 
 
 def run_track_motion_cases():

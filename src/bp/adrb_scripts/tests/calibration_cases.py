@@ -19,7 +19,7 @@ from ..modules.arcade.config import FAIL_ANIMATION_DURATION
 from ..modules.arcade.rhythm import RhythmRun
 from ..modules.arcade.screen_state import initial_run
 from ..modules.arcade.session import start_run
-from ..modules.renderer.board import BoardChart
+from ..modules.renderer.board.board import BoardChart
 from ..modules.renderer.ui import calibration_frame
 from ..modules.renderer.view import ScreenView
 

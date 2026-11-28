@@ -7,7 +7,7 @@ from bisect import bisect_right
 from ..lib.chart import Chart
 from ..lib.charts.test_chart1 import CHART as FIRST_CHART
 from ..lib.charts.test_chart11 import CHART
-from ..modules.renderer.board import BoardChart, BoardLayer
+from ..modules.renderer.board.board import BoardChart, BoardLayer
 from ..modules.renderer.camera.cues import CameraTrack
 from ..modules.renderer.camera.easing import EASE_NAMES, ease_value
 from ..modules.renderer.camera.motion import CameraMotion
