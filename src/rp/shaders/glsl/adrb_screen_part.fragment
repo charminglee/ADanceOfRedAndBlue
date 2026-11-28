@@ -60,14 +60,8 @@ void main() {
     overlay = drawJudgments(overlay, uv, EXTRA_ACTOR_UNIFORM2);
     overlay = drawJudgments(overlay, uv, EXTRA_ACTOR_UNIFORM3);
     overlay = drawJudgments(overlay, uv, EXTRA_ACTOR_UNIFORM4);
-    // 方块实体在不透明通道绘制，用 4×4 有序抖动表示字图覆盖率。
-    vec2 pixel = floor(gl_FragCoord.xy);
-    vec2 low = mod(pixel, 2.0);
-    vec2 high = mod(floor(pixel * 0.5), 2.0);
-    float threshold = 4.0 * (2.0 * abs(low.x - low.y) + low.y)
-        + 2.0 * abs(high.x - high.y) + high.y;
-    if (overlay.a * 16.0 <= threshold + 0.5) discard;
-    vec4 color = vec4(overlay.rgb / overlay.a, 1.0);
+    if (overlay.a <= 0.0) discard;
+    vec4 color = vec4(overlay.rgb / overlay.a, overlay.a);
     applyFog(color, fogColor);
     gl_FragColor = color;
 #if __VERSION__ >= 300

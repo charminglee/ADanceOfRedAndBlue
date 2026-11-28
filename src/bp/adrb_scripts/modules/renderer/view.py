@@ -10,7 +10,6 @@
 
 import math
 from collections import deque
-from operator import itemgetter
 
 from ...common.constant import ScreenMode
 from ...common.worlds import SONG_AUTO_PLAY_LABEL, SONG_LABEL_INDEX, SONG_LABEL_ROWS, WORLD_CHARTS
@@ -33,7 +32,6 @@ CLEAR_TRAIL_MAX_SPAN = 2.8
 JUDGMENT_DURATION = 0.42
 JUDGMENT_HALF_WIDTH = 0.19 * 0.8
 JUDGMENT_HALF_HEIGHT = JUDGMENT_HALF_WIDTH * 1.5 / 8.0
-JUDGMENT_LINE_HEIGHT = 2 * JUDGMENT_HALF_HEIGHT + 0.008
 
 
 class ScreenView(object):
@@ -172,9 +170,9 @@ class ScreenView(object):
         floor = step if previous != step else self.board.chart.next_steps[step]
         self.judgments.append((now, floor, self.state['grade']))
 
-    def _project_judgments(self, now, song_time, focus, rotation, zoom, stage):
+    def _project_judgments(self, now, song_time, focus, rotation, zoom):
         """
-        将仍可见的判定投影到屏幕，后出现的文字避让已有文字。
+        将每条仍可见的判定投影到对应地砖上方。
         """
         self._expire_judgments(now)
         if not self.judgments or zoom <= 0.0:
@@ -193,14 +191,10 @@ class ScreenView(object):
             dx, dy = x - focus[0], y - focus[1]
             x = origin_x + (cosine * dx + sine * dy) * scale / 1.5
             y = origin_y - (-sine * dx + cosine * dy) * scale - 0.086
-            if stage and abs(x - 0.495) < 0.25 and 0.217 - JUDGMENT_HALF_HEIGHT < y < 0.337 + JUDGMENT_HALF_HEIGHT:
-                y = 0.217 - JUDGMENT_HALF_HEIGHT - 0.020
-            if not -JUDGMENT_HALF_WIDTH < x < 1.0 + JUDGMENT_HALF_WIDTH:
-                continue
-            for old_x, old_y, _, _ in sorted(labels, key=itemgetter(1), reverse=True):
-                if abs(x - old_x) < 2 * JUDGMENT_HALF_WIDTH and abs(y - old_y) < JUDGMENT_LINE_HEIGHT:
-                    y = old_y - JUDGMENT_LINE_HEIGHT
-            if -JUDGMENT_HALF_HEIGHT < y < 1.0 + JUDGMENT_HALF_HEIGHT:
+            if (
+                -JUDGMENT_HALF_WIDTH < x < 1.0 + JUDGMENT_HALF_WIDTH
+                and -JUDGMENT_HALF_HEIGHT < y < 1.0 + JUDGMENT_HALF_HEIGHT
+            ):
                 opacity = 1.0 - max(0.0, now - at) / JUDGMENT_DURATION
                 labels.append((x, y, float(grade), opacity))
         return labels
@@ -285,7 +279,7 @@ class ScreenView(object):
             opening = arc if step == first_step and chart.count_in else None
             stage = countdown_stage(elapsed + origin, opening, chart.count_in, arc)
         if self.judgments:
-            self.judgment_frame = self._project_judgments(now, elapsed + origin, focus, rotation, zoom, stage)
+            self.judgment_frame = self._project_judgments(now, elapsed + origin, focus, rotation, zoom)
         if not playing:
             name = next(name for name, path in WORLD_CHARTS[state['world']] if path == state['chart'])
             song_label = SONG_LABEL_INDEX[name]
