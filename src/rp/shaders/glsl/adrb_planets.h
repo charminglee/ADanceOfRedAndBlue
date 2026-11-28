@@ -189,54 +189,6 @@ vec4 sprayTrailSparks(vec4 layer, vec2 point, float age, float slot, float blue)
     return layer;
 }
 
-void unpackSmokeSamples(
-    highp vec4 history, vec2 movingCenter, float liveLink, bool shrinking,
-    out vec4 samples[8], out vec4 arcFits[8]
-) {
-    bool opening = history.x < 0.0;
-    float coordinateScale = opening ? 31.0 : 8.0;
-    // 当前圆弧用球的实际支点。旧圆弧用同一组采样估算共享圆心，避免在格点处折转。
-    vec3 fit = vec3(0.0);
-    vec3 next = vec3(movingCenter, liveLink);
-    vec2 arcEnd = movingCenter;
-    bool activeArc = liveLink > 1.5;
-    for (int i = 3; i >= 0; --i) {
-        if (shrinking) coordinateScale = history[i] < 0.0 ? 31.0 : 8.0;
-        highp vec2 codes = vec2(0.0);
-        highp float word = abs(history[i]);
-        if (word > 1.0) {
-            // 两个十五位采样点跨越中间的十位字段。
-            highp vec3 digits = decodeRenderWord(word);
-            codes = vec2(digits.x + 1024.0 * mod(digits.y, 32.0), floor(digits.y / 32.0) + 32.0 * digits.z);
-        }
-        for (int j = 1; j >= 0; --j) {
-            highp float code = codes[j];
-            highp float flags = floor(code / 4096.0);
-            vec2 center = (vec2(mod(code, 64.0), mod(floor(code / 64.0), 64.0)) - 32.0) / coordinateScale;
-            float link = code < 0.5 ? -1.0 : floor(flags * 0.5);
-            if (link < 0.0 || next.z < 1.5) {
-                fit = vec3(0.0);
-                arcEnd = center;
-                activeArc = false;
-            } else if (!activeArc) {
-                fit += smokePivotFit(center, next.xy, next.z);
-            }
-            vec3 arcFit = fit;
-            if (fit.z > 0.0 && fit.z < 1.0) {
-                // 短距离内优先用跨多个采样的弦，减轻慢速时格点量化造成的圆心偏移。
-                vec2 span = arcEnd - center;
-                float spanSquared = dot(span, span);
-                if (spanSquared >= fit.z && spanSquared <= 1.0) {
-                    arcFit = smokePivotFit(center, arcEnd, next.z);
-                }
-            }
-            samples[i * 2 + j] = vec4(center, link, mod(flags, 2.0));
-            arcFits[i * 2 + j] = vec4(arcFit, activeArc ? 1.0 : 0.0);
-            next = vec3(center, link);
-        }
-    }
-}
-
 vec3 drawSmoke(
     vec3 color, vec2 point, vec2 movingCenter, highp vec4 history, highp vec3 screen, float mode
 ) {
@@ -276,7 +228,48 @@ vec3 drawSmoke(
         if (all(equal(abs(history), vec4(1.0)))) {
             return color;
         }
-        unpackSmokeSamples(history, movingCenter, liveLink, shrinking, samples, arcFits);
+        // 就地填充采样数组，避免通过 out 数组传递时的片元耗时回退。
+        float coordinateScale = opening ? 31.0 : 8.0;
+        // 当前圆弧用球的实际支点。旧圆弧用同一组采样估算共享圆心，避免在格点处折转。
+        vec3 fit = vec3(0.0);
+        vec3 next = vec3(movingCenter, liveLink);
+        vec2 arcEnd = movingCenter;
+        bool activeArc = liveLink > 1.5;
+        for (int i = 3; i >= 0; --i) {
+            if (shrinking) coordinateScale = history[i] < 0.0 ? 31.0 : 8.0;
+            highp vec2 codes = vec2(0.0);
+            highp float word = abs(history[i]);
+            if (word > 1.0) {
+                // 两个十五位采样点跨越中间的十位字段。
+                highp vec3 digits = decodeRenderWord(word);
+                codes = vec2(digits.x + 1024.0 * mod(digits.y, 32.0), floor(digits.y / 32.0) + 32.0 * digits.z);
+            }
+            for (int j = 1; j >= 0; --j) {
+                highp float code = codes[j];
+                highp float flags = floor(code / 4096.0);
+                vec2 center = (vec2(mod(code, 64.0), mod(floor(code / 64.0), 64.0)) - 32.0) / coordinateScale;
+                float link = code < 0.5 ? -1.0 : floor(flags * 0.5);
+                if (link < 0.0 || next.z < 1.5) {
+                    fit = vec3(0.0);
+                    arcEnd = center;
+                    activeArc = false;
+                } else if (!activeArc) {
+                    fit += smokePivotFit(center, next.xy, next.z);
+                }
+                vec3 arcFit = fit;
+                if (fit.z > 0.0 && fit.z < 1.0) {
+                    // 短距离内优先用跨多个采样的弦，减轻慢速时格点量化造成的圆心偏移。
+                    vec2 span = arcEnd - center;
+                    float spanSquared = dot(span, span);
+                    if (spanSquared >= fit.z && spanSquared <= 1.0) {
+                        arcFit = smokePivotFit(center, arcEnd, next.z);
+                    }
+                }
+                samples[i * 2 + j] = vec4(center, link, mod(flags, 2.0));
+                arcFits[i * 2 + j] = vec4(arcFit, activeArc ? 1.0 : 0.0);
+                next = vec3(center, link);
+            }
+        }
     }
 
     float cycle = clock * (1.0 / 64.0);
