@@ -8,7 +8,6 @@
 # =================================================
 
 
-import math
 from collections import deque
 
 from ...common.constant import ScreenMode
@@ -16,22 +15,17 @@ from ...common.worlds import SONG_AUTO_PLAY_LABEL, SONG_LABEL_INDEX, SONG_LABEL_
 from ...lib.chart import START_LEAD
 from ...nuoyanlib.client import LvComp
 from ..arcade.config import FAIL_ANIMATION_DURATION, FAIL_RESULT_TIME, SONG_PAGE_SIZE
-from ..arcade.layout import ORIENTATIONS, screen_blocks
 from ..arcade.menu import DIRECTIONS, INTRO_DURATION, ORBIT_PERIOD, orbit_heading, title_heading
 from .board.board import BoardLayer, TEMPO_ICON_FPS, TEMPO_ICON_LOOP_FRAMES
 from .board.planets import ORBIT_DASHES_PER_SECOND, PlanetMotion, REVOLUTION, SMOKE_LIFETIME, opening_radius
 from .camera.motion import CameraMotion, FollowCamera
-from .packing import pack_camera_word, pack_render_word, pack_screen_word
+from .judgments import JUDGMENT_LIMIT, pack_board_frame
+from .packing import pack_camera_word, pack_screen_word
 from .ui import calibration_frame, clear_frame, countdown_stage
 
 
-JUDGMENTS_PER_PANEL = 16
-JUDGMENT_POSITION_STEPS = 512.0
 TEMPO_FRAME_STRIDE = 6
 CLEAR_TRAIL_MAX_SPAN = 2.8
-JUDGMENT_DURATION = 0.8
-JUDGMENT_HALF_WIDTH = 0.19 * 0.8
-JUDGMENT_HALF_HEIGHT = JUDGMENT_HALF_WIDTH * 1.5 / 8.0
 
 
 class ScreenView(object):
@@ -45,10 +39,6 @@ class ScreenView(object):
         self.yaw = screen['yaw']
         self.model_ready = False
         self.uniforms = ()
-        orientation, facing = next((i, facing) for i, facing in enumerate(ORIENTATIONS) if facing[2] == self.yaw)
-        self.parts = tuple(screen_blocks(self.anchor, orientation)[1:])
-        self.normal = facing[:2]
-        self.judgment_panels = 0
         self._start_scene(chart, camera_track, state)
         self.state = state
         self.start = screen['start']
@@ -63,6 +53,8 @@ class ScreenView(object):
         生成当前画面，写入底板并缓存成功提交的值。
         """
         frame = self.frame(now, active, reload_status, input_offset, calibration, auto_play)
+        if self.state['mode'] in (ScreenMode.READY, ScreenMode.PLAY, ScreenMode.FAIL, ScreenMode.CLEAR):
+            frame = pack_board_frame(frame, self.board.chart.layout, self.state['step'], self.judgments, now)
         block_info = LvComp.BlockInfo
         accepted = True
         for index, values in enumerate(frame):
@@ -72,52 +64,12 @@ class ScreenView(object):
         if accepted:
             self.uniforms = frame
 
-    def draw_judgments(self):
-        """
-        将判定写入屏幕附属方块。
-        """
-        labels = self.judgment_frame
-        block_info = LvComp.BlockInfo
-        count = (len(labels) + JUDGMENTS_PER_PANEL - 1) // JUDGMENTS_PER_PANEL
-        for part in self.parts[count:self.judgment_panels]:
-            for slot in range(1, 5):
-                block_info.SetBlockEntityExtraUniforms(part, slot, (1.0,) * 4)
-        ready_panels = self.judgment_panels
-        self.judgment_panels = 0
-        for panel, part in enumerate(self.parts[:count]):
-            # 对齐主面板，并偏向观察者以避免两个面共用深度。
-            if panel >= ready_panels:
-                nx, nz = self.normal
-                x, y, z = self.center
-                px, py, pz = part
-                offset = (x - px + nx * 0.003, y - 1.0 - py, z - pz + nz * 0.003)
-                if not (
-                    block_info.SetBlockEntityModelPosOffset(part, offset)
-                    and block_info.SetBlockEntityModelRotation(part, -self.yaw, "y")
-                ):
-                    break
-            self.judgment_panels += 1
-            first = panel * JUDGMENTS_PER_PANEL
-            words = [
-                pack_render_word((
-                    int(round((x + 0.25) * JUDGMENT_POSITION_STEPS)),
-                    int(round((y + 0.25) * JUDGMENT_POSITION_STEPS)),
-                    int(grade) + 16 * max(1, int(round(opacity * 63.0))),
-                ))
-                for x, y, grade, opacity in labels[first:first + JUDGMENTS_PER_PANEL]
-            ]
-            words.extend([1.0] * (JUDGMENTS_PER_PANEL - len(words)))
-            for slot in range(4):
-                first_word = slot * 4
-                block_info.SetBlockEntityExtraUniforms(part, slot + 1, tuple(words[first_word:first_word + 4]))
-
     def _start_scene(self, chart, camera_track, state):
         """
         创建独立的棋盘和镜头运行状态。
         """
         self.board = BoardLayer(chart) if chart else None
-        self.judgments = deque()
-        self.judgment_frame = ()
+        self.judgments = deque(maxlen=JUDGMENT_LIMIT)
         self.camera_track = camera_track
         self.camera = None
         if camera_track:
@@ -155,51 +107,12 @@ class ScreenView(object):
         self.origin = screen['origin']
         self.menu_at = screen['menu_at']
 
-    def _expire_judgments(self, now):
-        """
-        依次移除已经完成淡出的判定。
-        """
-        while self.judgments and now - self.judgments[0][0] >= JUDGMENT_DURATION:
-            self.judgments.popleft()
-
     def judgment(self, previous, step, now):
         """
         命中反馈归属落脚砖，未命中反馈归属本拍目标砖。
         """
-        self._expire_judgments(now)
         floor = step if previous != step else self.board.chart.next_steps[step]
         self.judgments.append((now, floor, self.state['grade']))
-
-    def _project_judgments(self, now, song_time, focus, rotation, zoom):
-        """
-        将每条仍可见的判定投影到对应地砖上方。
-        """
-        self._expire_judgments(now)
-        if not self.judgments or zoom <= 0.0:
-            return ()
-        chart = self.board.chart
-        _, motion_time, variant = chart.layout.frame(int(chart.track[0][2]), song_time, self.state['first_step'])
-        origin_x, origin_y = (0.5, 0.515) if self.camera_track else (0.39, 0.51)
-        angle = math.radians(rotation)
-        cosine, sine = math.cos(angle), math.sin(angle)
-        scale = chart.layout.tile_size * 0.112 / (1.5 * zoom)
-
-        # 使用与棋盘相同的逆镜头旋转，字图始终与屏幕对齐。
-        labels = []
-        for at, floor, grade in self.judgments:
-            x, y = chart.layout.position(floor, motion_time, variant)
-            dx, dy = x - focus[0], y - focus[1]
-            x = origin_x + (cosine * dx + sine * dy) * scale / 1.5
-            y = origin_y - (-sine * dx + cosine * dy) * scale - 0.086
-            if (
-                -JUDGMENT_HALF_WIDTH < x < 1.0 + JUDGMENT_HALF_WIDTH
-                and -JUDGMENT_HALF_HEIGHT < y < 1.0 + JUDGMENT_HALF_HEIGHT
-            ):
-                # 前段保留笔画对比度，缩短接近透明的尾段。
-                progress = max(0.0, now - at) / JUDGMENT_DURATION
-                opacity = 1.0 - progress ** 3
-                labels.append((x, y, float(grade), opacity))
-        return labels
 
     def hide(self):
         """
@@ -213,11 +126,10 @@ class ScreenView(object):
 
     def frame(self, now, active, reload_status, input_offset, calibration, auto_play=False):
         """
-        将谱面位置与 UI 状态编码为现有的四组 uniform。
+        组装谱面位置和 UI 的渲染参数。
         """
         state = self.state
         mode = state['mode']
-        self.judgment_frame = ()
         progress_notice = 2.0 * reload_status
         if mode == ScreenMode.CALIBRATION:
             return calibration_frame(progress_notice, active, calibration)
@@ -274,14 +186,12 @@ class ScreenView(object):
         orbit = board.orbit + tuple(round(value * tile_size - axis, 4) for value, axis in zip(focus, pivot))
         camera = pack_camera_word(rotation, zoom, bool(self.camera_track), reload_status)
         tempo_frame = int(max(0.0, elapsed - input_offset) * TEMPO_ICON_FPS) % TEMPO_ICON_LOOP_FRAMES
-        # 倒数跟随歌曲时钟，判定文字沿自己的时钟淡出。
+        # 倒数跟随歌曲时钟。
         stage = 0
         if playing:
             arc = chart.arcs[step] if step < chart.length else None
             opening = arc if step == first_step and chart.count_in else None
             stage = countdown_stage(elapsed + origin, opening, chart.count_in, arc)
-        if self.judgments:
-            self.judgment_frame = self._project_judgments(now, elapsed + origin, focus, rotation, zoom)
         if not playing:
             name = next(name for name, path in WORLD_CHARTS[state['world']] if path == state['chart'])
             song_label = SONG_LABEL_INDEX[name]

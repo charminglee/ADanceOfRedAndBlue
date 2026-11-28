@@ -6,7 +6,7 @@
 
 通信分成两条通道：
 
-1. **运行时状态通道**：客户端通过 `SetBlockEntityExtraUniforms` 把当前谱面位置、镜头、完整轨道窗口和 UI 状态写入屏幕主方块，把判定文字写入屏幕附属方块。每个方块的着色器通过各自的四组 `EXTRA_ACTOR_UNIFORM1..4` 读取数据。
+1. **运行时状态通道**：客户端通过 `SetBlockEntityExtraUniforms` 把轨道、镜头、UI 和判定文字写入屏幕主方块，片元着色器从四组 `EXTRA_ACTOR_UNIFORM1..4` 读取数据。
 2. **静态谱面数据通道**：谱面仍在 Python 2.7 模块中编写；构建工具把每条完整轨道编译成哈希索引和 24 位 RGB 数据像素，写进 `song_labels.png`，同时生成 `adrb_track_layout.h`。运行时传曲目编号、歌曲时钟和检查点分支，片元着色器从 `TEXTURE_2` 按网格查询并取样完整轨道。
 
 因此：
@@ -24,7 +24,7 @@
         └─ BoardChart / CameraTrack
 
 本地或旁观状态 + BoardChart / CameraTrack
-    └─ ScreenView.frame ──> 四组 vec4 ──> SetBlockEntityExtraUniforms
+    └─ ScreenView.draw ──> 四组 vec4 ──> SetBlockEntityExtraUniforms
         └─ EXTRA_ACTOR_UNIFORM1..4 ──> adrb_screen.fragment
 
 构建期：
@@ -52,6 +52,7 @@ Chart ──> tools/build_tracks.py ──> song_labels.png
 | 视图组装 | `src/bp/adrb_scripts/modules/renderer/view.py` | 把谱面和 UI 状态组装成四组 uniform |
 | 棋盘数据 | `src/bp/adrb_scripts/modules/renderer/board/board.py` | 每砖坐标、方向、图集编号和当前砖打包 |
 | 数值编码 | `src/bp/adrb_scripts/modules/renderer/packing.py` | 把多个整数压进 float32 |
+| 棋盘与判定编码 | `src/bp/adrb_scripts/modules/renderer/judgments.py` | 复用棋盘字段的空余位传送最多五条判定 |
 | GPU 提交 | `src/bp/adrb_scripts/modules/renderer/view.py` | 调用 `SetBlockEntityExtraUniforms` |
 | 背景层 | `src/bp/adrb_scripts/modules/renderer/background/background.py` | 开始地图背景及打歌背景演出（待办） |
 | 着色器 | `src/rp/shaders/glsl/adrb_screen.fragment` | 解码状态、查询轨道并绘制 |
@@ -203,10 +204,9 @@ highp float count = trackTexel(start);
 
 ```python
 view.draw(now, active, reload_status, input_offset, calibration)
-view.draw_judgments()
 ```
 
-`ScreenView.draw()` 内部调用 `frame()` 生成四组四维参数，再依次写入；`draw_judgments()` 直接读取视图中的判定画面：
+`ScreenView.draw()` 调用 `frame()` 组装当前画面。待开始、游玩、失败和通关页面还会调用 `pack_board_frame()`，随后依次写入四组参数。
 
 ```python
 SetBlockEntityExtraUniforms(anchor, 1, frame[0])
@@ -241,7 +241,7 @@ if (session.x >= 0.0) {
 
 ## 四组 uniform 的局内含义
 
-不同页面会复用同一槽位，语义由 `EXTRA_ACTOR_UNIFORM1.x` 解出的 `mode` 决定。游玩和结算页面使用的主要布局如下。
+不同页面会复用同一槽位，语义由 `EXTRA_ACTOR_UNIFORM1.x` 解出的 `mode` 决定。下表为 `decodeBoardFields()` 拆出判定数据之后的棋盘字段。
 
 | uniform | 分量 | 内容 | 着色器用途 |
 | --- | --- | --- | --- |
@@ -255,13 +255,25 @@ if (session.x >= 0.0) {
 | | `w` | 拖尾参数，失败时为检查点可用标志，通关时为已用检查点次数 | 拖尾、继续按钮或结算统计 |
 | `EXTRA_ACTOR_UNIFORM3` | `xy` | 当前支点的世界坐标 | 将当前像素定位到轨道，并以砖距为单位查询图集 |
 | | `z` | 曲目编号、检查点分支、歌曲时钟 | 查轨道图集并采样地砖补间 |
-| | `w` | 当前砖方向与绝对砖号打包值 | 当前砖方向、轨道前后层次 |
+| | `w` | 当前绝对砖号 | 轨道前后层次、判定落砖序号查询 |
 | `EXTRA_ACTOR_UNIFORM4` | `xy` | 绕行球方向与径向长度编码，使用世界单位 | `drawPlanets()` |
 | | `zw` | 镜头焦点相对于支点的世界偏移 | 把棋盘世界坐标与屏幕坐标对齐 |
 
 局内砖距和满幅公转半径都取谱面的 `tile_shape`。`Short` 为 1.0 世界单位，`Long` 为 1.5。谱面镜头以自身缩放值投影世界坐标，轨道图集与粒子字仍以砖距为单位读取。
 
-每个判定事件记录地砖、等级和触发时刻，各自在 0.8 秒内淡出。判定文字的透明度按三次曲线变化，前段保留笔画对比度，后段加快消隐。渲染器按当前镜头投影地砖坐标，在对应地砖上方绘制判定文字。坐标、等级和透明度写入屏幕附属方块的 uniform，每个浮点数记录一条判定。附属方块共用主棋盘的字图，通过透明度混合淡出。
+屏幕保留最新五条判定，每条记录地砖、等级和触发时刻，沿客户端时钟独立淡出 0.8 秒。编码使用 3 位相对落砖序号、4 位等级和 6 位透明度。可落拍序号跳过中旋砖，范围为相对当前砖 −6 至 +1。完整字为零时表示空槽。
+
+`pack_board_frame()` 和 `decodeBoardFields()` 使用以下布局。低位存储棋盘字段，高位存储判定。
+
+| 分量 | 棋盘字段位数 | 判定 |
+| --- | ---: | --- |
+| `UNIFORM2.x` | 10 | 第三条与第五条低 7 位 |
+| `UNIFORM3.z` | 24 | 第五条高 6 位 |
+| `UNIFORM3.w` | 18 | 第四条低 12 位 |
+| `UNIFORM4.x` | 16 | 第一条 |
+| `UNIFORM4.y` | 16 | 第二条与第四条高 1 位 |
+
+轨道图集在曲目头部保存两张索引的地址，分别由砖号查可落拍序号、由可落拍序号查姿态。主着色器与地砖共用姿态补间、镜头和失败震屏，在地砖上方绘制正向字图。笔画按等级色与棋盘混合，阴影先于笔画消退。
 
 通关页的判定计数每两项打包成一个渲染字，各占 15 位。旧检查点存档没有判定快照，结算统计显示短横线。
 
@@ -471,7 +483,7 @@ client_api.ReloadOneShader("glsl/adrb_screen.fragment")
 "DEBUG_ENV_SCRIPT.Config" in sys.modules
 ```
 
-运行时代码和 uniform 数据结构改变时，应重新热更新 Python 并重载着色器；只重载其中一边会造成编码与解码不一致。
+修改 uniform 布局时需要同步更新 Python 和着色器。调整轨道图集布局时还要重载资源包里的数据贴图。
 
 ## 修改谱面时必须同步什么
 

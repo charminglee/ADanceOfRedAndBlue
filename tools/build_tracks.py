@@ -19,8 +19,8 @@ from adrb_scripts.modules.arcade.menu import CALIBRATION_TILE, CONTINUE_TILE, EX
 from adrb_scripts.modules.renderer.camera.cues import tile_size
 from adrb_scripts.modules.renderer.camera.easing import EASE_NAMES
 from adrb_scripts.modules.renderer.board.track import (
-    CHANNELS, CLOCK_MAX, CLOCK_RATE, CLOCK_ZERO, TRACK_CHART_BASE, TRACK_PATHS, TRACK_WORD_BASE, TrackLayout,
-    direction_code,
+    CHANNELS, CLOCK_MAX, CLOCK_RATE, CLOCK_ZERO, TRACK_CHART_BASE, TRACK_FLOOR_BASE, TRACK_PATHS,
+    TRACK_WORD_BASE, TrackLayout, direction_code,
 )
 from track_shapes import (
     SHAPE_ANGLE_BASE, SHAPE_ANGLE_STEPS, SHAPE_INDEX_BASE, SHAPE_PIXELS, SHAPE_SHADOW, floor_polygon, shape_image,
@@ -33,7 +33,7 @@ ATLAS_WIDTH = 512
 MAX_ATLAS_HEIGHT = 4096
 CELL_BIAS = 1 << 23
 POSE_STEPS = 4096
-CHART_HEADER = 6
+CHART_HEADER = 8
 CELL_HASHES = ((7, 13), (13, 31), (31, 13), (7, 67), (7, 433), (13, 101),
                (19, 137), (31, 37), (31, 313), (37, 557), (853, 137))
 
@@ -121,12 +121,12 @@ def _contour_geometry(chart, tile, marker, length, width, shapes):
     return rotation + SHAPE_ANGLE_BASE * (shape + SHAPE_INDEX_BASE * marker), outline
 
 
-def _tile_cells(chart, texels, shapes):
+def _tile_cells(chart, layout, texels, shapes):
     """
-    每砖只写一次原始姿态，并将动画可能走过的格子都指向该砖。
+    每砖只写一次原始姿态，并记录空间格和砖号对应的姿态地址。
     """
-    layout = TrackLayout(chart)
     cells = defaultdict(list)
+    addresses = []
     tile_shape = chart.track_settings.get('tile_shape', "Long")
     long_half_width = layout.half_width if tile_shape == "Long" else 0.0
     if long_half_width:
@@ -159,6 +159,7 @@ def _tile_cells(chart, texels, shapes):
         motion, longest = _encode_tweens(texels, variants)
         max_tweens = max(longest, max_tweens)
         address = len(texels)
+        addresses.append(address)
         texels.extend((geometry, *map(_pose_word, pose), motion))
         x0, x1 = _channel_bounds(pose[0], variants, 0)
         y0, y1 = _channel_bounds(pose[1], variants, 1)
@@ -168,7 +169,7 @@ def _tile_cells(chart, texels, shapes):
         for col in range(math.floor(x0 - reach), math.floor(x1 + reach) + 1):
             for row in range(math.floor(y0 - reach), math.floor(y1 + reach) + 1):
                 cells[col, row].extend((tile, address))
-    return cells, max_tweens, _pose_word(long_half_width), _pose_word(layout.tile_size)
+    return cells, addresses, max_tweens, _pose_word(long_half_width), _pose_word(layout.tile_size)
 
 
 def _hash_cells(keys, size, factors):
@@ -199,14 +200,16 @@ def build_tracks(charts, labels, stage):
     """
     在曲名字图后存放所有谱面的空间索引和完整开始地图，并输出着色器采样布局。
     """
-    # 曲目头部存储哈希表布局、Long 连接段半宽和世界砖距。
+    # 曲目头部存储哈希表布局、地砖尺寸和两张判定索引的地址。
     if len(TRACK_PATHS) >= TRACK_CHART_BASE:
         raise ValueError("曲目数量超出轨道时钟字的曲目编号范围")
     texels = [0] * (CHART_HEADER * len(TRACK_PATHS))
     shapes = {}
     max_probes, max_tiles, max_tweens = 1, 1, 1
     for index, path in enumerate(TRACK_PATHS):
-        cells, tweens, long_width, spacing = _tile_cells(charts[path], texels, shapes)
+        chart = charts[path]
+        layout = TrackLayout(chart)
+        cells, addresses, tweens, long_width, spacing = _tile_cells(chart, layout, texels, shapes)
         max_tweens = max(max_tweens, tweens)
         keys = sorted(cells)
         size = 1 << (2 * len(cells) - 1).bit_length()
@@ -216,8 +219,6 @@ def build_tracks(charts, labels, stage):
             if (size - 1) * max(value) < 1 << 24
         )
         offset = len(texels)
-        header = index * CHART_HEADER
-        texels[header:header + CHART_HEADER] = [size, offset, *factors, long_width, spacing]
         texels.extend([0] * (3 * size))
         max_probes = max(max_probes, probes)
 
@@ -233,6 +234,14 @@ def build_tracks(charts, labels, stage):
             texels.append(count)
             texels.extend(floors)
             max_tiles = max(max_tiles, count)
+
+        # 空间索引紧随终点砖。判定索引放在其后，从当前砖号查落砖序号，再查姿态。
+        ranks = len(texels)
+        texels.extend(layout.judgment_ranks.get(floor, 0) for floor in range(len(addresses)))
+        poses = len(texels)
+        texels.extend(addresses[floor] for floor in layout.judgment_floors)
+        header = index * CHART_HEADER
+        texels[header:header + CHART_HEADER] = [size, offset, *factors, long_width, spacing, ranks, poses]
 
     # 开始地图直接按世界格坐标采样，不随镜头切换数据窗口。
     min_x, min_y = map(min, zip(*MAP_TILES))
@@ -299,6 +308,7 @@ def build_tracks(charts, labels, stage):
         + "const highp float TRACK_SHAPE_INDEX_BASE = {0}.0;\n".format(SHAPE_INDEX_BASE)
         + "const highp float TRACK_CHART_BASE = {0}.0;\n".format(TRACK_CHART_BASE)
         + "const highp float TRACK_WORD_BASE = {0}.0;\n".format(TRACK_WORD_BASE)
+        + "const highp float TRACK_FLOOR_BASE = {0}.0;\n".format(TRACK_FLOOR_BASE)
         + "\n".join(map_layout) + "\n",
         encoding="utf-8",
     )

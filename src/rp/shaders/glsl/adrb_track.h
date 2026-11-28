@@ -66,6 +66,15 @@ highp float trackAnimatedPose(highp float pose, highp float channels, highp floa
     return trackChannel(original, trackTexel(channels + axis), tick);
 }
 
+highp float trackPoseChannels(highp float address, highp float variant) {
+    highp float channels = trackTexel(address + 7.0);
+    return channels == 0.0 ? 0.0 : channels + 6.0 * variant;
+}
+
+highp vec2 trackCenter(highp float pose, highp float channels, highp float tick) {
+    return vec2(trackAnimatedPose(pose, channels, 0.0, tick), trackAnimatedPose(pose, channels, 1.0, tick));
+}
+
 float trackLongConnector(vec2 p, vec2 direction, float halfWidth) {
     if (dot(direction, direction) < 0.5) {
         return 2.0;
@@ -131,11 +140,8 @@ vec3 drawTrack(vec3 background, highp vec2 point, highp float word, highp float 
         highp float cellEntry = start + 1.0 + 2.0 * float(tile);
         highp float address = trackTexel(cellEntry + 1.0);
         highp float pose = address + 1.0;
-        highp float channels = trackTexel(address + 7.0);
-        if (channels != 0.0) channels += 6.0 * variant;
-        highp vec2 center = vec2(
-            trackAnimatedPose(pose, channels, 0.0, tick), trackAnimatedPose(pose, channels, 1.0, tick)
-        );
+        highp float channels = trackPoseChannels(address, variant);
+        highp vec2 center = trackCenter(pose, channels, tick);
         highp vec2 delta = point - center;
         highp vec2 scale = vec2(
             trackAnimatedPose(pose, channels, 3.0, tick), trackAnimatedPose(pose, channels, 4.0, tick)

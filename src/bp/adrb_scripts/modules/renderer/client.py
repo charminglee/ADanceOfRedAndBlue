@@ -106,19 +106,12 @@ class RendererClient(BaseClient):
         if not in_dimension or distance > SCREEN_RANGE ** 2:
             if view.uniforms and in_dimension:
                 block_info.SetBlockEntityExtraUniforms(view.anchor, 1, (0.0, 0.0, 0.0, 0.0))
-            if in_dimension:
-                view.judgment_frame = ()
-                view.draw_judgments()
-            view.judgment_panels = 0
             view.uniforms = ()
             view.model_ready = False
             return False
 
         block = block_info.GetBlock(view.anchor)
         if not block or block[0] != BlockId.ADRB_SCREEN_ANCHOR:
-            view.judgment_frame = ()
-            view.draw_judgments()
-            view.judgment_panels = 0
             view.uniforms = ()
             view.model_ready = False
             return False
@@ -147,7 +140,6 @@ class RendererClient(BaseClient):
                     args.input_offset if active else 0.0, args.calibration if active else (),
                     active and args.auto_play,
                 )
-                view.draw_judgments()
             elif screen_id in self.visible:
                 self.visible.remove(screen_id)
                 view.hide()

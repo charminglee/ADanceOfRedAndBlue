@@ -24,6 +24,8 @@ CLOCK_RATE = 256
 CLOCK_ZERO = 8 * CLOCK_RATE
 TRACK_CHART_BASE = 16
 TRACK_WORD_BASE = 128
+# 512×4096 的图集中每块地砖至少占用 8 个像素。
+TRACK_FLOOR_BASE = 1 << 18
 CLOCK_MAX = (1 << 24) // TRACK_WORD_BASE - 1
 CHANNELS = ('x', 'y', 'rotation', 'scale_x', 'scale_y', 'opacity')
 Tween = namedtuple('Tween', 'at end initial target ease')
@@ -166,6 +168,8 @@ class TrackLayout(object):
         self.tile_size = tile_size(shape)
         self.half_width = HALF_WIDTHS[shape]
         self.poses, self.sticking = _positioned_floors(chart)
+        self.judgment_floors = tuple(step for step, arc in enumerate(chart.arcs) if not arc.auto) + (chart.length,)
+        self.judgment_ranks = {floor: rank for rank, floor in enumerate(self.judgment_floors)}
         self.entries = floor_entries(chart)
         self.checkpoints = ()
         automatic = []

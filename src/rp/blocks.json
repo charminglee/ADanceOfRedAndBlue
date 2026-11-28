@@ -9,10 +9,6 @@
         "sound": "stone"
     },
     "nuoyan:adrb_screen_part": {
-        "client_entity": {
-            "identifier": "nuoyan:adrb_screen_part",
-            "hand_model_use_client_entity": false
-        },
         "textures": "adrb_screen_case",
         "sound": "stone"
     }

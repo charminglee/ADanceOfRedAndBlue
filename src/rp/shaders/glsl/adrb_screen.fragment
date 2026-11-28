@@ -146,15 +146,17 @@ highp vec2 boardPoint(vec2 p, BoardView view) {
     return rotate * local + view.focus;
 }
 
-vec3 drawBoard(vec3 color, vec2 p, BoardView view, highp vec3 screen, vec2 orbit, highp vec4 history, float tempoFrame) {
+#include "adrb_judgments.h"
+
+vec3 drawBoard(
+    vec3 color, vec2 p, BoardView view, highp vec3 screen, highp vec4 track, vec2 orbit,
+    highp vec4 history, float tempoFrame
+) {
     if (view.zoom <= 0.0) {
         return color;
     }
     highp vec2 worldPoint = boardPoint(p, view);
-    highp vec4 track = EXTRA_ACTOR_UNIFORM3;
-    highp vec3 floorWord = decodeRenderWord(track.w);
-    highp float step = floorWord.y + 1024.0 * floorWord.z;
-    color = drawTrack(color, (worldPoint + track.xy) / view.tileSize, track.z, step, tempoFrame);
+    color = drawTrack(color, (worldPoint + track.xy) / view.tileSize, track.z, track.w, tempoFrame);
     if (mod(screen.z, 8.0) == 5.0 && failureAge(screen) >= FAIL_COLLISION_TIME) {
         return drawFailureBurst(color, worldPoint / view.tileSize, screen);
     }
@@ -574,18 +576,23 @@ void main() {
         color = drawSongList(color, p, feedback, EXTRA_ACTOR_UNIFORM3, session.y);
     } else {
         bool clear = mode > 3.5 && mode < 4.5;
+        highp vec4 track = EXTRA_ACTOR_UNIFORM3;
+        highp vec4 orbit = EXTRA_ACTOR_UNIFORM4;
+        highp vec4 labels;
+        highp float lastLabel;
+        decodeBoardFields(feedback, track, orbit, labels, lastLabel);
         float tempoFrame = playing ? floor(feedback.x / TEMPO_FRAME_STRIDE) : mod(feedback.x, 32.0);
         float openingStage = playing ? mod(feedback.x, TEMPO_FRAME_STRIDE) : 0.0;
         highp vec4 history = playing ? vec4(session.y, session.w, feedback.w, feedback.y) : vec4(1.0);
         if (failed) history = vec4(session.y, session.w, feedback.z, feedback.w);
         highp vec3 cameraWord = decodeRenderWord(session.z);
         reloadStatus = floor(cameraWord.z / 256.0);
-        BoardView view = decodeBoardView(cameraWord, EXTRA_ACTOR_UNIFORM4.zw, trackTileSize(EXTRA_ACTOR_UNIFORM3.z));
+        BoardView view = decodeBoardView(cameraWord, orbit.zw, trackTileSize(track.z));
         if (!playing && !clear && !ready) {
             color = mix(color, failResultBackground(p), failReveal);
         }
         vec2 boardPixel = failed ? p + failureShake(failAge) : p;
-        color = drawBoard(color, boardPixel, view, screen, EXTRA_ACTOR_UNIFORM4.xy, history, tempoFrame);
+        color = drawBoard(color, boardPixel, view, screen, track, orbit.xy, history, tempoFrame);
         if (failed && failAge >= FAIL_COLLISION_TIME) {
             float flash = 1.0 - smoothstep(0.0, 0.14, failAge - FAIL_COLLISION_TIME);
             color = mix(color, vec3(0.91, 0.91, 1.0), 0.55 * flash * flash);
@@ -618,6 +625,9 @@ void main() {
             vec2 center = vec2(mod(feedback.z, 256.0), mod(code, 256.0)) * (12.0 / 255.0) - 6.0;
             float opacity = floor(code / 256.0) / 255.0;
             color = drawWrongInput(color, boardPoint(p, view) / view.tileSize, center, opacity);
+        }
+        if (view.zoom > 0.0 && labels.x != 0.0) {
+            color = drawJudgments(color, boardPixel, view, track, labels, lastLabel);
         }
     }
 
