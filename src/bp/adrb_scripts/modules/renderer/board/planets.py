@@ -10,8 +10,8 @@
 
 import math
 
-from ..arcade.config import FAIL_COLLISION_TIME
-from .packing import pack_render_word
+from ...arcade.config import FAIL_COLLISION_TIME
+from ..packing import pack_render_word
 
 
 SHRINK_DELAY = 0.3

@@ -10,10 +10,10 @@
 
 from collections import defaultdict, namedtuple
 
-from ...common.worlds import WORLDS
-from ...lib.chart import _integer, _number
-from .camera.cues import boolean, choice, floor_beat, floor_entries, tile_size, vector
-from .camera.easing import EASE_NAMES, ease_value
+from ....common.worlds import WORLDS
+from ....lib.chart import _integer, _number
+from ..camera.cues import boolean, choice, floor_beat, floor_entries, tile_size, vector
+from ..camera.easing import EASE_NAMES, ease_value
 
 
 ANGLE_TICKS = 1020

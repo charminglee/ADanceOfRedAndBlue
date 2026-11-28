@@ -10,9 +10,9 @@ from ..lib.chart import Chart
 from ..modules.arcade.config import FAIL_ANIMATION_DURATION, FAIL_COLLISION_TIME, FAIL_RESULT_TIME
 from ..modules.arcade.rhythm import RhythmRun
 from ..modules.arcade.screen_state import initial_run
-from ..modules.renderer.board import BoardChart, BoardLayer
+from ..modules.renderer.board.board import BoardChart, BoardLayer
 from ..modules.renderer.camera.cues import CameraTrack
-from ..modules.renderer.planets import failure_orbit
+from ..modules.renderer.board.planets import failure_orbit
 from ..modules.renderer.view import ScreenView
 from .board_trail_cases import unpack_smoke, unpack_word
 

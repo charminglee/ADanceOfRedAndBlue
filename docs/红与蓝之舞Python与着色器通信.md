@@ -50,7 +50,7 @@ Chart ──> tools/build_tracks.py ──> song_labels.png
 | 本地节奏状态 | `src/bp/adrb_scripts/modules/arcade/rhythm.py` | 按歌曲时刻计算判定等级、长按、连击和漏拍 |
 | 渲染入口 | `src/bp/adrb_scripts/modules/renderer/client.py` | 接收状态，建立屏幕视图，每帧提交绘制参数 |
 | 视图组装 | `src/bp/adrb_scripts/modules/renderer/view.py` | 把谱面和 UI 状态组装成四组 uniform |
-| 棋盘数据 | `src/bp/adrb_scripts/modules/renderer/board.py` | 每砖坐标、方向、图集编号和当前砖打包 |
+| 棋盘数据 | `src/bp/adrb_scripts/modules/renderer/board/board.py` | 每砖坐标、方向、图集编号和当前砖打包 |
 | 数值编码 | `src/bp/adrb_scripts/modules/renderer/packing.py` | 把多个整数压进 float32 |
 | GPU 提交 | `src/bp/adrb_scripts/modules/renderer/background/background.py` | 调用 `SetBlockEntityExtraUniforms` |
 | 着色器 | `src/rp/shaders/glsl/adrb_screen.fragment` | 解码状态、查询轨道并绘制 |
@@ -149,7 +149,7 @@ const int TRACK_CELL_TILES = 24;
 
 ### 4. Python 与 GLSL 用同一个曲目编号
 
-`src/bp/adrb_scripts/modules/renderer/track.py` 把所有谱面路径排序后编号：
+`src/bp/adrb_scripts/modules/renderer/board/track.py` 把所有谱面路径排序后编号：
 
 ```python
 TRACK_PATHS = tuple(sorted({path for world in WORLDS for _, path in world["charts"]}))
