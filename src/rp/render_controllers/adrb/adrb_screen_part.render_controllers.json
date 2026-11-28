@@ -1,7 +1,7 @@
 {
     "format_version": "1.8.0",
     "render_controllers": {
-        "controller.render.nuoyan.adrb.adrb_screen_part": {
+        "controller.render.nuoyan.adrb.screen_part": {
             "geometry": "Geometry.default",
             "materials": [
                 {
