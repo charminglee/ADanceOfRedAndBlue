@@ -55,7 +55,7 @@ class ScreenPlayback(object):
             state['mode'] == ScreenMode.SELECT and self.state['mode'] != ScreenMode.SELECT
         ):
             self.menu_at = now - state['menu_elapsed']
-        if state['mode'] not in (ScreenMode.PLAY, ScreenMode.CLEAR):
+        if state['interrupted'] or state['mode'] not in (ScreenMode.PLAY, ScreenMode.CLEAR):
             self.stop_sound()
         self.state = state
 
@@ -73,6 +73,7 @@ class ScreenPlayback(object):
         """
         if (
             self.state['mode'] != ScreenMode.PLAY
+            or self.state['interrupted']
             or self.audio_submitted
             or (not from_broadcast and submitted_at < self.start)
         ):

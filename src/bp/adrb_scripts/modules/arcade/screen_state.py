@@ -16,6 +16,7 @@ from .menu import MENU_SPAWN
 RUN_SYNC_FIELDS = (
     'mode', 'world', 'chart', 'menu', 'menu_intro', 'song_page', 'song_error', 'run',
     'step', 'first_step', 'grade', 'wrong_input', 'checkpoint', 'checkpoint_score', 'x_score', 'elapsed', 'result',
+    'interrupted',
 )
 
 
@@ -43,6 +44,7 @@ def initial_run():
         'x_score': 0,
         'elapsed': 0.0,
         'result': (),
+        'interrupted': False,
     }
 
 

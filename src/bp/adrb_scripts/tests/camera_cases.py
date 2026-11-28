@@ -183,7 +183,7 @@ def run_camera_cases():
         focus, rotation, zoom = camera.frame(at, step)
         assert frame.track[:2] == tuple(axis * board.chart.layout.tile_size for axis in chart.tiles[step])
         assert all(not math.isnan(value) and not math.isinf(value) for value in frame.orbit + focus + (zoom,))
-        assert zoom > 0 and pack_camera_word(rotation, zoom, True, 2) > 0
+        assert zoom > 0 and pack_camera_word(rotation, zoom, True) > 0
         zooms.add(round(zoom, 2))
         frames += 1
     assert len(zooms) > 50
@@ -224,14 +224,14 @@ def run_camera_screen_case(anchor):
     renderer = nyl.get_system(ClientModule.Renderer.value[0])
     renderer.screens[screen_id] = view
     try:
-        before = view.frame(100.05, True, 0, 0.0, ())
-        assert before[0][2] == pack_camera_word(90.0, 1.5, True, 0)
+        before = view.frame(100.05, 0.0, None)
+        assert before[0][2] == pack_camera_word(90.0, 1.5, True)
         args = {'id': screen_id, 'run': 1, 'elapsed': 0.1, 'edge': "Down", 'targets': ("Action1",),
                 'ignore': False, 'matched': False}
         arcade.BroadcastEvent(ClientEvent.AdrbCameraInput, args)
         assert args['ignore'] and args['matched']
-        after = view.frame(100.125, True, 0, 0.0, ())
-        assert after[0][2] == pack_camera_word(90.0, 1.9, True, 0) and after[3][2:] == (1.0, 0.0)
+        after = view.frame(100.125, 0.0, None)
+        assert after[0][2] == pack_camera_word(90.0, 1.9, True) and after[3][2:] == (1.0, 0.0)
         assert after[2] == before[2] and after[2][2] > 0
         assert renderer.ready(view, PlrComp.Pos.GetPos(), dimension)
         view.draw(100.125, True, 0, 0.0, ())
@@ -269,8 +269,8 @@ def run_track_screen_case(anchor, tilt=0.0):
     }
     clock = {'start': 100.0, 'origin': 0.0, 'menu_at': 0.0, 'center': screen_center(anchor), 'yaw': 0}
     view = ScreenView(state, clock, BoardChart(chart), 100.0 + at, CameraTrack(chart))
-    frame = view.frame(100.0 + at, True, 0, 0.0, ())
-    assert frame[0][2] == pack_camera_word(tilt, magnification, True, 0)
+    frame = view.frame(100.0 + at, 0.0, None)
+    assert frame[0][2] == pack_camera_word(tilt, magnification, True)
     assert frame[2][:2] == tuple(axis * view.board.chart.layout.tile_size for axis in chart.tiles[step])
     assert frame[2][2] > 0
     renderer = nyl.get_system(ClientModule.Renderer.value[0])

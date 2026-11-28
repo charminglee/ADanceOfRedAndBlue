@@ -15,7 +15,7 @@ import mod.client.extraClientApi as client_api
 from mod.common.minecraftEnum import InputMode, KeyBoardType, OptionId
 
 from ...common.config import SCREEN_RANGE
-from ...common.constant import BlockId, ClientEvent, Data, MOD_NAME, ScreenMode, BeatGrade
+from ...common.constant import BlockId, ClientEvent, ClientModule, Data, MOD_NAME, ScreenMode, BeatGrade
 from ...nuoyanlib import client as nyl
 from ...nuoyanlib.client import LvComp, PlrComp, PLAYER_ID
 from .._base.client import BaseClient
@@ -26,12 +26,8 @@ from ...lib.chart import START_LEAD, load_chart
 from ...common.worlds import WORLD_CHARTS, WORLD_IDS
 from .calibration import BEAT, PI, TAU, CalibrationPhase, CalibrationRank, CalibrationRun
 from .camera import ScreenCamera
-from .config import (
-    CALIBRATION_OFFSET_BUTTONS, CALIBRATION_SOUND, CALIBRATION_VERSION,
-    FAIL_ANIMATION_DURATION, FAIL_MAP_BUTTON, MAP_BUTTON, SERVER_SYSTEM,
-    SONG_AUTO_PLAY, SONG_NEXT, SONG_PAGE_SIZE, SONG_PREVIOUS, SONG_ROW, SONG_ROW_PITCH,
-)
-from .layout import block_hit_uv, inside_button, screen_blocks
+from .config import CALIBRATION_SOUND, CALIBRATION_VERSION, FAIL_ANIMATION_DURATION, SERVER_SYSTEM
+from .layout import block_hit_uv, screen_blocks
 from .playback import ScreenPlayback
 from .rhythm import RhythmRun
 from .screen_state import RUN_SYNC_FIELDS
@@ -39,6 +35,7 @@ from .session import apply_judgment, start_run, start_saved_run
 
 
 server_event = nyl.event(sys_name=SERVER_SYSTEM)
+particle_event = nyl.event(sys_name=ClientModule.Particle.value[0])
 
 
 CROSSHAIR_UI = "adrb_crosshair"
@@ -68,7 +65,9 @@ class ArcadeClient(BaseClient):
     def __init__(self, namespace, system_name):
         super(ArcadeClient, self).__init__(namespace, system_name)
         # Python 2.7 在 Windows 的 clock 使用高精度的单调时间，移动端沿用实时时钟。
-        self.is_windows = client_api.GetPlatform() == 0
+        platform = client_api.GetPlatform()
+        self.is_windows = platform == 0
+        self.is_mobile = platform in (1, 2)
         self.clock = time.clock if self.is_windows else time.time
         self.screens = {}
         self.active = ""
@@ -76,6 +75,7 @@ class ArcadeClient(BaseClient):
         self.keys_down = set()
         self.inputs = []
         self.local_run = None
+        self.menu_open = False
         self.auto_play = False
         self.start_key = ""
         self.calibration = None
@@ -177,6 +177,7 @@ class ArcadeClient(BaseClient):
         view.stop_sound()
         self.active = ""
         self.local_run = None
+        self.menu_open = False
         self.auto_play = False
         self.start_key = ""
         self._clear_calibration()
@@ -276,7 +277,7 @@ class ArcadeClient(BaseClient):
         snapshot = {key: state[key] for key in RUN_SYNC_FIELDS}
         snapshot['mode'] = int(snapshot['mode'])
         snapshot['grade'] = int(snapshot['grade'])
-        if state['mode'] == ScreenMode.PLAY:
+        if state['mode'] == ScreenMode.PLAY and not state['interrupted']:
             snapshot['elapsed'] = self.clock() - view.start
         self._send(
             "run_state", state=snapshot, judgment=judgment,
@@ -435,49 +436,55 @@ class ArcadeClient(BaseClient):
             tuple((heading, index in run.outliers) for index, (heading, _) in enumerate(run.samples)),
         )
 
-    def _button_action(self, view, touch):
+    def _screen_point(self, view, touch):
         """
-        获取触点或准星命中的可用屏内按钮。
+        将触点或准星的方块命中转换成屏幕坐标。
         """
-        mode = view.state['mode']
-        if mode not in BUTTON_MODES:
-            return "", {}
         camera = LvComp.Camera
         hit = camera.GetChosen() if touch else camera.PickFacing()
         if hit['type'] != "Block":
-            return "", {}
+            return None
         block_pos = (hit['x'], hit['y'], hit['z'])
         if block_pos not in screen_blocks(view.anchor, view.orientation):
-            return "", {}
+            return None
         offset = (
             hit['hitPosX'] - block_pos[0],
             hit['hitPosY'] - block_pos[1],
             hit['hitPosZ'] - block_pos[2],
         )
-        uv = block_hit_uv(view.anchor, view.orientation, block_pos, offset)
-        map_button = FAIL_MAP_BUTTON if mode == ScreenMode.FAIL else MAP_BUTTON
-        if inside_button(uv, map_button):
-            return "map", {}
-        if mode == ScreenMode.CALIBRATION and not self.calibration:
-            for direction, bounds in CALIBRATION_OFFSET_BUTTONS:
-                if inside_button(uv, bounds):
-                    return "calibration_offset", {'direction': direction}
-        if mode == ScreenMode.SONGS:
-            if inside_button(uv, SONG_AUTO_PLAY):
-                return "auto_play", {}
-            songs = WORLD_CHARTS[view.state['world']]
-            page = view.state['song_page']
-            first = page * SONG_PAGE_SIZE
-            if page and inside_button(uv, SONG_PREVIOUS):
-                return "song_page", {'page': page - 1}
-            if first + SONG_PAGE_SIZE < len(songs) and inside_button(uv, SONG_NEXT):
-                return "song_page", {'page': page + 1}
-            left, top, right, bottom = SONG_ROW
-            for slot in range(min(SONG_PAGE_SIZE, len(songs) - first)):
-                shift = slot * SONG_ROW_PITCH
-                if inside_button(uv, (left, top + shift, right, bottom + shift)):
-                    return "song", {'index': first + slot}
-        return "", {}
+        return block_hit_uv(view.anchor, view.orientation, block_pos, offset)
+
+    def _ui_input(self, view, kind, point, now, page_buttons=False, mobile=False):
+        """
+        通知粒子界面处理先于节拍的输入。
+        """
+        data = {
+            'id': self.active, 'kind': kind, 'point': point, 'now': now, 'mobile': mobile, 'handled': False,
+            'page_buttons': page_buttons, 'auto_play': self.auto_play,
+            'calibration': self._calibration_frame(now) if view.state['mode'] == ScreenMode.CALIBRATION else (),
+        }
+        self.BroadcastEvent(ClientEvent.AdrbUIInput, data)
+        return data['handled']
+
+    def _return_map(self, view):
+        """
+        按原有街机流程返回开始地图。
+        """
+        del self.inputs[:]
+        del self.calibration_inputs[:]
+        if view.state['mode'] != ScreenMode.SELECT:
+            self._send("map", resume_world=self.last_run.get('world', ""))
+
+    def _interrupt_song(self, view, now):
+        """
+        立即止住音轨和判定，向旁观端同步停下时的画面。
+        """
+        self.local_run = None
+        self.start_key = ""
+        del self.inputs[:]
+        state = dict(view.state, interrupted=True, elapsed=now - view.start, wrong_input=())
+        view.apply(state, view.chart, now)
+        self._publish_run(view, now)
 
     def _submit_input(self, view, at, key, pressed):
         """
@@ -496,9 +503,23 @@ class ArcadeClient(BaseClient):
         """
         view = self.screens[self.active]
         mode = view.state['mode']
+        pointer = key in (MOUSE_LEFT, MOUSE_RIGHT, TOUCH_INPUT)
+        if key == FINE_OFFSET_KEY:
+            return
+        failure_animating = (
+            mode == ScreenMode.FAIL and now - view.start - view.state['elapsed'] < FAIL_ANIMATION_DURATION
+        )
+        page_buttons = mode in BUTTON_MODES and not failure_animating and (mode != ScreenMode.FAIL or pointer)
+        mobile_entry = self.is_mobile and pointer
+        if (self.menu_open or mobile_entry or page_buttons) and self._ui_input(
+            view, "press", self._screen_point(view, touch), now, page_buttons, mobile_entry,
+        ):
+            return
+        if self.menu_open or view.state['interrupted']:
+            return
         if view.state['menu_intro'] and now - view.menu_at < INTRO_DURATION:
             return
-        if mode == ScreenMode.FAIL and now - view.start - view.state['elapsed'] < FAIL_ANIMATION_DURATION:
+        if failure_animating:
             return
         if mode in (ScreenMode.READY, ScreenMode.CLEAR) and key not in PLAY_INPUTS:
             return
@@ -509,33 +530,12 @@ class ArcadeClient(BaseClient):
         if mode == ScreenMode.PLAY:
             self._submit_input(view, now, key, True)
             return
-        if mode == ScreenMode.CALIBRATION and key == FINE_OFFSET_KEY:
-            return
-        if mode == ScreenMode.FAIL and key not in (MOUSE_LEFT, MOUSE_RIGHT, TOUCH_INPUT):
-            action, data = "start", {}
-        elif mode == ScreenMode.CLEAR or (mode == ScreenMode.CALIBRATION and key == ESCAPE_KEY):
-            action, data = "map", {}
-        else:
-            action, data = self._button_action(view, touch)
-        if action == "map":
-            del self.inputs[:]
-            del self.calibration_inputs[:]
-            self._send("map", resume_world=self.last_run.get('world', ""))
-        elif action == "calibration_offset":
-            amount = 1 if FINE_OFFSET_KEY in self.keys_down else 10
-            self._save_input_offset(self.input_offset_ms + data['direction'] * amount)
-        elif action == "auto_play":
-            self.auto_play = not self.auto_play
-        elif action == "song":
-            path = WORLD_CHARTS[view.state['world']][data['index']][1]
-            self._prepare_song(view, dict(view.state), path, now, auto_play=self.auto_play)
-        elif action in ("start", "restart"):
+        if mode == ScreenMode.FAIL and not pointer:
             self._prepare_song(
-                view, dict(view.state), view.chart.path, now,
-                from_beginning=action == "restart", auto_play=view.state['auto_play'],
+                view, dict(view.state), view.chart.path, now, from_beginning=False, auto_play=view.state['auto_play'],
             )
-        elif action:
-            self._send(action, **data)
+        elif mode == ScreenMode.CLEAR:
+            self._return_map(view)
         elif mode == ScreenMode.IDLE:
             self._send("reveal", heading=title_heading(now), resume_world=self.last_run.get('world', ""))
         elif mode == ScreenMode.SELECT:
@@ -578,7 +578,8 @@ class ArcadeClient(BaseClient):
         if args.blockName in (BlockId.ADRB_SCREEN_ANCHOR, BlockId.ADRB_SCREEN_PART):
             args.ret = True
             # 取消原版使用后，引擎可能不再向服务端转发这次点击。
-            self._send("enter", block=(args.x, args.y, args.z), face=args.face)
+            if not self.active:
+                self._send("enter", block=(args.x, args.y, args.z), face=args.face)
 
     def UiInitFinished(self, args):
         """
@@ -715,9 +716,10 @@ class ArcadeClient(BaseClient):
             self._release_input(args.key, now)
             return
         if not reload_shaders and args.key not in CAMERA_INPUT_TARGETS:
-            if args.key not in (ESCAPE_KEY, FINE_OFFSET_KEY):
-                return
-            if self.screens[self.active].state['mode'] != ScreenMode.CALIBRATION:
+            if args.key == ESCAPE_KEY:
+                if self.is_mobile:
+                    return
+            elif args.key != FINE_OFFSET_KEY or self.screens[self.active].state['mode'] != ScreenMode.CALIBRATION:
                 return
         if args.key in self.keys_down:
             return
@@ -725,7 +727,10 @@ class ArcadeClient(BaseClient):
         if reload_shaders:
             LvComp.Game.AddTimer(0.0, self._reload_shaders)
             return
-        self._press_screen(args.key, now)
+        if args.key == ESCAPE_KEY:
+            self._ui_input(self.screens[self.active], "escape", None, now)
+        else:
+            self._press_screen(args.key, now)
 
     def GameRenderTickEvent(self, args):
         """
@@ -734,6 +739,8 @@ class ArcadeClient(BaseClient):
         now = self.clock()
         pos = PlrComp.Pos.GetPos() if self.screens else ()
         dimension = LvComp.Game.GetCurrentDimension() if pos else None
+        point = None
+        calibration = ()
         if not self.active and self.camera.transition:
             if not self.camera.update(now):
                 self.camera.release()
@@ -742,7 +749,7 @@ class ArcadeClient(BaseClient):
         if self.active:
             view = self.screens[self.active]
             mode = view.state['mode']
-            if mode == ScreenMode.PLAY and pos:
+            if mode == ScreenMode.PLAY and not view.state['interrupted'] and pos:
                 if dimension != view.state['dimension']:
                     view.stop_sound()
                 else:
@@ -758,8 +765,9 @@ class ArcadeClient(BaseClient):
                         self._publish_run(view, now)
             if mode == ScreenMode.CALIBRATION:
                 self._update_calibration(view, now)
+                calibration = self._calibration_frame(now)
             # 开播前的输入等待音频提交，按采集时刻在已建立的时钟上判定。
-            if view.audio_submitted:
+            if view.audio_submitted and not view.state['interrupted']:
                 if self.inputs:
                     inputs, self.inputs = self.inputs, []
                     for at, key, pressed in inputs:
@@ -773,7 +781,9 @@ class ArcadeClient(BaseClient):
             failure_animating = (
                 mode == ScreenMode.FAIL and now - view.start - view.state['elapsed'] < FAIL_ANIMATION_DURATION
             )
-            locked = mode in (ScreenMode.READY, ScreenMode.PLAY) or failure_animating
+            locked = not self.menu_open and not view.state['interrupted'] and (
+                mode in (ScreenMode.READY, ScreenMode.PLAY) or failure_animating
+            )
             if locked != self.camera.playing:
                 camera_ready = self.camera.place(view, locked, now)
             else:
@@ -784,8 +794,7 @@ class ArcadeClient(BaseClient):
                 return
             if self.crosshair:
                 visible = (
-                    mode in BUTTON_MODES
-                    and not failure_animating
+                    (self.menu_open or (mode in BUTTON_MODES and not failure_animating))
                     and not self.camera.transition
                     and PlrComp.PlayerView.GetToggleOption(OptionId.INPUT_MODE) in (InputMode.Mouse, InputMode.GamePad)
                     and not (self.is_windows and client_api.IsTouchWithMouse())
@@ -793,21 +802,59 @@ class ArcadeClient(BaseClient):
                 if visible != self.crosshair_visible:
                     self.crosshair.SetScreenVisible(visible)
                     self.crosshair_visible = visible
+                if visible:
+                    point = self._screen_point(view, touch=False)
         if pos:
             # 听拍校准同时对齐公转与判定。
             reload_status, notice_until = self.shader_reload_notice
             if now >= notice_until:
                 reload_status = 0
+            self.BroadcastEvent(ClientEvent.AdrbUIFrame, {
+                'active': self.active, 'mobile': self.is_mobile, 'point': point, 'reload_status': reload_status,
+                'input_offset': self.input_offset_ms / 1000.0, 'auto_play': self.auto_play, 'calibration': calibration,
+            })
             self.BroadcastEvent(ClientEvent.AdrbRenderFrame, {
-                'pos': pos, 'dimension': dimension, 'now': now, 'active': self.active, 'reload_status': reload_status,
-                'input_offset': self.input_offset_ms / 1000.0, 'auto_play': self.auto_play,
-                'calibration': self._calibration_frame(now)
-                if self.active and mode == ScreenMode.CALIBRATION else (),
+                'pos': pos, 'dimension': dimension, 'now': now, 'active': self.active,
+                'input_offset': self.input_offset_ms / 1000.0,
+                'calibration_heading': calibration[3] if calibration and calibration[0] == CalibrationPhase.SAMPLING else None,
             })
 
     # endregion
 
     # region Custom Events ==================================================
+
+    @particle_event
+    def AdrbUIAction(self, args):
+        """
+        将粒子控件的语义操作接到现有街机流程。
+        """
+        if not self.active or args.id != self.active:
+            return
+        view = self.screens[self.active]
+        action = args.action
+        if action == "menu":
+            self.menu_open = args.value
+            if self.menu_open and view.state['mode'] == ScreenMode.PLAY and not view.state['interrupted']:
+                self._interrupt_song(view, args.now)
+        elif action == "map":
+            self.menu_open = False
+            self._return_map(view)
+        elif action == "exit":
+            self.menu_open = False
+            self._send("exit")
+        elif action == "start_auto":
+            self.menu_open = False
+            self._prepare_song(view, dict(view.state), view.chart.path, args.now, auto_play=True)
+        elif action == "auto_play":
+            self.auto_play = not self.auto_play
+        elif action == "song":
+            path = WORLD_CHARTS[view.state['world']][args.value][1]
+            self._prepare_song(view, dict(view.state), path, args.now, auto_play=self.auto_play)
+        elif action == "song_page":
+            self._send("song_page", page=args.value)
+        elif action == "calibration_offset":
+            amount = 1 if FINE_OFFSET_KEY in self.keys_down else 10
+            self._save_input_offset(self.input_offset_ms + args.value * amount)
 
     @server_event
     def AdrbScreenUpdate(self, args):

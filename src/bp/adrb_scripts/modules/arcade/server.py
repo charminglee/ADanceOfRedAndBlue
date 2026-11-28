@@ -105,7 +105,7 @@ class ArcadeServer(BaseServer):
         if player_id:
             # 加入或重新同步屏幕时不重播之前的错误按键。
             data['wrong_input'] = ()
-            if screen['mode'] == ScreenMode.PLAY:
+            if screen['mode'] == ScreenMode.PLAY and not screen['interrupted']:
                 data['elapsed'] += now - sync_at
             self.NotifyToClient(player_id, ServerEvent.AdrbScreenUpdate, message)
         else:
@@ -246,13 +246,10 @@ class ArcadeServer(BaseServer):
         if args.screen != screen['id']:
             return
         mode = screen['mode']
-        if args.action == "exit" and mode != ScreenMode.PLAY:
+        if args.action == "exit":
             self._release(screen)
-        elif (args.action == "reveal" and mode == ScreenMode.IDLE) or (
-            args.action == "map"
-            and mode in (ScreenMode.SONGS, ScreenMode.CLEAR, ScreenMode.FAIL, ScreenMode.CALIBRATION)
-        ):
-            if mode == ScreenMode.IDLE:
+        elif (args.action == "reveal" and mode == ScreenMode.IDLE) or args.action == "map":
+            if args.action == "reveal":
                 heading = args.heading
                 if type(heading) not in (int, float) or not TITLE_HEADING - 2.0 * math.pi <= heading <= TITLE_HEADING:
                     return
@@ -265,13 +262,19 @@ class ArcadeServer(BaseServer):
                     self._publish(screen)
                     return
                 screen['menu'] = tile + (direction, 1)
+            elif mode == ScreenMode.IDLE:
+                screen['menu'] = MENU_SPAWN
+            elif mode == ScreenMode.SELECT or (mode == ScreenMode.PLAY and not screen['interrupted']):
+                return
             else:
                 menu = screen['menu']
                 direction = (menu[2] + 2) % len(DIRECTIONS)
-                screen['menu'] = adjacent_tile(menu, direction) + (direction, menu[3] + 1)
-            screen['menu_intro'] = mode == ScreenMode.IDLE
+                tile = adjacent_tile(menu, direction)
+                screen['menu'] = tile + (direction, menu[3] + 1) if tile in MAP_TILES else MENU_SPAWN
+            screen['menu_intro'] = args.action == "reveal"
             screen['mode'] = ScreenMode.SELECT
             screen['chart'] = ""
+            screen['interrupted'] = False
             screen['menu_at'] = time.time()
             world = args.resume_world
             screen['resume_world'] = WORLD_IDS.index(world) + 1 if world in WORLD_IDS else 0
@@ -288,13 +291,18 @@ class ArcadeServer(BaseServer):
             state = {key: args.state[key] for key in RUN_SYNC_FIELDS}
             if state['run'] < screen['run'] or state['world'] not in WORLD_CHARTS:
                 return
+            if state['run'] == screen['run'] and (
+                screen['interrupted'] and not state['interrupted'] or not screen['chart'] and state['chart']
+            ):
+                return
             # 只允许转发注册过的谱面模块路径，不读取谱面或核对判定内容。
             if state['chart'] and not any(path == state['chart'] for _, path in WORLD_CHARTS[state['world']]):
                 return
             # 重复开播消息也带着旧进度，整条忽略。
             audio_start = args.audio_start
             if audio_start and (
-                state['mode'] != ScreenMode.PLAY or not state['chart'] or state['run'] <= screen['audio_run']
+                state['mode'] != ScreenMode.PLAY or state['interrupted']
+                or not state['chart'] or state['run'] <= screen['audio_run']
             ):
                 return
             now = time.time()
@@ -309,7 +317,10 @@ class ArcadeServer(BaseServer):
                 clock_sync=args.clock_sync, audio_start=audio_start,
             )
             return
-        elif args.action == "camera_input" and mode == ScreenMode.PLAY and args.run == screen['run']:
+        elif (
+            args.action == "camera_input" and mode == ScreenMode.PLAY
+            and not screen['interrupted'] and args.run == screen['run']
+        ):
             self.BroadcastToAllClient(ServerEvent.AdrbScreenUpdate, {
                 'kind': "camera_input", 'id': screen['id'], 'run': screen['run'],
                 'elapsed': args.elapsed, 'edge': args.edge, 'targets': args.targets,

@@ -136,10 +136,13 @@ class RendererClient(BaseClient):
                 self.visible.add(screen_id)
                 active = screen_id == active_id
                 view.draw(
-                    args.now, active, args.reload_status if active else 0,
-                    args.input_offset if active else 0.0, args.calibration if active else (),
-                    active and args.auto_play,
+                    args.now, args.input_offset if active else 0.0, args.calibration_heading if active else None,
                 )
+                self.BroadcastEvent(ClientEvent.AdrbSceneFrame, {
+                    'id': screen_id, 'now': args.now, 'visible': True,
+                    'map_offset': view.map_offset, 'map_reveal': view.map_reveal,
+                })
             elif screen_id in self.visible:
                 self.visible.remove(screen_id)
                 view.hide()
+                self.BroadcastEvent(ClientEvent.AdrbSceneFrame, {'id': screen_id, 'now': args.now, 'visible': False})

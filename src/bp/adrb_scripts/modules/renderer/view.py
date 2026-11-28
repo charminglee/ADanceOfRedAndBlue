@@ -11,27 +11,23 @@
 from collections import deque
 
 from ...common.constant import ScreenMode
-from ...common.worlds import SONG_AUTO_PLAY_LABEL, SONG_LABEL_INDEX, SONG_LABEL_ROWS, WORLD_CHARTS
 from ...lib.chart import START_LEAD
 from ...nuoyanlib.client import LvComp
-from ..arcade.config import FAIL_ANIMATION_DURATION, FAIL_RESULT_TIME, SONG_PAGE_SIZE
+from ..arcade.calibration import BEAT, PI
+from ..arcade.config import FAIL_ANIMATION_DURATION, FAIL_COLLISION_TIME
 from ..arcade.menu import DIRECTIONS, INTRO_DURATION, ORBIT_PERIOD, orbit_heading, title_heading
 from .board.board import BoardLayer, TEMPO_ICON_FPS, TEMPO_ICON_LOOP_FRAMES
 from .board.planets import (
-    ORBIT_DASHES_PER_SECOND, PlanetMotion, REVOLUTION, opening_radius, pack_circular_planets,
+    ORBIT_DASHES_PER_SECOND, PlanetMotion, REVOLUTION, SMOKE_LIFETIME, opening_radius, pack_circular_planets,
 )
 from .camera.motion import CameraMotion, FollowCamera
 from .judgments import JUDGMENT_LIMIT, pack_board_frame
 from .packing import pack_camera_word, pack_screen_word
-from .ui import calibration_frame, clear_frame, countdown_stage
-
-
-TEMPO_FRAME_STRIDE = 6
 
 
 class ScreenView(object):
     """
-    组装三层画面，集中处理屏幕着色器的参数编码。
+    绘制街机场景和地砖上的判定反馈。
     """
     def __init__(self, state, screen, chart, now, camera_track=None):
         self.anchor = tuple(state['anchor'])
@@ -40,6 +36,8 @@ class ScreenView(object):
         self.yaw = screen['yaw']
         self.model_ready = False
         self.uniforms = ()
+        self.map_offset = (0.0, 0.0)
+        self.map_reveal = 0.0
         self._start_scene(chart, camera_track, state)
         self.state = state
         self.start = screen['start']
@@ -49,11 +47,11 @@ class ScreenView(object):
         self.menu_planets = PlanetMotion()
         self.menu_launch = (state['menu'][3], now if state['mode'] == ScreenMode.IDLE else self.menu_at)
 
-    def draw(self, now, active, reload_status, input_offset, calibration, auto_play=False):
+    def draw(self, now, input_offset, calibration_heading):
         """
         生成当前画面，写入底板并缓存成功提交的值。
         """
-        frame = self.frame(now, active, reload_status, input_offset, calibration, auto_play)
+        frame = self.frame(now, input_offset, calibration_heading)
         if self.state['mode'] in (ScreenMode.READY, ScreenMode.PLAY, ScreenMode.FAIL, ScreenMode.CLEAR):
             frame = pack_board_frame(frame, self.board.chart.layout, self.state['step'], self.judgments, now)
         block_info = LvComp.BlockInfo
@@ -125,33 +123,22 @@ class ScreenView(object):
                 self.camera.reset()
             self.board.planets.clear()
 
-    def frame(self, now, active, reload_status, input_offset, calibration, auto_play=False):
+    def frame(self, now, input_offset, calibration_heading):
         """
-        组装谱面位置和 UI 的渲染参数。
+        组装棋盘、开始地图和双球的渲染参数。
         """
         state = self.state
         mode = state['mode']
-        progress_notice = 2.0 * reload_status
         if mode == ScreenMode.CALIBRATION:
-            return calibration_frame(progress_notice, active, calibration, now)
+            if calibration_heading is None:
+                return ((pack_screen_word(mode), 0.0, 0.0, 0.0),)
+            age = SMOKE_LIFETIME + now % SMOKE_LIFETIME
+            screen = pack_circular_planets(mode, 0.0, 0, -PI / BEAT, age)
+            return ((screen, 0.0, 1.0, calibration_heading),)
         if mode in (ScreenMode.IDLE, ScreenMode.SELECT):
-            return self._menu_frame(now, progress_notice)
-
+            return self._menu_frame(now)
         if mode == ScreenMode.SONGS:
-            songs = WORLD_CHARTS[state['world']]
-            page = state['song_page']
-            first = page * SONG_PAGE_SIZE
-            labels = tuple(
-                (SONG_LABEL_INDEX[name] + 0.5) / SONG_LABEL_ROWS
-                for name, _ in songs[first:first + SONG_PAGE_SIZE]
-            )
-            auto_play_row = (SONG_LABEL_INDEX[SONG_AUTO_PLAY_LABEL] + 0.5) / SONG_LABEL_ROWS
-            return (
-                (pack_screen_word(mode), auto_play_row if auto_play else -auto_play_row, progress_notice, 0.0),
-                (1.0 / SONG_LABEL_ROWS, float(page > 0), float(first + SONG_PAGE_SIZE < len(songs)),
-                 float(state['song_error'])),
-                labels + (0.0,) * (SONG_PAGE_SIZE - len(labels)),
-            )
+            return ((pack_screen_word(mode), 0.0, 0.0, 0.0),)
 
         step = state['step']
         wrong_input = state['wrong_input']
@@ -163,6 +150,8 @@ class ScreenView(object):
             ready_age = max(0.0, now - self.launch_at)
             now = self.start
             input_offset = 0.0
+        if playing and state['interrupted']:
+            now = self.start + state['elapsed']
         elapsed = now - self.start if playing else state['elapsed']
         clear_age = max(0.0, now - self.start - elapsed) if clear else 0.0
         fail_age = max(0.0, now - self.start - elapsed) if failed else None
@@ -185,58 +174,41 @@ class ScreenView(object):
             focus = self.camera.frame(camera_time, grid_pivot, chart.tiles[min(step + 1, chart.length)])
             rotation, zoom = 0.0, 1.0
         orbit = board.orbit + tuple(round(value * tile_size - axis, 4) for value, axis in zip(focus, pivot))
-        camera = pack_camera_word(rotation, zoom, bool(self.camera_track), reload_status)
+        camera = pack_camera_word(rotation, zoom, bool(self.camera_track))
         tempo_frame = int(max(0.0, elapsed - input_offset) * TEMPO_ICON_FPS) % TEMPO_ICON_LOOP_FRAMES
-        # 倒数跟随歌曲时钟。
-        stage = 0
-        if playing:
-            arc = chart.arcs[step] if step < chart.length else None
-            opening = arc if step == first_step and chart.count_in else None
-            stage = countdown_stage(elapsed + origin, opening, chart.count_in, arc)
-        if not playing:
-            name = next(name for name, path in WORLD_CHARTS[state['world']] if path == state['chart'])
-            song_label = SONG_LABEL_INDEX[name]
         if ready:
             dash_phase = -ready_age * ORBIT_DASHES_PER_SECOND * chart.arcs[step].clockwise
             return (
                 (pack_screen_word(mode, dash_phase), 0.0, camera, 0.0),
-                (float(song_label * 32 + tempo_frame), 0.0, 0.0, 0.0),
+                (float(tempo_frame), 0.0, 0.0, 0.0),
                 board.track,
                 (0.0, 0.0) + orbit[2:],
             )
         if clear:
-            (first, second), feedback = clear_frame(state['result'], song_label, tempo_frame)
             screen = pack_circular_planets(
                 mode, self.board.planets.dash_phase, board.color, chart.clear_velocity, clear_age,
             )
-            return (screen, first, camera, second), feedback, board.track, orbit
+            return (screen, 0.0, camera, 0.0), (float(tempo_frame), 0.0, 0.0, 0.0), board.track, orbit
 
         if not playing:
-            # 从整首谱面的起点计算进度，从检查点重试后仍显示整首谱面的完成度。
-            completion = (step - chart.first_step) * 100 // (chart.length - chart.first_step)
             smoke, clock, link = board.trail
             # 向下量化失败时钟，爆炸只能在球位真正到达支点之后触发。
             phase_code = min(1023, int(fail_age * 1023 / FAIL_ANIMATION_DURATION))
             phase = phase_code / 1023.0
             screen = pack_screen_word(mode, self.board.planets.dash_phase, board.color, phase, clock, link)
-            # 槽位切换与着色器的十位时间量化一致，避免淡入首帧把拖尾误读成检查点。
-            animating = phase_code * FAIL_ANIMATION_DURATION < FAIL_RESULT_TIME * 1023
-            feedback = (
-                float(song_label * 32 + tempo_frame), float(completion), smoke[2] if animating else 0.0,
-                smoke[3] if animating else float(state['checkpoint'] >= 0),
-            )
-            return (screen, smoke[0], camera, smoke[1]), feedback, board.track, orbit
+            history = smoke if fail_age < FAIL_COLLISION_TIME else (0.0,) * 4
+            return (screen, history[0], camera, history[1]), (float(tempo_frame), 0.0) + history[2:], board.track, orbit
 
         smoke, clock, link = board.trail
         screen = pack_screen_word(mode, self.board.planets.dash_phase, board.color, smoke_clock=clock, smoke_link=link)
         return (
             (screen, smoke[0], camera, smoke[1]),
-            (float(stage + TEMPO_FRAME_STRIDE * tempo_frame), smoke[3], board.wrong, smoke[2]),
+            (float(tempo_frame), smoke[3], board.wrong, smoke[2]),
             board.track,
             orbit,
         )
 
-    def _menu_frame(self, now, progress_notice):
+    def _menu_frame(self, now):
         """
         组装标题与开始地图的公转效果、镜头和落脚点坐标。
         """
@@ -271,9 +243,10 @@ class ScreenView(object):
             mode, self.menu_planets.dash_phase, color, heading % REVOLUTION / REVOLUTION, clock, link,
         )
         if idle:
-            return (screen, smoke[0], progress_notice + extent, smoke[1]), (0.0, 0.0, smoke[2], smoke[3])
+            self.map_reveal = 0.0
+            return (screen, smoke[0], extent, smoke[1]), (0.0, 0.0, smoke[2], smoke[3])
         reveal = min(1.0, elapsed / INTRO_DURATION) if state['menu_intro'] else 1.0
-        session = (screen, smoke[0], progress_notice + reveal, smoke[1])
+        session = (screen, smoke[0], reveal, smoke[1])
 
         # 两轴共用落砖缓动，保留各自原有的镜头跟随范围。
         travel = min(1.0, elapsed / 0.18)
@@ -284,6 +257,8 @@ class ScreenView(object):
         vertical = y - remaining * dy
         camera_x = round(horizontal - min(1.0, max(-3.0, horizontal)), 4)
         camera_y = round(vertical - min(2.0, max(0.0, vertical)), 4)
+        self.map_offset = (camera_x, camera_y)
+        self.map_reveal = reveal * reveal * (3.0 - 2.0 * reveal)
         return (
             session,
             (camera_x, smoke[2], smoke[3], extent),

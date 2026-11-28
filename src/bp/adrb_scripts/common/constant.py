@@ -26,6 +26,7 @@ class ClientModule(Enum):
     """
     Arcade      = ordered(("ArcadeClient", MODULES_PATH + ".arcade.client"))
     Renderer    = ordered(("RendererClient", MODULES_PATH + ".renderer.client"))
+    Particle    = ordered(("ParticleClient", MODULES_PATH + ".particle.client"))
 
 
 class ServerModule(Enum):
@@ -45,6 +46,10 @@ class ClientEvent(StrEnum):
     AdrbCameraInput         = auto()
     AdrbJudgment            = auto()
     AdrbRenderFrame         = auto()
+    AdrbUIFrame             = auto()
+    AdrbUIInput             = auto()
+    AdrbUIAction            = auto()
+    AdrbSceneFrame          = auto()
 
 
 class ServerEvent(StrEnum):

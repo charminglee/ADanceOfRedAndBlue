@@ -12,7 +12,7 @@ import math
 
 from .chart_cases import FIXTURE
 from ..common.constant import BeatGrade, ScreenMode
-from ..common.worlds import SONG_LABEL_INDEX, WORLD_CHARTS, WORLD_IDS
+from ..common.worlds import WORLD_CHARTS, WORLD_IDS
 from ..lib.chart import Chart
 from ..modules.arcade.calibration import BEAT, CalibrationPhase, CalibrationRank, CalibrationRun, _round_even
 from ..modules.arcade.config import FAIL_ANIMATION_DURATION
@@ -20,7 +20,9 @@ from ..modules.arcade.rhythm import RhythmRun
 from ..modules.arcade.screen_state import initial_run
 from ..modules.arcade.session import start_run
 from ..modules.renderer.board.board import BoardChart
-from ..modules.renderer.ui import calibration_frame
+from ..modules.particle.ui.hud import song_hud
+from ..modules.particle.ui.pages import calibration_page
+from ..modules.particle.ui.widgets import Canvas, INK, RED
 from ..modules.renderer.view import ScreenView
 
 
@@ -62,9 +64,9 @@ def run_calibration_cases():
         median.update(median.start + beat * BEAT + offset, True)
     assert median.milliseconds() == 230 and median.outliers == {0, 2}
     marks = tuple((heading, i in median.outliers) for i, (heading, _) in enumerate(median.samples))
-    frame = calibration_frame(0.0, True, (int(median.phase), 230, int(median.rank), 0.0, 0.0, marks), 0.0)
-    assert frame[1][2] == 4.0 and all(word % 2048 >= 1024 for word in frame[2][:2])
-    assert all(word // 2048 < 1024 for word in frame[2][:2])
+    canvas = Canvas()
+    calibration_page(canvas, (int(median.phase), 230, int(median.rank), 0.0, 0.0, marks))
+    assert [canvas.sprites[('mark', i)].color[:3] for i in range(4)] == [RED, INK, RED, INK]
 
     # 三个离群点锁在 E 档，淘汰最早的样本后重新评级。
     sliding = CalibrationRun(0.0)
@@ -89,7 +91,7 @@ def run_calibration_cases():
         assert rounding.milliseconds() == sign * 13
 
     # 校准后的判定与画面共用落拍相位。
-    name, path = WORLD_CHARTS[WORLD_IDS[0]][0]
+    _, path = WORLD_CHARTS[WORLD_IDS[0]][0]
     chart = Chart(path, FIXTURE)
     state = initial_run()
     state.update({'anchor': (0, 0, 0), 'dimension': 0, 'world': WORLD_IDS[0]})
@@ -113,22 +115,24 @@ def run_calibration_cases():
         assert RhythmRun(chart, first_step).update(elapsed, True) != BeatGrade.X_PERFECT
         now = clock['start'] + elapsed
         view = ScreenView(state, clock, board, now)
-        assert view.frame(now, True, 0, offset, ())[3][:2] == landing
-        assert view.frame(now - 0.02, True, 0, offset, ())[3][:2] != landing
+        assert view.frame(now, offset, None)[3][:2] == landing
+        assert view.frame(now - 0.02, offset, None)[3][:2] != landing
         failed = dict(state, mode=ScreenMode.FAIL, elapsed=elapsed)
         view.apply(failed, board, clock, now)
-        orbit = view.frame(now, True, 0, offset, ())[3]
+        orbit = view.frame(now, offset, None)[3]
         assert orbit[:2] == landing
         result_at = now + FAIL_ANIMATION_DURATION
-        feedback = view.frame(result_at, True, 0, offset, ())[1]
-        assert feedback[0] // 32 == SONG_LABEL_INDEX[name] and feedback[1] == 0.0
-        assert feedback[3] == 0.0
+        canvas = Canvas()
+        song_hud(canvas, failed, chart, result_at, clock['start'], clock['origin'], offset)
+        assert canvas.sprites[('completion', 0)].region.x == 0
 
+        canvas = Canvas()
         failed = dict(failed, step=4, first_step=4, checkpoint=4)
-        view.apply(failed, board, clock, now)
-        feedback = view.frame(result_at, True, 0, offset, ())[1]
-        assert feedback[1] == 57.0 and feedback[3] == 1.0
-    assert calibration_frame(0.0, True, (int(CalibrationPhase.READY), 12), 0.0)[1] == (0.0, 12.0, 0.0, 0.0)
+        song_hud(canvas, failed, chart, result_at, clock['start'], clock['origin'], offset)
+        assert [canvas.sprites[('completion', i)].region.x for i in range(3)] == [160, 224, 320]
+    canvas = Canvas()
+    calibration_page(canvas, (int(CalibrationPhase.READY), 12))
+    assert ('milliseconds', 0) in canvas.sprites and ('milliseconds', 1) in canvas.sprites
     return {
         'ok': True, 'fast_ms': fast.milliseconds(), 'long_rank': steady.rank.name, 'wrapped_ms': -113,
         'aligned_offsets_ms': [-120, 120],

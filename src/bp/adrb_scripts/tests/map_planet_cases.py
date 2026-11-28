@@ -22,7 +22,9 @@ from ..modules.arcade.session import start_saved_run
 from ..modules.renderer.board.board import BoardChart, BoardLayer
 from ..modules.renderer.packing import DASH_PHASE_STEPS, WORD_BASE
 from ..modules.renderer.board.planets import REVOLUTION, SMOKE_LAUNCH_SCALE
-from ..modules.renderer.view import ScreenView, TEMPO_FRAME_STRIDE
+from ..modules.particle.ui.hud import countdown_stage, song_hud
+from ..modules.particle.ui.widgets import Canvas
+from ..modules.renderer.view import ScreenView
 from .board_trail_cases import unpack_smoke, unpack_word
 
 
@@ -78,24 +80,24 @@ def run_map_planet_cases():
         landing_at = started_at + ORBIT_PERIOD * (1.0 + (TITLE_HEADING - landing_heading) % REVOLUTION / REVOLUTION)
         move_at = landing_at + 0.025
         view = ScreenView(idle, clock, None, started_at)
-        centered = view.frame(started_at, True, 2, 0, ())
-        half = view.frame(started_at + 0.125, True, 0, 0, ())
-        assert centered[0][2] == 4.0
+        centered = view.frame(started_at, 0, None)
+        half = view.frame(started_at + 0.125, 0, None)
+        assert centered[0][2] == 0.0
         assert unpack_menu(centered)[4:] == (0.0, [])
         half_extent, half_points = unpack_menu(half)[4:]
         assert half_extent == 0.5 and half_points
         assert all(math.hypot(x, y) <= 0.5 for x, y, _, _ in half_points)
-        view.frame(started_at + 0.26, True, 0, 0, ())
-        before = view.frame(move_at - 0.01, True, 0, 0, ())
+        view.frame(started_at + 0.26, 0, None)
+        before = view.frame(move_at - 0.01, 0, None)
         previous = unpack_menu(before)[5]
         assert previous and all(point[2] == 1 for point in previous)
 
         # 换位只改变投影坐标和绕行球，寿命中的蓝色粒子仍留在上一段。
         state = dict(idle, mode=ScreenMode.SELECT, menu=(dx, dy, direction, 1), menu_intro=True, resume_world=1)
         view.apply(state, None, dict(clock, menu_at=move_at), move_at)
-        after = view.frame(move_at, True, 2, 0, ())
+        after = view.frame(move_at, 0, None)
         mode, color, heading, _, extent, points = unpack_menu(after)
-        assert mode == ScreenMode.SELECT and color == 1 and after[0][2] == 4.0
+        assert mode == ScreenMode.SELECT and color == 1 and after[0][2] == 0.0
         assert extent == 2.0 and after[2][3] == 1.0
         assert abs(math.cos(heading) + dx) < 0.004 and abs(math.sin(heading) + dy) < 0.004
         translated = [(x - dx, y - dy, c, link) for x, y, c, link in previous]
@@ -111,28 +113,28 @@ def run_map_planet_cases():
         board.frame(move_at, 1, 0, 0.0, 0.0, move_at, True, ())
         frame = board.frame(move_at + 0.05, 1, 0, 0.05, 0.0, move_at, True, ())
         orbit, color = frame.orbit, frame.color
-        _, map_color, heading, dash, extent, points = unpack_menu(view.frame(move_at + 0.05, True, 0, 0, ()))
+        _, map_color, heading, dash, extent, points = unpack_menu(view.frame(move_at + 0.05, 0, None))
         assert color == map_color == 1 and abs(math.hypot(*orbit[:2]) - extent) < 0.002
         assert abs((heading - math.atan2(orbit[1], orbit[0]) + math.pi) % REVOLUTION - math.pi) < 0.004
         assert dash == int(round(board.planets.dash_phase * DASH_PHASE_STEPS)) % DASH_PHASE_STEPS
 
         ready_at = move_at + 0.99
-        steady = view.frame(ready_at, True, 2, 0, ())
-        assert steady[0][2] == 5.0 and unpack_menu(steady)[4] == 1.0
+        steady = view.frame(ready_at, 0, None)
+        assert steady[0][2] == 1.0 and unpack_menu(steady)[4] == 1.0
         back = (direction + 2) % 4
         state = dict(state, menu=(0, 0, back, 2), menu_intro=False)
         view.apply(state, None, dict(clock, menu_at=ready_at), ready_at)
-        _, color, _, _, extent, points = unpack_menu(view.frame(ready_at, True, 0, 0, ()))
+        _, color, _, _, extent, points = unpack_menu(view.frame(ready_at, 0, None))
         assert color == 0 and extent == 2.0 and points and all(point[2] == 0 for point in points)
         view.hide()
-        assert unpack_menu(view.frame(ready_at + 0.02, True, 0, 0, ()))[4:] == (1.0, [])
+        assert unpack_menu(view.frame(ready_at + 0.02, 0, None))[4:] == (1.0, [])
 
         songs = dict(state, mode=ScreenMode.SONGS)
         view.apply(songs, None, clock, ready_at)
         reopened_at = ready_at + 1.0
         view.apply(state, None, dict(clock, menu_at=reopened_at), reopened_at)
         for delta, expected in ((0.0, 0.0), (0.125, 0.5), (0.251, 1.0)):
-            _, _, _, _, extent, points = unpack_menu(view.frame(reopened_at + delta, True, 0, 0, ()))
+            _, _, _, _, extent, points = unpack_menu(view.frame(reopened_at + delta, 0, None))
             assert abs(extent - expected) < 0.002
             assert bool(points) == (delta > 0.0)
 
@@ -140,7 +142,7 @@ def run_map_planet_cases():
     for y, camera_y in ((0, 0), (-1, -1), (-2, -2), (-3, -3), (1, 0), (2, 0), (3, 1)):
         state = dict(idle, mode=ScreenMode.SELECT, menu=(0, y, 3, 2))
         view = ScreenView(state, clock, None, started_at)
-        frame = view.frame(started_at + 1.0, True, 0, 0, ())
+        frame = view.frame(started_at + 1.0, 0, None)
         assert frame[1][0] == 0.0 and frame[2] == (0.0, float(y), float(camera_y), 0.0)
 
     # 横向、向下及向上返回均使用同一缓动，落脚点始终使用世界格坐标。
@@ -157,10 +159,10 @@ def run_map_planet_cases():
         state = dict(idle, mode=ScreenMode.SELECT, menu=menu)
         view = ScreenView(state, clock, None, started_at)
         for elapsed, progress in ((0.0, 0.0), (0.045, 0.15625), (0.09, 0.5), (0.135, 0.84375), (0.18, 1.0)):
-            frame = view.frame(started_at + elapsed, True, 2, 0, ())
+            frame = view.frame(started_at + elapsed, 0, None)
             expected_x, expected_y = (a + (b - a) * progress for a, b in zip(start, end))
             assert abs(frame[1][0] - expected_x) < 0.0001 and abs(frame[2][2] - expected_y) < 0.0001
-            assert frame[2][:2] == (float(x), float(y)) and frame[0][2] == 5.0
+            assert frame[2][:2] == (float(x), float(y)) and frame[0][2] == 1.0
 
     return {'ok': True, 'directions': len(DIRECTIONS), 'handoffs': 2 * len(DIRECTIONS), 'camera_moves': len(camera_cases)}
 
@@ -205,8 +207,8 @@ def run_planet_opening_cases():
             for offset, delay in ((0.120, 0.18), (-0.120, 0.65)):
                 preview = ScreenView(state, clock, cached, pressed_at)
                 preview_board = preview.board
-                early = preview.frame(pressed_at + duration * 0.1, True, 0, offset, ())[3]
-                later = preview.frame(pressed_at + duration * 0.25, True, 0, offset, ())[3]
+                early = preview.frame(pressed_at + duration * 0.1, offset, None)[3]
+                later = preview.frame(pressed_at + duration * 0.25, offset, None)[3]
                 assert abs(math.hypot(*early[:2]) - 0.19 * tile_size) < 1e-4
                 assert abs(math.hypot(*later[:2]) - 0.4375 * tile_size) < 1e-4
                 turn = (math.atan2(early[1], early[0]) - math.atan2(later[1], later[0])) * arc.clockwise
@@ -214,19 +216,19 @@ def run_planet_opening_cases():
                 assert abs(turn % REVOLUTION - expected) < 0.001
 
                 synced_at = pressed_at + delay
-                before_sync = preview.frame(synced_at, True, 0, offset, ())[3]
+                before_sync = preview.frame(synced_at, offset, None)[3]
                 audio_start = start + delay
                 preview.apply(dict(state), cached, dict(clock, start=audio_start), synced_at)
                 assert preview.board is preview_board and preview.start == audio_start
-                assert preview.frame(synced_at, True, 0, offset, ())[3] == before_sync
+                assert preview.frame(synced_at, offset, None)[3] == before_sync
 
                 if delay < duration:
                     reference = ScreenView(state, clock, cached, pressed_at)
                     unchanged_ages = (delay + 0.025, duration) if count_in else (delay + 0.025,)
                     for age in unchanged_ages:
                         at = pressed_at + age
-                        orbit = preview.frame(at, True, 0, offset, ())[3]
-                        assert orbit == reference.frame(at, True, 0, offset, ())[3]
+                        orbit = preview.frame(at, offset, None)[3]
+                        assert orbit == reference.frame(at, offset, None)[3]
 
                 target = audio_start + arc.target - origin + offset
                 joined_at = min(target, max(pressed_at + duration, synced_at) + arc.initial_beat)
@@ -234,20 +236,29 @@ def run_planet_opening_cases():
                 heading = math.atan2(before_sync[1], before_sync[0])
                 for frame in range(1, frames + 1):
                     at = synced_at + (joined_at - synced_at) * frame / frames
-                    orbit = preview.frame(at, True, 0, offset, ())[3]
+                    orbit = preview.frame(at, offset, None)[3]
                     following = math.atan2(orbit[1], orbit[0])
                     turn = (heading - following) * arc.clockwise % REVOLUTION
                     assert 0.0 < turn < math.pi
                     heading = following
                 synced = ScreenView(state, dict(clock, start=audio_start), cached, joined_at)
-                orbit = synced.frame(joined_at, True, 0, offset, ())[3]
+                orbit = synced.frame(joined_at, offset, None)[3]
                 assert abs((heading - math.atan2(orbit[1], orbit[0]) + math.pi) % REVOLUTION - math.pi) < 0.001
 
             if count_in:
-                view = ScreenView(state, clock, cached, pressed_at)
                 first_count = arc.target - (count_in - 0.25) * arc.initial_beat - origin
-                frame = view.frame(start + first_count, True, 0, 0, ())
-                assert frame[1][0] % TEMPO_FRAME_STRIDE == 16 * (count_in - 1 or 5)
+                assert countdown_stage(first_count + origin, arc, count_in, arc) == (count_in - 1 or 5)
+                if count_in == 4:
+                    canvas = Canvas()
+                    song_hud(canvas, state, chart, start + first_count, start, origin, 0.0)
+                    countdown = canvas.sprites[('countdown', 3)]
+                    assert countdown.region.x == 224 and countdown.region.y == 1472
+                    assert countdown.region.width == 64
+                    assert abs((countdown.bounds[0] + countdown.bounds[2]) / 2.0 - 0.495) < 1e-9
+                    canvas = Canvas()
+                    song_hud(canvas, state, chart, start + first_count + arc.initial_beat, start, origin, 0.0)
+                    assert set(canvas.sprites) == {('countdown', 2)}
+                    assert canvas.sprites[('countdown', 2)].bounds == countdown.bounds
 
             for delta, expected_radius in ((-0.01, 0.0), (0.0, 0.0), (duration * 0.5, 0.75), (duration, 1.0)):
                 elapsed = launch + delta

@@ -45,6 +45,7 @@ def start_run(screen, chart, from_beginning, now, checkpoint_statistics=()):
     screen['start'] = now + START_LEAD
     screen['grade'] = BeatGrade.NONE
     screen['wrong_input'] = ()
+    screen['interrupted'] = False
 
 
 def start_saved_run(screen, chart, checkpoint, score, now, checkpoint_statistics=(-1, ())):

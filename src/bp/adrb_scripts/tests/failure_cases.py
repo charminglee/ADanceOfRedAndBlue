@@ -47,13 +47,13 @@ def run_failure_cases():
                         board = BoardChart(chart)
                         camera = CameraTrack(chart) if authored else None
                         view = ScreenView(state, clock, board, at - 0.2, camera)
-                        view.frame(at - 0.12, True, 0, 0.0, ())
-                        before = view.frame(at, True, 0, 0.0, ())
+                        view.frame(at - 0.12, 0.0, None)
+                        before = view.frame(at, 0.0, None)
                         trail = list(view.board.planets.smoke.samples)
                         failed = dict(state, mode=ScreenMode.FAIL, elapsed=elapsed, grade=BeatGrade.MISS)
                         view.apply(failed, board, clock, at, camera)
                         assert view.board.planets.smoke.samples == trail
-                        initial = view.frame(at, True, 0, 0.0, ())
+                        initial = view.frame(at, 0.0, None)
                         assert initial[3] == before[3], (tile_shape, clockwise, bpm, step, initial[3], before[3])
                         assert initial[2] == before[2]
                         assert unpack_smoke((initial[0][1], initial[0][3], initial[1][2], initial[1][3]))
@@ -61,7 +61,7 @@ def run_failure_cases():
                         previous_angle = math.atan2(initial[3][1], initial[3][0])
                         for index in range(1, 49):
                             age = FAIL_COLLISION_TIME * index / 48.0
-                            frame = view.frame(at + age, True, 0, 0.0, ())
+                            frame = view.frame(at + age, 0.0, None)
                             radius = math.hypot(*frame[3][:2]) / board.layout.tile_size
                             radii.append(radius)
                             assert frame[2] == initial[2] and frame[3][2:] == initial[3][2:]
@@ -75,18 +75,10 @@ def run_failure_cases():
                             assert -1e-8 <= age - phase * FAIL_ANIMATION_DURATION / 1023.0 < FAIL_ANIMATION_DURATION / 1023.0 + 1e-8
                         assert all(b <= a + 0.0002 for a, b in zip(radii, radii[1:]))
                         assert radii[-1] < 0.0001
-                        for offset in (-0.002, -0.001, 0.0, 0.001, 0.002):
-                            frame = view.frame(at + FAIL_RESULT_TIME + offset, True, 0, 0.0, ())
-                            phase = (unpack_word(frame[0][0]) // 1024) % 1024
-                            if phase * FAIL_ANIMATION_DURATION >= FAIL_RESULT_TIME * 1023:
-                                assert frame[1][2:] == (0.0, 0.0)
                         for age in (FAIL_RESULT_TIME + 0.01, FAIL_ANIMATION_DURATION, 8.0):
-                            frame = view.frame(at + age, True, 0, 0.0, ())
+                            frame = view.frame(at + age, 0.0, None)
                             assert frame[1][2:] == (0.0, 0.0)
-                            assert frame[2] == initial[2] and frame[3] == view.frame(at + age + 0.01, True, 0, 0.0, ())[3]
-                        checkpoint = dict(failed, checkpoint=1)
-                        view.apply(checkpoint, board, clock, at + 8.0, camera)
-                        assert view.frame(at + 8.0, True, 0, 0.0, ())[1][3] == 1.0
+                            assert frame[2] == initial[2] and frame[3] == view.frame(at + age + 0.01, 0.0, None)[3]
                         ready = dict(state, mode=ScreenMode.READY, run=state['run'] + 1)
                         view.apply(ready, board, clock, at + 9.0, camera)
                         assert view.board.planets.smoke.samples == [()] * 8
@@ -132,7 +124,7 @@ def run_failure_center_cases():
                         previous = None
                         for tick in range(-2, 4):
                             age = FAIL_COLLISION_TIME + (tick + offset) / fps
-                            frame = view.frame(at + age, True, 0, 0.0, ())
+                            frame = view.frame(at + age, 0.0, None)
                             word = unpack_word(unpack('<f', pack('<f', frame[0][0]))[0])
                             phase = (word // 1024) % 1024
                             radius = math.hypot(*frame[3][:2]) / board.layout.tile_size
@@ -160,13 +152,15 @@ def run_failure_input_cases():
 
     screen = Probe()
     screen.state = {
-        'mode': ScreenMode.FAIL, 'menu_intro': False, 'elapsed': 0.8, 'checkpoint': 4, 'auto_play': False,
+        'mode': ScreenMode.FAIL, 'menu_intro': False, 'elapsed': 0.8, 'checkpoint': 4, 'auto_play': False, 'interrupted': False,
     }
     screen.chart = Probe()
     screen.chart.path = "adrb_scripts.lib.charts.test_chart1"
     screen.start = 100.0
     client = Probe()
     client.active = "failure_test"
+    client.menu_open = False
+    client.is_mobile = False
     client.screens = {client.active: screen}
     client.camera = Probe()
     client.camera.transition = False
@@ -177,11 +171,14 @@ def run_failure_input_cases():
     resumes = []
     sends = []
 
-    def button_action(view, touch):
-        calls.append(touch)
-        return "map", {}
+    def ui_input(view, kind, point, now, page_buttons, mobile):
+        assert kind == "press" and page_buttons and not mobile
+        calls.append(point)
+        ArcadeClient._return_map.im_func(client, view)
+        return True
 
-    client._button_action = button_action
+    client._screen_point = lambda view, touch: touch
+    client._ui_input = ui_input
     client._prepare_song = lambda *args, **kwargs: resumes.append((args, kwargs))
     client._send = lambda action, **data: sends.append((action, data))
     press = ArcadeClient._press_screen.im_func
