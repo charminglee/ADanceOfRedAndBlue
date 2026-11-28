@@ -16,7 +16,9 @@ from ..camera.cues import boolean, choice, vector
 
 
 Tween = namedtuple('Tween', 'at end initial target ease')
-EFFECT_CHANNELS = ('appear', 'disappear', 'bridge', 'flash', 'collect')
+FLASH_COLOR_CHANNELS = ('flash_r', 'flash_g', 'flash_b')
+EFFECT_CHANNELS = ('appear', 'disappear', 'bridge', 'flash', 'collect') + FLASH_COLOR_CHANNELS
+BRIDGE_FLASH_STEPS = 5
 APPEAR_TYPES = ("None", "Fade", "Extend")
 DISAPPEAR_TYPES = ("None", "Fade", "Retract")
 ANIMATION_FIELDS = (
@@ -73,14 +75,7 @@ def _appearance(action):
         choice(action['track_color_type'], ("Single",), "track_color_type")
     if 'track_color' in action:
         color = action['track_color']
-        if color is None:
-            fields['color'] = None
-        else:
-            match = HEX_COLOR.match(color) if isinstance(color, (str, type(u""))) else None
-            if not match:
-                raise ValueError("track_color must be RRGGBB, RRGGBBAA or null")
-            rgb, alpha = match.groups()
-            fields['color'] = tuple(int(rgb[i:i + 2], 16) for i in (0, 2, 4)) + (int(alpha or "ff", 16),)
+        fields['color'] = None if color is None else _rgba(color, "track_color")
     for field, names in ANIMATION_FIELDS:
         if field in action:
             value = action[field]
@@ -91,6 +86,17 @@ def _appearance(action):
         if field in action:
             fields[field] = _number(action[field], field, 0.0)
     return fields
+
+
+def _rgba(color, field):
+    """
+    读取 RGB 或 RGBA 谱面颜色，省略的透明度默认为全不透明。
+    """
+    match = HEX_COLOR.match(color) if isinstance(color, (str, type(u""))) else None
+    if not match:
+        raise ValueError(field + " must be RRGGBB or RRGGBBAA")
+    rgb, alpha = match.groups()
+    return tuple(int(rgb[i:i + 2], 16) for i in (0, 2, 4)) + (int(alpha or "ff", 16),)
 
 
 def _entrances_and_exits(appearances, effects, poses, entries, beats):
@@ -130,9 +136,9 @@ def _entrances_and_exits(appearances, effects, poses, entries, beats):
                 effect.departure = tuple(after - now for after, now in zip(poses[tile + 1][:2], poses[tile][:2]))
 
 
-def _bridge(effect, at, duration, turn_off, brightness):
+def _bridge(effect, at, duration, turn_off, brightness, color):
     """
-    从当前透明度接续一次光桥切换，让三次闪光在过渡结束时归零。
+    在当前透明度接续一次闪烁开关，保留触发前已播放的片段。
     """
     target = 0.0 if turn_off else 1.0
     if 'bridge' not in effect.tracks:
@@ -140,13 +146,25 @@ def _bridge(effect, at, duration, turn_off, brightness):
         effect.tracks['bridge'] = []
     visibility = effect.tracks['bridge']
     initial = float(effect.bridge_visible)
-    if visibility:
-        previous = visibility[-1]
-        fraction = (at - previous.at) / (previous.end - previous.at) if at < previous.end else 1.0
-        initial = previous.initial + (previous.target - previous.initial) * fraction
-    visibility.append(Tween(at, at + duration, initial, target, "Linear"))
+    for previous in reversed(visibility):
+        if at >= previous.at:
+            fraction = (at - previous.at) / (previous.end - previous.at) if at < previous.end else 1.0
+            initial = previous.initial + (previous.target - previous.initial) * fraction
+            break
+    while visibility and visibility[-1].at >= at:
+        visibility.pop()
+    steps = BRIDGE_FLASH_STEPS if duration else 1
+    for index in range(steps):
+        source, destination = (initial, target) if index % 2 == 0 else (target, initial)
+        start = at + duration * index / steps
+        end = at + duration * (index + 1) / steps
+        visibility.append(Tween(start, end, source, destination, "Linear"))
 
     # 后一次切换替换尚未播放的闪光。
+    if color != (255, 255, 255) or 'flash_r' in effect.tracks:
+        for channel, component in zip(FLASH_COLOR_CHANNELS, color):
+            value = component / 255.0
+            effect.tracks.setdefault(channel, []).append(Tween(at, at, value, value, "Linear"))
     flash = effect.tracks.setdefault('flash', [])
     while flash and flash[-1].at >= at:
         flash.pop()
@@ -180,12 +198,17 @@ def compile_effects(chart, poses, entries, beats):
             brightness = _number(action.get('brightness', 0.5), "LightBridge.brightness", 0.0)
             if brightness > 1.0:
                 raise ValueError("LightBridge.brightness must be at most 1")
+            color = _rgba(action.get('color', "ffffff"), "LightBridge.color")
+            brightness *= color[3] / 255.0
             for tile in tiles:
-                _bridge(effects[tile], at, duration, turn_off, brightness)
+                _bridge(effects[tile], at, duration, turn_off, brightness, color[:3])
         else:
             target = vector(action['target_position'], "CollectTrack.target_position")
             if None in target:
                 raise ValueError("CollectTrack.target_position requires both coordinates")
+            if 'target_tile' in action:
+                target_floor = tile_index(action['target_tile'], action['floor'], chart.length)
+                target = tuple(base + offset for base, offset in zip(poses[target_floor][:2], target))
             spin = _number(action.get('rotation', 90), "CollectTrack.rotation")
             for tile in tiles:
                 effect = effects[tile]

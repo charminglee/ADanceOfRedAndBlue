@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-27
+#   Date  : 2026-11-28
 #  ⠀
 # =================================================
 
@@ -68,13 +68,32 @@ def camera_action(value, floor, beat, size):
     return action
 
 
+def scene_world_origin(transform):
+    """
+    沿 Unity Transform 父链组合缩放、四元数旋转和平移。
+    """
+    x, y, z = 0.0, 0.0, 0.0
+    while transform:
+        position, rotation, scale = transform.m_LocalPosition, transform.m_LocalRotation, transform.m_LocalScale
+        x, y, z = x * scale.x, y * scale.y, z * scale.z
+        u = rotation.y * z - rotation.z * y
+        v = rotation.z * x - rotation.x * z
+        w = rotation.x * y - rotation.y * x
+        x = position.x + x + 2 * (rotation.w * u + rotation.y * w - rotation.z * v)
+        y = position.y + y + 2 * (rotation.w * v + rotation.z * u - rotation.x * w)
+        z = position.z + z + 2 * (rotation.w * w + rotation.x * v - rotation.y * u)
+        parent = transform.m_Father
+        transform = parent.deref_parse_as_object() if parent else None
+    return x, y
+
+
 def import_parameters(chart, env):
     """
-    按原始场景重建已提取谱面的倒数和镜头参数，保留其他谱面内容。
+    从场景恢复倒数、镜头和吸砖目标，保留其他谱面内容。
     """
-    # 先读脚本名，只解析本次需要的组件，未知组件不参与镜头导入。
+    # 先读脚本名，只解析倒数、镜头与地砖目标所需的组件。
     components = {}
-    kinds = {"scrFloor", "scrConductor", "scrCamera", "ffxCameraPlus"} | set(HIT_FIELDS)
+    kinds = {"scrFloor", "scrConductor", "scrCamera", "ffxCameraPlus", "ffxDamageRat"} | set(HIT_FIELDS)
     for obj in env.objects:
         if obj.class_id != 114:
             continue
@@ -107,6 +126,22 @@ def import_parameters(chart, env):
     })
     by_object = {floor.m_GameObject.path_id: floor for floor in floors}
     size = tile_size(settings['tileShape'])
+
+    # 目标坐标以首砖为原点，输出为换算后的绝对棋盘位置。
+    targets = {
+        value.target for kind, value in components.values()
+        if kind == "ffxDamageRat" and value.m_Enabled and value.m_GameObject.path_id in by_object
+    }
+    if targets:
+        first_object = floors[0].m_GameObject.deref_parse_as_object()
+        first_components = (entry.component.deref() for entry in first_object.m_Component)
+        origin = scene_world_origin(next(entry for entry in first_components if entry.class_id == 4).read())
+        locations = chart.setdefault('_trackEffectTargets', {})
+        for target in sorted(targets, key=lambda item: item.path_id):
+            point = scene_world_origin(target.deref_parse_as_object())
+            locations[str(target.path_id)] = {
+                'targetPosition': [round((axis - start) / size, 6) for axis, start in zip(point, origin)],
+            }
     cameras = []
     archived = [
         entry for entry in chart['_sceneOnlyEffects']
@@ -158,7 +193,7 @@ def main():
     """
     从源谱面记录的 Unity 场景恢复参数，全部校验后发布。
     """
-    parser = argparse.ArgumentParser(description="从原版 Unity 场景重新导入倒数和镜头参数")
+    parser = argparse.ArgumentParser(description="从原版 Unity 场景重新导入倒数、镜头参数和吸砖目标")
     parser.add_argument("game_data", type=Path, help="游戏的 A Dance of Fire and Ice_Data 目录")
     parser.add_argument("charts", nargs="+", type=Path, help="带 _source.serializedScene 的源谱面 TXT")
     parser.add_argument("--unity-libs", type=Path, required=True, help="UnityPy 及其依赖目录")
@@ -192,7 +227,7 @@ def main():
         for staged, target in outputs:
             target.parent.mkdir(parents=True, exist_ok=True)
             staged.replace(target)
-    print("已从原版场景导入 {0} 张谱面的倒数和镜头参数。".format(len(outputs)))
+    print("已从原版场景导入 {0} 张谱面的倒数、镜头和地砖目标参数。".format(len(outputs)))
 
 
 if __name__ == "__main__":

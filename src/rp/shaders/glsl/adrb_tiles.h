@@ -20,7 +20,7 @@ vec3 drawMapTile(vec3 color, vec2 point, float scale, bool hasIcon, vec3 accent)
 }
 
 vec4 trackTileInk(
-    sampler2D icons, vec2 q, float edge, float index, float marker, float tempoFrame, bool finish, vec4 tint, float flash
+    sampler2D icons, vec2 q, float edge, float index, float marker, float tempoFrame, bool finish, vec4 tint, vec4 flash
 ) {
     if (edge >= 0.042) {
         return vec4(0.0);
@@ -48,7 +48,7 @@ vec4 trackTileInk(
         face = tint.rgb * 0.54;
     }
     float bevel = clamp(0.87 + 0.38 * q.y - 0.20 * q.x, 0.65, 1.12);
-    vec3 ink = mix(mix(face, edgeColor * bevel, rim), vec3(1.0), flash);
+    vec3 ink = mix(mix(face, edgeColor * bevel, rim), flash.rgb, flash.a);
 
     if (finish) {
         ink = drawFinishVortex(ink, q, edge);

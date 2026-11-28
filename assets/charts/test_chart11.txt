@@ -2558,6 +2558,15 @@
     "sceneOnlyEffectCount": 103,
     "renamedFrom": "11-X.txt"
   },
+  "_trackEffectTargets": {
+    "1856": {
+      "targetTile": [
+        0,
+        "ThisTile"
+      ],
+      "targetPosition": [0, 2]
+    }
+  },
   "_sceneOnlyEffects": [
     {
       "type": "ffxDamageRat",

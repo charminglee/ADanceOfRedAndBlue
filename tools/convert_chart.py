@@ -84,8 +84,10 @@ ACTION_FIELDS = {
     'ColorTrack': TRACK_COLOR_FIELDS + TRACK_SINGLE_TILE,
     'AnimateTrack': TRACK_ANIMATION_FIELDS + TRACK_SINGLE_TILE,
     'ChangeTrack': TRACK_COLOR_FIELDS + TRACK_ANIMATION_FIELDS + TRACK_SINGLE_TILE,
-    'LightBridge': TRACK_RANGE_FIELDS + (('brightness', 'brightness'), ('turnOff', 'turn_off')),
-    'CollectTrack': TRACK_RANGE_FIELDS + (('targetPosition', 'target_position'), ('rotation', 'rotation')),
+    'LightBridge': TRACK_RANGE_FIELDS + (('brightness', 'brightness'), ('color', 'color'), ('turnOff', 'turn_off')),
+    'CollectTrack': TRACK_RANGE_FIELDS + (
+        ('targetPosition', 'target_position'), ('targetTile', 'target_tile'), ('rotation', 'rotation'),
+    ),
     'RepeatEvents': (
         ('repeatType', 'repeat_type'), ('repetitions', 'repetitions'), ('floorCount', 'floor_count'),
         ('interval', 'interval'), ('gapLength', 'gap_length'), ('executeOnCurrentFloor', 'execute_on_current_floor'),
@@ -114,6 +116,8 @@ BOOL_FIELDS = (
     'turn_off',
 )
 DEPENDENCIES = ("RepeatEvents", "SetConditionalEvents", "SetInputEvent")
+SCENE_TRACK_APPEAR = {0: "None", 3: "Extend", 6: "Fade"}
+SCENE_TRACK_DISAPPEAR = {0: "None", 3: "Retract", 6: "Fade"}
 
 
 # 直接复用模组的谱面编译器校验输出。
@@ -158,6 +162,85 @@ def _camera_dependencies(source_actions):
         ):
             selected.add(id(action))
     return selected
+
+
+def _scene_track_actions(source):
+    """
+    将场景的轨道组件转换为外观规则和按理论进砖时刻播放的谱面动作。
+    """
+    last = len(source['angleData'])
+    changes = {}
+    tracks = []
+    for entry in source.get('_sceneOnlyEffects', ()):
+        kind = entry['type']
+        if kind not in ("ffxChangeTrack", "ffxLightBridge", "ffxDamageRat") or entry['floor'] is None:
+            continue
+        floor, fields = entry['floor'], entry['fields']
+        if not fields['m_Enabled']:
+            continue
+        if kind == "ffxChangeTrack":
+            changes.setdefault(floor, fields)
+            continue
+
+        # 原场景组件的作用范围含两端。先取交集，整段在轨道外时不生成动作。
+        if kind == "ffxLightBridge":
+            start = floor + fields['tilesAhead']
+            end = start + fields['tileRange']
+        else:
+            end = floor - 1
+            start = end - fields['floorCount']
+        start, end = max(0, start), min(last, end)
+        if start > end:
+            continue
+        action = {
+            'floor': floor, 'angle_offset': fields['degreeOffset'],
+            'start_tile': [start - floor, "ThisTile"], 'end_tile': [end - floor, "ThisTile"],
+        }
+        if kind == "ffxLightBridge":
+            action.update(
+                event_type="LightBridge", turn_off=bool(fields['turnOff']),
+                brightness=fields['brightness'], color=fields['color']['hex'], duration=1,
+            )
+        else:
+            target_id = str(fields['target']['pathId'])
+            targets = source.get('_trackEffectTargets', {})
+            if target_id not in targets:
+                raise ValueError("第 {0} 砖的吸砖目标 {1} 缺少坐标定义".format(floor, target_id))
+            target = targets[target_id]
+            action.update(event_type="CollectTrack", target_position=target['targetPosition'], duration=fields['durationBeats'])
+            if 'targetTile' in target:
+                action['target_tile'] = target['targetTile']
+        tracks.append(action)
+
+    if not changes:
+        return tracks
+
+    # 场景中无显式组件的砖继承颜色和动画类型，调度拍数使用组件默认值。
+    previous = (None, "None", "None", 3, 4)
+    color, appear, disappear = previous[:3]
+    keys = ('track_color', 'track_animation', 'track_disappear_animation', 'beats_ahead', 'beats_behind')
+    for floor in range(last + 1):
+        ahead, behind = 3, 4
+        if floor in changes:
+            fields = changes[floor]
+            if fields['colorType'] != 0 or fields['pulseType'] != 0 or fields['texture']['pathId']:
+                raise ValueError("第 {0} 砖的场景轨道仅支持无贴图和脉冲的单色规则".format(floor))
+            color = fields['color1']['hex']
+            if color == "00000000":
+                color = None
+            appear_id, disappear_id = fields['animationType'], fields['animationType2']
+            if appear_id not in SCENE_TRACK_APPEAR or disappear_id not in SCENE_TRACK_DISAPPEAR:
+                raise ValueError("第 {0} 砖的场景轨道动画未支持：{1}/{2}".format(floor, appear_id, disappear_id))
+            appear, disappear = SCENE_TRACK_APPEAR[appear_id], SCENE_TRACK_DISAPPEAR[disappear_id]
+            ahead = fields['tilesAhead'] if appear != "None" else 3
+            behind = fields['tilesBehind'] if disappear != "None" else 4
+        current = (color, appear, disappear, ahead, behind)
+        if current != previous:
+            action = {'floor': floor, 'event_type': "ChangeTrack"}
+            action.update((key, value) for key, value, before in zip(keys, current, previous) if value != before)
+            tracks.append(action)
+            previous = current
+    return tracks
 
 
 def convert_chart(source, timed_move_track_tag=None):
@@ -241,6 +324,8 @@ def convert_chart(source, timed_move_track_tag=None):
                 raise ValueError("ffxPulseMag.justOnce is not supported")
             action.update(event_type="SetCameraPulse", magnitude=fields['pulsemag'])
         actions.append(action)
+
+    actions.extend(_scene_track_actions(source))
 
     # 指定标签的轨道动作改走原版按砖入场时刻调度的定时通道。
     if timed_move_track_tag:

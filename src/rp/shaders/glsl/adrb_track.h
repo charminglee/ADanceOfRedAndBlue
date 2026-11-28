@@ -142,13 +142,13 @@ float trackEffectLinear(float base, highp float timeline, highp float tick) {
 
 void applyTrackEffect(
     highp float address, highp float tick, inout highp vec2 center, inout highp vec2 scale,
-    inout float angle, inout float opacity, out vec4 tint, out float flash
+    inout float angle, inout float opacity, out vec4 tint, out vec4 flash
 ) {
     highp float mode = trackTexel(address);
     highp float channels = trackTexel(address + 1.0);
     float alpha = trackTexel(address + 3.0);
     tint = vec4(0.0);
-    flash = 0.0;
+    flash = vec4(1.0, 1.0, 1.0, 0.0);
     if (alpha > 0.0) {
         highp float rgb = trackTexel(address + 2.0);
         tint = vec4(mod(floor(rgb / vec3(1.0, 256.0, 65536.0)), 256.0) / 255.0, 1.0);
@@ -179,7 +179,17 @@ void applyTrackEffect(
         }
     }
     opacity *= trackEffectLinear(floor(mode / 16.0), trackTexel(channels + 2.0), tick);
-    flash = trackEffectLinear(0.0, trackTexel(channels + 3.0), tick);
+    flash.a = trackEffectLinear(0.0, trackTexel(channels + 3.0), tick);
+    if (flash.a > 0.0) {
+        highp float red = trackTexel(channels + 5.0);
+        if (red > 0.0) {
+            flash.rgb = vec3(
+                trackEffectLinear(1.0, red, tick),
+                trackEffectLinear(1.0, trackTexel(channels + 6.0), tick),
+                trackEffectLinear(1.0, trackTexel(channels + 7.0), tick)
+            );
+        }
+    }
 
     highp float collectTimeline = trackTexel(channels + 4.0);
     float collect = collectTimeline > 0.0 ? trackEffectProgress(collectTimeline + 1.0, tick) : 0.0;
@@ -224,7 +234,7 @@ vec3 drawTrack(vec3 background, highp vec2 point, highp float word, highp float 
             trackAnimatedPose(pose, channels, 3.0, tick), trackAnimatedPose(pose, channels, 4.0, tick)
         );
         vec4 tint = vec4(0.0);
-        float flash = 0.0;
+        vec4 flash = vec4(1.0, 1.0, 1.0, 0.0);
         float effectRotation = 0.0;
         float effectOpacity = 1.0;
         if (effectRoot > 0.0) {
