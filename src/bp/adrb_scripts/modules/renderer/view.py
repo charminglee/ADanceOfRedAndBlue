@@ -29,7 +29,7 @@ JUDGMENTS_PER_PANEL = 16
 JUDGMENT_POSITION_STEPS = 512.0
 TEMPO_FRAME_STRIDE = 6
 CLEAR_TRAIL_MAX_SPAN = 2.8
-JUDGMENT_DURATION = 0.42
+JUDGMENT_DURATION = 0.8
 JUDGMENT_HALF_WIDTH = 0.19 * 0.8
 JUDGMENT_HALF_HEIGHT = JUDGMENT_HALF_WIDTH * 1.5 / 8.0
 
@@ -195,7 +195,9 @@ class ScreenView(object):
                 -JUDGMENT_HALF_WIDTH < x < 1.0 + JUDGMENT_HALF_WIDTH
                 and -JUDGMENT_HALF_HEIGHT < y < 1.0 + JUDGMENT_HALF_HEIGHT
             ):
-                opacity = 1.0 - max(0.0, now - at) / JUDGMENT_DURATION
+                # 前段保留笔画对比度，缩短接近透明的尾段。
+                progress = max(0.0, now - at) / JUDGMENT_DURATION
+                opacity = 1.0 - progress ** 3
                 labels.append((x, y, float(grade), opacity))
         return labels
 
