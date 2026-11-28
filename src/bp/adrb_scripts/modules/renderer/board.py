@@ -13,9 +13,8 @@ from collections import namedtuple
 
 from ...lib.chart import START_LEAD
 from ..arcade.config import FAIL_COLLISION_TIME
-from .failure import failure_orbit
 from .packing import WORD_BASE, pack_render_word
-from .planets import PlanetMotion, REVOLUTION, SMOKE_LIFETIME
+from .planets import PlanetMotion, REVOLUTION, SMOKE_LIFETIME, failure_orbit
 from .track import TRACK_NUMBERS, direction_code
 from .track_motion import TrackLayout
 
