@@ -13,8 +13,10 @@ from itertools import chain
 import mod.client.extraClientApi as client_api
 
 from ...lib.chart import load_chart
-from ...common.constant import BeatGrade, ClientEvent, ClientModule
+from ...common.config import SCREEN_RANGE
+from ...common.constant import BeatGrade, BlockId, ClientEvent, ClientModule
 from ...nuoyanlib import client as nyl
+from ...nuoyanlib.client import LvComp
 from .._base.client import BaseClient
 from .board.board import BoardChart
 from .camera.cues import CameraTrack
@@ -94,6 +96,39 @@ class RendererClient(BaseClient):
             if view.camera_track:
                 view.camera.judgment(previous, step, CAMERA_CONDITIONS.get(grade, -1), elapsed + view.origin)
 
+    def ready(self, view, player_pos, dimension):
+        """
+        检查观察距离，并在方块载入时初始化屏幕模型。
+        """
+        block_info = LvComp.BlockInfo
+        in_dimension = view.dimension == dimension
+        distance = sum((a - b) ** 2 for a, b in zip(player_pos, view.center))
+        if not in_dimension or distance > SCREEN_RANGE ** 2:
+            if view.uniforms and in_dimension:
+                block_info.SetBlockEntityExtraUniforms(view.anchor, 1, (0.0, 0.0, 0.0, 0.0))
+            if in_dimension:
+                view.judgment_frame = ()
+                view.draw_judgments()
+            view.judgment_panels = 0
+            view.uniforms = ()
+            view.model_ready = False
+            return False
+
+        block = block_info.GetBlock(view.anchor)
+        if not block or block[0] != BlockId.ADRB_SCREEN_ANCHOR:
+            view.judgment_frame = ()
+            view.draw_judgments()
+            view.judgment_panels = 0
+            view.uniforms = ()
+            view.model_ready = False
+            return False
+        if not view.model_ready:
+            view.model_ready = (
+                block_info.SetBlockEntityModelPosOffset(view.anchor, (0.5, 0.0, 0.5))
+                and block_info.SetBlockEntityModelRotation(view.anchor, -view.yaw, "y")
+            )
+        return view.model_ready
+
     @arcade_event
     def AdrbRenderFrame(self, args):
         """
@@ -104,16 +139,15 @@ class RendererClient(BaseClient):
         if active_id in self.screens:
             screens = chain(((active_id, self.screens[active_id]),), (pair for pair in screens if pair[0] != active_id))
         for screen_id, view in screens:
-            if view.background.ready(args.pos, args.dimension):
+            if self.ready(view, args.pos, args.dimension):
                 self.visible.add(screen_id)
                 active = screen_id == active_id
-                frame = view.frame(
+                view.draw(
                     args.now, active, args.reload_status if active else 0,
                     args.input_offset if active else 0.0, args.calibration if active else (),
                     active and args.auto_play,
                 )
-                view.background.draw(frame)
-                view.background.draw_judgments(view.judgment_frame)
+                view.draw_judgments()
             elif screen_id in self.visible:
                 self.visible.remove(screen_id)
                 view.hide()

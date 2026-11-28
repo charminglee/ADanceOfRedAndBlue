@@ -233,9 +233,9 @@ def run_camera_screen_case(anchor):
         after = view.frame(100.125, True, 0, 0.0, ())
         assert after[0][2] == pack_camera_word(90.0, 1.9, True, 0) and after[3][2:] == (1.0, 0.0)
         assert after[2] == before[2] and after[2][2] > 0
-        assert view.background.ready(PlrComp.Pos.GetPos(), dimension)
-        view.background.draw(after)
-        assert view.background.uniforms == after
+        assert renderer.ready(view, PlrComp.Pos.GetPos(), dimension)
+        view.draw(100.125, True, 0, 0.0, ())
+        assert view.uniforms == after
         return {'ok': True, 'rotation': 90, 'zoom': 190, 'ignore_input': args['ignore'], 'uniforms': len(after)}
     finally:
         del renderer.screens[screen_id]
@@ -245,9 +245,10 @@ def run_track_screen_case(anchor, tilt=0.0):
     """
     MCDK 自检：在游玩支点已远离起点时绘制起始区的大视野棋盘。
     """
-    from ..common.constant import BeatGrade, ScreenMode
+    from ..common.constant import BeatGrade, ClientModule, ScreenMode
     from ..modules.arcade.layout import screen_center
     from ..modules.renderer.view import ScreenView
+    from ..nuoyanlib import client as nyl
     from ..nuoyanlib.client import LvComp, PlrComp
 
     position = (8, 0)
@@ -272,9 +273,10 @@ def run_track_screen_case(anchor, tilt=0.0):
     assert frame[0][2] == pack_camera_word(tilt, magnification, True, 0)
     assert frame[2][:2] == tuple(axis * view.board.chart.layout.tile_size for axis in chart.tiles[step])
     assert frame[2][2] > 0
-    assert view.background.ready(PlrComp.Pos.GetPos(), dimension)
-    view.background.draw(frame)
-    assert view.background.uniforms == frame
+    renderer = nyl.get_system(ClientModule.Renderer.value[0])
+    assert renderer.ready(view, PlrComp.Pos.GetPos(), dimension)
+    view.draw(100.0 + at, True, 0, 0.0, ())
+    assert view.uniforms == frame
 
     # 返回理论可见的砖及其 UV，供截图回归时取样。
     radians = math.radians(tilt)

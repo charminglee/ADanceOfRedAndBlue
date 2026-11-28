@@ -15,16 +15,19 @@ from operator import itemgetter
 from ...common.constant import ScreenMode
 from ...common.worlds import SONG_AUTO_PLAY_LABEL, SONG_LABEL_INDEX, SONG_LABEL_ROWS, WORLD_CHARTS
 from ...lib.chart import START_LEAD
+from ...nuoyanlib.client import LvComp
 from ..arcade.config import FAIL_ANIMATION_DURATION, FAIL_RESULT_TIME, SONG_PAGE_SIZE
+from ..arcade.layout import ORIENTATIONS, screen_blocks
 from ..arcade.menu import DIRECTIONS, INTRO_DURATION, ORBIT_PERIOD, orbit_heading, title_heading
-from .background.background import BackgroundLayer
 from .board.board import BoardLayer, TEMPO_ICON_FPS, TEMPO_ICON_LOOP_FRAMES
 from .board.planets import ORBIT_DASHES_PER_SECOND, PlanetMotion, REVOLUTION, SMOKE_LIFETIME, opening_radius
 from .camera.motion import CameraMotion, FollowCamera
-from .packing import pack_camera_word, pack_screen_word
+from .packing import pack_camera_word, pack_render_word, pack_screen_word
 from .ui import calibration_frame, clear_frame, countdown_stage
 
 
+JUDGMENTS_PER_PANEL = 16
+JUDGMENT_POSITION_STEPS = 512.0
 TEMPO_FRAME_STRIDE = 6
 CLEAR_TRAIL_MAX_SPAN = 2.8
 JUDGMENT_DURATION = 0.42
@@ -38,7 +41,16 @@ class ScreenView(object):
     组装三层画面，集中处理屏幕着色器的参数编码。
     """
     def __init__(self, state, screen, chart, now, camera_track=None):
-        self.background = BackgroundLayer(state['anchor'], screen['center'], state['dimension'], screen['yaw'])
+        self.anchor = tuple(state['anchor'])
+        self.center = tuple(screen['center'])
+        self.dimension = state['dimension']
+        self.yaw = screen['yaw']
+        self.model_ready = False
+        self.uniforms = ()
+        orientation, facing = next((i, facing) for i, facing in enumerate(ORIENTATIONS) if facing[2] == self.yaw)
+        self.parts = tuple(screen_blocks(self.anchor, orientation)[1:])
+        self.normal = facing[:2]
+        self.judgment_panels = 0
         self._start_scene(chart, camera_track, state)
         self.state = state
         self.start = screen['start']
@@ -47,6 +59,59 @@ class ScreenView(object):
         self.menu_at = screen['menu_at']
         self.menu_planets = PlanetMotion()
         self.menu_launch = (state['menu'][3], now if state['mode'] == ScreenMode.IDLE else self.menu_at)
+
+    def draw(self, now, active, reload_status, input_offset, calibration, auto_play=False):
+        """
+        生成当前画面，写入底板并缓存成功提交的值。
+        """
+        frame = self.frame(now, active, reload_status, input_offset, calibration, auto_play)
+        block_info = LvComp.BlockInfo
+        accepted = True
+        for index, values in enumerate(frame):
+            if index < len(self.uniforms) and values == self.uniforms[index]:
+                continue
+            accepted = block_info.SetBlockEntityExtraUniforms(self.anchor, index + 1, values) and accepted
+        if accepted:
+            self.uniforms = frame
+
+    def draw_judgments(self):
+        """
+        将判定写入屏幕附属方块。
+        """
+        labels = self.judgment_frame
+        block_info = LvComp.BlockInfo
+        count = (len(labels) + JUDGMENTS_PER_PANEL - 1) // JUDGMENTS_PER_PANEL
+        for part in self.parts[count:self.judgment_panels]:
+            for slot in range(1, 5):
+                block_info.SetBlockEntityExtraUniforms(part, slot, (1.0,) * 4)
+        ready_panels = self.judgment_panels
+        self.judgment_panels = 0
+        for panel, part in enumerate(self.parts[:count]):
+            # 对齐主面板，并偏向观察者以避免两个面共用深度。
+            if panel >= ready_panels:
+                nx, nz = self.normal
+                x, y, z = self.center
+                px, py, pz = part
+                offset = (x - px + nx * 0.003, y - 1.0 - py, z - pz + nz * 0.003)
+                if not (
+                    block_info.SetBlockEntityModelPosOffset(part, offset)
+                    and block_info.SetBlockEntityModelRotation(part, -self.yaw, "y")
+                ):
+                    break
+            self.judgment_panels += 1
+            first = panel * JUDGMENTS_PER_PANEL
+            words = [
+                pack_render_word((
+                    int(round((x + 0.25) * JUDGMENT_POSITION_STEPS)),
+                    int(round((y + 0.25) * JUDGMENT_POSITION_STEPS)),
+                    int(grade) + 16 * max(1, int(round(opacity * 63.0))),
+                ))
+                for x, y, grade, opacity in labels[first:first + JUDGMENTS_PER_PANEL]
+            ]
+            words.extend([1.0] * (JUDGMENTS_PER_PANEL - len(words)))
+            for slot in range(4):
+                first_word = slot * 4
+                block_info.SetBlockEntityExtraUniforms(part, slot + 1, tuple(words[first_word:first_word + 4]))
 
     def _start_scene(self, chart, camera_track, state):
         """
