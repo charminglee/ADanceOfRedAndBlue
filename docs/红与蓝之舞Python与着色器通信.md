@@ -52,7 +52,7 @@ Chart ──> tools/build_tracks.py ──> song_labels.png
 | 视图组装 | `src/bp/adrb_scripts/modules/renderer/view.py` | 把谱面和 UI 状态组装成四组 uniform |
 | 棋盘数据 | `src/bp/adrb_scripts/modules/renderer/board.py` | 每砖坐标、方向、图集编号和当前砖打包 |
 | 数值编码 | `src/bp/adrb_scripts/modules/renderer/packing.py` | 把多个整数压进 float32 |
-| GPU 提交 | `src/bp/adrb_scripts/modules/renderer/background.py` | 调用 `SetBlockEntityExtraUniforms` |
+| GPU 提交 | `src/bp/adrb_scripts/modules/renderer/background/background.py` | 调用 `SetBlockEntityExtraUniforms` |
 | 着色器 | `src/rp/shaders/glsl/adrb_screen.fragment` | 解码状态、查询轨道并绘制 |
 | 材质 | `src/rp/materials/entity.material` | 将实体材质绑定到该片元着色器 |
 | 轨道构建 | `tools/build_tracks.py` | 生成轨道数据贴图与着色器布局常量 |

@@ -8,9 +8,9 @@
 # =================================================
 
 
-from ...common.constant import BlockId
-from ...common.config import SCREEN_RANGE
-from ...nuoyanlib.client import LvComp
+from ....common.constant import BlockId
+from ....common.config import SCREEN_RANGE
+from ....nuoyanlib.client import LvComp
 
 
 class BackgroundLayer(object):
