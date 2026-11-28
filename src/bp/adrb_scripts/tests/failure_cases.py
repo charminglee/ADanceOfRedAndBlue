@@ -101,7 +101,7 @@ def run_failure_cases():
         assert failure_orbit(0.0, radius, -6.0, 10.0, 1.0) == end
     return {'ok': True, 'cases': cases + 4, 'checks': (
         'entry continuity', 'both directions and colors', 'short and long tiles', 'existing smoke',
-        'frozen camera and track', 'float32 timeline', 'checkpoint buttons', 'retry reset',
+        'frozen camera and track', 'float32 timeline', 'keyboard checkpoint retry', 'map button', 'retry reset',
     )}
 
 
@@ -151,40 +151,61 @@ def run_failure_center_cases():
 
 def run_failure_input_cases():
     """
-    游戏内自检：调用真实按键入口，确认动效期间屏蔽按钮，结束后恢复。
+    游戏内自检：动效期间屏蔽输入，结束后键盘从检查点继续，点击返回地图。
     """
-    from ..modules.arcade.client import ArcadeClient
+    from ..modules.arcade.client import ArcadeClient, MOUSE_LEFT, MOUSE_RIGHT, TOUCH_INPUT
 
     class Probe(object):
         pass
 
     screen = Probe()
-    screen.state = {'mode': ScreenMode.FAIL, 'menu_intro': False, 'elapsed': 0.8}
+    screen.state = {
+        'mode': ScreenMode.FAIL, 'menu_intro': False, 'elapsed': 0.8, 'checkpoint': 4, 'auto_play': False,
+    }
+    screen.chart = Probe()
+    screen.chart.path = "adrb_scripts.lib.charts.test_chart1"
     screen.start = 100.0
     client = Probe()
     client.active = "failure_test"
     client.screens = {client.active: screen}
     client.camera = Probe()
     client.camera.transition = False
+    client.inputs = []
+    client.calibration_inputs = []
+    client.last_run = {}
     calls = []
+    resumes = []
+    sends = []
 
     def button_action(view, touch):
         calls.append(touch)
-        return "", {}
+        return "map", {}
 
     client._button_action = button_action
+    client._prepare_song = lambda *args, **kwargs: resumes.append((args, kwargs))
+    client._send = lambda action, **data: sends.append((action, data))
     press = ArcadeClient._press_screen.im_func
     count = 0
     for age in (0.0, 0.3, FAIL_COLLISION_TIME, FAIL_RESULT_TIME, FAIL_ANIMATION_DURATION - 0.01):
-        for key in ("32", "27", "MOUSE_RIGHT"):
+        for key in ("32", MOUSE_LEFT, MOUSE_RIGHT, TOUCH_INPUT):
             for touch in (False, True):
                 press(client, key, screen.start + screen.state['elapsed'] + age, touch)
-                assert not calls
+                assert not calls and not resumes and not sends
                 count += 1
-    for touch in (False, True):
-        press(client, "32", screen.start + screen.state['elapsed'] + FAIL_ANIMATION_DURATION + 0.01, touch)
+    after = screen.start + screen.state['elapsed'] + FAIL_ANIMATION_DURATION + 0.01
+    press(client, "32", after, False)
+    assert len(resumes) == 1 and not calls and not sends
+    args, kwargs = resumes[0]
+    assert args[1]['checkpoint'] == 4 and kwargs['from_beginning'] is False
+
+    press(client, MOUSE_LEFT, after, False)
+    press(client, TOUCH_INPUT, after, True)
     assert calls == [False, True]
-    return {'ok': True, 'blocked_inputs': count, 'restored_buttons': len(calls)}
+    assert sends == [("map", {'resume_world': ""}), ("map", {'resume_world': ""})]
+    return {
+        'ok': True, 'blocked_inputs': count, 'resumed_from_checkpoint': len(resumes),
+        'map_actions': len(sends),
+    }
 
 
 def run_failure_trail_cases():

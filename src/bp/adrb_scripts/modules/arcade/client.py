@@ -28,8 +28,8 @@ from .calibration import BEAT, PI, TAU, CalibrationPhase, CalibrationRank, Calib
 from .camera import ScreenCamera
 from .config import (
     CALIBRATION_OFFSET_BUTTONS, CALIBRATION_SOUND, CALIBRATION_VERSION,
-    FAIL_ANIMATION_DURATION, FAIL_MAP_BUTTON, MAP_BUTTON, RESTART_BUTTON, SERVER_SYSTEM,
-    SONG_AUTO_PLAY, SONG_NEXT, SONG_PAGE_SIZE, SONG_PREVIOUS, SONG_ROW, SONG_ROW_PITCH, START_BUTTON,
+    FAIL_ANIMATION_DURATION, FAIL_MAP_BUTTON, MAP_BUTTON, SERVER_SYSTEM,
+    SONG_AUTO_PLAY, SONG_NEXT, SONG_PAGE_SIZE, SONG_PREVIOUS, SONG_ROW, SONG_ROW_PITCH,
 )
 from .layout import block_hit_uv, inside_button, screen_blocks
 from .playback import ScreenPlayback
@@ -462,10 +462,6 @@ class ArcadeClient(BaseClient):
             for direction, bounds in CALIBRATION_OFFSET_BUTTONS:
                 if inside_button(uv, bounds):
                     return "calibration_offset", {'direction': direction}
-        if mode == ScreenMode.FAIL and inside_button(uv, START_BUTTON):
-            return "start", {}
-        if mode == ScreenMode.FAIL and view.state['checkpoint'] >= 0 and inside_button(uv, RESTART_BUTTON):
-            return "restart", {}
         if mode == ScreenMode.SONGS:
             if inside_button(uv, SONG_AUTO_PLAY):
                 return "auto_play", {}
@@ -496,7 +492,7 @@ class ArcadeClient(BaseClient):
 
     def _press_screen(self, key, now, touch=False):
         """
-        按画面状态将输入交给按钮、地图走位或谱面判定。
+        按画面状态将输入交给按钮、地图走位或谱面判定；失败画面键盘直接续关。
         """
         view = self.screens[self.active]
         mode = view.state['mode']
@@ -515,7 +511,9 @@ class ArcadeClient(BaseClient):
             return
         if mode == ScreenMode.CALIBRATION and key == FINE_OFFSET_KEY:
             return
-        if mode == ScreenMode.CLEAR or (mode == ScreenMode.CALIBRATION and key == ESCAPE_KEY):
+        if mode == ScreenMode.FAIL and key not in (MOUSE_LEFT, MOUSE_RIGHT, TOUCH_INPUT):
+            action, data = "start", {}
+        elif mode == ScreenMode.CLEAR or (mode == ScreenMode.CALIBRATION and key == ESCAPE_KEY):
             action, data = "map", {}
         else:
             action, data = self._button_action(view, touch)
