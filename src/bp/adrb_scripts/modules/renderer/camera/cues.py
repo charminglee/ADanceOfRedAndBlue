@@ -156,6 +156,7 @@ class CameraTrack(object):
 
         self.automatic = []
         self.hit_cues = defaultdict(list)
+        self.floor_rotations = {}
         self.tagged = defaultdict(list)
         self.conditions = {floor: [[] for _ in CONDITIONS] for floor in conditions}
         inputs = []
@@ -165,6 +166,8 @@ class CameraTrack(object):
                 inputs.append(self._cue(action, action['floor'], 0.0, chart.base_beat))
             elif kind in HIT_MOVEMENT_TYPES:
                 self.hit_cues[action['floor']].append(self._cue(action, action['floor'], 0.0, chart.base_beat))
+            elif kind == "RotateCamera":
+                self.floor_rotations[action['floor']] = _number(action['rotation'], "RotateCamera.rotation")
             elif kind in MOVEMENT_TYPES:
                 self._add_effect(action, repeats, conditions, entry_beats, chart.base_beat)
 

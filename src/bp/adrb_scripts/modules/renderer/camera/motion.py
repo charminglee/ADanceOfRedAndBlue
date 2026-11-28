@@ -19,6 +19,7 @@ from .easing import ease_value
 
 CAMERA_FOLLOW_RATE = 16.0
 PULSE_DURATION = 1.0
+FLOOR_ROTATION_DURATION = 5.0
 ZERO = (0.0, 0.0)
 NO_TIME = float("-inf")
 
@@ -140,7 +141,7 @@ class _Shake(object):
 
 class CameraMotion(object):
     """
-    以同一歌曲时钟推进跟随、四条镜头通道和震动。
+    以同一歌曲时钟推进镜头跟随、补间和震动。
     """
     def __init__(self, track, first_step, minimum_vfx=False):
         self.track = track
@@ -151,6 +152,7 @@ class CameraMotion(object):
         self.relative_position = ZERO
         self.parent = [Tween(0.0, 0.0), Tween(0.0, 0.0)]
         self.rotation = Tween(0.0, 0.0)
+        self.floor_rotation = Tween(0.0, 0.0)
         self.zoom = Tween(1.0, 1.0)
         self.size = Tween(track.size, track.size)
         self.pulsing = track.pulse
@@ -172,6 +174,9 @@ class CameraMotion(object):
         if first_step != track.first_step:
             checkpoint = track.checkpoints[first_step]
             self._advance(checkpoint, first_step)
+            # 续关直接恢复起始砖及此前地砖的累计目标角度。
+            angle = sum(delta for floor, delta in track.floor_rotations.items() if floor <= first_step)
+            self.floor_rotation = Tween(angle, angle)
             self.follow = tuple(Tween(axis, axis) for axis in self.player)
             self.pulse_at = NO_TIME
             for cue in track.checkpoint_effects(first_step):
@@ -183,6 +188,11 @@ class CameraMotion(object):
         """
         self.step = step
         self.player = self.track.tiles[step]
+        if self.track.floor_rotations:
+            # 零度砖也会从当前角度重开向累计目标的补间。
+            rotation = self.floor_rotation
+            target = rotation.end + self.track.floor_rotations.get(step, 0.0)
+            self.floor_rotation = Tween(rotation.value(at), target, at, FLOOR_ROTATION_DURATION)
         if self.following:
             duration = 2.0 * (self.track.beats[step] if self.track.follow_speed_changes else self.track.base_beat)
             self.follow = tuple(
@@ -346,7 +356,7 @@ class CameraMotion(object):
         self.trigger(effects, at)
         return matched, ignore
 
-    def frame(self, song_time, step):
+    def frame(self, song_time, step, clear_age=0.0):
         """
         取样本帧镜头中心、角度和正交视野倍率。
         """
@@ -358,5 +368,7 @@ class CameraMotion(object):
         follow = tuple(channel.value(at) for channel in self.follow) if self.following else ZERO
         focus = tuple(channel.value(at) + axis + shift for channel, axis, shift in zip(self.parent, follow, shake))
         pulse = max(0.0, 1.0 - (at - self.pulse_at) / PULSE_DURATION)
+        # 通关后地砖转镜仍沿最后一次落砖的补间推进。
+        rotation = self.rotation.value(at) + self.floor_rotation.value(at + clear_age)
         zoom = self.zoom.value(at) * (self.size.value(at) / 5.0)
-        return focus, self.rotation.value(at), zoom * (1.0 - pulse * self.pulse_magnitude / self.track.size)
+        return focus, rotation, zoom * (1.0 - pulse * self.pulse_magnitude / self.track.size)

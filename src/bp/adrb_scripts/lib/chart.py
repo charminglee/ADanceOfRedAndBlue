@@ -18,7 +18,7 @@ EVENT_TYPES = ("SetSpeed", "Twirl", "Checkpoint", "Pause", "Hold")
 TRACK_EVENT_TYPES = ("PositionTrack", "MoveTrack")
 CAMERA_EVENT_TYPES = (
     "MoveCamera", "ShakeScreen", "RepeatEvents", "SetConditionalEvents", "SetInputEvent",
-    "JerkCamera", "RestoreCamera", "SetCameraPulse",
+    "JerkCamera", "RestoreCamera", "SetCameraPulse", "RotateCamera",
 )
 CAMERA_SETTING_FIELDS = (
     'relative_to', 'position', 'rotation', 'zoom', 'pulse_on_floor', 'start_cam_low_vfx',

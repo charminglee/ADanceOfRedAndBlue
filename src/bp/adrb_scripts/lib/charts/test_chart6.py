@@ -79,5 +79,10 @@ CHART = {
             'beats_per_minute': 175.0,
             'angle_offset': 0,
         },
+        {
+            'floor': 148,
+            'event_type': "RotateCamera",
+            'rotation': 180.0,
+        },
     ),
 }

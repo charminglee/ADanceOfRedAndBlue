@@ -201,9 +201,16 @@ def convert_chart(source, timed_move_track_tag=None):
         )
         actions.append(action)
 
-    # 旧场景把镜头冲击、恢复和脉冲参数存成组件，而不是 MoveCamera 事件。
+    # 旧场景的地砖转镜和镜头组件按实际落砖触发。
     for entry in source.get('_sceneOnlyEffects', ()):
         kind = entry['type']
+        if kind == "scrFloor":
+            actions.append({
+                'floor': entry['floor'],
+                'event_type': "RotateCamera",
+                'rotation': entry['fields']['rotatecamera'],
+            })
+            continue
         if kind not in ("ffxJerkCam", "ffxCamRestore", "ffxPulseMag") or entry['floor'] is None:
             continue
         fields = entry['fields']

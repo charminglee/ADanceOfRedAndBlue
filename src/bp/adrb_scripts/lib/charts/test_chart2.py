@@ -64,6 +64,11 @@ CHART = {
             'angle_offset': 0,
         },
         {
+            'floor': 87,
+            'event_type': "RotateCamera",
+            'rotation': 180.0,
+        },
+        {
             'floor': 17,
             'angle_offset': 0.0,
             'event_type': "SetCameraPulse",

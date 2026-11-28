@@ -69,6 +69,41 @@ def run_import_timing_cases(import_module):
     return {'ok': True, 'charts': 12, 'embedded_countdowns': len(embedded), 'checkpoints': checkpoints}
 
 
+def run_import_floor_rotation_cases(import_module):
+    """
+    自检旧场景转镜的命中时刻、过渡、结算和续关。
+    """
+    results = {}
+    for number, floor in ((2, 87), (6, 148)):
+        path = WORLDS[0]['charts'][number - 1][1]
+        chart = load_chart(path, import_module)
+        track = CameraTrack(chart)
+        assert track.floor_rotations == {floor: 180.0}
+        camera = CameraMotion(track, chart.first_step)
+        hit = track.entries[floor] + 0.05
+
+        # 理论拍点已过，实际落砖前角度仍为零。
+        assert camera.frame(hit - 0.01, floor - 1)[1] == 0.0
+        camera.judgment(floor - 1, floor, 0, hit)
+        assert camera.frame(hit, floor)[1] == 0.0
+        next_hit = hit + 0.25
+        assert abs(camera.frame(next_hit, floor)[1] - 9.0) < 1.0e-9
+
+        # 下一个零度砖会从 9 度继续补间，检查点则直接用目标角。
+        camera.judgment(floor, floor + 1, 0, next_hit)
+        finish_time = next_hit + 0.25
+        finish = camera.frame(finish_time, floor + 1)
+        assert abs(finish[1] - 17.55) < 1.0e-9
+        focus, angle, zoom = camera.frame(finish_time, floor + 1, clear_age=5.0)
+        assert (focus, angle, zoom) == (finish[0], 180.0, finish[2])
+        results[number] = angle
+        if number == 6:
+            assert 191 in chart.checkpoints
+            resumed = CameraMotion(track, 191)
+            assert resumed.frame(chart.song_origin(191), 191)[1] == 180.0
+    return {'ok': True, 'rotations': results, 'checkpoint_191': 180.0}
+
+
 def run_import_camera_cases():
     """
     离线／MCDK 自检：验证场景镜头尺寸、命中触发的冲击以及恢复跟随。

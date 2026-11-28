@@ -283,6 +283,16 @@
   },
   "_sceneOnlyEffects": [
     {
+      "type": "scrFloor",
+      "pathId": 3534,
+      "gameObjectId": 105,
+      "floor": 87,
+      "order": 52,
+      "fields": {
+        "rotatecamera": 180.0
+      }
+    },
+    {
       "type": "ffxFlash",
       "pathId": 3634,
       "gameObjectId": 2,

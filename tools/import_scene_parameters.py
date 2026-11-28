@@ -108,10 +108,22 @@ def import_parameters(chart, env):
     by_object = {floor.m_GameObject.path_id: floor for floor in floors}
     size = tile_size(settings['tileShape'])
     cameras = []
-    archived = [entry for entry in chart['_sceneOnlyEffects'] if entry['type'] not in HIT_FIELDS]
+    archived = [
+        entry for entry in chart['_sceneOnlyEffects']
+        if entry['type'] not in HIT_FIELDS and entry['type'] != "scrFloor"
+    ]
     old_hits = {entry['pathId']: entry for entry in chart['_sceneOnlyEffects'] if entry['type'] in HIT_FIELDS}
     for order, (path_id, (kind, value)) in enumerate(components.items()):
         game_object = value.m_GameObject.path_id
+        if kind == "scrFloor" and value.rotatecamera:
+            archived.append({
+                'type': kind,
+                'pathId': path_id,
+                'gameObjectId': game_object,
+                'floor': value.seqID,
+                'order': order,
+                'fields': {'rotatecamera': value.rotatecamera},
+            })
         if kind not in ("ffxCameraPlus", *HIT_FIELDS) or game_object not in by_object:
             continue
         floor = by_object[game_object]
