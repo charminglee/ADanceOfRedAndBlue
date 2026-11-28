@@ -518,8 +518,6 @@ class ArcadeClient(BaseClient):
         if mode == ScreenMode.CLEAR or (mode == ScreenMode.CALIBRATION and key == ESCAPE_KEY):
             action, data = "map", {}
         else:
-            if self.camera.transition:
-                return
             action, data = self._button_action(view, touch)
         if action == "map":
             del self.inputs[:]
