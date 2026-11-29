@@ -84,9 +84,7 @@ class ArcadeClient(BaseClient):
         self.input_offset_ms = 0
         self.last_run = {}
         self.controls = ()
-        self.hud_hidden = False
         self.shader_reload_notice = (0, 0.0)
-        self.hand_hidden = False
         self.crosshair = None
         self.crosshair_visible = False
 
@@ -153,10 +151,8 @@ class ArcadeClient(BaseClient):
                 (operation.SetCanOpenInv, operation.IsCanOpenInv()),
                 (operation.SetCanInair, operation.IsCanInair()),
             )
-        player_view = PlrComp.PlayerView
-        self.hud_hidden = bool(player_view.GetToggleOption(OptionId.HIDE_HUD))
-        self.hand_hidden = bool(player_view.GetToggleOption(OptionId.HIDE_HAND))
-        player_view.SetToggleOption(OptionId.HIDE_HAND, True)
+        # 用本地玩家实体的渲染状态临时隐藏第一人称手臂和手持物品。
+        PlrComp.ActorRender.SetNotRenderAtAll(True)
         for set_allowed, _ in self.controls:
             set_allowed(False)
         client_api.HideHudGUI(True)
@@ -171,8 +167,7 @@ class ArcadeClient(BaseClient):
                 self.camera.release()
                 self._restore_controls()
             return
-        # 隐藏手部是全局设置，先恢复它，再清理当前世界的资源。
-        PlrComp.PlayerView.SetToggleOption(OptionId.HIDE_HAND, self.hand_hidden)
+        PlrComp.ActorRender.SetNotRenderAtAll(False)
         view = self.screens[self.active]
         view.stop_sound()
         self.active = ""
@@ -196,7 +191,7 @@ class ArcadeClient(BaseClient):
             self.crosshair = None
             self.crosshair_visible = False
         self.shader_reload_notice = (0, 0.0)
-        client_api.HideHudGUI(self.hud_hidden)
+        client_api.HideHudGUI(False)
 
     def _restore_controls(self):
         """
