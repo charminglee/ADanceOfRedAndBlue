@@ -10,8 +10,8 @@
 
 from .atlas import placeholder
 from .pause import (
-    BACK, CARDS, CLOSE_DURATION, ICON_FRAME_COUNT, ICON_FRAME_DURATION, MENU_CARDS, card_pose,
-    draw_context, draw_footer, draw_heading, draw_mask, draw_versus_toast, is_pause_page, shake_offset,
+    BACK, CLOSE_DURATION, ICON_FRAME_COUNT, ICON_FRAME_DURATION, card_pose, draw_context,
+    draw_footer, draw_heading, draw_mask, is_pause_page, main_cards, shake_offset,
 )
 from .timeline import PRESS_DURATION, Transition, press_scale, smooth, unit
 from .widgets import Button
@@ -33,7 +33,7 @@ class SettingsMenu(object):
         self.focus = {}
         self.hovered_at = {}
         self.pressed = (None, 0.0)
-        self.rejected = (None, 0.0)
+        self.footer_at = None
         self.pending = None
 
     def toggle(self, state, now):
@@ -47,7 +47,7 @@ class SettingsMenu(object):
             self.details.set(0.0, now)
             return ()
         if state['interrupted']:
-            self.rejected = ("footer", now)
+            self.footer_at = now
             return ()
         if self.page:
             self.close(now)
@@ -58,7 +58,7 @@ class SettingsMenu(object):
             self.details = Transition(0.20)
             self.focus.clear()
             self.hovered_at.clear()
-            self.rejected = (None, 0.0)
+            self.footer_at = None
         return "menu", bool(self.page)
 
     def close(self, now):
@@ -85,16 +85,14 @@ class SettingsMenu(object):
         detail = self.details.value(now)
         if (self.page == "details" and detail < 0.55) or (self.page == "main" and detail > 0.45):
             return True, ()
-        cards = CARDS if is_pause_page(state) else MENU_CARDS
-        buttons = (BACK,) if self.page == "details" else cards
+        buttons = (BACK,) if self.page == "details" else main_cards(state)
         for index, button in enumerate(buttons):
-            if not button.hit(point) or (self.page == "main" and card_pose(index, len(buttons), age, 0.0)[0] < 0.5):
+            if not button.enabled or not button.hit(point):
                 continue
-            if button.enabled:
-                self.pressed = (button.key, now)
-                self.pending = (button.action, now + PRESS_DURATION)
-            else:
-                self.rejected = (button.key, now)
+            if self.page == "main" and card_pose(index, len(buttons), age, 0.0)[0] < 0.5:
+                continue
+            self.pressed = (button.key, now)
+            self.pending = (button.action, now + PRESS_DURATION)
             break
         return True, ()
 
@@ -107,8 +105,7 @@ class SettingsMenu(object):
         closing = now - self.closed_at if self.closed_at is not None else 0.0
         if not self.page:
             return self.closed_at is not None and closing < CLOSE_DURATION, False
-        cards = CARDS if is_pause_page(state) else MENU_CARDS
-        buttons = (BACK,) if self.page == "details" else cards
+        buttons = (BACK,) if self.page == "details" else main_cards(state)
         for button in buttons:
             if not button.enabled or not button.hit(point):
                 continue
@@ -160,9 +157,6 @@ class SettingsMenu(object):
             age = now - pressed_at
             scale *= press_scale(now, pressed_at)
             flash = min(smooth(age / 0.06), 1.0 - smooth((age - 0.06) / 0.14))
-        rejected, rejected_at = self.rejected
-        if button.key == rejected:
-            shift += shake_offset(now - rejected_at)
         button.draw(canvas, alpha, shift, offset, scale, focus if button.enabled else 0.0, flash, frame, now)
 
     def _draw_main(self, canvas, state, chart, point, mobile, now, opened, closing, detail):
@@ -182,21 +176,19 @@ class SettingsMenu(object):
 
         # 只有当前上层页面的卡片接受准星焦点。
         hover = point if self.page == "main" and detail <= 0.45 and self.closed_at is None else None
-        buttons = CARDS if pause_page else MENU_CARDS
+        buttons = main_cards(state)
         for index, button in enumerate(buttons):
             alpha, offset, scale = card_pose(index, len(buttons), opened, closing)
             if alpha:
                 self._draw_card(canvas, button, alpha * opacity, shift, offset, scale,
                                 hover if alpha > 0.5 else None, now)
-        rejected, at = self.rejected
         footer_flash = 0.0
-        if rejected == "footer":
-            shift += shake_offset(now - at)
-            footer_flash = 1.0 - abs(2.0 * unit((now - at) / 0.50) - 1.0)
+        if self.footer_at is not None:
+            age = now - self.footer_at
+            shift += shake_offset(age)
+            footer_flash = 1.0 - abs(2.0 * unit(age / 0.50) - 1.0)
         draw_footer(canvas, 0 if interrupted else 1 + int(mobile), text_alpha * smooth((opened - 0.50) / 0.26),
                     shift, footer_flash)
-        if rejected == "versus":
-            draw_versus_toast(canvas, now - at, text_alpha)
 
     def draw(self, canvas, state, chart, point, mobile, now):
         """

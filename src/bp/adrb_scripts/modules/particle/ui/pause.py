@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-29
+#   Date  : 2026-11-30
 #  ⠀
 # =================================================
 
@@ -30,13 +30,21 @@ def _region(x, y, width, height):
 
 CARD_ART = tuple(_region(index % 3 * 148, index // 3 * 140, 146, 138) for index in range(8))
 BACK_ART = tuple(_region(index * 148, 914, 147, 101) for index in range(3))
-# 每行是一枚图标的六帧，依次为返回、自动模式、多人对战、设置和退出。
-ICONS = tuple(
-    tuple(_region(frame * 34, 424 + row * 34, 32, 32) for frame in range(ICON_FRAME_COUNT))
-    for row in range(5)
-)
+# 图集中的每一行对应一个图标的六帧。
+ICON_ROWS = ("map", "start_auto", "restart", "details", "exit", "restart_checkpoint")
+ICONS = {
+    key: tuple(_region(frame * 34, 424 + row * 34, 32, 32) for frame in range(ICON_FRAME_COUNT))
+    for row, key in enumerate(ICON_ROWS)
+}
 LOCK = _region(232, 424, 14, 16)
-CARD_LABELS = tuple(_region(256, 424 + row * 24, 96, 20) for row in range(5))
+CARD_LABELS = {
+    'map': _region(256, 424, 96, 20),
+    'start_auto': _region(256, 448, 96, 20),
+    'restart': _region(232, 614, 96, 20),
+    'details': _region(256, 496, 96, 20),
+    'exit': _region(256, 520, 96, 20),
+    'restart_checkpoint': _region(344, 614, 96, 20),
+}
 BACK_LABEL = _region(256, 552, 96, 24)
 TITLES = tuple(_region(376, 424 + row * 52, 104, 48) for row in range(3))
 DIVIDER = _region(0, 652, 224, 2)
@@ -54,7 +62,6 @@ PROGRESS_DIGITS = {
     glyph: _region(232 + index * 11, 814, 9, 16)
     for index, glyph in enumerate("0123456789%")
 }
-VERSUS_TOAST = _region(0, 865, 204, 36)
 
 
 WIDTH, HEIGHT = 768.0, 512.0
@@ -63,9 +70,8 @@ WHITE = (1.0, 1.0, 1.0)
 PERSPECTIVE_SCALE = 0.973
 CLOSE_DURATION = 0.36
 SHAKE_DURATION = 0.28
-TOAST_DURATION = 1.6
-CARD_ACTIONS = ("map", "start_auto", "versus", "details", "exit")
-MENU_ROWS = (0, 2, 3, 4)
+PAUSE_KEYS = ("restart", "restart_checkpoint", "start_auto", "details", "exit")
+MENU_KEYS = ("map", "details", "exit")
 
 
 def _image(canvas, key, region, x, y, alpha, depth=9, scale=1.0, size=None, tint=WHITE):
@@ -100,10 +106,10 @@ class PauseCard(Button):
     """
     绑定暂停页刻角卡片的画面、命中区域和图标序列。
     """
-    def __init__(self, key, bounds, label, surfaces, icon_row=None, enabled=True, action=None):
+    def __init__(self, key, bounds, label, surfaces, icon_frames=(), enabled=True, action=None):
         super(PauseCard, self).__init__(key, bounds, label, action or key, enabled=enabled)
         self.surfaces = surfaces
-        self.icon_row = icon_row
+        self.icon_frames = icon_frames
 
     def draw(self, canvas, alpha, shift, offset, scale, focus, flash, frame, now):
         """
@@ -120,7 +126,7 @@ class PauseCard(Button):
                 _image(canvas, (self.key, "face", index), self.surfaces[index],
                        shadow_x, shadow_y, alpha * opacity, 9 + index, scale)
 
-        if self.icon_row is None:
+        if not self.icon_frames:
             _image(canvas, (self.key, "label"), self.label, x, y, alpha, 12, scale)
         else:
             ink = alpha if self.enabled else alpha * 0.38
@@ -130,7 +136,7 @@ class PauseCard(Button):
             label_height = self.label.height * 0.5
             icon_y = y - (gap + label_height) * scale * 0.5
             label_y = y + (icon_size + gap) * scale * 0.5
-            icon = ICONS[self.icon_row][frame]
+            icon = self.icon_frames[frame]
             _image(canvas, (self.key, "icon"), icon, x, icon_y, ink, 12, scale, (icon_size, icon_size))
             _image(canvas, (self.key, "label"), self.label, x, label_y, ink, 12, scale)
             if not self.enabled:
@@ -146,22 +152,27 @@ class PauseCard(Button):
                        x - width * 0.5 + dx, y - height * 0.5 + dy, alpha * focus, 13, scale)
 
 
-def _card(index, count, row):
+def _card(index, count, key, action=None, enabled=True):
     """
-    根据当前页的卡片数量居中排布，沿用各操作的图标、配色与锁定状态。
+    根据当前页的卡片数量居中排布，按顺序交替配色。
     """
-    action = CARD_ACTIONS[row]
-    enabled = action != "versus"
-    accent = row % 2
+    accent = index % 2
     bounds = centered(0.5 + (index - (count - 1) * 0.5) * 0.177, 0.53, 0.158, 0.221)
     surfaces = (CARD_ART[accent], CARD_ART[4 + accent], CARD_ART[6 + accent])
     if not enabled:
         surfaces = (CARD_ART[2 + accent],)
-    return PauseCard(action, bounds, CARD_LABELS[row], surfaces, row, enabled)
+    return PauseCard(key, bounds, CARD_LABELS[key], surfaces, ICONS[key], enabled, action)
 
 
-CARDS = tuple(_card(row, len(CARD_ACTIONS), row) for row in range(len(CARD_ACTIONS)))
-MENU_CARDS = tuple(_card(index, len(MENU_ROWS), row) for index, row in enumerate(MENU_ROWS))
+PAUSE_CARDS = tuple(
+    _card(index, len(PAUSE_KEYS), key, action="map" if key == "exit" else key)
+    for index, key in enumerate(PAUSE_KEYS)
+)
+PAUSE_CARDS_WITHOUT_CHECKPOINT = (
+    PAUSE_CARDS[0],
+    _card(1, len(PAUSE_KEYS), "restart_checkpoint", enabled=False),
+) + PAUSE_CARDS[2:]
+MENU_CARDS = tuple(_card(index, len(MENU_KEYS), key) for index, key in enumerate(MENU_KEYS))
 BACK = PauseCard("settings_back", centered(0.5, 0.61, 0.16, 0.15), BACK_LABEL, BACK_ART, action="back")
 
 
@@ -170,6 +181,15 @@ def is_pause_page(state):
     从进入曲目到离开结算，统一使用暂停页。
     """
     return bool(state['chart'])
+
+
+def main_cards(state):
+    """
+    为绘制和输入选取同一组卡片，根据本轮进度启用检查点操作。
+    """
+    if not is_pause_page(state):
+        return MENU_CARDS
+    return PAUSE_CARDS if state['checkpoint'] >= 0 else PAUSE_CARDS_WITHOUT_CHECKPOINT
 
 
 def card_pose(index, count, opened, closing):
@@ -256,11 +276,3 @@ def draw_footer(canvas, index, alpha, shift, flash=0.0):
     """
     tint = (1.0, 1.0 - 0.42 * flash, 1.0 - 0.35 * flash)
     _image(canvas, ("pause_footer", index), FOOTERS[index], 384.0 + shift, 407.0, alpha, tint=tint)
-
-
-def draw_versus_toast(canvas, age, alpha):
-    """
-    点击多人对战卡片时短暂提示暂未开放。
-    """
-    fade = min(smooth(age / 0.18), 1.0 - smooth((age - TOAST_DURATION) / 0.18)) * alpha
-    _image(canvas, "pause_toast", VERSUS_TOAST, 384.0, 370.0 + 8.0 * (1.0 - fade), fade, 14)

@@ -848,9 +848,13 @@ class ArcadeClient(BaseClient):
         elif action == "exit":
             self.menu_open = False
             self._send("exit")
-        elif action == "start_auto":
+        elif action in ("restart", "restart_checkpoint", "start_auto"):
             self.menu_open = False
-            self._prepare_song(view, dict(view.state), view.chart.path, args.now, auto_play=True)
+            self._prepare_song(
+                view, dict(view.state), view.chart.path, args.now,
+                from_beginning=action != "restart_checkpoint",
+                auto_play=action == "start_auto" or view.state['auto_play'],
+            )
         elif action == "auto_play":
             self.auto_play = not self.auto_play
         elif action == "song":
