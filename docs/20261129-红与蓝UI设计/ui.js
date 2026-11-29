@@ -63,7 +63,6 @@ function centered(x, y, w, h) { return [x - w / 2, y - h / 2, x + w / 2, y + h /
 const clamp01 = v => Math.max(0, Math.min(1, v));
 const smooth = v => { const t = clamp01(v); return t * t * (3 - 2 * t); };
 const easeOut = v => 1 - Math.pow(1 - clamp01(v), 3);
-const backOut = v => { const t = clamp01(v) - 1, c = 1.70158; return 1 + (c + 1) * t * t * t + c * t * t; };
 function restart(node, cls) { node.classList.remove(cls); void node.offsetWidth; node.classList.add(cls); }
 function mixColor(t) {
   const a = t < .5 ? [255, 59, 77] : [173, 41, 250], b = t < .5 ? [173, 41, 250] : [61, 173, 255];
@@ -316,10 +315,6 @@ function toast(text, kind = '', y = 360, dur = 1.6) {
   if (t._task) cancel(t._task);
   t._task = after(dur, () => t.classList.remove('show'));
 }
-function shakeStage(px = 2) {
-  $('#layer').animate([{ translate: '0 0' }, { translate: `${px}px ${-px}px` }, { translate: `${-px}px ${px}px` },
-    { translate: `${px / 2}px 0` }, { translate: '0 0' }], { duration: 150 });
-}
 function spinGear(node) {
   const frs = $$('.frames .fr', node);
   if (!frs.length || node._spinning) return;
@@ -422,19 +417,24 @@ function divider(left, top, width, split, d = '0s') {
   return el(`<div class="divider${split ? ' split' : ''}" style="left:${left}px;width:${width}px;top:${top}px;--d:${d}">`
     + '<div class="ln"></div><div class="dr"></div><div class="db"></div><div class="dm"></div></div>');
 }
+function screenHeader(title, context) {
+  const header = el('<div class="screen-header"></div>');
+  header.append(el(`<div class="p-title ana drop-in" data-t="${title}" style="top:0;--d:.04s">${title}</div>`),
+    divider(264, 55, 240, true, '.08s'),
+    el(`<div class="p-ctx fade-in" style="top:74px;--d:.14s">${context}</div>`));
+  return header;
+}
 function buildPause(parent, variant, opts = {}) {
   const root = el('<div class="layer pause"></div>');
   parent.append(root);
   const dim = el('<div class="dim fade-in"></div>');
   const main = el('<div class="layer"></div>');
   root.append(dim, main);
-  const titleText = variant === 'play' ? '暂停' : '菜单';
-  const title = el(`<div class="p-title ana drop-in" data-t="${titleText}" style="top:92px;--d:.04s">${titleText}</div>`);
-  const line = divider(264, 147, 240, true, '.08s');
-  const ctx = el(`<div class="p-ctx fade-in" style="top:166px;--d:.14s">${variant === 'play'
-    ? '<em>铜线回路</em> · 进度 44% · 本局已中止' : '<em>开始地图</em> · 尚未选择曲目'}</div>`);
+  const header = variant === 'play'
+    ? screenHeader('暂停', '<em>铜线回路</em> · 进度 44% · 本局已中止')
+    : screenHeader('菜单', '<em>开始地图</em> · 尚未选择曲目');
   const foot = el(`<div class="p-foot fade-in${variant === 'play' ? ' warn' : ''}" style="top:398px;--d:.5s">${footText(variant)}</div>`);
-  main.append(title, line, ctx, foot);
+  main.append(header, foot);
   let closing = false, det = null, mainAnim = null;
 
   const cards = PAUSE_ACTIONS.map((a, i) => {
@@ -472,7 +472,7 @@ function buildPause(parent, variant, opts = {}) {
       if (closing) return;
       closing = true;
       cards.forEach((c, i) => { c.classList.remove('in-up', 'focus'); c.style.setProperty('--i', 4 - i); c.classList.add('out-down'); });
-      [title, line, ctx, foot].forEach(n => { n.style.setProperty('--d', '0s'); n.classList.add('fade-out'); });
+      [...header.children, foot].forEach(n => { n.style.setProperty('--d', '0s'); n.classList.add('fade-out'); });
       if (det) det.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: 'forwards' });
       dim.classList.remove('fade-in');
       dim.style.setProperty('--d', '.1s');
@@ -872,33 +872,23 @@ function xAccuracy(r) {
   const w = 100 * r.perfect + 75 * (r.slightEarly + r.slightLate) + 40 * (r.veryEarly + r.veryLate) + 20 * (r.tooEarly + r.tooLate);
   return Math.round(w * 100 / n * Math.pow(.9875, r.checkpoints));
 }
-const RESULT_COLS = [
-  { v: r => r.tooEarly, nm: '提前', cap: '局内「太快!!」', c: 'var(--j-too)' },
-  { v: r => r.veryEarly, nm: '太快', cap: '局内「太快!」', c: 'var(--j-very)' },
-  { v: r => r.slightEarly, nm: '稍快', cap: '局内「稍快!」', c: 'var(--j-slight)' },
-  { v: r => r.perfect, nm: '完美', cap: '局内「完美!」', c: 'var(--j-perfect)' },
-  { v: r => r.slightLate, nm: '稍慢', cap: '局内「稍慢!」', c: 'var(--j-slight)' },
-  { v: r => r.veryLate + r.tooLate, nm: '太慢', cap: '「太慢!」+「太慢!!」', c: 'var(--j-very)' },
+const RESULT_JUDGMENTS = [
+  { label: '稍快', value: RESULT.slightEarly, color: 'var(--j-slight)' },
+  { label: '完美', value: RESULT.perfect, color: 'var(--j-perfect)' },
+  { label: '稍慢', value: RESULT.slightLate, color: 'var(--j-slight)' },
+  { label: '提前', value: RESULT.tooEarly, color: 'var(--j-too)' },
+  { label: '太快', value: RESULT.veryEarly, color: 'var(--j-very)' },
+  { label: '太慢', value: RESULT.veryLate + RESULT.tooLate, color: 'var(--j-very)' },
 ];
 function mountResult(layer, state) {
   const legacy = state === 'legacy';
-  // 场景仍绕终点砖公转；把终点放在判定面板后面，避免球从文字上掠过
   const board = new Board(layer, { mode: 'orbit', pivot: 7, cy: 300, beat: .55 });
   onTick((t, dt) => board.step(dt));
   layer.append(el('<div class="dim soft fade-in"></div>'));
-  const root = el('<div class="layer"></div>');
+  const root = el('<div class="layer r-summary"></div>');
   layer.append(root);
-  root.append(el('<div class="np hpanel fade-in" style="left:350px;top:84px;width:388px;height:326px;--d:.45s"><div class="edge"></div><div class="face"></div></div>'));
-  root.append(el('<div class="r-song drop-in" style="top:30px;--d:.1s">铜线回路</div>'),
-    el('<div class="r-author fade-in" style="top:58px;--d:.18s">回路工坊 · 世界 1</div>'));
-  // 印章与冲击环
-  root.append(el('<div class="stamp ana hit" data-t="通关！" style="left:92px;width:200px;top:90px;--d:.25s">通关！</div>'),
-    el('<div class="stamp-bar fade-in" style="left:132px;width:120px;top:144px;--d:.5s"></div>'));
-  [['var(--red)', '.5s'], ['var(--blue)', '.58s']].forEach(([c, d]) => root.append(el(`<div class="ring-burst go" style="left:132px;top:58px;width:120px;height:120px;--c:${c};--d:${d}"></div>`)));
-  after(.52, () => shakeStage(2));
-  // 精准度
-  const acc = el('<div class="acc" style="left:192px;top:288px"></div>');
-  root.append(acc);
+  const acc = el('<div class="acc"></div>');
+  root.append(screenHeader('通关！', `<em>${SONGS[0].t}</em>`), acc);
   const pips = Array.from({ length: 24 }, (_, i) => {
     const a = -HALF + i / 24 * TAU;
     const p = el(`<i class="pip" style="left:${f1(66 * Math.cos(a))}px;top:${f1(66 * Math.sin(a))}px;--c:${mixColor(i / 23)}"></i>`);
@@ -906,66 +896,33 @@ function mountResult(layer, state) {
     return p;
   });
   acc.append(el('<div class="lab fade-in" style="top:-36px;--d:.55s">精准度</div>'));
-  const num = el('<div class="num" style="top:-18px">0.00<small>%</small></div>');
+  const num = el(`<div class="num">${legacy ? '<span>—</span>' : '<span>0.00</span><small>%</small>'}</div>`);
+  const digits = num.firstElementChild;
   acc.append(num, el('<div class="xa fade-in" style="top:22px;--d:.6s">X-ACCURACY</div>'));
-  const pr = el('<div class="planet red" style="opacity:0"></div>'), pb = el('<div class="planet blue" style="opacity:0"></div>');
-  acc.append(pr, pb);
-  // 已用检查点
-  const chip = slot(uv(102, 402, 180, 28), `<div class="np" style="inset:0"><div class="edge"></div><div class="face"></div><div class="content">`
-    + `<span style="width:10px;height:12px;display:inline-block">${pix(ICONS.flag)}</span>已用检查点<b>${legacy ? '—' : RESULT.checkpoints}</b>`
-    + `${legacy ? '' : `<i>×0.9875${RESULT.checkpoints > 1 ? '^' + RESULT.checkpoints : ''}</i>`}</div></div>`, 'cp-chip');
-  chip.style.opacity = 0;
-  root.append(chip);
-  after(1.55, () => chip.animate([{ opacity: 0, transform: 'scale(.6)' }, { opacity: 1, transform: 'none' }], { duration: 240, easing: 'cubic-bezier(.34,1.56,.64,1)', fill: 'forwards' }));
-  // 判定柱形
-  root.append(el('<div class="h-head fade-in" style="left:366px;top:96px;--d:.55s">判定统计</div>'),
-    el('<div class="h-legend fade-in" style="left:520px;width:208px;top:100px;--d:.6s">← 偏早　　　　偏晚 →</div>'));
-  const x0 = 366, baseY = 336, maxH = 160;
-  const counts = RESULT_COLS.map(c => c.v(RESULT));
-  const peak = Math.max(...counts);
-  const base = el(`<div class="h-base fade-in" style="left:${x0 - 6}px;width:${6 * 62 + 2}px;top:${baseY}px;--d:.6s"></div>`);
-  for (let i = 0; i < 6; i++) base.append(el(`<i style="left:${6 + i * 62 + 25}px"></i>`));
-  root.append(base);
-  const cols = RESULT_COLS.map((c, i) => {
-    const col = el(`<div class="hcol" style="left:${x0 + i * 62}px;top:${baseY - maxH}px;height:${maxH}px;--c:${c.c}">`
-      + `<div class="bar"></div><div class="cnt" style="opacity:0">0</div>`
-      + `<div class="nm fade-in" style="top:${maxH + 10}px;--d:${.7 + i * .06}s">${c.nm}</div>`
-      + `<div class="cap fade-in" style="top:${maxH + 32}px;--d:${.8 + i * .06}s">${c.cap}</div></div>`);
-    root.append(col);
-    const v = counts[i];
-    const h = legacy ? 2 : v ? Math.max(4, Math.sqrt(v / peak) * maxH) : 2;
-    return { bar: col.querySelector('.bar'), cnt: col.querySelector('.cnt'), v, h };
+  const stats = el('<div class="r-stats"></div>');
+  const counts = RESULT_JUDGMENTS.map(({ label, value, color }, i) => {
+    const delay = .7 + i * .06;
+    const stat = el(`<div class="r-stat fade-in" style="--c:${color};--d:${delay.toFixed(2)}s">`
+      + `<span>${label}</span><b>${legacy ? '—' : 0}</b></div>`);
+    stats.append(stat);
+    return { number: stat.lastElementChild, value, delay };
   });
-  if (legacy) {
-    root.append(el(`<div class="r-note fade-in" style="left:${x0}px;width:362px;top:${baseY + 60}px;--d:1s">旧续玩存档没有判定快照，六项与精准度均显示「—」</div>`));
-    cols.forEach(c => { c.bar.style.background = '#3a4357'; c.bar.style.boxShadow = 'none'; });
-  }
-  root.append(el(`<div class="r-hint fade-in" style="top:463px;--d:1s"><span class="blink" style="--d:1.4s">${G.input === 'pc'
-    ? '按<span class="key">任意打拍键</span>返回地图' : '轻点屏幕返回地图'}</span></div>`));
-  const acc100 = xAccuracy(RESULT);
+  stats.append(el(`<div class="r-stat r-checkpoints"><span>已用检查点</span><b>${legacy ? '—' : RESULT.checkpoints}</b></div>`));
+  root.append(stats);
   const t0 = G.t;
-  onTick(t => {
-    const e = t - t0;
-    const p = easeOut((e - .6) / .9);
-    if (legacy) num.innerHTML = '—';
-    else {
-      num.innerHTML = `${(acc100 * p / 100).toFixed(2)}<small>%</small>`;
-      const lit = Math.round(p * acc100 / 10000 * 24);
-      pips.forEach((pp, i) => pp.classList.toggle('on', i < lit));
-    }
-    const a = e * TAU / 3.2, o = smooth((e - .6) / .3);
-    pr.style.left = f1(84 * Math.cos(a)) + 'px'; pr.style.top = f1(84 * Math.sin(a)) + 'px';
-    pb.style.left = f1(84 * Math.cos(a + PI)) + 'px'; pb.style.top = f1(84 * Math.sin(a + PI)) + 'px';
-    pr.style.opacity = pb.style.opacity = o;
-    cols.forEach((c, i) => {
-      const q = clamp01((e - .7 - i * .06) / .45);
-      const hh = c.h * backOut(q);
-      c.bar.style.height = Math.max(0, hh) + 'px';
-      c.cnt.style.top = (maxH - Math.max(0, hh) - 26) + 'px';
-      c.cnt.style.opacity = q > 0 ? 1 : 0;
-      c.cnt.textContent = legacy ? '—' : Math.round(c.v * easeOut(q));
+  if (!legacy) {
+    const acc100 = xAccuracy(RESULT);
+    onTick(t => {
+      const e = t - t0;
+      const progress = easeOut((e - .6) / .9);
+      digits.textContent = (acc100 * progress / 100).toFixed(2);
+      const lit = Math.round(progress * acc100 / 10000 * pips.length);
+      pips.forEach((pip, i) => pip.classList.toggle('on', i < lit));
+      counts.forEach(({ number, value, delay }) => {
+        number.textContent = Math.round(value * easeOut((e - delay) / .45));
+      });
     });
-  });
+  }
   let leaving = false;
   G.keyHandler = () => {
     // 建议的保护时间：通关后 1 秒内不接受返回，避免最后一拍多按直接跳过结算
@@ -1254,11 +1211,11 @@ function buildSpec() {
     <p style="color:#7d889a;font-size:12px;margin:6px 0 0">来源：adrb_judgments.h gradeTint。局内判定字带深色下投影，结算沿用。</p></section>
   <section><h3>字号（参考像素，屏高 512）</h3><table>
     <tr><th>用途</th><th>字号</th></tr>
-    <tr><td>印章 / 精准度 / 评级</td><td class="px">40 / 34 / 44</td></tr>
+    <tr><td>精准度 / 校准评级</td><td class="px">34 / 44</td></tr>
     <tr><td>页面标题（红蓝错位）</td><td class="px">28–36</td></tr>
-    <tr><td>曲名、偏移数值</td><td class="px">19–30</td></tr>
+    <tr><td>选曲页曲名、偏移数值</td><td class="px">19–30</td></tr>
     <tr><td>按钮名称、判定项</td><td class="px">15–16</td></tr>
-    <tr><td>说明、作者</td><td class="px">11–12</td></tr>
+    <tr><td>说明、作者、结算曲名</td><td class="px">11–12</td></tr>
     <tr><td>最小（键帽、注释）</td><td class="px">9–10</td></tr></table>
     <p style="color:#7d889a;font-size:12px;margin:6px 0 0">字体为仓库自带 TerrarumSansBitmap（OFL）。屏幕占画面约 87% 高时，1 参考像素约等于 1080p 下 1.8 像素。</p></section>
   <section><h3>动效参数</h3><table>
@@ -1268,7 +1225,8 @@ function buildSpec() {
     <tr><td>依次入场</td><td>间隔 0.08s，位移 16px</td><td>enter_pose</td></tr>
     <tr><td>瞄准</td><td>0.12s smooth</td><td>focus Transition</td></tr>
     <tr><td>按下</td><td>0.14s，最小 0.91</td><td>press_scale</td></tr>
-    <tr><td>印章 / 柱形</td><td>0.34s / 0.45s 回弹</td><td>新增 back_out 缓动</td></tr>
+    <tr><td>校准印章</td><td>0.34s 回弹</td><td>新增 back_out 缓动</td></tr>
+    <tr><td>结算计数</td><td>0.45s 减速递增</td><td>Canvas.number</td></tr>
     <tr><td>齿轮转动</td><td>6 帧 × 0.05s</td><td>新增帧切换</td></tr>
     <tr><td>双点绕行</td><td>1.6s 一周</td><td>每帧改位置</td></tr></table></section>
   <section><h3>图标（16×16 像素，按钮内放大 3 倍）</h3><div class="icons">
@@ -1278,8 +1236,8 @@ function buildSpec() {
     <tr><th>控件</th><th>图元</th></tr>
     <tr><td>按钮</td><td>边框 + 面板（同现有 edge / face）+ 光晕 + 图标 / 字 + 2 个绕行点</td></tr>
     <tr><td>暂停卡片</td><td>按钮 + 强调色条 + 说明字，约 8 个</td></tr>
-    <tr><td>精准度环</td><td>24 个方格 + 2 个球 + 数字逐位</td></tr>
-    <tr><td>判定柱</td><td>每列：柱 + 计数 + 名称 + 注释</td></tr>
+    <tr><td>精准度环</td><td>24 个方格 + 数字逐位</td></tr>
+    <tr><td>判定统计</td><td>六组判定名称和计数，另有一组检查点名称和次数</td></tr>
     <tr><td>刻角</td><td>边框与面板贴图四角各切 6 / 5 像素</td></tr></table></section>`;
 }
 
@@ -1323,31 +1281,29 @@ const NOTES = {
   <tr><td>关闭</td><td>0.2s</td><td>卡片逆序下沉淡出，遮罩随后淡出</td></tr></table>
   <h3>实现提示</h3><ul><li>每张卡约 8 个图元，整页约 50 个。</li><li>遮罩边缘光用一张横向渐变贴图；其余都是纯色矩形加字图。</li></ul>`,
 
-  result: `<h2>结算界面</h2><p>通关后显示曲名、印章、精准度、已用检查点和六项判定。返回方式沿用「按任意打拍键返回地图」，不加按钮。</p>
+  result: `<h2>结算界面</h2><p>通关后，标题栏、精准度和判定统计从上到下垂直居中排列。按任意打拍键或轻点屏幕返回地图。</p>
+  <h3>布局</h3><ul>
+  <li>标题栏复用暂停界面的布局，依次显示「通关！」、左红右蓝的分割线和曲名。</li>
+  <li>精准度沿用 X-Accuracy（已乘 0.9875 的检查点次数次方），保留两位小数。精准度数字居中，百分号贴在右侧并与数字底边对齐。外圈 24 格以黑色为底，按精准度比例填色并泛光。</li>
+  <li>判定统计以每项中文名称为居中基准，数字放在名称右侧。第一行是「稍快、完美、稍慢」，第二行是「提前、太快、太慢」，第三行显示已用检查点。</li></ul>
   <h3>判定颜色（与局内判定字一致）</h3><table><tr><th>结算项</th><th>局内文字</th><th>颜色</th></tr>
-  <tr><td>提前</td><td>太快!!</td><td><span class="sw" style="background:#FF0000"></span>#FF0000</td></tr>
-  <tr><td>太快</td><td>太快!</td><td><span class="sw" style="background:#FF6F4E"></span>#FF6F4E</td></tr>
   <tr><td>稍快</td><td>稍快!</td><td><span class="sw" style="background:#FCFF4D"></span>#FCFF4D</td></tr>
   <tr><td>完美</td><td>完美!</td><td><span class="sw" style="background:#60FF4E"></span>#60FF4E</td></tr>
   <tr><td>稍慢</td><td>稍慢!</td><td><span class="sw" style="background:#FCFF4D"></span>#FCFF4D</td></tr>
+  <tr><td>提前</td><td>太快!!</td><td><span class="sw" style="background:#FF0000"></span>#FF0000</td></tr>
+  <tr><td>太快</td><td>太快!</td><td><span class="sw" style="background:#FF6F4E"></span>#FF6F4E</td></tr>
   <tr><td>太慢</td><td>太慢! + 太慢!!</td><td><span class="sw" style="background:#FF6F4E"></span>#FF6F4E</td></tr></table>
-  <p>颜色逐项取自 <code>adrb_judgments.h</code> 的 <code>gradeTint</code>，并加上与局内相同的深色下投影。</p>
-  <h3>布局</h3><ul>
-  <li>六项按时间早→晚排成柱形：左侧偏早，中间完美，右侧偏晚。一眼能看出整体偏早还是偏晚，也能作为是否需要校准的依据。</li>
-  <li>柱高按计数的平方根缩放。完美通常占九成以上，线性缩放会把另外五项压成一条线。</li>
-  <li>精准度沿用 X-Accuracy（已乘 0.9875 的检查点次数次方），保留两位小数；外圈 24 格按比例点亮，红蓝双星绕行。</li></ul>
-  <div class="warn"><b>需要确认：</b>「太慢」是 <code>very_late + too_late</code> 的合计（<code>session._clear_result</code>），而局内这两种字分别是橙色和红色。本稿按「太慢!」用橙色；要完全一一对应，需要拆成七项。</div>
-  <div class="warn"><b>旧存档：</b>现状六项显示 0，精准度和检查点显示「-」。0 容易被当成真实成绩，建议六项也显示「—」（需要 _clear_result 对六项返回 -1）。可切到「旧存档」查看。</div>
+  <p>颜色和深色下投影沿用局内判定字。「太慢」合计 <code>very_late + too_late</code>，显示为「太慢!」的橙色。</p>
+  <div class="warn"><b>旧存档</b>缺少判定快照。预览用「—」显示六项判定数、精准度和检查点次数。实装的 <code>_clear_result</code> 目前对缺失的六项判定数返回 0。</div>
   <h3>动画时间线</h3><table><tr><th>时刻</th><th>表现</th></tr>
-  <tr><td>0–0.3s</td><td>遮罩淡入，曲名下落</td></tr>
-  <tr><td>0.25s</td><td>印章「通关！」从 2.2 倍回弹落下（0.34s），红蓝错位从 9px 收拢到 3px；落定时红蓝两道冲击环扩散，画面轻震 2px</td></tr>
-  <tr><td>0.6–1.5s</td><td>精准度从 0 递增（减速），外圈逐格点亮，双星淡入后绕行</td></tr>
-  <tr><td>0.7s 起</td><td>六根柱子每隔 0.06s 回弹升起（0.45s），计数同步递增</td></tr>
-  <tr><td>1.0s</td><td>「按任意打拍键返回地图」淡入，之后呼吸闪烁；此前按键不生效</td></tr>
-  <tr><td>1.55s</td><td>检查点标签弹出</td></tr>
-  <tr><td>按键后</td><td>0.2s 淡出，再回到地图</td></tr></table>
-  <div class="warn"><b>建议（需改代码，按代码推断、未实机）：</b>现状进入通关页后，任意打拍键会立即回地图，没有保护时间（失败页有 1.68 秒动画保护）。最后一拍多按一下，结算会一闪而过。建议通关后 1 秒内忽略返回输入，与提示出现时刻一致。</div>
-  <h3>实现提示</h3><ul><li>数字沿用现有数字字图逐位排版（<code>Canvas.number</code>），递增时只换字图区域。</li><li>柱形是纯色矩形改高度；印章错位是同一字图画三遍（红、蓝、白）并错开。</li></ul>`,
+  <tr><td>0–0.46s</td><td>遮罩淡入，标题下落，红蓝分割线从中间展开，曲名淡入</td></tr>
+  <tr><td>0.6–1.5s</td><td>精准度从 0 减速递增，外圈按比例逐格点亮</td></tr>
+  <tr><td>0.7s 起</td><td>六项判定按显示顺序每隔 0.06s 淡入，数字各用 0.45s 递增</td></tr>
+  <tr><td>1.0s</td><td>开始接受返回输入</td></tr>
+  <tr><td>1.55s</td><td>第三行检查点次数弹出</td></tr>
+  <tr><td>返回时</td><td>0.2s 淡出，再回到地图</td></tr></table>
+  <div class="warn"><b>建议（需改代码，按代码推断、未实机）：</b>现状进入通关页后，任意打拍键会立即回地图，没有保护时间（失败页有 1.68 秒动画保护）。最后一拍多按一下，结算会一闪而过。建议通关后 1 秒内忽略返回输入。</div>
+  <h3>实现提示</h3><ul><li>数字沿用现有数字字图逐位排版（<code>Canvas.number</code>），递增时只换字图区域。</li></ul>`,
 
   calib: `<h2>校准界面</h2><p>跟随 130 BPM 的节拍按键，测量输入偏移。阶段依次为准备、采样、完成，另有过载和旁观两种状态。</p>
   <h3>布局</h3><ul>
@@ -1404,7 +1360,7 @@ const SCREENS = {
   pause: { states: [['play', '游玩中打开'], ['map', '未选曲时打开'], ['details', '设置子页']], mount: mountPause,
     caption: '点卡片看按压与退场；多人对战与未选曲时的自动模式不可用，点击会说明原因。Esc 可试关闭 / 返回。' },
   result: { states: [['normal', '示例成绩'], ['legacy', '旧存档（无统计）']], mount: mountResult,
-    caption: '任意键或点击画面＝「按任意打拍键返回地图」，预览会自动重播。示例：96 次判定，用过 1 次检查点。' },
+    caption: '示例成绩有 96 次判定，用过 1 次检查点。' },
   calib: { states: [['ready', '准备'], ['sampling', '采样'], ['complete', '完成'], ['overload', '过载'], ['observing', '旁观']], mount: mountCalib,
     caption: '采样阶段可按空格或点击表盘手动采样（连按过快会触发过载）；准备阶段按住 Shift 再点 −/+ 为 1 ms 微调。' },
   songs: { states: [['normal', '常规'], ['auto', '自动模式开'], ['empty', '本世界暂无谱面'], ['error', '谱面加载失败']], mount: mountSongs,

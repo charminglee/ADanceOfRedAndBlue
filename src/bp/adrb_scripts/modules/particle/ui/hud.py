@@ -14,6 +14,7 @@ from ....common.constant import ScreenMode
 from ....common.worlds import WORLD_CHARTS
 from ...arcade.config import FAIL_ANIMATION_DURATION, FAIL_RESULT_TIME
 from .atlas import LABELS, song_label
+from .result import clear_result
 from .sprites import Region
 from .timeline import smooth
 from .widgets import INK, TEAL, centered
@@ -33,27 +34,6 @@ def countdown_stage(song_time, opening, count_in, arc):
         if 0 < left <= min(arc.countdown, 4):
             stage = left
     return stage
-
-
-def _clear_result(canvas, result):
-    """
-    绘制通关印章、六项判定数、准确率和检查点次数。
-    """
-    canvas.image("clear_stamp", Region(LABELS, 384, 1088, 128, 64), (0.325, 0.26, 0.675, 0.473))
-    for index, value in enumerate(result):
-        if index < 6:
-            x, y = (0.37, 0.53, 0.70)[index % 3], 0.644 + (index // 3) * 0.059
-        else:
-            x, y = (0.39 if index == 6 else 0.71), 0.761
-        canvas.image(("result_label", index), Region(LABELS, 384, 1152 + index * 32, 128, 32),
-                     centered(x - 0.077, y, 0.151, 0.059))
-        if value < 0:
-            text = "-"
-        elif index == 6:
-            text = "{0:.2f}%".format(value / 100.0)
-        else:
-            text = str(value)
-        canvas.number(("result_value", index), text, x + 0.008 * len(text), y, 0.017, 0.060)
 
 
 def song_hud(canvas, state, chart, now, start, origin, input_offset):
@@ -83,11 +63,12 @@ def song_hud(canvas, state, chart, now, start, origin, input_offset):
         if not opacity:
             return
     name = next(name for name, path in WORLD_CHARTS[state['world']] if path == state['chart'])
+    if mode == ScreenMode.CLEAR:
+        clear_result(canvas, name, state['result'], now - start - state['elapsed'])
+        return
     canvas.image("song_title", song_label(name), centered(0.5, 0.084, 0.87, 0.082), alpha=opacity)
     if mode == ScreenMode.READY:
         canvas.image("ready", Region(LABELS, 0, 1472, 224, 64), (0.27, 0.28, 0.73, 0.46))
-    elif mode == ScreenMode.CLEAR:
-        _clear_result(canvas, state['result'])
     elif mode == ScreenMode.FAIL:
         completion = (state['step'] - chart.first_step) * 100 // (chart.length - chart.first_step)
         text = str(completion) + "%"

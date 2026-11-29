@@ -1,0 +1,207 @@
+# -*- coding: utf-8 -*-
+# =================================================
+#  ⠀
+#   Author: Nuoyan <https://github.com/charminglee>
+#   Email : 1279735247@qq.com
+#   Date  : 2026-11-30
+#  ⠀
+# =================================================
+
+
+from math import cos, pi, sin
+
+from .atlas import song_label
+from .pause import DIVIDER, LIGHTS
+from .sprites import Atlas, Region
+from .timeline import unit
+from .widgets import centered
+
+
+ATLAS = Atlas("nuoyan:adrb_ui_result", 1024, 1024)
+WIDTH, HEIGHT = 768.0, 512.0
+CENTER, RING_Y = 384.0, 260.0
+WHITE = (1.0, 1.0, 1.0)
+INK = (242 / 255.0, 242 / 255.0, 235 / 255.0)
+MUTED = (158 / 255.0, 176 / 255.0, 191 / 255.0)
+CAPTION_INK = (94 / 255.0, 107 / 255.0, 125 / 255.0)
+JUDGMENT_COLORS = tuple(
+    tuple(channel / 255.0 for channel in color)
+    for color in ((252, 255, 77), (96, 255, 78), (252, 255, 77), (255, 0, 0), (255, 111, 78), (255, 111, 78))
+)
+GRADIENT = ((255, 59, 77), (173, 41, 250), (61, 173, 255))
+FADE = (0.45, 0.0, 0.55, 1.0)
+SLIDE = (0.22, 1.0, 0.36, 1.0)
+GLOW = (0.25, 0.1, 0.25, 1.0)
+POP = (0.34, 1.56, 0.64, 1.0)
+GLYPHS = "0123456789.-%"
+ADVANCES = dict.fromkeys(GLYPHS, 0.45)
+ADVANCES.update({'.': 0.3, '-': 0.65})
+
+
+def _region(x, y, width, height):
+    """
+    按两倍分辨率截取设计稿中的图块。
+    """
+    return Region(ATLAS, x * 2, y * 2, width * 2, height * 2)
+
+
+MASK = _region(0, 0, 364, 4)
+CLEAR_TITLE = _region(0, 8, 144, 48)
+ACCURACY_LABEL = _region(152, 8, 64, 18)
+ACCURACY_CAPTION = _region(220, 8, 96, 16)
+RING_BASE = _region(0, 64, 144, 144)
+PIP = _region(152, 64, 28, 28)
+JUDGMENT_LABELS = tuple(
+    _region(192 + index % 3 * 100, 64 + index // 3 * 28, 96, 26)
+    for index in range(7)
+)
+LARGE_DIGITS = {glyph: _region(index * 38, 216, 36, 46) for index, glyph in enumerate(GLYPHS)}
+SMALL_DIGITS = {glyph: _region(index * 28, 268, 24, 26) for index, glyph in enumerate(GLYPHS)}
+
+
+def _ring_cell(index):
+    """
+    在圆环上按顺时针方向定位方格，并取红紫蓝之间的渐变色。
+    """
+    angle = (index / 12.0 - 0.5) * pi
+    fraction = index * 2.0 / 23.0
+    segment = min(1, int(fraction))
+    color = tuple(
+        int(left + (right - left) * (fraction - segment) + 0.5) / 255.0
+        for left, right in zip(GRADIENT[segment], GRADIENT[segment + 1])
+    )
+    return CENTER + round(66.0 * cos(angle), 1), RING_Y + round(66.0 * sin(angle), 1), color
+
+
+RING = tuple(_ring_cell(index) for index in range(24))
+
+
+def _ease(progress, controls):
+    """
+    将设计稿的 CSS 三次贝塞尔时间曲线换算为插值。
+    """
+    progress = unit(progress)
+    if progress == 0.0 or progress == 1.0:
+        return progress
+    x1, y1, x2, y2 = controls
+    left, right = 0.0, 1.0
+    for _ in range(12):
+        t = (left + right) * 0.5
+        u = 1.0 - t
+        x = 3.0 * t * u * (u * x1 + t * x2) + t ** 3
+        if x < progress:
+            left = t
+        else:
+            right = t
+    return 3.0 * t * u * (u * y1 + t * y2) + t ** 3
+
+
+def _count_up(progress):
+    """
+    以与设计稿相同的三次减速曲线递增数字。
+    """
+    return 1.0 - (1.0 - unit(progress)) ** 3
+
+
+def _image(canvas, key, region, x, y, alpha=1.0, depth=3, scale=1.0, tint=WHITE, size=None):
+    """
+    将 768×512 的设计坐标投到街机画布，并补偿粒子面相对屏面的透视放大。
+    """
+    width, height = size or (region.width * 0.5, region.height * 0.5)
+    # 正面游玩机位距离屏面 1.65 格，粒子每层再向相机靠近 0.004 格。
+    projection = 1.0 - (0.012 + 0.004 * depth) / 1.65
+    bounds = centered(
+        0.5 + (x / WIDTH - 0.5) * projection,
+        0.5 + (y / HEIGHT - 0.5) * projection,
+        width / WIDTH * projection * scale,
+        height / HEIGHT * projection * scale,
+    )
+    canvas.image(key, region, bounds, tint, alpha, depth)
+
+
+def _number(canvas, key, text, left, baseline, size, tint, alpha=1.0, scale=1.0):
+    """
+    沿共同基线逐字排数字，按字号和实际字宽推进。
+    """
+    digits, offset = (LARGE_DIGITS, -10.0) if size == 34 else (SMALL_DIGITS, -6.0)
+    for index, glyph in enumerate(text):
+        width = ADVANCES[glyph] * size * scale
+        _image(canvas, (key, index), digits[glyph], left + width * 0.5, baseline + offset * scale,
+               alpha, scale=scale, tint=tint)
+        left += width
+
+
+def _heading(canvas, name, age):
+    """
+    绘制下降的通关标题、暂停页同款分割线和淡入的曲名。
+    """
+    drop = _ease((age - 0.04) / 0.30, SLIDE)
+    _image(canvas, "clear_title", CLEAR_TITLE, CENTER, 89.0 - 12.0 * (1.0 - drop), drop)
+    spread = _ease((age - 0.08) / 0.32, SLIDE)
+    if spread:
+        _image(canvas, "clear_divider", DIVIDER, CENTER, 125.0, size=(224.0 * spread, 2.0))
+        for index, direction in enumerate((-1.0, 1.0)):
+            _image(canvas, ("clear_divider_cap", index), LIGHTS[index], CENTER + direction * 115.0 * spread,
+                   125.0, spread, depth=4)
+    _image(canvas, "clear_divider_diamond", LIGHTS[2], CENTER, 125.0, _ease((age - 0.26) / 0.20, FADE), depth=5)
+    _image(canvas, "clear_song", song_label(name), CENTER, 146.5, _ease((age - 0.14) / 0.26, FADE),
+           tint=INK, size=(256, 16))
+
+
+def _accuracy(canvas, accuracy, age):
+    """
+    从黑底按精准度点亮方格，并把百分号贴在居中数字的右侧基线。
+    """
+    _image(canvas, "clear_ring_base", RING_BASE, CENTER, RING_Y, depth=2)
+    _image(canvas, "clear_accuracy_label", ACCURACY_LABEL, CENTER, 233.0,
+           _ease((age - 0.55) / 0.26, FADE), tint=MUTED)
+    _image(canvas, "clear_accuracy_caption", ACCURACY_CAPTION, CENTER, 290.0,
+           _ease((age - 0.60) / 0.26, FADE), tint=CAPTION_INK)
+    progress = _count_up((age - 0.60) / 0.90)
+    text = "{0:.2f}".format(accuracy * progress / 100.0) if accuracy >= 0 else "-"
+    width = 34.0 * sum(ADVANCES[glyph] for glyph in text)
+    _number(canvas, "clear_accuracy", text, CENTER - width * 0.5, 269.6, 34, INK)
+    if accuracy < 0:
+        return
+    _number(canvas, "clear_percent", "%", CENTER + width * 0.5 + 2.0, 269.6, 18, MUTED)
+
+    # 每格达到四舍五入的阈值后，在 0.1 秒内完成填色和泛光。
+    goal = unit(accuracy / 10000.0) * len(RING)
+    for index in range(int(goal * progress + 0.5)):
+        x, y, tint = RING[index]
+        threshold = (index + 0.5) / goal
+        activated = 0.60 + 0.90 * (1.0 - (1.0 - threshold) ** (1.0 / 3.0))
+        _image(canvas, ("clear_pip", index), PIP, x, y, _ease((age - activated) / 0.10, GLOW), tint=tint)
+
+
+def _judgments(canvas, result, age):
+    """
+    按中文标签居中绘制两行判定和一行检查点，计数依附在标签右侧。
+    """
+    for index, tint in enumerate(JUDGMENT_COLORS):
+        delay = 0.70 + index * 0.06
+        alpha = _ease((age - delay) / 0.26, FADE)
+        x = 256.0 + index % 3 * 128.0
+        baseline = 380.0 + index // 3 * 30.0
+        text = str(int(result[index] * _count_up((age - delay) / 0.45) + 0.5)) if result[6] >= 0 else "-"
+        _image(canvas, ("clear_judgment_label", index), JUDGMENT_LABELS[index], x, baseline - 6.0, alpha, tint=tint)
+        _number(canvas, ("clear_judgment_value", index), text, x + 24.8, baseline, 18, tint, alpha)
+
+    pop = _ease((age - 1.55) / 0.24, POP)
+    alpha, scale = unit(pop), 0.6 + 0.4 * pop
+    baseline = 436.0 + 4.0 * scale
+    _image(canvas, "clear_checkpoint_label", JUDGMENT_LABELS[6], CENTER, baseline - 6.0 * scale,
+           alpha, scale=scale, tint=INK)
+    text = str(result[7]) if result[7] >= 0 else "-"
+    _number(canvas, "clear_checkpoint_value", text, CENTER + 44.0 * scale, baseline, 18, INK, alpha, scale)
+
+
+def clear_result(canvas, name, result, age):
+    """
+    按通关时钟绘制屏内结算及其入场动画。
+    """
+    # 遮罩放在屏面前，覆盖发光外框以内的 728×472 区域。
+    _image(canvas, "clear_mask", MASK, CENTER, 256.0, _ease(age / 0.26, FADE), depth=1, size=(728, 472))
+    _heading(canvas, name, age)
+    _accuracy(canvas, result[6], age)
+    _judgments(canvas, result, age)
