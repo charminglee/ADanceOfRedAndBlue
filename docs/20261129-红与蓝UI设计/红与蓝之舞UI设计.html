@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>红与蓝之舞 · 界面重设计预览</title>
+<link rel="stylesheet" href="ui.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="r">红</span>与<span class="b">蓝</span>之舞 · 界面重设计<small>设计稿预览，不含代码修改</small></div>
+  <nav class="tabs" id="tabs">
+    <button class="tab" data-screen="gear"><span class="n">1</span>设置按钮</button>
+    <button class="tab" data-screen="pause"><span class="n">2</span>暂停界面</button>
+    <button class="tab" data-screen="result"><span class="n">3</span>结算界面</button>
+    <button class="tab" data-screen="calib"><span class="n">4</span>校准界面</button>
+    <button class="tab" data-screen="songs"><span class="n">5</span>选曲界面</button>
+    <button class="tab" data-screen="spec"><span class="n">#</span>设计规范</button>
+  </nav>
+  <div class="ctl">
+    <span>输入<span class="seg" id="segInput"><button data-v="pc" class="on">键鼠 / 手柄</button><button data-v="touch">触屏</button></span></span>
+    <span>速度<span class="seg" id="segRate"><button data-v="1" class="on">1×</button><button data-v="0.25">0.25×</button></span></span>
+    <span>命中区<span class="seg" id="segHit"><button data-v="0" class="on">隐藏</button><button data-v="1">显示</button></span></span>
+  </div>
+</header>
+
+<main>
+  <div class="stage-col">
+    <div class="stage-box" id="stageBox">
+      <div class="stage pc" id="stage">
+        <canvas class="sky" id="sky" width="768" height="512"></canvas>
+        <div class="layer" id="layer"></div>
+        <div class="frame"><div class="bez"></div><div class="band"></div></div>
+        <div class="hitlayer" id="hitlayer"></div>
+        <div class="xhair" id="xhair"></div>
+      </div>
+    </div>
+    <div class="statebar" id="statebar"></div>
+    <div class="gallery" id="gallery"></div>
+    <div class="spec" id="spec" hidden></div>
+    <div class="caption" id="caption"></div>
+  </div>
+  <aside class="notes" id="notes"></aside>
+</main>
+
+<script src="ui.js"></script>
+</body>
+</html>
