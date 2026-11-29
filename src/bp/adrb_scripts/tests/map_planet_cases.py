@@ -250,6 +250,11 @@ def run_planet_opening_cases():
                 assert countdown_stage(first_count + origin, arc, count_in, arc) == (count_in - 1 or 5)
                 if count_in == 4:
                     canvas = Canvas()
+                    song_hud(canvas, state, chart, start + first_count - arc.initial_beat / 2.0, start, origin, 0.0)
+                    prepare = canvas.sprites[('countdown', 4)].region
+                    assert (prepare.x, prepare.y, prepare.width, prepare.height) == (192, 1408, 128, 64)
+
+                    canvas = Canvas()
                     song_hud(canvas, state, chart, start + first_count, start, origin, 0.0)
                     countdown = canvas.sprites[('countdown', 3)]
                     assert countdown.region.x == 224 and countdown.region.y == 1472

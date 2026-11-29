@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-29
+#   Date  : 2026-11-30
 #  ⠀
 # =================================================
 
@@ -25,9 +25,12 @@ def countdown_stage(song_time, opening, count_in, arc):
     由歌曲时钟计算开场和停顿段的倒数阶段。
     """
     stage = 0
-    if opening and song_time < opening.target:
+    if opening and count_in and song_time < opening.target:
+        # 进入开场倒数前显示「预备」。
         left = int(math.ceil((opening.target - song_time) / opening.initial_beat - 1e-8))
-        if 0 < left <= min(count_in, 4):
+        if left > min(count_in, 4):
+            stage = 4
+        elif left > 0:
             stage = left - 1 or 5
     if arc and arc.countdown and arc.start <= song_time < arc.motion_start:
         left = int(math.ceil((arc.motion_start - song_time) / arc.initial_beat - 1e-8))
@@ -46,7 +49,7 @@ def song_hud(canvas, state, chart, now, start, origin, input_offset):
             return
         step = state['step']
         arc = chart.arcs[step] if step < chart.length else None
-        opening = arc if step == state['first_step'] and chart.count_in else None
+        opening = arc if step == state['first_step'] else None
         stage = countdown_stage(now - start + origin - input_offset, opening, chart.count_in, arc)
         if stage:
             # 在图集中心对称裁剪，避开和「3」共用一行的就绪提示。
