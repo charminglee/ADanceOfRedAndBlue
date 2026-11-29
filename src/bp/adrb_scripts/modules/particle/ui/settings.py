@@ -182,6 +182,9 @@ class SettingsMenu(object):
             if alpha:
                 self._draw_card(canvas, button, alpha * opacity, shift, offset, scale,
                                 hover if alpha > 0.5 else None, now)
+
+        if not pause_page:
+            return
         footer_flash = 0.0
         if self.footer_at is not None:
             age = now - self.footer_at
