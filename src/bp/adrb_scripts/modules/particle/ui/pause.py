@@ -43,7 +43,11 @@ DIVIDER = _region(0, 652, 224, 2)
 LIGHTS = tuple(_region(232 + index * 36, 638, 32, 32) for index in range(5))
 MASK = _region(0, 680, 364, 6)
 FOOTERS = tuple(_region(0, 692 + index * 20, 384, 18) for index in range(5))
-CONTEXT_ART = tuple(_region(0, 794 + index * 20, 224, 16) for index in range(3))
+MAP_CONTEXT = _region(59, 794, 40, 16)
+PAGE_CONTEXTS = {
+    ScreenMode.SONGS: _region(69, 814, 19, 16),
+    ScreenMode.CALIBRATION: _region(69, 834, 20, 16),
+}
 PROGRESS_PREFIX = _region(232, 794, 42, 16)
 PROGRESS_SUFFIX = _region(280, 794, 85, 16)
 PROGRESS_DIGITS = {
@@ -60,7 +64,6 @@ PERSPECTIVE_SCALE = 0.973
 CLOSE_DURATION = 0.36
 SHAKE_DURATION = 0.28
 TOAST_DURATION = 1.6
-CONTEXT_ROWS = {ScreenMode.SONGS: 1, ScreenMode.CALIBRATION: 2}
 CARD_ACTIONS = ("map", "start_auto", "versus", "details", "exit")
 MENU_ROWS = (0, 2, 3, 4)
 
@@ -220,7 +223,7 @@ def draw_context(canvas, state, chart, alpha, shift):
     """
     center, y = 384.0 + shift, 174.0
     if not chart:
-        _image(canvas, "pause_context", CONTEXT_ART[CONTEXT_ROWS.get(state['mode'], 0)], center, y, alpha)
+        _image(canvas, "pause_context", PAGE_CONTEXTS.get(state['mode'], MAP_CONTEXT), center, y, alpha)
         return
 
     name = next(name for name, path in WORLD_CHARTS[state['world']] if path == state['chart'])
