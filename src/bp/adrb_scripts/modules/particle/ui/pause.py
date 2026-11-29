@@ -10,10 +10,47 @@
 
 from ....common.constant import ScreenMode
 from ....common.worlds import WORLD_CHARTS
-from . import pause_atlas as art
 from .atlas import song_label
+from .sprites import Atlas, Region
 from .timeline import smooth, unit
 from .widgets import Button, centered
+
+
+ATLAS = Atlas("nuoyan:adrb_ui_pause", 1024, 2048)
+ICON_FRAME_DURATION = 0.05
+ICON_FRAME_COUNT = 6
+
+
+def _region(x, y, width, height):
+    """
+    按 2 倍分辨率的图集取出设计稿像素区域。
+    """
+    return Region(ATLAS, x * 2, y * 2, width * 2, height * 2)
+
+
+CARD_ART = tuple(_region(index % 3 * 148, index // 3 * 140, 146, 138) for index in range(8))
+BACK_ART = tuple(_region(index * 148, 914, 147, 101) for index in range(3))
+# 每行是一枚图标的六帧，依次为返回、自动模式、多人对战、设置和退出。
+ICONS = tuple(
+    tuple(_region(frame * 34, 424 + row * 34, 32, 32) for frame in range(ICON_FRAME_COUNT))
+    for row in range(5)
+)
+LOCK = _region(232, 424, 14, 16)
+CARD_LABELS = tuple(_region(256, 424 + row * 24, 96, 20) for row in range(5))
+BACK_LABEL = _region(256, 552, 96, 24)
+TITLES = tuple(_region(376, 424 + row * 52, 104, 48) for row in range(3))
+DIVIDER = _region(0, 652, 224, 2)
+LIGHTS = tuple(_region(232 + index * 36, 638, 32, 32) for index in range(5))
+MASK = _region(0, 680, 364, 6)
+FOOTERS = tuple(_region(0, 692 + index * 20, 384, 18) for index in range(5))
+CONTEXT_ART = tuple(_region(0, 794 + index * 20, 224, 16) for index in range(3))
+PROGRESS_PREFIX = _region(232, 794, 42, 16)
+PROGRESS_SUFFIX = _region(280, 794, 85, 16)
+PROGRESS_DIGITS = {
+    glyph: _region(232 + index * 11, 814, 9, 16)
+    for index, glyph in enumerate("0123456789%")
+}
+VERSUS_TOAST = _region(0, 865, 204, 36)
 
 
 WIDTH, HEIGHT = 768.0, 512.0
@@ -23,7 +60,7 @@ PERSPECTIVE_SCALE = 0.973
 CLOSE_DURATION = 0.36
 SHAKE_DURATION = 0.28
 TOAST_DURATION = 1.6
-CONTEXTS = {ScreenMode.SONGS: 1, ScreenMode.CALIBRATION: 2}
+CONTEXT_ROWS = {ScreenMode.SONGS: 1, ScreenMode.CALIBRATION: 2}
 CARD_ACTIONS = ("map", "start_auto", "versus", "details", "exit")
 MENU_ROWS = (0, 2, 3, 4)
 
@@ -90,11 +127,11 @@ class PauseCard(Button):
             label_height = self.label.height * 0.5
             icon_y = y - (gap + label_height) * scale * 0.5
             label_y = y + (icon_size + gap) * scale * 0.5
-            icon = art.ICONS[self.icon_row][frame]
+            icon = ICONS[self.icon_row][frame]
             _image(canvas, (self.key, "icon"), icon, x, icon_y, ink, 12, scale, (icon_size, icon_size))
             _image(canvas, (self.key, "label"), self.label, x, label_y, ink, 12, scale)
             if not self.enabled:
-                _image(canvas, (self.key, "lock"), art.LOCK, x + width * 0.5 - 16.0 * scale,
+                _image(canvas, (self.key, "lock"), LOCK, x + width * 0.5 - 16.0 * scale,
                        y - height * 0.5 + 18.0 * scale, alpha, 12, scale)
 
         if focus:
@@ -102,7 +139,7 @@ class PauseCard(Button):
             distance = now % 1.6 / 1.6 * perimeter + width
             for index in range(2):
                 dx, dy = _perimeter(width, height, distance + (1 - index) * perimeter * 0.5)
-                _image(canvas, (self.key, "light", index), art.LIGHTS[3 + index],
+                _image(canvas, (self.key, "light", index), LIGHTS[3 + index],
                        x - width * 0.5 + dx, y - height * 0.5 + dy, alpha * focus, 13, scale)
 
 
@@ -114,15 +151,15 @@ def _card(index, count, row):
     enabled = action != "versus"
     accent = row % 2
     bounds = centered(0.5 + (index - (count - 1) * 0.5) * 0.177, 0.53, 0.158, 0.221)
-    surfaces = (art.CARD_ART[accent], art.CARD_ART[4 + accent], art.CARD_ART[6 + accent])
+    surfaces = (CARD_ART[accent], CARD_ART[4 + accent], CARD_ART[6 + accent])
     if not enabled:
-        surfaces = (art.CARD_ART[2 + accent],)
-    return PauseCard(action, bounds, art.CARD_LABELS[row], surfaces, row, enabled)
+        surfaces = (CARD_ART[2 + accent],)
+    return PauseCard(action, bounds, CARD_LABELS[row], surfaces, row, enabled)
 
 
 CARDS = tuple(_card(row, len(CARD_ACTIONS), row) for row in range(len(CARD_ACTIONS)))
 MENU_CARDS = tuple(_card(index, len(MENU_ROWS), row) for index, row in enumerate(MENU_ROWS))
-BACK = PauseCard("settings_back", centered(0.5, 0.61, 0.16, 0.15), art.BACK_LABEL, art.BACK_ART, action="back")
+BACK = PauseCard("settings_back", centered(0.5, 0.61, 0.16, 0.15), BACK_LABEL, BACK_ART, action="back")
 
 
 def is_pause_page(state):
@@ -160,7 +197,7 @@ def draw_mask(canvas, opened, closing):
     只在发光外框以内叠加渐变遮罩，透出当前街机画面。
     """
     alpha = smooth(opened / 0.26) * (1.0 - smooth((closing - 0.10) / 0.22))
-    _image(canvas, "pause_mask", art.MASK, 384.0, 256.0, alpha, 8, size=(728, 472))
+    _image(canvas, "pause_mask", MASK, 384.0, 256.0, alpha, 8, size=(728, 472))
 
 
 def draw_heading(canvas, title, alpha, shift, drop=1.0, spread=1.0, diamond=1.0):
@@ -168,13 +205,13 @@ def draw_heading(canvas, title, alpha, shift, drop=1.0, spread=1.0, diamond=1.0)
     绘制错色标题和从中心展开的红蓝分隔线。
     """
     center = 384.0 + shift
-    _image(canvas, (title, "title"), art.TITLES[title], center, 116.0 - 12.0 * (1.0 - drop), alpha * drop)
+    _image(canvas, (title, "title"), TITLES[title], center, 116.0 - 12.0 * (1.0 - drop), alpha * drop)
     if spread:
-        _image(canvas, (title, "divider"), art.DIVIDER, center, 152.0, alpha, size=(224.0 * spread, 2.0))
+        _image(canvas, (title, "divider"), DIVIDER, center, 152.0, alpha, size=(224.0 * spread, 2.0))
         for index, direction in enumerate((-1, 1)):
-            _image(canvas, (title, "cap", index), art.LIGHTS[index],
+            _image(canvas, (title, "cap", index), LIGHTS[index],
                    center + direction * 115.0 * spread, 152.0, alpha * spread, 10)
-    _image(canvas, (title, "diamond"), art.LIGHTS[2], center, 152.0, alpha * diamond, 11)
+    _image(canvas, (title, "diamond"), LIGHTS[2], center, 152.0, alpha * diamond, 11)
 
 
 def draw_context(canvas, state, chart, alpha, shift):
@@ -183,7 +220,7 @@ def draw_context(canvas, state, chart, alpha, shift):
     """
     center, y = 384.0 + shift, 174.0
     if not chart:
-        _image(canvas, "pause_context", art.CONTEXTS[CONTEXTS.get(state['mode'], 0)], center, y, alpha)
+        _image(canvas, "pause_context", CONTEXT_ART[CONTEXT_ROWS.get(state['mode'], 0)], center, y, alpha)
         return
 
     name = next(name for name, path in WORLD_CHARTS[state['world']] if path == state['chart'])
@@ -202,12 +239,12 @@ def draw_context(canvas, state, chart, alpha, shift):
     start = center - (name_width + suffix_width) * 0.5
     _image(canvas, "pause_song", song_label(name), start + name_width * 0.5, y, alpha, size=(256, 16), tint=name_color)
     x = start + name_width
-    _image(canvas, "progress_prefix", art.PROGRESS_PREFIX, x + 21.0, y, alpha)
+    _image(canvas, "progress_prefix", PROGRESS_PREFIX, x + 21.0, y, alpha)
     x += 30.0
     for index, digit in enumerate(digits):
-        _image(canvas, ("progress", index), art.PROGRESS_DIGITS[digit], x + 4.5, y, alpha)
+        _image(canvas, ("progress", index), PROGRESS_DIGITS[digit], x + 4.5, y, alpha)
         x += glyph_advance
-    _image(canvas, "progress_suffix", art.PROGRESS_SUFFIX, x + 42.5, y, alpha)
+    _image(canvas, "progress_suffix", PROGRESS_SUFFIX, x + 42.5, y, alpha)
 
 
 def draw_footer(canvas, index, alpha, shift, flash=0.0):
@@ -215,7 +252,7 @@ def draw_footer(canvas, index, alpha, shift, flash=0.0):
     按当前页面显示底部提示。
     """
     tint = (1.0, 1.0 - 0.42 * flash, 1.0 - 0.35 * flash)
-    _image(canvas, ("pause_footer", index), art.FOOTERS[index], 384.0 + shift, 407.0, alpha, tint=tint)
+    _image(canvas, ("pause_footer", index), FOOTERS[index], 384.0 + shift, 407.0, alpha, tint=tint)
 
 
 def draw_versus_toast(canvas, age, alpha):
@@ -223,4 +260,4 @@ def draw_versus_toast(canvas, age, alpha):
     点击多人对战卡片时短暂提示暂未开放。
     """
     fade = min(smooth(age / 0.18), 1.0 - smooth((age - TOAST_DURATION) / 0.18)) * alpha
-    _image(canvas, "pause_toast", art.VERSUS_TOAST, 384.0, 370.0 + 8.0 * (1.0 - fade), fade, 14)
+    _image(canvas, "pause_toast", VERSUS_TOAST, 384.0, 370.0 + 8.0 * (1.0 - fade), fade, 14)

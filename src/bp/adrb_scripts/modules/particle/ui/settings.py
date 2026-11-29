@@ -10,10 +10,9 @@
 
 from .atlas import placeholder
 from .pause import (
-    BACK, CARDS, CLOSE_DURATION, MENU_CARDS, card_pose, draw_context, draw_footer, draw_heading,
-    draw_mask, draw_versus_toast, is_pause_page, shake_offset,
+    BACK, CARDS, CLOSE_DURATION, ICON_FRAME_COUNT, ICON_FRAME_DURATION, MENU_CARDS, card_pose,
+    draw_context, draw_footer, draw_heading, draw_mask, draw_versus_toast, is_pause_page, shake_offset,
 )
-from .pause_atlas import ICON_FRAME_COUNT, ICON_FRAME_DURATION
 from .timeline import PRESS_DURATION, Transition, press_scale, smooth, unit
 from .widgets import Button
 
