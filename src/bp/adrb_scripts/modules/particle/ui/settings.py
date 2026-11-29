@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-29
+#   Date  : 2026-11-30
 #  ⠀
 # =================================================
 
@@ -153,7 +153,7 @@ class SettingsMenu(object):
         合成暂停首页及其入场、退场和切页动画。
         """
         shift = -40.0 * detail
-        opacity = 1.0 - detail
+        opacity = 1.0 - 2.0 * detail
         text_alpha = opacity * (1.0 - smooth(closing / 0.22))
         interrupted = state['interrupted']
         pause_page = is_pause_page(state)
@@ -190,14 +190,16 @@ class SettingsMenu(object):
             opened = (now - closing) - self.opened_at
             detail = self.details.value(now)
             draw_mask(canvas, opened, closing)
-            if detail < 1.0:
+            # 两页共用粒子深度，先淡出旧页，再淡入新页。
+            if detail < 0.5:
                 self._draw_main(canvas, state, chart, point, mobile, now, opened, closing, detail)
-            if detail:
+            elif detail > 0.5:
+                opacity = 2.0 * detail - 1.0
                 shift = 40.0 * (1.0 - detail)
                 hover = point if self.page == "details" and detail >= 0.55 else None
-                draw_heading(canvas, 2, detail, shift)
-                self._draw_card(canvas, BACK, detail, shift, 0.0, 1.0, hover, now)
-                draw_footer(canvas, 3 + int(mobile), detail, shift)
+                draw_heading(canvas, 2, opacity, shift)
+                self._draw_card(canvas, BACK, opacity, shift, 0.0, 1.0, hover, now)
+                draw_footer(canvas, 3 + int(mobile), opacity, shift)
 
         if mobile and not state['interrupted']:
             pressed, at = self.pressed
