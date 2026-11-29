@@ -9,14 +9,17 @@
 
 
 from .atlas import placeholder
-from .timeline import PRESS_DURATION, Transition, enter_pose, press_scale
-from .widgets import BLUE, RED, Button, centered
+from .pause import (
+    BACK, CARDS, CLOSE_DURATION, MENU_CARDS, card_pose, draw_context, draw_footer, draw_heading,
+    draw_mask, draw_versus_toast, is_pause_page, shake_offset,
+)
+from .pause_atlas import ICON_FRAME_COUNT, ICON_FRAME_DURATION
+from .timeline import PRESS_DURATION, Transition, press_scale, smooth, unit
+from .widgets import Button
 
 
 ENTRY = Button("settings_entry", (0.885, 0.04, 0.972, 0.17), (placeholder(6), 0.044, 0.069), "menu")
-ACTIONS = (
-    ("map", 1, RED), ("start_auto", 2, BLUE), ("versus", 3, RED), ("details", 4, BLUE), ("exit", 5, RED),
-)
+ICON_DURATION = ICON_FRAME_COUNT * ICON_FRAME_DURATION
 
 
 class SettingsMenu(object):
@@ -25,27 +28,38 @@ class SettingsMenu(object):
     """
     def __init__(self):
         self.page = ""
-        self.visible = Transition(0.26)
+        self.opened_at = None
+        self.closed_at = None
         self.details = Transition(0.20)
         self.focus = {}
+        self.hovered_at = {}
         self.pressed = (None, 0.0)
+        self.rejected = (None, 0.0)
         self.pending = None
 
     def toggle(self, state, now):
         """
-        切换菜单或从详情返回首页。中止对局时必须经返回按钮离开。
+        切换菜单或从设置返回首页。暂停后 Esc 提醒玩家选择一项操作。
         """
-        if self.pending or state['interrupted']:
+        if self.pending:
             return ()
         if self.page == "details":
             self.page = "main"
             self.details.set(0.0, now)
             return ()
+        if state['interrupted']:
+            self.rejected = ("footer", now)
+            return ()
         if self.page:
             self.close(now)
         else:
             self.page = "main"
-            self.visible.set(1.0, now)
+            self.opened_at = now
+            self.closed_at = None
+            self.details = Transition(0.20)
+            self.focus.clear()
+            self.hovered_at.clear()
+            self.rejected = (None, 0.0)
         return "menu", bool(self.page)
 
     def close(self, now):
@@ -54,23 +68,8 @@ class SettingsMenu(object):
         """
         self.page = ""
         self.pending = None
-        self.visible.set(0.0, now)
-
-    def _buttons(self, state, details=False):
-        """
-        为首页、停歌曲内和详细设置页生成实际点击的控件。
-        """
-        if details:
-            return (Button("settings_back", centered(0.5, 0.61, 0.16, 0.15),
-                           (placeholder(1), 0.077, 0.057), "back"),)
-        actions = ACTIONS[:1] if state['interrupted'] else ACTIONS
-        actions = [entry for entry in actions if entry[0] != "start_auto" or state['chart']]
-        return tuple(
-            Button(action, centered(0.5 + (index - (len(actions) - 1) / 2.0) * 0.177, 0.53, 0.158, 0.221),
-                   (placeholder(row), 0.127 if row in (2, 3) else 0.079, 0.058),
-                   action, accent=accent, enabled=action != "versus")
-            for index, (action, row, accent) in enumerate(actions)
-        )
+        if self.closed_at is None:
+            self.closed_at = now
 
     def press(self, state, point, mobile, now):
         """
@@ -81,15 +80,23 @@ class SettingsMenu(object):
             return True, self.toggle(state, now)
         if not self.page:
             return False, ()
-        if self.pending or self.visible.value(now) < 0.7:
+        age = now - self.opened_at
+        if self.pending or age < 0.18:
             return True, ()
         detail = self.details.value(now)
         if (self.page == "details" and detail < 0.55) or (self.page == "main" and detail > 0.45):
             return True, ()
-        button = next((item for item in self._buttons(state, self.page == "details") if item.hit(point)), None)
-        if button and button.enabled:
-            self.pressed = (button.key, now)
-            self.pending = (button.action, now + PRESS_DURATION)
+        cards = CARDS if is_pause_page(state) else MENU_CARDS
+        buttons = (BACK,) if self.page == "details" else cards
+        for index, button in enumerate(buttons):
+            if not button.hit(point) or (self.page == "main" and card_pose(index, len(buttons), age, 0.0)[0] < 0.5):
+                continue
+            if button.enabled:
+                self.pressed = (button.key, now)
+                self.pending = (button.action, now + PRESS_DURATION)
+            else:
+                self.rejected = (button.key, now)
+            break
         return True, ()
 
     def advance(self, now):
@@ -104,50 +111,96 @@ class SettingsMenu(object):
             self.page = "details" if action == "details" else "main"
             self.details.set(float(self.page == "details"), now)
             return ()
-        if self.visible.target:
-            self.visible.set(0.0, now)
-            self.pending = (action, now + self.visible.duration)
+        if self.closed_at is None:
+            self.closed_at = now
+            self.pending = (action, now + CLOSE_DURATION)
             return ()
         self.close(now)
         return action, None
 
-    def _draw_button(self, canvas, button, alpha, offset, point, now, depth):
+    def _focus(self, key, hovered, now):
         """
-        应用按钮自身的焦点过渡及临时选中标记。
+        过渡焦点亮度，并在每次进入命中区时开始一轮序列帧。
         """
-        active_key, at = self.pressed
-        target = float(button.enabled and (button.hit(point) or button.key == active_key and now - at < PRESS_DURATION))
-        if button.key not in self.focus:
-            self.focus[button.key] = Transition(0.12)
-        focus = self.focus[button.key]
-        focus.set(target, now)
-        emphasis = focus.value(now)
-        scale = press_scale(now, at) if button.key == active_key else 1.0
-        button.draw(canvas, alpha, offset, scale, emphasis, depth)
-        if emphasis and button.key != ENTRY.key:
-            left, top, right, bottom = button.bounds
-            canvas.image((button.key, "red"), placeholder(9), centered(left + 0.008, bottom - 0.01 + offset, 0.022, 0.033),
-                         RED, alpha * emphasis, depth + 3)
-            canvas.image((button.key, "blue"), placeholder(9), centered(right - 0.008, top + 0.01 + offset, 0.022, 0.033),
-                         BLUE, alpha * emphasis, depth + 3)
+        if key not in self.focus:
+            self.focus[key] = Transition(0.12)
+        focus = self.focus[key]
+        started = self.hovered_at.get(key, now - ICON_DURATION)
+        if hovered and not focus.target and now >= started + ICON_DURATION:
+            started = now
+            self.hovered_at[key] = started
+        frame = int((now - started) / ICON_FRAME_DURATION + 1e-8)
+        focus.set(float(hovered), now)
+        return focus.value(now), frame if frame < ICON_FRAME_COUNT else 0
 
-    def draw(self, canvas, state, point, mobile, now):
+    def _draw_card(self, canvas, button, alpha, shift, offset, scale, point, now):
         """
-        绘制半透明黑底、当前页与移动端入口。
+        将焦点、按压与锁定反馈应用到同一张卡片。
         """
-        amount = self.visible.value(now)
-        if amount > 0.0:
-            canvas.panel("settings_background", (0.0, 0.0, 1.0, 1.0), (0.0, 0.0, 0.0), 0.68 * amount, 8)
+        focus, frame = self._focus(button.key, button.enabled and button.hit(point), now)
+        pressed, pressed_at = self.pressed
+        flash = 0.0
+        if button.enabled and button.key == pressed:
+            age = now - pressed_at
+            scale *= press_scale(now, pressed_at)
+            flash = min(smooth(age / 0.06), 1.0 - smooth((age - 0.06) / 0.14))
+        rejected, rejected_at = self.rejected
+        if button.key == rejected:
+            shift += shake_offset(now - rejected_at)
+        button.draw(canvas, alpha, shift, offset, scale, focus if button.enabled else 0.0, flash, frame, now)
+
+    def _draw_main(self, canvas, state, chart, point, mobile, now, opened, closing, detail):
+        """
+        合成暂停首页及其入场、退场和切页动画。
+        """
+        shift = -40.0 * detail
+        opacity = 1.0 - detail
+        text_alpha = opacity * (1.0 - smooth(closing / 0.22))
+        interrupted = state['interrupted']
+        pause_page = is_pause_page(state)
+        drop = 1.0 - (1.0 - unit((opened - 0.04) / 0.30)) ** 3
+        spread = 1.0 - (1.0 - unit((opened - 0.08) / 0.32)) ** 3
+        draw_heading(canvas, 0 if pause_page else 1, text_alpha, shift, drop,
+                     spread, smooth((opened - 0.26) / 0.20))
+        draw_context(canvas, state, chart, text_alpha * smooth((opened - 0.14) / 0.26), shift)
+
+        # 只有当前上层页面的卡片接受准星焦点。
+        hover = point if self.page == "main" and detail <= 0.45 and self.closed_at is None else None
+        buttons = CARDS if pause_page else MENU_CARDS
+        for index, button in enumerate(buttons):
+            alpha, offset, scale = card_pose(index, len(buttons), opened, closing)
+            if alpha:
+                self._draw_card(canvas, button, alpha * opacity, shift, offset, scale,
+                                hover if alpha > 0.5 else None, now)
+        rejected, at = self.rejected
+        footer_flash = 0.0
+        if rejected == "footer":
+            shift += shake_offset(now - at)
+            footer_flash = 1.0 - abs(2.0 * unit((now - at) / 0.50) - 1.0)
+        draw_footer(canvas, 0 if interrupted else 1 + int(mobile), text_alpha * smooth((opened - 0.50) / 0.26),
+                    shift, footer_flash)
+        if rejected == "versus":
+            draw_versus_toast(canvas, now - at, text_alpha)
+
+    def draw(self, canvas, state, chart, point, mobile, now):
+        """
+        绘制屏内遮罩、菜单页与现有移动端入口。
+        """
+        closing = now - self.closed_at if self.closed_at is not None else 0.0
+        if self.opened_at is not None and closing < CLOSE_DURATION:
+            opened = (now - closing) - self.opened_at
             detail = self.details.value(now)
-            for page, opacity in (("main", 1.0 - detail), ("details", detail)):
-                if not opacity:
-                    continue
-                is_details = page == "details"
-                canvas.image(("settings_title", page), placeholder(4 if is_details else 0),
-                             centered(0.5, 0.25, 0.14 if is_details else 0.25, 0.102), alpha=amount * opacity, depth=9)
-                buttons = self._buttons(state, is_details)
-                for index, button in enumerate(buttons):
-                    alpha, offset = enter_pose(amount, index, len(buttons))
-                    self._draw_button(canvas, button, alpha * opacity, offset, point if page == self.page else None, now, 9)
+            draw_mask(canvas, opened, closing)
+            if detail < 1.0:
+                self._draw_main(canvas, state, chart, point, mobile, now, opened, closing, detail)
+            if detail:
+                shift = 40.0 * (1.0 - detail)
+                hover = point if self.page == "details" and detail >= 0.55 else None
+                draw_heading(canvas, 2, detail, shift)
+                self._draw_card(canvas, BACK, detail, shift, 0.0, 1.0, hover, now)
+                draw_footer(canvas, 3 + int(mobile), detail, shift)
+
         if mobile and not state['interrupted']:
-            self._draw_button(canvas, ENTRY, 1.0, 0.0, point, now, 13)
+            pressed, at = self.pressed
+            focus, _ = self._focus(ENTRY.key, ENTRY.hit(point) or pressed == ENTRY.key and now - at < PRESS_DURATION, now)
+            ENTRY.draw(canvas, scale=press_scale(now, at) if pressed == ENTRY.key else 1.0, focus=focus, depth=13)

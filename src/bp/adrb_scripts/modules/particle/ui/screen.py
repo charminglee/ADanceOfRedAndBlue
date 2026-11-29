@@ -78,7 +78,7 @@ class ScreenUI(object):
             button.draw(canvas, focus=float(not self.menu.page and button.hit(point)), scale=scale)
         if local:
             reload_notice(canvas, local.reload_status)
-            self.menu.draw(canvas, state, point, local.mobile, now)
+            self.menu.draw(canvas, state, self.chart, point, local.mobile, now)
         self.surface.draw(canvas.sprites)
 
     def hide(self):
