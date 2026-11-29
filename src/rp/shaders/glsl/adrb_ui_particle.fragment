@@ -1,0 +1,21 @@
+// __multiversion__
+#include "fragmentVersionCentroidUV.h"
+#include "uniformShaderConstants.h"
+
+LAYOUT_BINDING(0) uniform sampler2D TEXTURE_0;
+varying vec4 color;
+#ifdef ENABLE_FOG
+varying vec4 fogColor;
+#endif
+
+void main() {
+    vec4 pixel = texture2D(TEXTURE_0, uv) * color;
+    // 图集留白和完全淡出的像素不遮挡下层。
+    if (pixel.a <= 0.0) {
+        discard;
+    }
+#ifdef ENABLE_FOG
+    pixel.rgb = mix(pixel.rgb, fogColor.rgb, fogColor.a);
+#endif
+    gl_FragColor = pixel;
+}

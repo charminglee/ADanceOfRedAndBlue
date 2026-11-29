@@ -42,18 +42,9 @@ class ParticleSurface(object):
             and max(sprite.bounds[0], 0.0) < min(sprite.bounds[2], 1.0)
             and max(sprite.bounds[1], 0.0) < min(sprite.bounds[3], 1.0)
         }
-        new_depths = [
-            sprite.depth for key, sprite in visible.items()
-            if key not in self.emitters or self.emitters[key][1] != sprite.region.atlas
-        ]
-        first_new_depth = min(new_depths) if new_depths else None
-        # 混合粒子按创建顺序叠加。先释放旧图元，再按从底到顶的顺序创建。
+        # 粒子材质按深度遮挡，新增底层图元时仍可复用前景发射器。
         for key, (emitter, atlas, _, _) in self.emitters.items():
-            if (
-                key not in visible
-                or visible[key].region.atlas != atlas
-                or (first_new_depth is not None and visible[key].depth > first_new_depth)
-            ):
+            if key not in visible or visible[key].region.atlas != atlas:
                 self.component.Remove(emitter)
                 del self.emitters[key]
         for key, sprite in sorted(visible.items(), key=lambda item: item[1].depth):

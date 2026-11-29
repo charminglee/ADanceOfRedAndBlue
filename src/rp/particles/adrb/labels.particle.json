@@ -4,7 +4,7 @@
         "description": {
             "identifier": "nuoyan:adrb_ui_labels",
             "basic_render_parameters": {
-                "material": "particles_blend",
+                "material": "adrb_ui_particles",
                 "texture": "textures/entity/adrb/screen_labels"
             }
         },

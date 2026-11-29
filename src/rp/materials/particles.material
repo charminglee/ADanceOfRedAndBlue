@@ -1,0 +1,11 @@
+{
+    "materials": {
+        "version": "1.0.0",
+        "adrb_ui_particles:particles_blend": {
+            "-states": [
+                "DisableDepthWrite"
+            ],
+            "fragmentShader": "shaders/adrb_ui_particle.fragment"
+        }
+    }
+}
