@@ -781,29 +781,35 @@ class ArcadeClient(BaseClient):
             failure_animating = (
                 mode == ScreenMode.FAIL and now - view.start - view.state['elapsed'] < FAIL_ANIMATION_DURATION
             )
+            crosshair_visible = (
+                (self.menu_open or (mode in BUTTON_MODES and not failure_animating))
+                and not self.camera.transition
+                and PlrComp.PlayerView.GetToggleOption(OptionId.INPUT_MODE) in (InputMode.Mouse, InputMode.GamePad)
+                and not (self.is_windows and client_api.IsTouchWithMouse())
+            )
+            point = self._screen_point(view, touch=False) if crosshair_visible else None
+            page_buttons = mode in BUTTON_MODES and not failure_animating and (mode != ScreenMode.FAIL or point)
+            pointing_ui = (
+                point is not None
+                and (self.menu_open or page_buttons)
+                and self._ui_input(view, "hover", point, now, page_buttons, False)
+            )
             locked = not self.menu_open and not view.state['interrupted'] and (
                 mode in (ScreenMode.READY, ScreenMode.PLAY) or failure_animating
             )
             if locked != self.camera.playing:
                 camera_ready = self.camera.place(view, locked, now)
             else:
-                camera_ready = self.camera.update(now)
+                camera_ready = self.camera.update(now, pointing_ui)
             if not camera_ready:
                 self._send("exit")
                 self._end(transition=False)
                 return
             if self.crosshair:
-                visible = (
-                    (self.menu_open or (mode in BUTTON_MODES and not failure_animating))
-                    and not self.camera.transition
-                    and PlrComp.PlayerView.GetToggleOption(OptionId.INPUT_MODE) in (InputMode.Mouse, InputMode.GamePad)
-                    and not (self.is_windows and client_api.IsTouchWithMouse())
-                )
+                visible = crosshair_visible and not self.camera.transition
                 if visible != self.crosshair_visible:
                     self.crosshair.SetScreenVisible(visible)
                     self.crosshair_visible = visible
-                if visible:
-                    point = self._screen_point(view, touch=False)
         if pos:
             # 听拍校准同时对齐公转与判定。
             reload_status, notice_until = self.shader_reload_notice

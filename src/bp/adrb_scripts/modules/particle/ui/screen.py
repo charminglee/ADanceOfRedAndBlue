@@ -51,6 +51,23 @@ class ScreenUI(object):
                 return True, (button.action, button.value)
         return False, ()
 
+    def hover(self, args):
+        """
+        判断准星是否命中设置菜单或当前页面上的可交互按钮。
+        """
+        point = args.point
+        if point is None:
+            return False
+        covered, hovered = self.menu.pointer_target(self.state, point, args.mobile, args.now)
+        if covered:
+            return hovered
+        if not args.page_buttons:
+            return False
+        return any(
+            button.enabled and button.hit(point)
+            for button in page_buttons(self.state, args.calibration, args.auto_play, args.now, self.start)
+        )
+
     def draw(self, args, local):
         """
         将基础页面和设置菜单组合后提交给粒子面。

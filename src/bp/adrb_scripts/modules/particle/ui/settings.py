@@ -98,6 +98,23 @@ class SettingsMenu(object):
             break
         return True, ()
 
+    def pointer_target(self, state, point, mobile, now):
+        """
+        返回设置层是否遮挡页面，以及准星是否命中可交互控件。
+        """
+        if mobile and not state['interrupted'] and ENTRY.hit(point):
+            return True, True
+        closing = now - self.closed_at if self.closed_at is not None else 0.0
+        if not self.page:
+            return self.closed_at is not None and closing < CLOSE_DURATION, False
+        cards = CARDS if is_pause_page(state) else MENU_CARDS
+        buttons = (BACK,) if self.page == "details" else cards
+        for button in buttons:
+            if not button.enabled or not button.hit(point):
+                continue
+            return True, True
+        return True, False
+
     def advance(self, now):
         """
         让按压完整播放，再触发切页或街机操作。
