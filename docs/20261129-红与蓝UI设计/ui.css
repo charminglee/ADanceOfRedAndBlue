@@ -330,7 +330,7 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 18px; pa
 .vroll.down { animation: vDown .15s var(--out); }
 @keyframes vUp { from { transform: translateY(10px); opacity: 0; } }
 @keyframes vDown { from { transform: translateY(-10px); opacity: 0; } }
-.pm .content { display: flex; align-items: center; justify-content: center; font-size: 28px; line-height: 32px; }
+.pm .content { display: flex; align-items: center; justify-content: center; font-size: 56px; line-height: 44px; }
 .violet-flash { position: absolute; inset: 0; pointer-events: none; z-index: 40;
   background: radial-gradient(ellipse at center, transparent 40%, rgba(217,88,255,.35)); opacity: 0; }
 .violet-flash.go { animation: vflash .5s var(--ease); }
