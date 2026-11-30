@@ -217,7 +217,7 @@ vec3 drawMenuMap(vec2 p, highp vec4 session, highp vec3 screen, highp vec4 mapVi
         }
         if (MENU_MAP_CALIBRATION.z > 0.0) {
             vec2 anchor = START_MAP_ORIGIN + (MENU_MAP_CALIBRATION.xy - camera) * BOARD_GRID_SCALE;
-            color = mapText(color, p, vec2(anchor.x, anchor.y + 0.13), 0.054,
+            color = mapText(color, p, vec2(anchor.x, anchor.y + 0.09), 0.054,
                             MAP_CALIBRATION_GLYPHS, MAP_CALIBRATION_ADVANCES,
                             MAP_CALIBRATION_WIDTH, BLUE, unfold);
             if (menuTile == MENU_MAP_CALIBRATION.xy) {
@@ -228,7 +228,7 @@ vec3 drawMenuMap(vec2 p, highp vec4 session, highp vec3 screen, highp vec4 mapVi
         }
         if (MENU_MAP_EXIT.z > 0.0) {
             vec2 anchor = START_MAP_ORIGIN + (MENU_MAP_EXIT.xy - camera) * BOARD_GRID_SCALE;
-            color = mapText(color, p, vec2(anchor.x, anchor.y + 0.13), 0.054,
+            color = mapText(color, p, vec2(anchor.x, anchor.y + 0.09), 0.054,
                             MAP_EXIT_GLYPHS, MAP_EXIT_ADVANCES, MAP_EXIT_WIDTH, RED, unfold);
         }
     }
