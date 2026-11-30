@@ -22,7 +22,7 @@ from .pause import shake_offset
 from .song_select_art import (
     AUTO_NOTE, BEST_LABEL, CLEARED, COVER_FRAME, DIM, EMPTY, EMPTY_COVER, EMPTY_DETAILS, EMPTY_HINT, EMPTY_LABEL,
     FEATURE, INK, LAST_PLAYED, MINI_FRAME, MUTED, NEW, NEW_INK, PAGER, PAGER_ARROWS, PAGER_LABELS,
-    ROW, ROW_AUTO, ROW_CLEARED, ROW_NEW, SHEEN, SKY, SKY_PULSE, SWITCH, SWITCH_LABEL, SWITCH_STATE_LABELS,
+    ROW, ROW_AUTO, ROW_CLEARED, ROW_NEW, SKY, SKY_PULSE, SWITCH, SWITCH_LABEL, SWITCH_STATE_LABELS,
     SWITCH_STATES, TOAST_LABELS, TOASTS, WORLD_TITLES, CardPose, SongButton, cover, digits, glyph_advance, image,
     song_details,
 )
@@ -199,11 +199,6 @@ class SongSelect(object):
                 card.image(("empty_details", line), text, (87, y, 66, text.height * 0.5), depth=6, tint=tint)
         else:
             card.image("cover", self.covers[index], rect, opacity)
-            sheen_age = now - self.swapped_at - 0.09
-            if 0.0 <= sheen_age < 0.6:
-                u = 396.8 - 395.2 * smooth(sheen_age / 0.6)
-                moving_light = SHEEN._replace(x=SHEEN.x + u, width=208)
-                card.image("sheen", moving_light, rect, opacity, depth=6)
             if index == self.last_played:
                 card.badge("last_played", LAST_PLAYED, (16 + shift, 14, 52, 16), opacity, 8)
             for line, (text, y, tint) in enumerate(zip(self.details[index][1], (234, 261.8, 282), (INK, MUTED, DIM))):

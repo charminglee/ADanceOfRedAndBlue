@@ -65,7 +65,6 @@ EMPTY_LABEL = label("empty_songs", 184, 20, 15)
 EMPTY_HINT = label("empty_songs_hint", 184, 16, 11)
 EMPTY_DETAILS = (Label(u"—", 66, 24, 20), label("empty_song", 66, 22, 11))
 BEST_LABEL = label("best_accuracy", 50, 19, 10)
-SHEEN = Region(ART, 736, 788, 624, 208)
 TOASTS = tuple(Region(ART, 1372, 788 + index * 59, 448, 58) for index in range(4))
 TOAST_LABELS = tuple(
     label(key, 224, 29, 13)
