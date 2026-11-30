@@ -5,7 +5,7 @@
             "identifier": "nuoyan:adrb_ui_placeholder",
             "basic_render_parameters": {
                 "material": "adrb_ui_particles",
-                "texture": "textures/entity/adrb/ui_placeholder"
+                "texture": "textures/particle/adrb/ui/ui_placeholder"
             }
         },
         "components": {

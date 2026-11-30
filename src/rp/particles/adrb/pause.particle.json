@@ -5,7 +5,7 @@
             "identifier": "nuoyan:adrb_ui_pause",
             "basic_render_parameters": {
                 "material": "adrb_ui_particles",
-                "texture": "textures/entity/adrb/ui_pause"
+                "texture": "textures/particle/adrb/ui/ui_pause"
             }
         },
         "components": {

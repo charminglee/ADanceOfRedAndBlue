@@ -5,7 +5,7 @@
             "identifier": "nuoyan:adrb_ui_song_select",
             "basic_render_parameters": {
                 "material": "adrb_ui_particles",
-                "texture": "textures/entity/adrb/ui_song_select"
+                "texture": "textures/particle/adrb/ui/ui_song_select"
             }
         },
         "components": {

@@ -5,7 +5,7 @@
             "identifier": "nuoyan:adrb_ui_result",
             "basic_render_parameters": {
                 "material": "adrb_ui_particles",
-                "texture": "textures/entity/adrb/ui_result"
+                "texture": "textures/particle/adrb/ui/ui_result"
             }
         },
         "components": {
