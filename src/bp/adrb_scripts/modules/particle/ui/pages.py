@@ -9,21 +9,18 @@
 
 
 from ....common.constant import ScreenMode
-from ....common.worlds import SONG_AUTO_PLAY_LABEL, WORLD_CHARTS, WORLD_IDS
+from ....common.worlds import WORLD_IDS
 from ...arcade.calibration import CalibrationPhase
-from ...arcade.config import (
-    FAIL_ANIMATION_DURATION, FAIL_MAP_BUTTON, MAP_BUTTON,
-    SONG_AUTO_PLAY, SONG_NEXT, SONG_PAGE_SIZE, SONG_PREVIOUS, SONG_ROW, SONG_ROW_PITCH,
-)
+from ...arcade.config import FAIL_ANIMATION_DURATION, FAIL_MAP_BUTTON
 from ...arcade.menu import CALIBRATION_TILE, CONTINUE_TILE, EXIT_TILE, WORLD_TILES
-from .atlas import TITLE_WORDMARK, map_label, screen_label, song_label
+from .atlas import TITLE_WORDMARK, map_label, screen_label
 from .calibration import OFFSET_BUTTONS
-from .widgets import BLUE, COPPER, INK, MUTED, RED, TEAL, Button, ToggleButton, centered
+from .widgets import BLUE, COPPER, INK, MUTED, RED, TEAL, Button, centered
 
 
 def page_buttons(state, calibration, auto_play, now, start):
     """
-    生成选曲、校准和失败页共用的命中与绘制布局。
+    生成校准和失败页的命中与绘制布局。
     """
     mode = state['mode']
     if mode == ScreenMode.FAIL:
@@ -32,36 +29,7 @@ def page_buttons(state, calibration, auto_play, now, start):
         return (Button("legacy_map", FAIL_MAP_BUTTON, (map_label(4), 0.174, 0.056), "map"),)
     if mode == ScreenMode.CALIBRATION:
         return OFFSET_BUTTONS if calibration and calibration[0] == CalibrationPhase.READY else ()
-    if mode != ScreenMode.SONGS:
-        return ()
-    buttons = [Button("legacy_map", MAP_BUTTON, (map_label(4), 0.174, 0.056), "map")]
-
-    songs = WORLD_CHARTS[state['world']]
-    page = state['song_page']
-    first = page * SONG_PAGE_SIZE
-    left, top, right, bottom = SONG_ROW
-    for slot, (name, _) in enumerate(songs[first:first + SONG_PAGE_SIZE]):
-        shift = slot * SONG_ROW_PITCH
-        buttons.append(Button(("song", slot), (left, top + shift, right, bottom + shift),
-                              (song_label(name), 0.64, 0.06), "song", first + slot, COPPER))
-    if page:
-        buttons.append(Button("previous", SONG_PREVIOUS, (song_label("上一页"), 0.44, 0.052), "song_page", page - 1))
-    if first + SONG_PAGE_SIZE < len(songs):
-        buttons.append(Button("next", SONG_NEXT, (song_label("下一页"), 0.44, 0.052), "song_page", page + 1))
-    buttons.append(ToggleButton("song_auto", SONG_AUTO_PLAY, (song_label(SONG_AUTO_PLAY_LABEL), 0.43, 0.051),
-                                "auto_play", auto_play))
-    return buttons
-
-
-def song_page(canvas, state):
-    """
-    绘制选曲标题、空列表和加载失败提示。
-    """
-    canvas.image("song_list", song_label("选曲"), centered(0.5, 0.115, 0.64, 0.068), COPPER)
-    if not WORLD_CHARTS[state['world']]:
-        canvas.image("empty", song_label("本世界暂无谱面"), centered(0.5, 0.46, 0.64, 0.06), MUTED)
-    if state['song_error']:
-        canvas.image("song_error", song_label("谱面加载失败"), centered(0.5, 0.753, 0.64, 0.06), RED)
+    return ()
 
 
 def _map_point(tile, camera):

@@ -24,6 +24,7 @@ START_MAP_LAYOUT = (
 WORLDS = (
     {
         'id': "copper_circuit",
+        'name': "铜线回路",
         'charts': (
             ("A Dance of Fire and Ice", "adrb_scripts.lib.charts.test_chart1"),
             ("Offbeats", "adrb_scripts.lib.charts.test_chart2"),
@@ -46,6 +47,22 @@ WORLD_IDS = tuple(world['id'] for world in WORLDS)
 WORLD_CHARTS = {world['id']: world['charts'] for world in WORLDS}
 
 
+SONG_ARTISTS = {
+    'test_chart1': "Hafiz Azman",
+    'test_chart2': "Hafiz Azman",
+    'test_chart3': "Hafiz Azman",
+    'test_chart4': "Jade Kim",
+    'test_chart5': "Jade Kim",
+    'test_chart6': "Jade Kim",
+    'test_chart7': "Cadence Hira",
+    'test_chart8': "Jade Kim & Hafiz Azman",
+    'test_chart9': "cYsmix",
+    'test_chart10': "Riya",
+    'test_chart11': "Yooh",
+    'test_chart12': "Riya",
+}
+
+
 # 与选曲着色器索引对应。多世界引用同一曲名时共用字图行。
 SONG_AUTO_PLAY_LABEL = "自动模式"
 SONG_LABELS = ("选曲", "上一页", "下一页", "本世界暂无谱面", "谱面加载失败") + tuple(
@@ -53,3 +70,11 @@ SONG_LABELS = ("选曲", "上一页", "下一页", "本世界暂无谱面", "谱
 ) + (SONG_AUTO_PLAY_LABEL,)
 SONG_LABEL_ROWS = 1 << (len(SONG_LABELS) - 1).bit_length()
 SONG_LABEL_INDEX = {name: index for index, name in enumerate(SONG_LABELS)}
+
+
+# 选曲字图按世界与曲目顺序排版，单个曲目的列表和封面字图共享一行。
+SONG_UI_ORDER = tuple((world, index) for world in WORLD_IDS for index in range(len(WORLD_CHARTS[world])))
+SONG_UI_LABEL_WIDTH = 1024
+SONG_UI_DETAIL_HEIGHT = 128
+SONG_UI_WORLD_HEIGHT = 88
+SONG_UI_LABEL_HEIGHT = 1 << (len(SONG_UI_ORDER) * SONG_UI_DETAIL_HEIGHT + len(WORLDS) * SONG_UI_WORLD_HEIGHT - 1).bit_length()

@@ -10,7 +10,7 @@ const W = 768, H = 512;
 const PI = Math.PI, TAU = PI * 2, HALF = PI / 2;
 const BEAT = 60 / 130;                       // 校准节拍，对应 calibration.DESKTOP_BPM
 const ENTRY = [0.885, 0.04, 0.972, 0.17];    // 设置入口，沿用 settings.ENTRY
-const MAP_BOUNDS = uv(548, 36, 112, 40);
+const COMPACT_BUTTON_H = 40;
 const EASE = 'cubic-bezier(.45,0,.55,1)';
 const OUT = 'cubic-bezier(.22,1,.36,1)';
 
@@ -346,10 +346,6 @@ function orbitDots(t) {
     b.style.transform = `translate(${bx}px,${by}px)`;
   });
 }
-function mapButton() {
-  return slot(MAP_BOUNDS, btnHTML(`<div class="content"><span class="chev">${pix(ICONS.chevL)}</span>返回地图</div>`,
-    { cls: 'maplink', accent: 'red' }));
-}
 
 /* ---------- 设置按钮 ---------- */
 function gearButton({ esc = false, ghost = false } = {}) {
@@ -516,16 +512,16 @@ function buildPause(parent, variant, opts = {}) {
 
 /* ---------- 曲目示例数据与像素封面 ---------- */
 const SONGS = [
-  { t: '铜线回路', a: '回路工坊', bpm: '150→165', n: 96, cp: 3, clear: true, best: 184, max: 192, style: 'circuit' },
-  { t: '霓虹信标', a: '北岸电台', bpm: '128', n: 112, cp: 2, clear: false, style: 'beacon' },
-  { t: '双星圆舞曲', a: '星轨合奏团', bpm: '174', n: 140, cp: 4, clear: true, best: 251, max: 280, style: 'orbit' },
-  { t: 'Midnight Copper Express', a: 'Lowlight Arcade', bpm: '192', n: 208, cp: 5, clear: false, style: 'express' },
-  { t: '雨夜电车', a: '夜航电台', bpm: '96→120', n: 88, cp: 2, clear: true, best: 170, max: 176, style: 'rain' },
-  { t: '红蓝交接', a: '回路工坊', bpm: '165', n: 128, cp: 3, clear: false, style: 'split' },
-  { t: '晶格心跳', a: '像素合成社', bpm: '140', n: 100, cp: 2, clear: false, style: 'lattice' },
-  { t: '极光回声', a: '北岸电台', bpm: '110', n: 76, cp: 1, clear: true, best: 150, max: 152, style: 'aurora' },
-  { t: '终端之舞', a: 'Lowlight Arcade', bpm: '200', n: 256, cp: 6, clear: false, style: 'terminal' },
-  { t: '熔铜节拍', a: '回路工坊', bpm: '155', n: 120, cp: 3, clear: false, style: 'molten' },
+  { t: '铜线回路', a: '回路工坊', bpm: '150→165', n: 96, clear: true, bestAccuracy: 97.25, style: 'circuit' },
+  { t: '霓虹信标', a: '北岸电台', bpm: '128', n: 112, clear: false, style: 'beacon' },
+  { t: '双星圆舞曲', a: '星轨合奏团', bpm: '174', n: 140, clear: true, bestAccuracy: 91.80, style: 'orbit' },
+  { t: 'Midnight Copper Express', a: 'Lowlight Arcade', bpm: '192', n: 208, clear: false, style: 'express' },
+  { t: '雨夜电车', a: '夜航电台', bpm: '96→120', n: 88, clear: true, bestAccuracy: 96.56, style: 'rain' },
+  { t: '红蓝交接', a: '回路工坊', bpm: '165', n: 128, clear: false, style: 'split' },
+  { t: '晶格心跳', a: '像素合成社', bpm: '140', n: 100, clear: false, style: 'lattice' },
+  { t: '极光回声', a: '北岸电台', bpm: '110', n: 76, clear: true, bestAccuracy: 99.13, style: 'aurora' },
+  { t: '终端之舞', a: 'Lowlight Arcade', bpm: '200', n: 256, clear: false, style: 'terminal' },
+  { t: '熔铜节拍', a: '回路工坊', bpm: '155', n: 120, clear: false, style: 'molten' },
 ];
 const LAST_PLAYED = 0;
 function drawCover(cv, song) {
@@ -651,13 +647,8 @@ function buildSongs(layer, { mode = 'normal', inert = false } = {}) {
   if (inert) root.style.pointerEvents = 'none';
   layer.appendChild(root);
   const empty = mode === 'empty';
-  root.append(el('<div class="s-title ana drop-in" data-t="选曲" style="left:40px;top:30px">选曲</div>'));
-  root.append(el('<div class="chip fade-in" style="left:112px;top:41px;--d:.08s">世界 1 · 铜线回路</div>'));
-  const map = mapButton();
-  map.classList.add('fade-in');
-  map.style.setProperty('--d', '.1s');
-  bindHit(map, { onPress: n => { pressFx(n); toast('返回开始地图（预览不跳转）', 'info', 404); } });
-  root.append(map);
+  const worldName = '铜线回路';
+  root.append(el(`<div class="s-title ana drop-in" data-t="${worldName}" style="left:40px;top:30px">${worldName}</div>`));
 
   // 左侧大封面
   const feat = slot(uv(36, 96, 240, 386), btnHTML(`<div class="content">
@@ -665,8 +656,7 @@ function buildSongs(layer, { mode = 'normal', inert = false } = {}) {
       <div class="cov-frame" style="left:16px;top:14px;width:208px;height:208px"></div>
       <div class="f-swap" style="top:234px"><div class="f-title"></div><div class="f-author" style="margin-top:5px"></div>
         <div class="f-meta" style="margin-top:7px"></div><div class="f-badges" style="margin-top:9px"></div></div>
-      <div class="f-auto" style="top:334px">自动演示 · 不保存成绩</div>
-      <div class="f-hint" style="top:364px"></div></div>`, { cls: 'feat' }), 'from-left');
+      <div class="f-auto" style="top:334px">自动演示 · 不保存成绩</div></div>`, { cls: 'feat' }), 'from-left');
   feat.style.setProperty('--d', '.05s');
   root.append(feat);
   const cov = feat.querySelector('.cov canvas'), swap = feat.querySelector('.f-swap'), sheen = feat.querySelector('.sheen');
@@ -677,10 +667,9 @@ function buildSongs(layer, { mode = 'normal', inert = false } = {}) {
     feat.querySelector('.tag').style.display = i === LAST_PLAYED ? '' : 'none';
     feat.querySelector('.f-title').textContent = s ? s.t : '—';
     feat.querySelector('.f-author').textContent = s ? s.a : '暂无曲目';
-    feat.querySelector('.f-meta').textContent = s ? `BPM ${s.bpm} · ${s.n} 砖 · 检查点 ${s.cp}` : '';
+    feat.querySelector('.f-meta').textContent = s ? `BPM ${s.bpm}` : '';
     feat.querySelector('.f-badges').innerHTML = !s ? '' : s.clear
-      ? `<span class="badge ok">已通关</span><span class="badge best">最佳 ${s.best}/${s.max}</span>` : '<span class="badge new">新曲</span>';
-    feat.querySelector('.f-hint').textContent = !s ? '' : G.input === 'pc' ? '瞄准列表预览 · 点击开始' : '点击封面或列表开始';
+      ? `<span class="badge ok">已通关</span><span class="badge best">最佳准度 ${s.bestAccuracy.toFixed(2)}%</span>` : '<span class="badge new">新曲</span>';
   };
   const setFeat = i => {
     if (i === featIdx) return;
@@ -742,8 +731,7 @@ function buildSongs(layer, { mode = 'normal', inert = false } = {}) {
           <div class="mini"><canvas width="52" height="52"></canvas></div>
           <div class="no">${String(i + 1).padStart(2, '0')}</div><div class="rt">${s.t}</div><div class="ra">${s.a}</div>
           <div class="rs">${s.clear ? '<span class="badge ok">已通关</span>' : '<span class="badge new">新曲</span>'}</div>
-          <div class="rauto"><span class="badge auto">AUTO</span></div>
-          <div class="rb">BPM ${s.bpm}<br>${s.n} 砖</div></div>`, { cls: 'row-btn', accent: j % 2 ? 'blue' : 'red' }), enter ? 'from-right' : '');
+          <div class="rauto"><span class="badge auto">AUTO</span></div></div>`, { cls: 'row-btn', accent: j % 2 ? 'blue' : 'red' }), enter ? 'from-right' : '');
       r.style.setProperty('--i', j);
       r.style.setProperty('--d', enter === 'first' ? '.12s' : '0s');
       drawCover(r.querySelector('canvas'), s);
@@ -754,14 +742,15 @@ function buildSongs(layer, { mode = 'normal', inert = false } = {}) {
   buildRows('first');
 
   // 翻页与自动模式
-  const prev = slot(uv(296, 430, 100, 52), btnHTML(`<div class="content dimmable"><span class="chev">${pix(ICONS.chevL)}</span>上一页</div>`, { cls: 'pager-btn' }), 'fade-in');
-  const next = slot(uv(492, 430, 100, 52), btnHTML(`<div class="content dimmable">下一页<span class="chev">${pix(ICONS.chevR)}</span></div>`, { cls: 'pager-btn' }), 'fade-in');
-  const dots = el('<div class="dots fade-in" style="left:408px;top:449px"></div>');
-  [prev, next, dots].forEach(n => n.style.setProperty('--d', '.35s'));
+  const footerTop = 442;
+  const prev = slot(uv(296, footerTop, 92, COMPACT_BUTTON_H), btnHTML(`<div class="content dimmable"><span class="chev">${pix(ICONS.chevL)}</span>上一页</div>`, { cls: 'pager-btn' }), 'fade-in');
+  const next = slot(uv(492, footerTop, 92, COMPACT_BUTTON_H), btnHTML(`<div class="content dimmable">下一页<span class="chev">${pix(ICONS.chevR)}</span></div>`, { cls: 'pager-btn' }), 'fade-in');
+  const pageLabel = el(`<div class="page-label fade-in" style="left:388px;top:${footerTop}px;width:104px;height:${COMPACT_BUTTON_H}px"></div>`);
+  [prev, next, pageLabel].forEach(n => n.style.setProperty('--d', '.35s'));
   const syncPager = () => {
     prev.classList.toggle('off', empty || page === 0);
     next.classList.toggle('off', empty || page >= pages - 1);
-    dots.innerHTML = empty ? '<span>0 / 0</span>' : Array.from({ length: pages }, (_, k) => `<i class="${k === page ? 'on' : ''}"></i>`).join('') + `<span>${page + 1}/${pages}</span>`;
+    pageLabel.textContent = empty ? '0 / 0' : `${page + 1}/${pages}`;
   };
   const flip = (d, node) => {
     if (node.classList.contains('off')) { restart(node, 'shake'); toast(d < 0 ? '已经是第一页' : '已经是最后一页', 'bad', 404); return; }
@@ -772,19 +761,17 @@ function buildSongs(layer, { mode = 'normal', inert = false } = {}) {
   bindHit(prev, { onPress: n => flip(-1, n) });
   bindHit(next, { onPress: n => flip(1, n) });
   syncPager();
-  const tg = slot(uv(604, 430, 128, 52), btnHTML(`<div class="content"><span>自动模式</span><span class="track"><span class="kn"></span>`
-    + `<span class="st">${mode === 'auto' ? '开' : '关'}</span></span></div>`, { cls: 'tg', accent: 'blue' }), 'fade-in');
-  tg.style.setProperty('--d', '.4s');
-  bindHit(tg, {
+  const autoSwitch = slot(uv(596, footerTop, 136, COMPACT_BUTTON_H), btnHTML(`<div class="content"><span>自动模式</span>
+    <span class="switch-states"><span class="switch-off">关</span><span class="switch-on">开</span></span></div>`,
+    { cls: 'auto-switch', accent: 'blue' }), 'fade-in');
+  autoSwitch.style.setProperty('--d', '.4s');
+  bindHit(autoSwitch, {
     onPress: n => {
       pressFx(n);
-      const on = !root.classList.contains('auto-on');
-      root.classList.toggle('auto-on', on);
-      tg.querySelector('.st').textContent = on ? '开' : '关';
-      toast(on ? '自动模式已开启 · 开局后自动打拍，不保存成绩' : '自动模式已关闭', 'info', 404);
+      root.classList.toggle('auto-on');
     },
   });
-  root.append(prev, next, dots, tg);
+  root.append(prev, next, pageLabel, autoSwitch);
   if (mode === 'error') after(.7, () => toast('谱面加载失败，请重试或换一首', 'bad', 404, 2.6));
   return root;
 }
@@ -1307,16 +1294,16 @@ const NOTES = {
   <h3>交互</h3><ul>
   <li>点击规则统一：点列表行或大封面都直接进入准备页，和现状一样只需点一次。</li>
   <li>键鼠 / 手柄：准星瞄到哪一行，左侧就显示哪首的大封面和信息。触屏没有悬停，左侧显示「上次游玩」。</li>
-  <li>自动模式开关：关时灰球在左，开时蓝球滑到右侧。打开后每行显示 AUTO，大封面下写明「自动演示 · 不保存成绩」（<code>_save_run</code> 在自动模式下直接返回）。</li>
-  <li>已通关 / 新曲读 <code>PROGRESS_STORE</code> 的 cleared；「最佳」显示 X-Score，因为存档里没有保存精准度。</li>
+  <li>自动模式开关并排显示「关」和「开」。关闭时左格灰白高亮，开启时右格亮蓝。打开后每行显示 AUTO，大封面下写明「自动演示 · 不保存成绩」（<code>_save_run</code> 在自动模式下直接返回）。</li>
+  <li>已通关 / 新曲读 <code>PROGRESS_STORE</code> 的 cleared；「最佳准度」显示最高 X-Accuracy，保留两位小数。设计稿使用示例准度，当前游戏存档记录的是 X-Score。</li>
   <li>到第一页或最后一页时翻页键置灰（现状是隐藏），点击会抖动并提示原因。</li>
   <li>空世界和加载失败沿用现有两条提示；加载失败改为底部红框提示条。</li></ul>
   <div class="warn"><b>建议（不在本次范围）：</b>准备页现在不能回到选曲，点错曲目只能回地图重走一遍。可以在准备页加「返回选曲」。</div>
   <h3>动画</h3><table><tr><th>动作</th><th>时长</th><th>表现</th></tr>
-  <tr><td>进入</td><td>0.32s</td><td>标题下落，大封面从左滑入，列表行每隔 0.06s 从右滑入，翻页与开关淡入</td></tr>
+  <tr><td>进入</td><td>0.32s</td><td>世界名称从上方落下，大封面从左滑入，列表行每隔 0.06s 从右滑入，翻页与开关淡入</td></tr>
   <tr><td>瞄准行</td><td>0.12s</td><td>行上浮，边框提亮，小封面放大 1.08，双点绕行；左侧旧内容 0.09s 左移淡出，新内容 0.14s 从右滑入，封面扫过一道光</td></tr>
-  <tr><td>翻页</td><td>0.16s + 0.26s</td><td>旧行依次左移淡出，新行依次从右滑入，页码点切换</td></tr>
-  <tr><td>开关</td><td>0.16s</td><td>球滑动并由灰变蓝，AUTO 标记和提示条淡入</td></tr>
+  <tr><td>翻页</td><td>0.16s + 0.26s</td><td>旧行依次左移淡出，新行依次从右滑入，数字页码更新</td></tr>
+  <tr><td>开关</td><td>0.16s</td><td>高亮切换到当前状态，开启时 AUTO 标记和封面下方的自动演示说明淡入</td></tr>
   <tr><td>开局</td><td>0.14s + 0.3s</td><td>按压回弹后其他元素淡出，封面放大，进入准备页</td></tr></table>
   <h3>新增资源</h3><ul><li>封面图集：建议每首 128×128（预览按 52×52 像素风绘制后放大）。</li><li>作者字图行：加进 build_charts 生成的曲名字图。</li><li>曲目、作者、封面都是示例数据，不对应实际曲库。</li></ul>`,
 

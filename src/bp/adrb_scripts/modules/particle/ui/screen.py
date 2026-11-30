@@ -8,11 +8,13 @@
 # =================================================
 
 
-from ....common.constant import ScreenMode
+from ....common.constant import Data, ScreenMode
+from ....nuoyanlib import client as nyl
 from .calibration import CalibrationUI
 from .hud import reload_notice, song_hud
-from .pages import map_page, page_buttons, song_page
+from .pages import map_page, page_buttons
 from .settings import SettingsMenu
+from .song_select import SongSelect
 from .sprites import ParticleSurface
 from .timeline import press_scale
 from .widgets import Canvas
@@ -27,6 +29,8 @@ class ScreenUI(object):
         self.menu = SettingsMenu()
         self.pressed = (None, 0.0)
         self.calibration = None
+        self.songs = None
+        self.songs_local = False
         self.apply(args, chart)
 
     def apply(self, args, chart):
@@ -36,6 +40,11 @@ class ScreenUI(object):
         self.state = args.state
         if self.state['mode'] != ScreenMode.CALIBRATION:
             self.calibration = None
+        if self.songs:
+            if self.state['mode'] == ScreenMode.SONGS and self.state['world'] == self.songs.world:
+                self.songs.sync(self.state, args.now)
+            else:
+                self.songs = None
         self.chart = chart
         self.start = args.start
         self.origin = args.origin
@@ -44,11 +53,15 @@ class ScreenUI(object):
         """
         优先将点击交给菜单，并复用当前页面控件的命中区域。
         """
+        if self.songs and self.songs.busy:
+            return True, ()
         if args.kind == "escape":
             return True, self.menu.toggle(self.state, args.now)
         handled, action = self.menu.press(self.state, args.point, args.mobile, args.now)
         if handled or not args.page_buttons or args.point is None:
             return handled, action
+        if self.songs:
+            return self.songs.press(args.point, args.now)
         for button in page_buttons(self.state, args.calibration, args.auto_play, args.now, self.start):
             if button.hit(args.point):
                 self.pressed = (button.key, args.now)
@@ -67,10 +80,21 @@ class ScreenUI(object):
             return hovered
         if not args.page_buttons:
             return False
+        if self.songs:
+            return self.songs.hover(point)
         return any(
             button.enabled and button.hit(point)
             for button in page_buttons(self.state, args.calibration, args.auto_play, args.now, self.start)
         )
+
+    def advance(self, now):
+        """
+        在当前页面的退场动画完成时交回街机操作。
+        """
+        action = self.menu.advance(now)
+        if action or not self.songs:
+            return action
+        return self.songs.advance(now)
 
     def draw(self, args, local):
         """
@@ -87,7 +111,15 @@ class ScreenUI(object):
         if mode in (ScreenMode.IDLE, ScreenMode.SELECT):
             map_page(canvas, state, args.map_offset, args.map_reveal)
         elif mode == ScreenMode.SONGS:
-            song_page(canvas, state)
+            if not self.songs or self.songs_local != bool(local):
+                self.songs_local = bool(local)
+                progress, last_chart = {}, ""
+                if local:
+                    progress = nyl.read_setting(Data.PROGRESS_STORE, {}, True)
+                    last = nyl.read_setting(Data.LAST_RUN_STORE, {}, True)
+                    last_chart = last.get('chart', "").rsplit(".", 1)[-1]
+                self.songs = SongSelect(state, now, progress, last_chart)
+            self.songs.draw(canvas, point if not self.menu.page else None, now, auto_play)
         elif mode == ScreenMode.CALIBRATION:
             if not self.calibration:
                 self.calibration = CalibrationUI()
@@ -95,7 +127,7 @@ class ScreenUI(object):
         elif self.chart:
             song_hud(canvas, state, self.chart, now, self.start, self.origin, local.input_offset if local else 0.0)
 
-        buttons = () if mode == ScreenMode.CALIBRATION else page_buttons(state, calibration, auto_play, now, self.start)
+        buttons = page_buttons(state, calibration, auto_play, now, self.start) if mode == ScreenMode.FAIL else ()
         for button in buttons:
             key, pressed_at = self.pressed
             scale = press_scale(now, pressed_at) if key == button.key else 1.0

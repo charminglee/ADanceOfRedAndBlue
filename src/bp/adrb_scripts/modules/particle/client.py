@@ -87,7 +87,7 @@ class ParticleClient(BaseClient):
             return
         local = self.local if self.local and self.local.active == args.id else None
         if local:
-            action = view.menu.advance(args.now)
+            action = view.advance(args.now)
             if action:
                 self._send_action(args.id, action, args.now)
         view.draw(args, local)

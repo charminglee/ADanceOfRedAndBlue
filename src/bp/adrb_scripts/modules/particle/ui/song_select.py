@@ -1,0 +1,315 @@
+# -*- coding: utf-8 -*-
+# =================================================
+#  ⠀
+#   Author: Nuoyan <https://github.com/charminglee>
+#   Email : 1279735247@qq.com
+#   Date  : 2026-11-30
+#  ⠀
+# =================================================
+
+
+"""
+按设计稿绘制选曲页，并将封面、列表、翻页和开关接到街机操作。
+"""
+
+
+from math import cos
+
+from ....common.worlds import WORLD_CHARTS
+from ...arcade.config import SONG_PAGE_SIZE
+from .atlas import SOLID
+from .pause import shake_offset
+from .song_select_art import (
+    AUTO_NOTE, BEST_LABEL, CLEARED, COVER_FRAME, DIM, EMPTY, EMPTY_DETAILS, FEATURE, LAST_PLAYED,
+    MINI_FRAME, MUTED, NEW, PAGER, PAGER_LABELS, ROW, ROW_AUTO, ROW_CLEARED, ROW_NEW, SHEEN,
+    SKY, SKY_PULSE, SWITCH, SWITCH_LABEL, SWITCH_STATES, TOASTS, CardPose, SongButton, cover,
+    digits, glyph_advance, image, song_details, world_title,
+)
+from .timeline import Transition, press_scale, smooth, unit
+
+
+LOAD_ERROR, NO_SONGS, FIRST_PAGE, LAST_PAGE = range(4)
+PAGE_EXIT = 0.24
+SONG_EXIT = 0.46
+
+
+class SongSelect(object):
+    """
+    保存一块屏幕的选曲预览、控件动画和本机成绩。
+    """
+    def __init__(self, state, now, progress, last_chart):
+        self.world = state['world']
+        charts = WORLD_CHARTS[self.world]
+        chart_ids = tuple(path.rsplit(".", 1)[-1] for _, path in charts)
+        self.records = tuple(progress.get(chart_id, {}) for chart_id in chart_ids)
+        self.count = len(charts)
+        self.pages = (self.count + SONG_PAGE_SIZE - 1) // SONG_PAGE_SIZE
+        self.last_played = chart_ids.index(last_chart) if last_chart in chart_ids else -1
+        self.feature = max(self.last_played, 0) if charts else -1
+        self.target = self.feature
+        self.swapped_at = now - 1.0
+        self.opened_at = now
+        self.rows_at = now + 0.12
+        self.flipping_at = None
+        self.launching_at = None
+        self.pending = ()
+        self.focus = {}
+        self.auto = Transition(0.16)
+        self.pressed = (None, 0.0)
+        self.rejected = (None, 0.0)
+        self.error = state['song_error']
+        self.toast = (LOAD_ERROR, now + 0.7) if self.error else (None, 0.0)
+        self.feature_button = SongButton("feature", (36, 96, 240, 386), FEATURE, "song", enabled=bool(charts))
+        self.switch = SongButton("auto", (596, 442, 136, 40), SWITCH, "auto_play")
+        self._layout(state['song_page'])
+
+    @property
+    def busy(self):
+        """
+        等待一次翻页或进曲动画完成。
+        """
+        return self.flipping_at is not None or self.launching_at is not None
+
+    def _layout(self, page):
+        """
+        使用同一组卡片矩形绘制与命中，保留两端的置灰翻页键。
+        """
+        self.page = page
+        first = page * SONG_PAGE_SIZE
+        self.rows = tuple(
+            SongButton(("row", slot), (296, 96 + slot * 80, 436, 72), ROW[slot % 2], "song", index)
+            for slot, index in enumerate(range(first, min(first + SONG_PAGE_SIZE, self.count)))
+        )
+        self.pager = (
+            SongButton("previous", (296, 442, 92, 40), PAGER, "song_page", page - 1, page > 0),
+            SongButton("next", (492, 442, 92, 40), PAGER, "song_page", page + 1, page + 1 < self.pages),
+        )
+        self.buttons = (self.feature_button,) + self.rows + self.pager + (self.switch,)
+
+    def sync(self, state, now):
+        """
+        页码跟随服务端，加载失败后恢复控件并显示提示。
+        """
+        if state['song_page'] != self.page:
+            self._layout(state['song_page'])
+            self.rows_at = now
+            self.flipping_at = None
+            self.focus.clear()
+        failed_launch = self.launching_at is not None and not self.pending
+        if state['song_error'] and (not self.error or failed_launch):
+            self.launching_at = None
+            self.toast = (LOAD_ERROR, now)
+        self.error = state['song_error']
+
+    def hover(self, point):
+        """
+        报告可交互控件命中，供准星和镜头使用。
+        """
+        return not self.busy and any(button.enabled and button.hit(point) for button in self.buttons)
+
+    def press(self, point, now):
+        """
+        消费一次点按，翻页和开局在各自的退场完成后交给街机。
+        """
+        for button in self.buttons:
+            if not button.hit(point):
+                continue
+            if not button.enabled:
+                notice = {"feature": NO_SONGS, "previous": FIRST_PAGE, "next": LAST_PAGE}
+                self.rejected = (button.key, now)
+                self.toast = (notice[button.key], now)
+                return True, ()
+            self.pressed = (button.key, now)
+            if button.action == "song":
+                index = self._feature_pose(now)[0] if button is self.feature_button else button.value
+                self._preview(index, now)
+                self.launching_at = now
+                self.pending = (button.action, index, now + SONG_EXIT)
+            elif button.action == "song_page":
+                self.flipping_at = now
+                self.pending = (button.action, button.value, now + PAGE_EXIT)
+            else:
+                return True, (button.action, button.value)
+            return True, ()
+        return False, ()
+
+    def advance(self, now):
+        """
+        同一次动画只发出一次操作。
+        """
+        if not self.pending or now < self.pending[2]:
+            return ()
+        action, value, _ = self.pending
+        self.pending = ()
+        return action, value
+
+    def _preview(self, index, now):
+        """
+        准星进入新列表行时开始切换封面。
+        """
+        if index != self.target:
+            self._feature_pose(now)
+            self.target = index
+            self.swapped_at = now
+
+    def _feature_pose(self, now):
+        """
+        先移出旧封面，再让新封面与文字从右侧滑入。
+        """
+        age = now - self.swapped_at
+        if self.feature != self.target and age < 0.09:
+            progress = unit(age / 0.09) ** 2
+            return self.feature, -14.0 * progress, 1.0 - progress
+        self.feature = self.target
+        remaining = (1.0 - unit((age - 0.09) / 0.14)) ** 3
+        return self.feature, 14.0 * remaining, 1.0 - remaining
+
+    def _card(self, canvas, button, point, now, alpha, offset=0.0, scale=1.0):
+        """
+        为同一张卡叠加悬停、回弹、闪色和拒绝反馈。
+        """
+        if button.key not in self.focus:
+            self.focus[button.key] = Transition(0.12)
+        focus = self.focus[button.key]
+        focus.set(float(button.enabled and button.hit(point)), now)
+        flash = 0.0
+        if self.pressed[0] == button.key:
+            at = self.pressed[1]
+            scale *= press_scale(now, at)
+            flash = min(smooth((now - at) / 0.06), 1.0 - smooth((now - at - 0.06) / 0.14))
+        if self.rejected[0] == button.key:
+            offset += shake_offset(now - self.rejected[1])
+        return CardPose(canvas, button, alpha, offset, scale, focus.value(now), flash, now)
+
+    def _draw_feature(self, canvas, point, now, auto, alpha, scale):
+        """
+        绘制可开局的封面、上下场动效以及真实通关信息。
+        """
+        entrance = 1.0 - (1.0 - unit((now - self.opened_at - 0.05) / 0.32)) ** 3
+        card = self._card(canvas, self.feature_button, point, now, alpha * entrance, -24.0 * (1 - entrance), scale)
+        index, shift, opacity = self._feature_pose(now)
+        rect = (16 + shift, 14, 208, 208)
+        card.image("cover", cover(index), rect, opacity)
+        sheen_age = now - self.swapped_at - 0.09
+        if index >= 0 and 0.0 <= sheen_age < 0.6:
+            u = 396.8 - 395.2 * smooth(sheen_age / 0.6)
+            moving_light = SHEEN._replace(x=SHEEN.x + u, width=208)
+            card.image("sheen", moving_light, rect, opacity, depth=6)
+        card.image("cover_frame", COVER_FRAME, (13, 11, 214, 214), depth=7)
+        if index < 0:
+            card.image("empty_details", EMPTY_DETAILS, (87, 234, 66, 50), depth=6)
+        else:
+            if index == self.last_played:
+                card.image("last_played", LAST_PLAYED, (16 + shift, 14, 52, 16), opacity, depth=8)
+            card.image("details", song_details(self.world, index)[1], (10 + shift, 234, 220, 64), opacity, depth=6)
+            self._draw_best(card, self.records[index], shift, opacity)
+        card.image("automatic", AUTO_NOTE, (14, 328 + 6 * auto, 212, 22), auto, depth=6)
+
+    def _draw_best(self, card, record, shift, alpha):
+        """
+        将通关徽标与可用的最佳准度作为一组居中。
+        """
+        if not record.get('cleared'):
+            card.image("badge", NEW, (103 + shift, 303, 34, 19), alpha, depth=6)
+            return
+        if 'x_accuracy' not in record:
+            card.image("badge", CLEARED, (98 + shift, 303, 44, 19), alpha, depth=6)
+            return
+        text = "{0:.2f}%".format(record['x_accuracy'] / 100.0)
+        width = 48.0 + sum(glyph_advance(glyph, 10) for glyph in text)
+        left = 120.0 - (44.0 + width) * 0.5 + shift
+        card.image("badge", CLEARED, (left - 3.0, 303, 44, 19), alpha, depth=6)
+        left += 44.0
+        for edge, rect in enumerate(((left, 303, width, 1), (left, 321, width, 1),
+                                     (left, 304, 1, 17), (left + width - 1, 304, 1, 17))):
+            card.image(("best_edge", edge), SOLID, rect, alpha, depth=6, tint=MUTED)
+        card.image("best_label", BEST_LABEL, (left + 7, 303, 50, 19), alpha, depth=6)
+
+        def place(key, region, rect, tint):
+            card.image(key, region, rect, alpha, depth=6, tint=tint)
+
+        digits(place, "best_number", text, left + 41, 306, 10, MUTED)
+
+    def _draw_rows(self, canvas, point, now, auto, alpha):
+        """
+        把每行的封面、曲名、序号与徽标放在同一张移动卡片上。
+        """
+        if not self.rows:
+            fade = smooth((now - self.opened_at - 0.15) / 0.26)
+            image(canvas, "songs_empty", EMPTY, (422, 201, 184, 101), alpha * fade)
+        for slot, button in enumerate(self.rows):
+            index = button.value
+            if self.flipping_at is None:
+                progress = unit((now - self.rows_at - slot * 0.06) / 0.26)
+                amount = 1.0 - (1.0 - progress) ** 3
+                shift = 24.0 * (1.0 - amount)
+            else:
+                progress = smooth((now - self.flipping_at - slot * 0.03) / 0.16)
+                amount = 1.0 - progress
+                shift = -24.0 * progress
+            card = self._card(canvas, button, point, now, alpha * amount, shift)
+            mini = 56.0 * (1.0 + 0.08 * self.focus[button.key].value(now))
+            margin = 36.0 - mini * 0.5
+            card.image("mini_frame", SOLID, (margin - 2, margin - 2, mini + 4, mini + 4), depth=5, tint=MINI_FRAME)
+            card.image("mini", cover(index), (margin, margin, mini, mini), depth=6)
+            card.image("words", song_details(self.world, index)[0], (74, 21, 258, 40), depth=6)
+            digits(card.image, "index", "{0:02d}".format(index + 1), 74, 9, 9, DIM)
+            status = ROW_CLEARED if self.records[index].get('cleared') else ROW_NEW
+            width = status.width * 0.5
+            card.image("status", status, (424 - width, 12, width, 16), 1.0 - auto, depth=6)
+            card.image("auto", ROW_AUTO, (392, 8 + 4 * auto, 32, 16), auto, depth=7)
+
+    def _draw_footer(self, canvas, point, now, auto, alpha):
+        """
+        绘制页码、置灰翻页按钮和双态开关。
+        """
+        age = now - self.opened_at
+        footer = alpha * smooth((age - 0.35) / 0.26)
+        for button, label in zip(self.pager, PAGER_LABELS):
+            card = self._card(canvas, button, point, now, footer)
+            card.image("label", label, (0, 0, 92, 40), 1.0 if button.enabled else 0.38)
+        text = "{0}/{1}".format(self.page + 1, self.pages) if self.pages else "0 / 0"
+        width = sum(glyph_advance(glyph, 16) for glyph in text)
+
+        def place(key, region, rect, tint):
+            image(canvas, key, region, rect, footer, tint=tint)
+
+        digits(place, "song_page", text, 440.0 - width * 0.5, 452.4, 16, MUTED)
+        card = self._card(canvas, self.switch, point, now, alpha * smooth((age - 0.40) / 0.26))
+        card.image("label", SWITCH_LABEL, (0, 0, 72, 40))
+        card.image("state", SWITCH_STATES[0], (70, 8, 56, 24))
+        card.image("state_on", SWITCH_STATES[1], (70, 8, 56, 24), auto, depth=6)
+
+    def draw(self, canvas, point, now, auto_play):
+        """
+        只在屏幕内侧合成星空与选曲控件，退场期间保持背景。
+        """
+        if not self.busy:
+            for button in self.rows:
+                if button.hit(point):
+                    self._preview(button.value, now)
+                    break
+        else:
+            point = None
+        self.auto.set(float(auto_play), now)
+        auto = self.auto.value(now)
+        image(canvas, "songs_sky", SKY, (20, 20, 728, 472), depth=0)
+        image(canvas, "songs_stars", SKY_PULSE, (20, 20, 728, 472), (1.0 - cos(now * 1.8)) / 2.0, depth=1)
+        fade = cover_fade = 1.0
+        if self.launching_at is not None:
+            age = now - self.launching_at - 0.16
+            fade = 1.0 - unit(age / 0.22)
+            cover_fade = 1.0 - smooth(age / 0.30)
+        title = 1.0 - (1.0 - unit((now - self.opened_at) / 0.30)) ** 3
+        image(canvas, "songs_title", world_title(self.world),
+              (38, 28 - 12.0 * (1 - title), 512, 44), fade * title, depth=6)
+        self._draw_feature(canvas, point, now, auto, cover_fade, 1.0 + 0.06 * (1.0 - cover_fade))
+        self._draw_rows(canvas, point, now, auto, fade)
+        self._draw_footer(canvas, point, now, auto, fade)
+        notice, started = self.toast
+        if notice is not None:
+            age = now - started
+            duration = 2.6 if notice == LOAD_ERROR else 1.6
+            opacity = min(smooth(age / 0.18), 1.0 - smooth((age - duration) / 0.18))
+            image(canvas, "song_toast", TOASTS[notice], (272, 404 + 8.0 * (1 - opacity), 224, 29),
+                  opacity * fade, depth=9)

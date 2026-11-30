@@ -8,11 +8,13 @@
 # =================================================
 
 
+from ....common.constant import ScreenMode
 from .atlas import placeholder
 from .pause import (
     BACK, CLOSE_DURATION, ICON_FRAME_COUNT, ICON_FRAME_DURATION, card_pose, draw_context,
     draw_footer, draw_heading, draw_mask, is_pause_page, main_cards, shake_offset,
 )
+from .song_select_art import SONG_ENTRY, image as song_image
 from .timeline import PRESS_DURATION, Transition, press_scale, smooth, unit
 from .widgets import Button
 
@@ -215,5 +217,13 @@ class SettingsMenu(object):
 
         if mobile and not state['interrupted']:
             pressed, at = self.pressed
+            scale = press_scale(now, at) if pressed == ENTRY.key else 1.0
+            if state['mode'] == ScreenMode.SONGS:
+                left, top, right, bottom = ENTRY.bounds
+                size = 53.0 * scale
+                rect = ((left + right) * 384.0 - size * 0.5, (top + bottom) * 256.0 - size * 0.5, size, size)
+                opened = self.opened_at is not None and closing < CLOSE_DURATION
+                song_image(canvas, ENTRY.key, SONG_ENTRY[int(opened)], rect, depth=13)
+                return
             focus, _ = self._focus(ENTRY.key, ENTRY.hit(point) or pressed == ENTRY.key and now - at < PRESS_DURATION, now)
-            ENTRY.draw(canvas, scale=press_scale(now, at) if pressed == ENTRY.key else 1.0, focus=focus, depth=13)
+            ENTRY.draw(canvas, scale=scale, focus=focus, depth=13)
