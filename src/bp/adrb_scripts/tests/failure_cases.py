@@ -145,7 +145,8 @@ def run_failure_input_cases():
     """
     验证动效期间屏蔽输入，结束后键盘、鼠标和触屏均可返回地图。
     """
-    from ..modules.arcade.client import ArcadeClient, ESCAPE_KEY, FINE_OFFSET_KEY, MOUSE_LEFT, MOUSE_RIGHT, TOUCH_INPUT
+    from mod.common.minecraftEnum import KeyBoardType
+    from ..modules.arcade.client import ArcadeClient, ESCAPE_KEY, MOUSE_LEFT, MOUSE_RIGHT, TOUCH_INPUT
 
     class Probe(object):
         pass
@@ -174,7 +175,7 @@ def run_failure_input_cases():
     client._press_screen = ArcadeClient._press_screen.im_func.__get__(client)
     client._return_map = ArcadeClient._return_map.im_func.__get__(client)
     client._send = lambda action, **data: sends.append((action, data))
-    keyboard = ("32", "49", ESCAPE_KEY, FINE_OFFSET_KEY)
+    keyboard = ("32", "49", ESCAPE_KEY, str(KeyBoardType.KEY_LSHIFT))
     pointer = (MOUSE_LEFT, MOUSE_RIGHT, TOUCH_INPUT)
     blocked_inputs = 0
     for age in (0.0, 0.3, FAIL_COLLISION_TIME, FAIL_RESULT_TIME, FAIL_ANIMATION_DURATION - 0.01,

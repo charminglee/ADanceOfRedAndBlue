@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-28
+#   Date  : 2026-12-01
 #  ⠀
 # =================================================
 
@@ -24,6 +24,6 @@ CALIBRATION_SOUND = "adrb.calibration"
 CALIBRATION_VERSION = 2
 CALIBRATION_ORBIT_CENTER = (261.0 / 768.0, 0.5)
 CALIBRATION_OFFSET_BUTTONS = tuple(
-    (direction, (x / 768.0, 224.0 / 512.0, (x + 44) / 768.0, 268.0 / 512.0))
-    for direction, x in ((-1, 273), (1, 451))
+    (delta, (x / 768.0, 224.0 / 512.0, (x + 44) / 768.0, 268.0 / 512.0))
+    for delta, x in ((-10, 217), (-1, 273), (1, 451), (10, 507))
 )

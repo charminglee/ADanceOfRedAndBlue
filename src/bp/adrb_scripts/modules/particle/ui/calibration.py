@@ -50,7 +50,6 @@ TITLE = label("calibration", 104, 48, 40, shadow=True)
 BUTTON_FACE = _region(108, 0, 68, 68)
 BUTTON_FOCUS = (_region(180, 0, 68, 68), _region(252, 0, 68, 68))
 BUTTON_FLASH = (_region(324, 0, 68, 68), _region(396, 0, 68, 68))
-BUTTON_SIGNS = tuple(Label(char, 44, 44, 56) for char in "-+")
 MARKS = (_region(468, 20, 9, 9), _region(484, 20, 9, 9))
 OUTLIER_PIP = _region(500, 20, 10, 10)
 START_HINT = label("calibration_start", 224, 28, 22)
@@ -80,9 +79,9 @@ UNIT = label("milliseconds", 26, 44, 18, align=0.0)
 UNIT_GAP = 4.0
 MUTED = (0.62, 0.69, 0.75)
 OFFSET_BUTTONS = tuple(
-    Button(("offset", direction), bounds, (sign, sign.width / 1536.0, sign.height / 1024.0),
-           "calibration_offset", direction)
-    for (direction, bounds), sign in zip(CALIBRATION_OFFSET_BUTTONS, BUTTON_SIGNS)
+    Button(("offset", delta), bounds, (Label("%+d" % delta, 44, 44, 30), 44.0 / 768.0, 44.0 / 512.0),
+           "calibration_offset", delta)
+    for delta, bounds in CALIBRATION_OFFSET_BUTTONS
 )
 
 
@@ -280,6 +279,7 @@ class CalibrationUI(object):
         pressed_key, pressed_at = pressed
         for index, button in enumerate(OFFSET_BUTTONS):
             focus = self.focus[index]
+            accent = int(button.value > 0)
             focus.set(float(button.hit(point)), now)
             lit = focus.value(now)
             left, top, right, bottom = button.bounds
@@ -289,11 +289,11 @@ class CalibrationUI(object):
             scale = press_scale(now, pressed_at) if pressed_key == button.key else 1.0
             _image(canvas, (button.key, "face"), BUTTON_FACE, x, y, alpha, 9, scale)
             if lit:
-                _image(canvas, (button.key, "focus"), BUTTON_FOCUS[index], x, y, alpha * lit, 10, scale)
+                _image(canvas, (button.key, "focus"), BUTTON_FOCUS[accent], x, y, alpha * lit, 10, scale)
             if pressed_key == button.key and elapsed < 0.20:
                 flash = smooth(elapsed / 0.06) * (1.0 - smooth((elapsed - 0.06) / 0.14))
-                _image(canvas, (button.key, "flash"), BUTTON_FLASH[index], x, y, alpha * flash, 11, scale)
-            _image(canvas, (button.key, "sign"), BUTTON_SIGNS[index], x, y, alpha, 12, scale)
+                _image(canvas, (button.key, "flash"), BUTTON_FLASH[accent], x, y, alpha * flash, 11, scale)
+            _image(canvas, (button.key, "sign"), button.label[0], x, y, alpha, 12, scale)
             if lit:
                 size = 44.0 * scale
                 distance = now % 1.6 / 1.6 * 4.0 * size + size

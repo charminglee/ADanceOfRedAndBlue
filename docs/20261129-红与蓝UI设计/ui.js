@@ -16,7 +16,7 @@ const OUT = 'cubic-bezier(.22,1,.36,1)';
 
 const G = {
   screen: 'pause', state: '', input: 'pc', rate: 1, hits: false, k: 1,
-  t: 0, tasks: [], tickers: new Set(), scene: [], keyHandler: null, shift: false,
+  t: 0, tasks: [], tickers: new Set(), scene: [], keyHandler: null,
 };
 
 /* ---------- 预览时钟：所有延时都按速度倍率缩放 ---------- */
@@ -1011,14 +1011,16 @@ function mountCalib(layer, state) {
       panel.innerHTML = html;
       valueEl = panel.querySelector('.vroll');
       if (ready) {
-        [[-1, 0, '-'], [1, 178, '+']].forEach(([d, x, sign]) => {
-          const b = slot(uv(x, 0, 44, 44), btnHTML(`<div class="content">${sign}</div>`, { cls: 'pm', accent: d < 0 ? 'red' : 'blue' }));
+        [[-10, 0], [-1, 56], [1, 234], [10, 290]].forEach(([delta, x]) => {
+          const b = slot(uv(x, 0, 44, 44), btnHTML(`<div class="content">${fmt(delta)}</div>`, { cls: 'pm', accent: delta < 0 ? 'red' : 'blue' }));
           bindHit(b, {
             onPress: n => {
               pressFx(n);
-              C.offset += d * (G.shift ? 1 : 10);
+              const offset = Math.max(-999, Math.min(999, C.offset + delta));
+              if (offset === C.offset) return;
+              C.offset = offset;
               valueEl.textContent = fmt(C.offset);
-              restart(valueEl, d > 0 ? 'up' : 'down');
+              restart(valueEl, delta > 0 ? 'up' : 'down');
             },
           });
           panel.append(b);
@@ -1270,13 +1272,13 @@ const NOTES = {
   calib: `<h2>校准界面</h2><p>跟随 130 BPM 的节拍按键，测量输入偏移。阶段依次为准备、采样、完成，另有过载和旁观两种状态。</p>
   <h3>布局</h3><ul>
   <li>准备页标题沿用暂停界面的居中样式与红蓝分隔线。</li>
-  <li>准备页将 −/+ 与当前偏移居中排成一行，下方显示「按任意键开始校准」。开始采样时显示表盘和公转双球。</li>
+  <li>准备页将 −10、−1、当前偏移、+1、+10 居中排成一行，下方显示「按任意键开始校准」。开始采样时显示表盘和公转双球。</li>
   <li>采样、完成、过载和旁观共用居中的表盘与信息面板。表盘中心为 (0.340, 0.500)，公转半径为 (0.112, 0.168)。</li>
-  <li>按 768×512 设计尺寸，偏移数字 40 px，稳定度评级 32 px，−/+ 符号 56 px，面板标题 24 px，按键提示 22 px，采样、偏移和稳定度标签及 ms 单位 18 px，过载说明 17 px。</li>
+  <li>按 768×512 设计尺寸，偏移数字 40 px，稳定度评级 32 px，偏移按钮文字 30 px，面板标题 24 px，按键提示 22 px，采样、偏移和稳定度标签及 ms 单位 18 px，过载说明 17 px。</li>
   <li>采样判定的节拍位置在表盘左右两侧（heading 为 0 与 π）。</li>
-  <li>−/+ 命中区：(0.355, 0.438)–(0.413, 0.523) 与 (0.587, 0.438)–(0.645, 0.523)，需要改 <code>CALIBRATION_OFFSET_BUTTONS</code>。</li></ul>
+  <li>偏移按钮命中区均为 44×44 px，左上角依次为 (217, 224)、(273, 224)、(451, 224)、(507, 224)，对应 <code>CALIBRATION_OFFSET_BUTTONS</code>。</li></ul>
   <h3>交互</h3><ul>
-  <li>准备：按任意键开始；−/+ 每次 ±10 ms，按住 Shift 时 ±1 ms（沿用现状）。</li>
+  <li>准备：点击偏移按钮按标值调整，范围为 −999 至 +999 ms。按任意键开始采样。</li>
   <li>采样：15 格进度。满足「超过 10 个且稳定度 ≥ A」或「满 15 个且稳定度 ≥ D」即完成（沿用 <code>CalibrationRun</code>）。满 4 个样本后显示平均偏移和青色平均轴。</li>
   <li>离群点改为灰色空心方点。现状用红色，与红球和红色强调色容易混淆。</li>
   <li>过载提示用局内「按太快……」的紫色 #D958FF；按任意键重试。</li>
@@ -1324,7 +1326,7 @@ const SCREENS = {
   result: { states: [['normal', '示例成绩'], ['legacy', '旧存档（无统计）']], mount: mountResult,
     caption: '示例成绩有 96 次判定，用过 1 次检查点。' },
   calib: { states: [['ready', '准备'], ['sampling', '采样'], ['complete', '完成'], ['overload', '过载'], ['observing', '旁观']], mount: mountCalib,
-    caption: '采样阶段可按空格或点击表盘手动采样（连按过快会触发过载）；准备阶段按住 Shift 再点 −/+ 为 1 ms 微调。' },
+    caption: '采样阶段可按空格或点击表盘手动采样（连按过快会触发过载）；准备阶段点击内侧按钮微调 1 ms，点击外侧按钮调整 10 ms。' },
   songs: { states: [['normal', '常规'], ['auto', '自动模式开'], ['empty', '本世界暂无谱面'], ['error', '谱面加载失败']], mount: mountSongs,
     caption: '悬停列表行切换左侧大封面；点击行或大封面进入准备页；可试翻页与自动模式开关。曲目、作者、封面为示例。' },
   spec: { states: [], mount: null, caption: '' },
@@ -1430,12 +1432,10 @@ function setupControls() {
     if (G.keyHandler) G.keyHandler({ key: 'Click' });
   });
   document.addEventListener('keydown', e => {
-    if (e.key === 'Shift') G.shift = true;
     if (e.repeat) return;
     if (e.key === ' ' || e.key === 'Escape') e.preventDefault();
     if (G.keyHandler && $('#spec').hidden) G.keyHandler(e);
   });
-  document.addEventListener('keyup', e => { if (e.key === 'Shift') G.shift = false; });
   window.addEventListener('resize', () => { fit(); after(.1, drawHits); });
   G.tickers.add(t => orbitDots(t));
   let hn = 0;

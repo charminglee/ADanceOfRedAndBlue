@@ -150,10 +150,13 @@ def run_calibration_cases():
     canvas = Canvas()
     ready = (int(CalibrationPhase.READY), 12)
     CalibrationUI().draw(canvas, ready, 1.0, None, (None, 0.0))
-    assert all(('milliseconds', index) in canvas.sprites for index in range(3))
+    assert all((('milliseconds', index), (0, 0)) in canvas.sprites for index in range(3))
     buttons = page_buttons({'mode': ScreenMode.CALIBRATION}, ready)
-    assert [button.action for button in buttons] == ["calibration_offset", "calibration_offset"]
-    assert buttons[0].hit((295.0 / 768, 246.0 / 512)) and buttons[1].hit((473.0 / 768, 246.0 / 512))
+    assert [(button.action, button.value) for button in buttons] == [
+        ("calibration_offset", delta) for delta in (-10, -1, 1, 10)
+    ]
+    for button, x in zip(buttons, (239.0, 295.0, 473.0, 529.0)):
+        assert button.hit((x / 768, 246.0 / 512))
     return {
         'ok': True, 'fast_ms': fast.milliseconds(), 'long_rank': steady.rank.name, 'wrapped_ms': -113,
         'aligned_offsets_ms': [-120, 120],

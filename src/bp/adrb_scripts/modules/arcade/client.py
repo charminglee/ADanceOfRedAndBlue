@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-28
+#   Date  : 2026-12-01
 #  ⠀
 # =================================================
 
@@ -45,7 +45,6 @@ MOUSE_LEFT = str(KeyBoardType.KEY_MOUSE_LEFT)
 MOUSE_RIGHT = str(KeyBoardType.KEY_MOUSE_RIGHT)
 TOUCH_INPUT = "touch"
 ESCAPE_KEY = str(KeyBoardType.KEY_ESCAPE)
-FINE_OFFSET_KEY = str(KeyBoardType.KEY_LSHIFT)
 
 # 街机键盘白名单，同时保留左右手键区和空格的镜头输入映射。
 CAMERA_INPUT_TARGETS = {str(ord(key)): ("Action1",) for key in "QWERTASDFGZXCVB"}
@@ -502,8 +501,6 @@ class ArcadeClient(BaseClient):
         view = self.screens[self.active]
         mode = view.state['mode']
         pointer = key in (MOUSE_LEFT, MOUSE_RIGHT, TOUCH_INPUT)
-        if key == FINE_OFFSET_KEY and mode != ScreenMode.FAIL:
-            return
         failure_animating = (
             mode == ScreenMode.FAIL and now - view.start - view.state['elapsed'] < FAIL_ANIMATION_DURATION
         )
@@ -712,10 +709,7 @@ class ArcadeClient(BaseClient):
             self._release_input(args.key, now)
             return
         if not failure_input and not reload_shaders and args.key not in CAMERA_INPUT_TARGETS:
-            if args.key == ESCAPE_KEY:
-                if self.is_mobile:
-                    return
-            elif args.key != FINE_OFFSET_KEY or mode != ScreenMode.CALIBRATION:
+            if args.key != ESCAPE_KEY or self.is_mobile:
                 return
         if args.key in self.keys_down:
             return
@@ -859,8 +853,7 @@ class ArcadeClient(BaseClient):
         elif action == "song_page":
             self._send("song_page", page=args.value)
         elif action == "calibration_offset":
-            amount = 1 if FINE_OFFSET_KEY in self.keys_down else 10
-            self._save_input_offset(self.input_offset_ms + args.value * amount)
+            self._save_input_offset(self.input_offset_ms + args.value)
 
     @server_event
     def AdrbScreenUpdate(self, args):
