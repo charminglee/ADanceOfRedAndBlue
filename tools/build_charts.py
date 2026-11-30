@@ -33,14 +33,17 @@ LABEL_HEIGHT = 32
 sys.path.insert(0, str(ROOT / "src" / "bp"))
 from adrb_scripts.lib.chart import CHART_SOUND_PREFIX, load_chart
 from adrb_scripts.common.worlds import (
-    SONG_ARTISTS, SONG_LABEL_ROWS, SONG_LABELS, SONG_UI_DETAIL_HEIGHT, SONG_UI_LABEL_HEIGHT, SONG_UI_LABEL_WIDTH,
-    SONG_UI_ORDER, SONG_UI_WORLD_HEIGHT, WORLD_CHARTS, WORLD_IDS, WORLDS,
+    SONG_ARTISTS, SONG_COVER_EFFECT_PREFIX, SONG_LABEL_ROWS, SONG_LABELS, SONG_UI_DETAIL_HEIGHT, SONG_UI_LABEL_HEIGHT,
+    SONG_UI_LABEL_WIDTH, SONG_UI_ORDER, SONG_UI_WORLD_HEIGHT, WORLD_CHARTS, WORLD_IDS, WORLDS,
 )
 from build_tracks import build_tracks
 from build_resume_audio import DEFINITIONS_PATH, SOUND_DIRECTORY, audio_definitions, build_audio
 
 
 SELECT_LABELS = Path("textures/entity/adrb/song_select_labels.png")
+COVER_TEXTURES = Path("textures/particle/adrb/song_cover")
+COVER_PARTICLES = Path("particles/adrb/song_cover")
+SELECT_PARTICLE = Path("particles/adrb/song_select.particle.json")
 
 
 def build_labels():
@@ -106,6 +109,32 @@ def build_song_select_labels(charts):
     return atlas
 
 
+def build_song_cover_particles(names, stage):
+    """
+    为每首曲目生成使用同名 PNG 的独立粒子定义。
+    """
+    template = (RP / SELECT_PARTICLE).read_text(encoding="utf-8")
+    description = json.loads(template)['particle_effect']['description']
+    template_id = json.dumps(description['identifier'])
+    template_texture = json.dumps(description['basic_render_parameters']['texture'])
+    (stage / COVER_PARTICLES).mkdir(parents=True, exist_ok=True)
+
+    outputs = []
+    for chart_path, name in names.items():
+        chart_id = chart_path.rsplit(".", 1)[-1]
+        cover_file = RP / COVER_TEXTURES / (name + ".png")
+        if not cover_file.is_file():
+            raise FileNotFoundError(cover_file)
+        texture = "{0}/{1}".format(COVER_TEXTURES.as_posix(), name)
+        identifier = SONG_COVER_EFFECT_PREFIX + chart_id
+        contents = template.replace(template_id, json.dumps(identifier), 1)
+        contents = contents.replace(template_texture, json.dumps(texture, ensure_ascii=False), 1)
+        output = COVER_PARTICLES / (chart_id + ".particle.json")
+        (stage / output).write_text(contents, encoding="utf-8")
+        outputs.append(output)
+    return outputs
+
+
 def _publish(stage, outputs):
     """
     将完成的构建产物替换到资源包。
@@ -124,17 +153,19 @@ def main():
     parser.add_argument("--ffmpeg", default="ffmpeg", help="FFmpeg 可执行文件")
     scope = parser.add_mutually_exclusive_group()
     scope.add_argument("--tracks-only", action="store_true", help="只重建轨道、着色器布局和选曲字图")
-    scope.add_argument("--song-select-only", action="store_true", help="只重建选曲界面的曲目和世界字图")
+    scope.add_argument("--song-select-only", action="store_true", help="只重建选曲字图和封面粒子定义")
     args = parser.parse_args()
     if len(set(WORLD_IDS)) != len(WORLD_IDS):
         raise ValueError("worlds.py contains duplicated world ids")
     paths = {}
+    names = {}
     for world in WORLDS:
         for name, path in world['charts']:
             if not name or not CHART_MODULE.fullmatch(path):
                 raise ValueError("world {0}: invalid chart entry {1}".format(world['id'], path))
             if path not in paths:
                 paths[path] = load_chart(path, import_module)
+                names[path] = name
 
     # 先在工作区的临时目录生成全部产物，再发布到资源包。
     TEMP.mkdir(exist_ok=True)
@@ -144,9 +175,11 @@ def main():
         select_labels.parent.mkdir(parents=True, exist_ok=True)
         build_song_select_labels(paths).save(select_labels, optimize=True)
         outputs = [SELECT_LABELS]
+        if not args.tracks_only:
+            outputs.extend(build_song_cover_particles(names, stage))
         if args.song_select_only:
             _publish(stage, outputs)
-            print("已生成 {0} 首谱面的选曲字图。".format(len(paths)))
+            print("已生成 {0} 首谱面的选曲字图和封面粒子定义。".format(len(paths)))
             return
         outputs.extend(build_tracks(paths, build_labels(), stage))
         if args.tracks_only:

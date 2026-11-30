@@ -2,10 +2,10 @@
     "format_version": "1.10.0",
     "particle_effect": {
         "description": {
-            "identifier": "nuoyan:adrb_ui_song_cover",
+            "identifier": "nuoyan:adrb_ui_song_cover_test_chart3",
             "basic_render_parameters": {
                 "material": "adrb_ui_particles",
-                "texture": "textures/particle/adrb/song_cover/placeholders"
+                "texture": "textures/particle/adrb/song_cover/3-X THE WIND-UP"
             }
         },
         "components": {

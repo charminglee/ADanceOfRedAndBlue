@@ -45,6 +45,7 @@ WORLDS = (
 
 WORLD_IDS = tuple(world['id'] for world in WORLDS)
 WORLD_CHARTS = {world['id']: world['charts'] for world in WORLDS}
+SONG_COVER_EFFECT_PREFIX = "nuoyan:adrb_ui_song_cover_"
 
 
 SONG_ARTISTS = {

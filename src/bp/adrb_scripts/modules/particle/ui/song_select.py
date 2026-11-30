@@ -20,7 +20,7 @@ from ...arcade.config import SONG_PAGE_SIZE
 from .atlas import SOLID
 from .pause import shake_offset
 from .song_select_art import (
-    AUTO_NOTE, BEST_LABEL, CLEARED, COVER_FRAME, DIM, EMPTY, EMPTY_DETAILS, FEATURE, LAST_PLAYED,
+    AUTO_NOTE, BEST_LABEL, CLEARED, COVER_FRAME, DIM, EMPTY, EMPTY_COVER, EMPTY_DETAILS, FEATURE, LAST_PLAYED,
     MINI_FRAME, MUTED, NEW, PAGER, PAGER_LABELS, ROW, ROW_AUTO, ROW_CLEARED, ROW_NEW, SHEEN,
     SKY, SKY_PULSE, SWITCH, SWITCH_LABEL, SWITCH_STATES, TOASTS, CardPose, SongButton, cover,
     digits, glyph_advance, image, song_details, world_title,
@@ -41,6 +41,7 @@ class SongSelect(object):
         self.world = state['world']
         charts = WORLD_CHARTS[self.world]
         chart_ids = tuple(path.rsplit(".", 1)[-1] for _, path in charts)
+        self.covers = tuple(cover(chart_id) for chart_id in chart_ids)
         self.records = tuple(progress.get(chart_id, {}) for chart_id in chart_ids)
         self.count = len(charts)
         self.pages = (self.count + SONG_PAGE_SIZE - 1) // SONG_PAGE_SIZE
@@ -189,16 +190,17 @@ class SongSelect(object):
         card = self._card(canvas, self.feature_button, point, now, alpha * entrance, -24.0 * (1 - entrance), scale)
         index, shift, opacity = self._feature_pose(now)
         rect = (16 + shift, 14, 208, 208)
-        card.image("cover", cover(index), rect, opacity)
-        sheen_age = now - self.swapped_at - 0.09
-        if index >= 0 and 0.0 <= sheen_age < 0.6:
-            u = 396.8 - 395.2 * smooth(sheen_age / 0.6)
-            moving_light = SHEEN._replace(x=SHEEN.x + u, width=208)
-            card.image("sheen", moving_light, rect, opacity, depth=6)
         card.image("cover_frame", COVER_FRAME, (13, 11, 214, 214), depth=7)
         if index < 0:
+            card.image("cover", SOLID, rect, opacity, tint=EMPTY_COVER)
             card.image("empty_details", EMPTY_DETAILS, (87, 234, 66, 50), depth=6)
         else:
+            card.image("cover", self.covers[index], rect, opacity)
+            sheen_age = now - self.swapped_at - 0.09
+            if 0.0 <= sheen_age < 0.6:
+                u = 396.8 - 395.2 * smooth(sheen_age / 0.6)
+                moving_light = SHEEN._replace(x=SHEEN.x + u, width=208)
+                card.image("sheen", moving_light, rect, opacity, depth=6)
             if index == self.last_played:
                 card.image("last_played", LAST_PLAYED, (16 + shift, 14, 52, 16), opacity, depth=8)
             card.image("details", song_details(self.world, index)[1], (10 + shift, 234, 220, 64), opacity, depth=6)
@@ -251,7 +253,7 @@ class SongSelect(object):
             mini = 56.0 * (1.0 + 0.08 * self.focus[button.key].value(now))
             margin = 36.0 - mini * 0.5
             card.image("mini_frame", SOLID, (margin - 2, margin - 2, mini + 4, mini + 4), depth=5, tint=MINI_FRAME)
-            card.image("mini", cover(index), (margin, margin, mini, mini), depth=6)
+            card.image("mini", self.covers[index], (margin, margin, mini, mini), depth=6)
             card.image("words", song_details(self.world, index)[0], (74, 21, 258, 40), depth=6)
             digits(card.image, "index", "{0:02d}".format(index + 1), 74, 9, 9, DIM)
             status = ROW_CLEARED if self.records[index].get('cleared') else ROW_NEW

@@ -14,7 +14,8 @@
 
 
 from ....common.worlds import (
-    SONG_UI_DETAIL_HEIGHT, SONG_UI_LABEL_HEIGHT, SONG_UI_LABEL_WIDTH, SONG_UI_ORDER, SONG_UI_WORLD_HEIGHT, WORLD_IDS,
+    SONG_COVER_EFFECT_PREFIX, SONG_UI_DETAIL_HEIGHT, SONG_UI_LABEL_HEIGHT, SONG_UI_LABEL_WIDTH, SONG_UI_ORDER,
+    SONG_UI_WORLD_HEIGHT, WORLD_IDS,
 )
 from .pause import LIGHTS, _perimeter
 from .sprites import Atlas, Region
@@ -28,8 +29,8 @@ WHITE = (1.0, 1.0, 1.0)
 MUTED = (158 / 255.0, 176 / 255.0, 191 / 255.0)
 DIM = (94 / 255.0, 107 / 255.0, 125 / 255.0)
 MINI_FRAME = (38 / 255.0, 46 / 255.0, 64 / 255.0)
+EMPTY_COVER = (11 / 255.0, 14 / 255.0, 22 / 255.0)
 ART = Atlas("nuoyan:adrb_ui_song_select", 2048, 1024)
-COVERS = Atlas("nuoyan:adrb_ui_song_cover", 1024, 1024)
 
 SKY = Region(ART, 0, 0, 728, 472)
 SKY_PULSE = Region(ART, 0, 480, 728, 472)
@@ -84,12 +85,12 @@ def song_details(world, index):
     return Region(LABELS, 0, top, 516, 80), Region(LABELS, 524, top, 440, SONG_UI_DETAIL_HEIGHT)
 
 
-def cover(index):
+def cover(chart_id):
     """
-    读取大封面和缩略图共用的占位图。
+    用谱面 ID 定位独立封面粒子，大封面和缩略图采样整张贴图。
     """
-    tile = index % 12 if index >= 0 else 12
-    return Region(COVERS, 2 + tile % 4 * 212, 2 + tile // 4 * 212, 208, 208)
+    atlas = Atlas(SONG_COVER_EFFECT_PREFIX + chart_id, 208, 208)
+    return Region(atlas, 0, 0, atlas.width, atlas.height)
 
 
 def image(canvas, key, region, rect, alpha=1.0, depth=5, tint=WHITE):
