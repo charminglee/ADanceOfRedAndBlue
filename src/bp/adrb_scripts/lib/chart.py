@@ -136,9 +136,15 @@ class Chart(object):
             self.offset += self.count_in * self.base_beat
 
         # 镜头动作沿用源谱面顺序，也可以挂在最后一块砖上。
-        self.camera_settings = {key: settings[key] for key in CAMERA_SETTING_FIELDS if key in settings}
+        self.camera_settings = {
+            key: settings[key]
+            for key in CAMERA_SETTING_FIELDS
+            if key in settings
+        }
         self.track_settings = {
-            key: settings[key] for key in ('tile_shape', 'track_style', 'stick_to_floors') if key in settings
+            key: settings[key]
+            for key in ('tile_shape', 'track_style', 'stick_to_floors')
+            if key in settings
         }
         camera_actions, track_actions = [], []
         events = [[] for _ in angles]

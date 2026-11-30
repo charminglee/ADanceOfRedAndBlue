@@ -66,15 +66,29 @@ SONG_ARTISTS = {
 
 # 与选曲着色器索引对应。多世界引用同一曲名时共用字图行。
 SONG_AUTO_PLAY_LABEL = "自动模式"
-SONG_LABELS = ("选曲", "上一页", "下一页", "本世界暂无谱面", "谱面加载失败") + tuple(
-    name for entry in WORLDS for name, _ in entry['charts']
-) + (SONG_AUTO_PLAY_LABEL,)
+SONG_LABELS = (
+    "选曲",
+    "上一页",
+    "下一页",
+    "本世界暂无谱面",
+    "谱面加载失败",
+) + tuple(
+    name
+    for entry in WORLDS
+    for name, _ in entry['charts']
+) + (
+    SONG_AUTO_PLAY_LABEL,
+)
 SONG_LABEL_ROWS = 1 << (len(SONG_LABELS) - 1).bit_length()
 SONG_LABEL_INDEX = {name: index for index, name in enumerate(SONG_LABELS)}
 
 
 # 选曲字图按世界与曲目顺序排版，单个曲目的列表和封面字图共享一行。
-SONG_UI_ORDER = tuple((world, index) for world in WORLD_IDS for index in range(len(WORLD_CHARTS[world])))
+SONG_UI_ORDER = tuple(
+    (world, index)
+    for world in WORLD_IDS
+    for index in range(len(WORLD_CHARTS[world]))
+)
 SONG_UI_LABEL_WIDTH = 1024
 SONG_UI_DETAIL_HEIGHT = 128
 SONG_UI_WORLD_HEIGHT = 88
