@@ -455,7 +455,7 @@ origin = self.origin - input_offset
 | `TEXTURE_1` | `Texture.graphics_atlas` | `graphics_atlas.png` | 地砖图标、地砖纹理和供着色器采样的其他图形 |
 | `TEXTURE_2` | `Texture.track_data` | `track_data.png` | 完整轨道哈希数据、开始地图格和砖轮廓距离场 |
 
-标题星空和地图展开时的标题淡出由 `adrb_title.h` 绘制。修改界面静态文字时更新 `texts.py` 并运行 `py -3 -B tools/build_charts.py --song-select-only`。构建脚本使用 TerrarumSansBitmap，以 32×32 像素图格生成字形，并在 `font_layout.py` 记录每个字符的 UV 和进位。新增着色器图标或纹理时，在 `graphics_atlas.png` 放置图块并在 `adrb_graphics.h` 登记取样坐标。
+标题星空和地图展开时的标题淡出由 `adrb_title.h` 绘制。修改界面静态文字时更新 `texts.py` 并运行 `py -3 -B tools/build_charts.py --song-select-only`。构建脚本使用 TerrarumSansBitmap，以 64×64 像素图格生成字形，每行 16 格，并在 `font_layout.py` 记录每个字符的 UV 和进位。新增着色器图标或纹理时，在 `graphics_atlas.png` 放置图块并在 `adrb_graphics.h` 登记取样坐标。
 
 ### 3. 方块实体 uniform
 

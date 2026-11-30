@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-30
+#   Date  : 2026-12-01
 #  ⠀
 # =================================================
 
@@ -29,12 +29,12 @@ FONT = Path(__file__).resolve().parents[1] / "assets" / "font" / "TerrarumSansBi
 ATLAS_PATH = Path("rp/textures/entity/adrb/font_atlas.png")
 UV_PATH = Path("bp/adrb_scripts/modules/particle/ui/font_layout.py")
 SHADER_PATH = Path("rp/shaders/glsl/adrb_font_layout.h")
-ATLAS_SIZE = (512, 1024)
-FONT_SIZE = 32
-CELL_SIZE = 32
-LEFT = 2
-BASELINE = 26
-COLUMNS = ATLAS_SIZE[0] // CELL_SIZE
+CELL_SIZE = 64
+COLUMNS = 16
+ATLAS_SIZE = (COLUMNS * CELL_SIZE, 32 * CELL_SIZE)
+FONT_SIZE = CELL_SIZE
+LEFT = 4
+BASELINE = 52
 
 
 def _load_cache(source, signature):

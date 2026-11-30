@@ -38,9 +38,9 @@ vec3 drawTitleWordmark(vec3 color, vec2 pixel, float opacity) {
     if (abs(pixel.x - center.x) >= 170.0 || abs(pixel.y - center.y) >= 36.0) {
         return color;
     }
-    highp vec2 point = (pixel - center) / 2.5;
+    highp vec2 point = (pixel - center) / 2.5 * (FONT_CELL_SIZE / 32.0);
     highp vec3 glyph = titleFontGlyph(point.x);
-    float mask = fontGlyphMask(glyph.xy, point.y - 10.0);
+    float mask = fontGlyphMask(glyph.xy, point.y - FONT_CELL_SIZE * (10.0 / 32.0));
     vec3 tint = glyph.z == 0.0 ? vec3(1.0, 0.46, 0.50) : (glyph.z == 2.0 ? vec3(0.43, 0.70, 1.0) : INK);
     return mix(color, tint, mask * opacity);
 }

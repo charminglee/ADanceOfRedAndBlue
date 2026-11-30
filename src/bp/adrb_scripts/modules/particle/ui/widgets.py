@@ -60,7 +60,7 @@ class Label(object):
 
         self.advance = span
         left = (width - span) * align - LEFT * scale
-        top = height * 0.5 - (BASELINE - 10.0) * scale
+        top = height * 0.5 + size * (10.0 / 32.0) - BASELINE * scale
         cell = CELL_SIZE * scale
         self.placements = []
         for char, advance in zip(text, advances):

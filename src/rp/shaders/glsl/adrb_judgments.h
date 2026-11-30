@@ -49,10 +49,10 @@ vec3 drawJudgment(
 
     float grade = mod(word, 16.0);
     float opacity = mod(floor(word / 16.0), 64.0) / 63.0;
-    highp vec2 point = (local - 0.5) * vec2(256.0, 32.0) - vec2(0.0, 10.0);
+    highp vec2 point = ((local - 0.5) * vec2(8.0, 1.0) - vec2(0.0, 10.0 / 32.0)) * FONT_CELL_SIZE;
     highp vec2 glyph = judgmentFontGlyph(point.x, grade).xy;
     float ink = fontGlyphMask(glyph, point.y);
-    float shadow = fontGlyphMask(glyph, point.y - shadowShift * 32.0) * (1.0 - ink);
+    float shadow = fontGlyphMask(glyph, point.y - shadowShift * FONT_CELL_SIZE) * (1.0 - ink);
     // 阴影提前消退，笔画保持等级色并直接与棋盘混合。
     float shadowOpacity = opacity * smoothstep(0.45, 1.0, opacity);
     color = mix(color, vec3(0.025), shadow * shadowOpacity);
