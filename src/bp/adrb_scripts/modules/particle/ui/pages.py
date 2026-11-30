@@ -11,26 +11,17 @@
 from ....common.constant import ScreenMode
 from ....common.worlds import WORLD_IDS
 from ...arcade.calibration import CalibrationPhase
-from ...arcade.config import FAIL_ANIMATION_DURATION, FAIL_MAP_BUTTON
 from ...arcade.menu import CONTINUE_TILE, WORLD_TILES
 from .calibration import OFFSET_BUTTONS
-from .widgets import INK, MUTED, Button, label
+from .widgets import INK, MUTED
 
 
-RETURN_TO_MAP = label("return_to_map", 134, 29, 19)
-
-
-def page_buttons(state, calibration, auto_play, now, start):
+def page_buttons(state, calibration):
     """
-    生成校准和失败页的命中与绘制布局。
+    提供校准准备页的输入偏移按钮。
     """
-    mode = state['mode']
-    if mode == ScreenMode.FAIL:
-        if now - start - state['elapsed'] < FAIL_ANIMATION_DURATION:
-            return ()
-        return (Button("legacy_map", FAIL_MAP_BUTTON, (RETURN_TO_MAP, 0.174, 0.056), "map"),)
-    if mode == ScreenMode.CALIBRATION:
-        return OFFSET_BUTTONS if calibration and calibration[0] == CalibrationPhase.READY else ()
+    if state['mode'] == ScreenMode.CALIBRATION and calibration and calibration[0] == CalibrationPhase.READY:
+        return OFFSET_BUTTONS
     return ()
 
 

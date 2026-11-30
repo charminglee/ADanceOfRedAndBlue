@@ -21,7 +21,6 @@ from .hud import reload_notice, song_hud
 from .pages import map_numbers, page_buttons
 from .settings import SettingsMenu
 from .song_select import SongSelect
-from .timeline import press_scale
 from .widgets import Canvas
 
 
@@ -142,7 +141,7 @@ class ScreenUI(object):
             return handled, action
         if self.songs:
             return self.songs.press(args.point, args.now)
-        for button in page_buttons(self.state, args.calibration, args.auto_play, args.now, self.start):
+        for button in page_buttons(self.state, args.calibration):
             if button.hit(args.point):
                 self.pressed = (button.key, args.now)
                 return True, (button.action, button.value)
@@ -164,7 +163,7 @@ class ScreenUI(object):
             return self.songs.hover(point)
         return any(
             button.enabled and button.hit(point)
-            for button in page_buttons(self.state, args.calibration, args.auto_play, args.now, self.start)
+            for button in page_buttons(self.state, args.calibration)
         )
 
     def advance(self, now):
@@ -207,11 +206,6 @@ class ScreenUI(object):
         elif self.chart:
             song_hud(canvas, state, self.chart, now, self.start, self.origin, local.input_offset if local else 0.0)
 
-        buttons = page_buttons(state, calibration, auto_play, now, self.start) if mode == ScreenMode.FAIL else ()
-        for button in buttons:
-            key, pressed_at = self.pressed
-            scale = press_scale(now, pressed_at) if key == button.key else 1.0
-            button.draw(canvas, focus=float(not self.menu.page and button.hit(point)), scale=scale)
         if local:
             reload_notice(canvas, local.reload_status)
             self._draw_menu(canvas, point, local.mobile, now)

@@ -39,7 +39,7 @@ particle_event = nyl.event(sys_name=ClientModule.Particle.value[0])
 
 
 CROSSHAIR_UI = "adrb_crosshair"
-BUTTON_MODES = (ScreenMode.SONGS, ScreenMode.CALIBRATION, ScreenMode.FAIL)
+BUTTON_MODES = (ScreenMode.SONGS, ScreenMode.CALIBRATION)
 SHADER_RELOAD_KEY = str(KeyBoardType.KEY_F10)
 MOUSE_LEFT = str(KeyBoardType.KEY_MOUSE_LEFT)
 MOUSE_RIGHT = str(KeyBoardType.KEY_MOUSE_RIGHT)
@@ -497,17 +497,17 @@ class ArcadeClient(BaseClient):
 
     def _press_screen(self, key, now, touch=False):
         """
-        按画面状态将输入交给按钮、地图走位或谱面判定；失败画面键盘直接续关。
+        按画面状态分发输入，失败动画结束后按键或点击返回地图。
         """
         view = self.screens[self.active]
         mode = view.state['mode']
         pointer = key in (MOUSE_LEFT, MOUSE_RIGHT, TOUCH_INPUT)
-        if key == FINE_OFFSET_KEY:
+        if key == FINE_OFFSET_KEY and mode != ScreenMode.FAIL:
             return
         failure_animating = (
             mode == ScreenMode.FAIL and now - view.start - view.state['elapsed'] < FAIL_ANIMATION_DURATION
         )
-        page_buttons = mode in BUTTON_MODES and not failure_animating and (mode != ScreenMode.FAIL or pointer)
+        page_buttons = mode in BUTTON_MODES
         mobile_entry = self.is_mobile and pointer
         if (self.menu_open or mobile_entry or page_buttons) and self._ui_input(
             view, "press", self._screen_point(view, touch), now, page_buttons, mobile_entry,
@@ -528,11 +528,7 @@ class ArcadeClient(BaseClient):
         if mode == ScreenMode.PLAY:
             self._submit_input(view, now, key, True)
             return
-        if mode == ScreenMode.FAIL and not pointer:
-            self._prepare_song(
-                view, dict(view.state), view.chart.path, now, from_beginning=False, auto_play=view.state['auto_play'],
-            )
-        elif mode == ScreenMode.CLEAR:
+        if mode in (ScreenMode.FAIL, ScreenMode.CLEAR):
             self._return_map(view)
         elif mode == ScreenMode.IDLE:
             self._send("reveal", heading=title_heading(now), resume_world=self.last_run.get('world', ""))
@@ -707,17 +703,19 @@ class ArcadeClient(BaseClient):
         now = self.clock()
         if args.key in (MOUSE_LEFT, MOUSE_RIGHT):
             return
-        reload_shaders = args.key == SHADER_RELOAD_KEY and "DEBUG_ENV_SCRIPT.Config" in sys.modules
+        mode = self.screens[self.active].state['mode'] if self.active else None
+        failure_input = mode == ScreenMode.FAIL and not self.menu_open
+        reload_shaders = not failure_input and args.key == SHADER_RELOAD_KEY and "DEBUG_ENV_SCRIPT.Config" in sys.modules
         if not self.active and not reload_shaders:
             return
         if args.isDown == "0":
             self._release_input(args.key, now)
             return
-        if not reload_shaders and args.key not in CAMERA_INPUT_TARGETS:
+        if not failure_input and not reload_shaders and args.key not in CAMERA_INPUT_TARGETS:
             if args.key == ESCAPE_KEY:
                 if self.is_mobile:
                     return
-            elif args.key != FINE_OFFSET_KEY or self.screens[self.active].state['mode'] != ScreenMode.CALIBRATION:
+            elif args.key != FINE_OFFSET_KEY or mode != ScreenMode.CALIBRATION:
                 return
         if args.key in self.keys_down:
             return
@@ -725,7 +723,7 @@ class ArcadeClient(BaseClient):
         if reload_shaders:
             LvComp.Game.AddTimer(0.0, self._reload_shaders)
             return
-        if args.key == ESCAPE_KEY:
+        if args.key == ESCAPE_KEY and not failure_input:
             self._ui_input(self.screens[self.active], "escape", None, now)
         else:
             self._press_screen(args.key, now)
@@ -779,14 +777,14 @@ class ArcadeClient(BaseClient):
             failure_animating = (
                 mode == ScreenMode.FAIL and now - view.start - view.state['elapsed'] < FAIL_ANIMATION_DURATION
             )
+            page_buttons = mode in BUTTON_MODES
             crosshair_visible = (
-                (self.menu_open or (mode in BUTTON_MODES and not failure_animating))
+                (self.menu_open or page_buttons)
                 and not self.camera.transition
                 and PlrComp.PlayerView.GetToggleOption(OptionId.INPUT_MODE) in (InputMode.Mouse, InputMode.GamePad)
                 and not (self.is_windows and client_api.IsTouchWithMouse())
             )
             point = self._screen_point(view, touch=False) if crosshair_visible else None
-            page_buttons = mode in BUTTON_MODES and not failure_animating and (mode != ScreenMode.FAIL or point)
             pointing_ui = (
                 point is not None
                 and (self.menu_open or page_buttons)

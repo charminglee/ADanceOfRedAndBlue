@@ -143,66 +143,64 @@ def run_failure_center_cases():
 
 def run_failure_input_cases():
     """
-    游戏内自检：动效期间屏蔽输入，结束后键盘从检查点继续，点击返回地图。
+    验证动效期间屏蔽输入，结束后键盘、鼠标和触屏均可返回地图。
     """
-    from ..modules.arcade.client import ArcadeClient, MOUSE_LEFT, MOUSE_RIGHT, TOUCH_INPUT
+    from ..modules.arcade.client import ArcadeClient, ESCAPE_KEY, FINE_OFFSET_KEY, MOUSE_LEFT, MOUSE_RIGHT, TOUCH_INPUT
 
     class Probe(object):
         pass
 
     screen = Probe()
     screen.state = {
-        'mode': ScreenMode.FAIL, 'menu_intro': False, 'elapsed': 0.8, 'checkpoint': 4, 'auto_play': False, 'interrupted': False,
+        'mode': ScreenMode.FAIL, 'menu_intro': False, 'elapsed': 0.8, 'interrupted': False,
     }
-    screen.chart = Probe()
-    screen.chart.path = "adrb_scripts.lib.charts.test_chart1"
     screen.start = 100.0
     client = Probe()
     client.active = "failure_test"
     client.menu_open = False
-    client.is_mobile = False
     client.screens = {client.active: screen}
-    client.camera = Probe()
-    client.camera.transition = False
     client.inputs = []
     client.calibration_inputs = []
-    client.last_run = {}
-    calls = []
-    resumes = []
+    client.last_run = {'world': WORLD_IDS[0]}
+    client.keys_down = set()
     sends = []
 
     def ui_input(view, kind, point, now, page_buttons, mobile):
-        assert kind == "press" and page_buttons and not mobile
-        calls.append(point)
-        ArcadeClient._return_map.im_func(client, view)
-        return True
+        assert kind == "press" and not page_buttons and mobile
+        return point == (0.93, 0.1)
 
-    client._screen_point = lambda view, touch: touch
+    client._screen_point = lambda view, touch: (0.42, 0.58)
     client._ui_input = ui_input
-    client._prepare_song = lambda *args, **kwargs: resumes.append((args, kwargs))
+    client._press_screen = ArcadeClient._press_screen.im_func.__get__(client)
+    client._return_map = ArcadeClient._return_map.im_func.__get__(client)
     client._send = lambda action, **data: sends.append((action, data))
-    press = ArcadeClient._press_screen.im_func
-    count = 0
-    for age in (0.0, 0.3, FAIL_COLLISION_TIME, FAIL_RESULT_TIME, FAIL_ANIMATION_DURATION - 0.01):
-        for key in ("32", MOUSE_LEFT, MOUSE_RIGHT, TOUCH_INPUT):
-            for touch in (False, True):
-                press(client, key, screen.start + screen.state['elapsed'] + age, touch)
-                assert not calls and not resumes and not sends
-                count += 1
-    after = screen.start + screen.state['elapsed'] + FAIL_ANIMATION_DURATION + 0.01
-    press(client, "32", after, False)
-    assert len(resumes) == 1 and not calls and not sends
-    args, kwargs = resumes[0]
-    assert args[1]['checkpoint'] == 4 and kwargs['from_beginning'] is False
+    keyboard = ("32", "49", ESCAPE_KEY, FINE_OFFSET_KEY)
+    pointer = (MOUSE_LEFT, MOUSE_RIGHT, TOUCH_INPUT)
+    blocked_inputs = 0
+    for age in (0.0, 0.3, FAIL_COLLISION_TIME, FAIL_RESULT_TIME, FAIL_ANIMATION_DURATION - 0.01,
+                FAIL_ANIMATION_DURATION + 0.01):
+        now = screen.start + screen.state['elapsed'] + age
+        client.clock = lambda: now
+        for key in keyboard + pointer:
+            prior_actions = len(sends)
+            client.is_mobile = key == TOUCH_INPUT
+            if key in keyboard:
+                args = Probe()
+                args.key, args.isDown = key, "1"
+                client.keys_down.clear()
+                ArcadeClient.OnKeyPressInGame.im_func(client, args)
+            else:
+                client._press_screen(key, now, touch=client.is_mobile)
+            if age < FAIL_ANIMATION_DURATION:
+                assert len(sends) == prior_actions
+                blocked_inputs += 1
+            else:
+                assert sends[prior_actions:] == [("map", {'resume_world': WORLD_IDS[0]})]
 
-    press(client, MOUSE_LEFT, after, False)
-    press(client, TOUCH_INPUT, after, True)
-    assert calls == [False, True]
-    assert sends == [("map", {'resume_world': ""}), ("map", {'resume_world': ""})]
-    return {
-        'ok': True, 'blocked_inputs': count, 'resumed_from_checkpoint': len(resumes),
-        'map_actions': len(sends),
-    }
+    client._screen_point = lambda view, touch: (0.93, 0.1)
+    client._press_screen(TOUCH_INPUT, now, touch=True)
+    assert len(sends) == len(keyboard) + len(pointer)
+    return {'ok': True, 'blocked_inputs': blocked_inputs, 'map_actions': len(sends)}
 
 
 def run_failure_trail_cases():

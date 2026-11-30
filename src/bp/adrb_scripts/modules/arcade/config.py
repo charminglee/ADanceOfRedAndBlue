@@ -12,7 +12,6 @@ CLIENT_SYSTEM = "ArcadeClient"
 SERVER_SYSTEM = "ArcadeServer"
 
 
-FAIL_MAP_BUTTON = (0.635, 0.885, 0.865, 0.965)
 SONG_PAGE_SIZE = 4
 
 

@@ -32,7 +32,6 @@ TEXTS = {
     'world': u"世界",
     'calibration': u"校准",
     'unavailable': u"暂未开放",
-    'return_to_map': u"返回地图",
     'exit': u"退出",
     'back': u"返回",
     'back_with_arrow': u"‹ 返回",
