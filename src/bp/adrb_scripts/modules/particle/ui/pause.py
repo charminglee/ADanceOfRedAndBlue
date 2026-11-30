@@ -10,10 +10,9 @@
 
 from ....common.constant import ScreenMode
 from ....common.worlds import WORLD_CHARTS
-from .font import SONG_SUBTITLES, Label, label
 from .sprites import Atlas, Region
 from .timeline import smooth, unit
-from .widgets import Button, centered
+from .widgets import Button, Label, SONG_SUBTITLES, centered, label
 
 
 ATLAS = Atlas("nuoyan:adrb_ui_pause", 1024, 2048)

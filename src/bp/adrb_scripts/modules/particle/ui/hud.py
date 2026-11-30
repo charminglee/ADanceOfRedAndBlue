@@ -13,10 +13,9 @@ import math
 from ....common.constant import ScreenMode
 from ....common.worlds import WORLD_CHARTS
 from ...arcade.config import FAIL_ANIMATION_DURATION, FAIL_RESULT_TIME
-from .font import Label, label
 from .result import clear_result
 from .timeline import smooth
-from .widgets import INK, TEAL, centered
+from .widgets import INK, Label, TEAL, centered, label
 
 
 COUNTDOWN = tuple(Label(str(n), 65, 61, 54) for n in range(1, 4)) + (

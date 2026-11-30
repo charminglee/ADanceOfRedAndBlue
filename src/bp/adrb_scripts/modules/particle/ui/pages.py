@@ -14,8 +14,7 @@ from ...arcade.calibration import CalibrationPhase
 from ...arcade.config import FAIL_ANIMATION_DURATION, FAIL_MAP_BUTTON
 from ...arcade.menu import CALIBRATION_TILE, CONTINUE_TILE, EXIT_TILE, WORLD_TILES
 from .calibration import OFFSET_BUTTONS
-from .font import label
-from .widgets import BLUE, COPPER, INK, MUTED, RED, TEAL, Button, centered
+from .widgets import BLUE, COPPER, INK, MUTED, RED, TEAL, Button, centered, label
 
 
 RETURN_TO_MAP = label("return_to_map", 134, 29, 19)
