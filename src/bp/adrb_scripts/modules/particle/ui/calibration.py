@@ -1,0 +1,294 @@
+# -*- coding: utf-8 -*-
+# =================================================
+#  ⠀
+#   Author: Nuoyan <https://github.com/charminglee>
+#   Email : 1279735247@qq.com
+#   Date  : 2026-11-30
+#  ⠀
+# =================================================
+
+
+"""
+以 768×512 设计坐标绘制校准文字、控件与采样反馈，场景继续绘制双球和轨道。
+"""
+
+
+import math
+
+from ...arcade.calibration import CalibrationPhase
+from ...arcade.config import CALIBRATION_OFFSET_BUTTONS, CALIBRATION_ORBIT_CENTER
+from .atlas import SOLID
+from .pause import DIVIDER, LIGHTS, WHITE, _image, _perimeter, shake_offset
+from .sprites import Atlas, Region
+from .timeline import Transition, press_scale, smooth, unit
+from .widgets import Button
+
+
+ATLAS = Atlas("nuoyan:adrb_ui_calibration", 1024, 512)
+PANEL_LEFT = 388.0
+PANEL_TOP = 168.0
+PANEL_CENTER = 491.0
+PANEL_RIGHT = 594.0
+ORBIT_X = CALIBRATION_ORBIT_CENTER[0] * 768.0
+ORBIT_Y = CALIBRATION_ORBIT_CENTER[1] * 512.0
+ORBIT_RADIUS = 0.168 * 512.0
+INK = (242.0 / 255, 242.0 / 255, 235.0 / 255)
+TEAL = (102.0 / 255, 219.0 / 255, 176.0 / 255)
+EMPTY_PIP = (34.0 / 255, 41.0 / 255, 56.0 / 255)
+EXIT_DURATION = 0.12
+ENTER_DURATION = 0.20
+
+
+def _region(x, y, width, height):
+    """
+    按设计像素读取 2 倍分辨率的透明字图。
+    """
+    return Region(ATLAS, x * 2, y * 2, width * 2, height * 2)
+
+
+TITLE = _region(0, 0, 104, 48)
+BUTTON_FACE = _region(108, 0, 68, 68)
+BUTTON_FOCUS = (_region(180, 0, 68, 68), _region(252, 0, 68, 68))
+BUTTON_FLASH = (_region(324, 0, 68, 68), _region(396, 0, 68, 68))
+BUTTON_SIGNS = (_region(468, 0, 14, 14), _region(486, 0, 14, 14))
+MARKS = (_region(468, 20, 9, 9), _region(484, 20, 9, 9))
+OUTLIER_PIP = _region(500, 20, 10, 10)
+START_HINT = _region(0, 72, 160, 20)
+HEADS = {
+    CalibrationPhase.SAMPLING: _region(0, 96, 160, 20),
+    CalibrationPhase.COMPLETE: _region(0, 120, 160, 20),
+    CalibrationPhase.OVERLOAD: _region(0, 144, 160, 20),
+    CalibrationPhase.OBSERVING: _region(0, 168, 160, 20),
+}
+OVERLOAD_TIPS = (_region(0, 192, 168, 16), _region(0, 212, 168, 16))
+ACTIONS = {
+    CalibrationPhase.COMPLETE: _region(172, 72, 144, 17),
+    CalibrationPhase.OVERLOAD: _region(172, 92, 144, 17),
+}
+OFFSET_LABELS = (_region(172, 112, 96, 14), _region(172, 128, 96, 14))
+STABILITY = _region(172, 144, 96, 14)
+COUNT_PREFIX = _region(172, 160, 24, 14)
+COUNT_SUFFIX = _region(200, 160, 32, 14)
+COUNT_DIGITS = tuple(_region(172 + index * 8, 180, 8, 14) for index in range(10))
+RANKS = tuple(_region(272 + index * 20, 120, 18, 27) for index in range(7))
+OFFSET_GLYPHS = tuple(_region(168 + index * 23, 208, 22, 36) for index in range(13))
+OFFSET_ADVANCE = (13.5, 9.0) + (13.5,) * 10 + (19.5,)
+UNIT = _region(468, 208, 26, 36)
+OFFSET_BUTTONS = tuple(
+    Button(("offset", direction), bounds, (sign, 14.0 / 768.0, 14.0 / 512.0), "calibration_offset", direction)
+    for (direction, bounds), sign in zip(CALIBRATION_OFFSET_BUTTONS, BUTTON_SIGNS)
+)
+
+
+def _place(canvas, key, region, left, top, alpha):
+    """
+    用设计稿左上角坐标放置字图。
+    """
+    _image(canvas, key, region, left + region.width * 0.25, top + region.height * 0.25, alpha)
+
+
+def _ease_out(value):
+    """
+    在停止前衰减入场位移。
+    """
+    return 1.0 - (1.0 - unit(value)) ** 3
+
+
+def _blink(age):
+    """
+    按设计稿的周期在全亮与四成亮度间过渡。
+    """
+    return 1.0 - 0.6 * smooth(1.0 - abs(age % 1.6 / 0.8 - 1.0))
+
+
+def _milliseconds(canvas, value, x, y, alpha, roll=(0.0, 1.0)):
+    """
+    用字形的实际进位将偏移值和毫秒单位作为一组居中。
+    """
+    if value is None:
+        glyphs = (12,)
+    else:
+        text = "%+d" % value if value > 0 else str(value)
+        glyphs = tuple("+-0123456789".index(char) for char in text)
+    width = sum(OFFSET_ADVANCE[glyph] for glyph in glyphs) + 16.0
+    left = x - width * 0.5
+    for index, glyph in enumerate(glyphs):
+        _place(canvas, ("milliseconds", index), OFFSET_GLYPHS[glyph], left, y + roll[0], alpha * roll[1])
+        left += OFFSET_ADVANCE[glyph]
+    _place(canvas, "milliseconds_unit", UNIT, left + 3.0, y, alpha)
+
+
+def _draw_header(canvas, age, alpha):
+    """
+    准备页使用与暂停页相同的错色标题、分隔线和红蓝端点。
+    """
+    drop = _ease_out((age - 0.04) / 0.30)
+    _place(canvas, "calibration_title", TITLE, 332.0, 92.0 - 12.0 * (1.0 - drop), alpha * drop)
+    spread = _ease_out((age - 0.08) / 0.32)
+    if spread:
+        _image(canvas, "calibration_divider", DIVIDER, 384.0, 152.0, alpha, size=(224.0 * spread, 2.0))
+        for index, direction in enumerate((-1, 1)):
+            _image(canvas, ("calibration_cap", index), LIGHTS[index],
+                   384.0 + direction * 115.0 * spread, 152.0, alpha * spread, 10)
+    _image(canvas, "calibration_diamond", LIGHTS[2], 384.0, 152.0, alpha * smooth((age - 0.26) / 0.20), 11)
+
+
+class CalibrationUI(object):
+    """
+    在同一组屏内坐标上切换校准阶段，并跟踪输入反馈。
+    """
+    def __init__(self):
+        self.current = None
+        self.previous = None
+        self.phase = None
+        self.changed_at = 0.0
+        self.enter_at = 0.0
+        self.drawn_at = 0.0
+        self.sample_at = 0.0
+        self.axis_angle = 0.0
+        self.offset_roll = (0, 0.0)
+        self.focus = tuple(Transition(0.12) for _ in OFFSET_BUTTONS)
+
+    def draw(self, canvas, calibration, now, point, pressed):
+        """
+        先同步采样反馈，再按当前面板的入场或退场姿态绘制。
+        """
+        phase = calibration[0] if calibration else CalibrationPhase.OBSERVING
+        if phase != self.phase:
+            self.previous = self.current
+            self.phase = phase
+            self.changed_at = now
+            self.enter_at = now if self.previous is None else now + EXIT_DURATION
+            self.offset_roll = (0, now)
+        elif phase == CalibrationPhase.READY and calibration[1] != self.current[1]:
+            self.offset_roll = (1 if calibration[1] > self.current[1] else -1, now)
+        elif phase == CalibrationPhase.SAMPLING and calibration[5] != self.current[5]:
+            self.sample_at = now
+
+        # 标记跟随原轨道，面板动画不改变它们的参考点。
+        elapsed = now - self.drawn_at if self.current is not None else 0.0
+        self.current = calibration
+        self.drawn_at = now
+        if phase in (CalibrationPhase.SAMPLING, CalibrationPhase.COMPLETE, CalibrationPhase.OVERLOAD):
+            self._draw_samples(canvas, calibration, now, elapsed)
+
+        if now < self.enter_at:
+            self._draw_panel(canvas, self.previous, now, 1.0, unit((self.enter_at - now) / EXIT_DURATION),
+                             0.0, point, pressed)
+            return
+        self.previous = None
+        arrival = _ease_out((now - self.enter_at) / ENTER_DURATION)
+        self._draw_panel(canvas, calibration, now, now - self.changed_at, arrival, 12.0 * (1.0 - arrival), point, pressed)
+
+    def _draw_panel(self, canvas, calibration, now, age, alpha, shift, point, pressed):
+        """
+        准备页独立居中，其他阶段共用右侧面板的布局。
+        """
+        phase = calibration[0] if calibration else CalibrationPhase.OBSERVING
+        if phase == CalibrationPhase.READY:
+            _draw_header(canvas, age, alpha)
+            direction, at = self.offset_roll
+            roll = _ease_out((now - at) / 0.15) if direction else 1.0
+            _milliseconds(canvas, calibration[1], 384.0 + shift, 228.0, alpha, (direction * 10.0 * (1.0 - roll), roll))
+            _image(canvas, "calibration_start", START_HINT, 384.0 + shift, 318.0, alpha * _blink(age))
+            self._draw_buttons(canvas, point, pressed, now, alpha, shift)
+            return
+
+        if phase == CalibrationPhase.OVERLOAD:
+            shift += shake_offset(age)
+        left = PANEL_LEFT + shift
+        _place(canvas, "calibration_head", HEADS[phase], left, PANEL_TOP, alpha)
+        if phase == CalibrationPhase.SAMPLING:
+            self._draw_progress(canvas, calibration[5], left, alpha)
+        if phase in (CalibrationPhase.SAMPLING, CalibrationPhase.COMPLETE):
+            complete = phase == CalibrationPhase.COMPLETE
+            measured = complete or len(calibration[5]) >= 4
+            _place(canvas, "calibration_offset", OFFSET_LABELS[complete], left, 252.0, alpha)
+            _milliseconds(canvas, calibration[1] if measured else None, PANEL_CENTER + shift, 268.0, alpha)
+            _place(canvas, "calibration_stability", STABILITY, left, 322.0, alpha)
+            rank = RANKS[calibration[2] if measured else 6]
+            _place(canvas, "rank_value", rank, PANEL_RIGHT + shift - 18.0, 316.0, alpha)
+        elif phase == CalibrationPhase.OVERLOAD:
+            for index, region in enumerate(OVERLOAD_TIPS):
+                _place(canvas, ("overload_tip", index), region, left, 204.0 + index * 20.0, alpha)
+        if phase in ACTIONS and age >= 1.0:
+            appear = smooth((age - 1.0) / 0.26) * _blink(age - 1.0)
+            _image(canvas, "calibration_action", ACTIONS[phase], 384.0, 409.6, alpha * appear)
+
+    @staticmethod
+    def _draw_progress(canvas, samples, left, alpha):
+        """
+        用十五格进度区分有效样本与离群样本。
+        """
+        _place(canvas, "sample_prefix", COUNT_PREFIX, left, 204.0, alpha)
+        x = left + 19.8
+        for index, digit in enumerate(str(len(samples))):
+            _place(canvas, ("sample_count", index), COUNT_DIGITS[int(digit)], x, 204.0, alpha)
+            x += 4.95
+        _place(canvas, "sample_limit", COUNT_SUFFIX, x, 204.0, alpha)
+        for index in range(15):
+            x = left + 5.0 + index * 14.0
+            if index < len(samples) and samples[index][1]:
+                _image(canvas, ("sample_pip", index), OUTLIER_PIP, x, 229.0, alpha)
+            else:
+                tint = INK if index < len(samples) else EMPTY_PIP
+                _image(canvas, ("sample_pip", index), SOLID, x, 229.0, alpha, size=(10.0, 10.0), tint=tint)
+
+    def _draw_samples(self, canvas, calibration, now, elapsed):
+        """
+        显示青色平均轴和采样点，沿用着色器的中心与半径。
+        """
+        phase = calibration[0]
+        samples = calibration[5]
+        self.axis_angle += (calibration[4] - self.axis_angle) * (1.0 - math.exp(-elapsed / 0.08))
+        if len(samples) >= 4 and phase != CalibrationPhase.OVERLOAD:
+            dx = ORBIT_RADIUS * math.cos(self.axis_angle)
+            dy = -ORBIT_RADIUS * math.sin(self.axis_angle)
+            for index in range(-8, 9):
+                # 粒子在屏面前方，跳过会落在原中心球体上的点。
+                if abs(index) < 3:
+                    continue
+                fraction = index / 8.0
+                _image(canvas, ("average_axis", index), SOLID, ORBIT_X + dx * fraction, ORBIT_Y + dy * fraction,
+                       0.75, size=(3.0, 3.0), tint=TEAL)
+        alpha = 0.35 if phase == CalibrationPhase.OVERLOAD else 1.0
+        for index, (angle, outlier) in enumerate(samples):
+            x = ORBIT_X + ORBIT_RADIUS * math.cos(angle)
+            y = ORBIT_Y - ORBIT_RADIUS * math.sin(angle)
+            scale = 1.0
+            if index == len(samples) - 1 and phase == CalibrationPhase.SAMPLING:
+                progress = unit((now - self.sample_at) / 0.18)
+                scale = (
+                    1.35 * _ease_out(progress / 0.60) if progress < 0.60
+                    else 1.35 - 0.35 * smooth((progress - 0.60) / 0.40)
+                )
+            _image(canvas, ("mark", index), MARKS[outlier], x, y, alpha, 10, scale)
+
+    def _draw_buttons(self, canvas, point, pressed, now, alpha, shift):
+        """
+        加减按钮共用刻角边框，命中后播放浮起、环绕光点与按压反馈。
+        """
+        pressed_key, pressed_at = pressed
+        for index, button in enumerate(OFFSET_BUTTONS):
+            focus = self.focus[index]
+            focus.set(float(button.hit(point)), now)
+            lit = focus.value(now)
+            left, top, right, bottom = button.bounds
+            x = (left + right) * 384.0 + shift
+            y = (top + bottom) * 256.0 - 4.0 * lit
+            elapsed = now - pressed_at
+            scale = press_scale(now, pressed_at) if pressed_key == button.key else 1.0
+            _image(canvas, (button.key, "face"), BUTTON_FACE, x, y, alpha, 9, scale)
+            if lit:
+                _image(canvas, (button.key, "focus"), BUTTON_FOCUS[index], x, y, alpha * lit, 10, scale)
+            if pressed_key == button.key and elapsed < 0.20:
+                flash = smooth(elapsed / 0.06) * (1.0 - smooth((elapsed - 0.06) / 0.14))
+                _image(canvas, (button.key, "flash"), BUTTON_FLASH[index], x, y, alpha * flash, 11, scale)
+            _image(canvas, (button.key, "sign"), BUTTON_SIGNS[index], x, y, alpha, 12, scale)
+            if lit:
+                size = 44.0 * scale
+                distance = now % 1.6 / 1.6 * 4.0 * size + size
+                for dot in range(2):
+                    dx, dy = _perimeter(size, size, distance + (1 - dot) * 2.0 * size)
+                    _image(canvas, (button.key, "light", dot), LIGHTS[3 + dot],
+                           x - size * 0.5 + dx, y - size * 0.5 + dy, alpha * lit, 13, scale)

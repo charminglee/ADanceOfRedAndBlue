@@ -130,8 +130,8 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 18px; pa
     calc(100% - var(--n)) 100%, var(--n) 100%, 0 calc(100% - var(--n)), 0 var(--n)); }
 .np > .edge { inset: 0; opacity: .5; background: linear-gradient(135deg, var(--red), var(--violet) 50%, var(--blue));
   transition: opacity .12s var(--ease); }
-.np[data-accent="red"] > .edge { background: linear-gradient(135deg, var(--red), #d02a5c 55%, var(--violet)); }
 .np[data-accent="blue"] > .edge { background: linear-gradient(135deg, var(--violet), #3a6cff 45%, var(--blue)); }
+.np[data-accent="red"] > .edge, .np.pm > .edge { background: linear-gradient(135deg, var(--red), #d02a5c 55%, var(--violet)); }
 .np > .face { inset: 2px; --n: 5px; background: linear-gradient(180deg, rgba(255,255,255,.04), transparent 45%), var(--face);
   transition: background-color .12s var(--ease); }
 .np > .content { position: absolute; inset: 0; }
@@ -253,14 +253,14 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 18px; pa
 .esc-cap { position: absolute; left: 50%; top: 100%; transform: translate(-50%, -2px); font-size: 9px; color: var(--muted); white-space: nowrap; }
 .esc-cap .key { font-size: 9px; }
 
-/* ---------------- 暂停与结算标题栏 ---------------- */
+/* ---------------- 界面标题栏 ---------------- */
 .screen-header { position: relative; width: 100%; height: 90px; }
+.pause .screen-header, .calib > .screen-header { position: absolute; top: 92px; }
 .p-title { position: absolute; left: 0; right: 0; text-align: center; font-size: 36px; --ao: 2px; }
 .p-ctx { position: absolute; left: 0; right: 0; text-align: center; font-size: 12px; color: var(--muted); }
 .p-ctx em { font-style: normal; color: var(--ink); }
 
 /* ---------------- 暂停界面 ---------------- */
-.pause .screen-header { position: absolute; top: 92px; }
 .card .bar { position: absolute; left: 12px; right: 12px; top: 2px; height: 3px; background: var(--accent); opacity: .85; }
 .card .ico { position: absolute; left: 50%; top: 12px; width: 48px; height: 48px; margin-left: -24px; transition: transform .12s var(--back); }
 .focus > .card .ico { transform: scale(1.08) translateY(-1px); }
@@ -292,36 +292,13 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 18px; pa
 .r-note { position: absolute; font-size: 10px; color: var(--dim); text-align: center; }
 
 /* ---------------- 校准界面 ---------------- */
-.stamp { position: absolute; text-align: center; font-size: 40px; --ao: 3px; }
-.stamp.hit { animation: stamp .34s var(--back) both; animation-delay: var(--d, 0s); }
-@keyframes stamp { from { opacity: 0; transform: scale(2.2); --ao: 9px; } 60% { opacity: 1; } }
-.c-title { position: absolute; font-size: 28px; --ao: 2px; }
-.c-sub { position: absolute; font-size: 11px; color: var(--muted); }
-.maplink .content { display: flex; align-items: center; justify-content: center; gap: 7px; font-size: 14px; }
+.maplink .content { display: flex; align-items: center; justify-content: center; gap: 7px; font-size: 16px; }
 .maplink .chev { width: 8px; height: 12px; color: var(--ink); }
-.steps { position: absolute; }
-.step { position: absolute; left: 0; width: 196px; height: 60px; transition: opacity .2s var(--ease); }
-.step .badge { position: absolute; left: 0; top: 2px; width: 24px; height: 24px; font-size: 13px; display: flex; align-items: center; justify-content: center;
-  background: #1a2030; color: var(--dim); clip-path: polygon(4px 0, calc(100% - 4px) 0, 100% 4px, 100% calc(100% - 4px), calc(100% - 4px) 100%, 4px 100%, 0 calc(100% - 4px), 0 4px);
-  transition: background .2s var(--ease), color .2s var(--ease); }
-.step .st { position: absolute; left: 36px; top: 1px; font-size: 14px; color: var(--dim); transition: color .2s; }
-.step .sd { position: absolute; left: 36px; top: 21px; font-size: 10px; color: var(--dim); line-height: 1.5; }
-.step .vl { position: absolute; left: 11px; top: 30px; width: 2px; height: 30px; background: #232a3a; }
-.step.now .badge { background: linear-gradient(135deg, var(--red), var(--violet), var(--blue)); color: #fff; }
-.step.now .st { color: var(--ink); } .step.now .sd { color: var(--muted); }
-.step.done .badge { background: #173a33; color: var(--teal); }
-.step.done .st { color: var(--muted); }
-.step.err .badge { background: #3c1652; color: var(--j-miss); }
-.step.err .st { color: var(--j-miss); }
-.dial { position: absolute; width: 0; height: 0; isolation: isolate; }
+.calib { display: flex; align-items: center; justify-content: center; gap: 40px; }
+.dial-area { position: relative; width: 174px; height: 174px; }
+.dial { position: absolute; left: 50%; top: 50%; width: 0; height: 0; isolation: isolate; }
+.dial-hit { left: 50%; top: 50%; width: 220px; height: 220px; margin: -110px 0 0 -110px; border-radius: 50%; }
 .dial .rd { position: absolute; width: 2px; height: 2px; margin: -1px 0 0 -1px; background: rgba(158,176,191,.35); }
-.dial .tgt { position: absolute; width: 26px; height: 26px; margin: -13px 0 0 -13px; }
-.dial .tgt::before, .dial .tgt::after { content: ""; position: absolute; width: 8px; height: 8px; border: 2px solid rgba(242,242,235,.7); }
-.dial .tgt::before { left: 0; top: 0; border-right: 0; border-bottom: 0; }
-.dial .tgt::after { right: 0; bottom: 0; border-left: 0; border-top: 0; }
-.dial .tgt.pulse { animation: tgtPulse .16s var(--ease); }
-@keyframes tgtPulse { 50% { transform: scale(1.22); } }
-.dial .tlab { position: absolute; font-size: 9px; color: var(--dim); width: 40px; margin-left: -20px; text-align: center; }
 .dial .planet.c { width: 24px; height: 24px; margin: -12px 0 0 -12px; }
 .dial .planet.o { width: 18px; height: 18px; margin: -9px 0 0 -9px; z-index: 3; }
 .dial .mk { position: absolute; width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px; background: var(--ink); z-index: 4; box-shadow: 0 0 0 1px rgba(0,0,0,.6); }
@@ -329,17 +306,22 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 18px; pa
 @keyframes mkPop { from { transform: scale(0); } 60% { transform: scale(1.35); } }
 .dial .mk.out { background: transparent; box-shadow: inset 0 0 0 2px #7c8798; }
 .dial .ax { position: absolute; width: 3px; height: 3px; margin: -1.5px 0 0 -1.5px; background: var(--teal); opacity: .7; }
-.cpanel { position: absolute; }
+.cpanel { position: relative; width: 206px; height: 176px; }
+.cpanel.ready { position: absolute; left: 50%; top: 224px; width: 222px; height: 106px; transform: translateX(-50%); }
 .cpanel .lab { position: absolute; left: 0; right: 0; font-size: 11px; color: var(--muted); }
 .cpanel .big { position: absolute; left: 0; right: 0; font-size: 30px; text-align: center; }
 .cpanel .big small { font-size: 13px; color: var(--muted); margin-left: 3px; }
-.cpanel .head { position: absolute; left: 0; right: 0; font-size: 16px; }
+.cpanel .head { position: absolute; left: 0; right: 0; top: 0; font-size: 16px; }
 .cpanel .tip { position: absolute; left: 0; right: 0; font-size: 10px; color: var(--dim); line-height: 1.6; }
+.cpanel .offset-label { top: 84px; }
+.cpanel .offset-value { top: 100px; }
+.cpanel .stability-label { top: 154px; }
 .cpanel .pips { position: absolute; left: 0; display: flex; gap: 4px; }
 .cpanel .pips i { width: 10px; height: 10px; background: #222938; transition: background .12s; }
 .cpanel .pips i.on { background: var(--ink); }
 .cpanel .pips i.out { background: transparent; box-shadow: inset 0 0 0 2px #7c8798; }
-.cpanel .rank { position: absolute; font-size: 22px; }
+.cpanel .rank { position: absolute; top: 148px; right: 0; font-size: 22px; }
+.calib-action { position: absolute; left: 0; right: 0; top: 80%; transform: translateY(-50%); text-align: center; font-size: 14px; --d: 1s; }
 .rank.S { color: #fff; } .rank.A { color: var(--blue-ink); } .rank.B { color: var(--ink); } .rank.C, .rank.D, .rank.E { color: var(--muted); }
 .vroll { display: inline-block; }
 .vroll.up { animation: vUp .15s var(--out); }

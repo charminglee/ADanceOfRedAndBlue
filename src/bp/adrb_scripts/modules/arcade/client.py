@@ -817,7 +817,7 @@ class ArcadeClient(BaseClient):
             self.BroadcastEvent(ClientEvent.AdrbRenderFrame, {
                 'pos': pos, 'dimension': dimension, 'now': now, 'active': self.active,
                 'input_offset': self.input_offset_ms / 1000.0,
-                'calibration_heading': calibration[3] if calibration and calibration[0] == CalibrationPhase.SAMPLING else None,
+                'calibration_heading': calibration[3] if calibration and calibration[0] != CalibrationPhase.READY else None,
             })
 
     # endregion

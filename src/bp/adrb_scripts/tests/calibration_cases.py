@@ -20,9 +20,10 @@ from ..modules.arcade.rhythm import RhythmRun
 from ..modules.arcade.screen_state import initial_run
 from ..modules.arcade.session import start_run
 from ..modules.renderer.board.board import BoardChart
+from ..modules.particle.ui.calibration import CalibrationUI, MARKS
 from ..modules.particle.ui.hud import song_hud
-from ..modules.particle.ui.pages import calibration_page
-from ..modules.particle.ui.widgets import Canvas, INK, RED
+from ..modules.particle.ui.pages import page_buttons
+from ..modules.particle.ui.widgets import Canvas
 from ..modules.renderer.view import ScreenView
 
 
@@ -65,8 +66,24 @@ def run_calibration_cases():
     assert median.milliseconds() == 230 and median.outliers == {0, 2}
     marks = tuple((heading, i in median.outliers) for i, (heading, _) in enumerate(median.samples))
     canvas = Canvas()
-    calibration_page(canvas, (int(median.phase), 230, int(median.rank), 0.0, 0.0, marks))
-    assert [canvas.sprites[('mark', i)].color[:3] for i in range(4)] == [RED, INK, RED, INK]
+    ui = CalibrationUI()
+    sampling_frame = (int(median.phase), 230, int(median.rank), 0.0, 0.0, marks)
+    ui.draw(canvas, sampling_frame, 1.0, None, (None, 0.0))
+    assert [canvas.sprites[('mark', i)].region for i in range(4)] == [MARKS[1], MARKS[0], MARKS[1], MARKS[0]]
+    canvas = Canvas()
+    ui.draw(canvas, sampling_frame, 1.5, None, (None, 0.0))
+    assert ('average_axis', -3) in canvas.sprites and ('average_axis', 3) in canvas.sprites
+    assert ('average_axis', 0) not in canvas.sprites
+    aligned = {key: canvas.sprites[key].bounds for key in ("calibration_head", "calibration_offset", "rank_value")}
+    finished = (int(CalibrationPhase.COMPLETE),) + sampling_frame[1:]
+    ui.draw(Canvas(), finished, 2.0, None, (None, 0.0))
+    canvas = Canvas()
+    ui.draw(canvas, finished, 2.5, None, (None, 0.0))
+    assert {key: canvas.sprites[key].bounds for key in aligned} == aligned
+    assert 'calibration_action' not in canvas.sprites
+    canvas = Canvas()
+    ui.draw(canvas, finished, 3.4, None, (None, 0.0))
+    assert canvas.sprites['calibration_action'].color[3] > 0.0
 
     # 三个离群点锁在 E 档，淘汰最早的样本后重新评级。
     sliding = CalibrationRun(0.0)
@@ -131,8 +148,12 @@ def run_calibration_cases():
         song_hud(canvas, failed, chart, result_at, clock['start'], clock['origin'], offset)
         assert [canvas.sprites[('completion', i)].region.x for i in range(3)] == [160, 224, 320]
     canvas = Canvas()
-    calibration_page(canvas, (int(CalibrationPhase.READY), 12))
-    assert ('milliseconds', 0) in canvas.sprites and ('milliseconds', 1) in canvas.sprites
+    ready = (int(CalibrationPhase.READY), 12)
+    CalibrationUI().draw(canvas, ready, 1.0, None, (None, 0.0))
+    assert all(('milliseconds', index) in canvas.sprites for index in range(3))
+    buttons = page_buttons({'mode': ScreenMode.CALIBRATION}, ready, False, 1.0, 0.0)
+    assert [button.action for button in buttons] == ["calibration_offset", "calibration_offset"]
+    assert buttons[0].hit((295.0 / 768, 246.0 / 512)) and buttons[1].hit((473.0 / 768, 246.0 / 512))
     return {
         'ok': True, 'fast_ms': fast.milliseconds(), 'long_rank': steady.rank.name, 'wrapped_ms': -113,
         'aligned_offsets_ms': [-120, 120],

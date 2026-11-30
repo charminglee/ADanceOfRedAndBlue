@@ -8,18 +8,16 @@
 # =================================================
 
 
-import math
-
 from ....common.constant import ScreenMode
 from ....common.worlds import SONG_AUTO_PLAY_LABEL, WORLD_CHARTS, WORLD_IDS
 from ...arcade.calibration import CalibrationPhase
 from ...arcade.config import (
-    CALIBRATION_OFFSET_BUTTONS, FAIL_ANIMATION_DURATION, FAIL_MAP_BUTTON, MAP_BUTTON,
+    FAIL_ANIMATION_DURATION, FAIL_MAP_BUTTON, MAP_BUTTON,
     SONG_AUTO_PLAY, SONG_NEXT, SONG_PAGE_SIZE, SONG_PREVIOUS, SONG_ROW, SONG_ROW_PITCH,
 )
 from ...arcade.menu import CALIBRATION_TILE, CONTINUE_TILE, EXIT_TILE, WORLD_TILES
-from .atlas import LABELS, TITLE_WORDMARK, map_label, placeholder, screen_label, song_label
-from .sprites import Region
+from .atlas import TITLE_WORDMARK, map_label, screen_label, song_label
+from .calibration import OFFSET_BUTTONS
 from .widgets import BLUE, COPPER, INK, MUTED, RED, TEAL, Button, ToggleButton, centered
 
 
@@ -32,17 +30,11 @@ def page_buttons(state, calibration, auto_play, now, start):
         if now - start - state['elapsed'] < FAIL_ANIMATION_DURATION:
             return ()
         return (Button("legacy_map", FAIL_MAP_BUTTON, (map_label(4), 0.174, 0.056), "map"),)
-    if mode not in (ScreenMode.SONGS, ScreenMode.CALIBRATION):
+    if mode == ScreenMode.CALIBRATION:
+        return OFFSET_BUTTONS if calibration and calibration[0] == CalibrationPhase.READY else ()
+    if mode != ScreenMode.SONGS:
         return ()
     buttons = [Button("legacy_map", MAP_BUTTON, (map_label(4), 0.174, 0.056), "map")]
-    if mode == ScreenMode.CALIBRATION:
-        if calibration and calibration[0] == CalibrationPhase.READY:
-            buttons.extend(
-                Button(("offset", direction), bounds, (placeholder(7 if direction > 0 else 8), 0.023, 0.038),
-                       "calibration_offset", direction)
-                for direction, bounds in CALIBRATION_OFFSET_BUTTONS
-            )
-        return buttons
 
     songs = WORLD_CHARTS[state['world']]
     page = state['song_page']
@@ -111,57 +103,3 @@ def map_page(canvas, state, camera, unfold):
     if EXIT_TILE:
         x, y = _map_point(EXIT_TILE, camera)
         canvas.image("map_exit", screen_label(5), centered(x, y + 0.13, 0.21, 0.053), RED, unfold)
-
-
-def _calibration_label(canvas, key, row, x, y, height, tint=INK):
-    """
-    放置校准专用图集标签。
-    """
-    canvas.image(key, Region(LABELS, 0, row * 64, 112, 32), centered(x, y, height * 7.0 / 3.0, height), tint)
-
-
-def _milliseconds(canvas, x, y, milliseconds):
-    """
-    同时显示有符号的偏移值与毫秒单位。
-    """
-    canvas.number("milliseconds", milliseconds, x - 0.023, y, 0.034, 0.071)
-    _calibration_label(canvas, "milliseconds_unit", 9, x + 0.077, y, 0.044, MUTED)
-
-
-def calibration_page(canvas, calibration):
-    """
-    绘制校准阶段文字、偏移、采样及评级。公转双球由场景绘制。
-    """
-    canvas.image("calibration_title", map_label(2), centered(0.5, 0.155, 0.43, 0.084), BLUE)
-    phase = calibration[0] if calibration else CalibrationPhase.OBSERVING
-    if phase == CalibrationPhase.READY:
-        _calibration_label(canvas, "calibration_start", 0, 0.5, 0.291, 0.078)
-        _calibration_label(canvas, "offset", 6, 0.30, 0.43, 0.070, MUTED)
-        _milliseconds(canvas, 0.61, 0.43, calibration[1])
-        _calibration_label(canvas, "shortcuts", 8, 0.61, 0.53, 0.05, MUTED)
-    elif phase == CalibrationPhase.SAMPLING:
-        _calibration_label(canvas, "sample_hint", 1, 0.5, 0.265, 0.065)
-        samples = calibration[5]
-        if len(samples) >= 4:
-            _milliseconds(canvas, 0.5, 0.785, calibration[1])
-            angle = calibration[4]
-            for index in range(-8, 9):
-                fraction = index / 8.0
-                x, y = 0.5 + 0.112 * fraction * math.cos(angle), 0.517 - 0.168 * fraction * math.sin(angle)
-                canvas.image(("average_axis", index), placeholder(9), centered(x, y, 0.005, 0.0075), TEAL, 0.56)
-        for index, (angle, outlier) in enumerate(samples):
-            x, y = 0.5 + 0.112 * math.cos(angle), 0.517 - 0.168 * math.sin(angle)
-            canvas.image(("mark", index), placeholder(9), centered(x, y, 0.012, 0.018), RED if outlier else INK)
-    elif phase == CalibrationPhase.COMPLETE:
-        _calibration_label(canvas, "calibration_complete", 2, 0.5, 0.32, 0.089, TEAL)
-        _calibration_label(canvas, "offset", 6, 0.38, 0.46, 0.071, MUTED)
-        _milliseconds(canvas, 0.62, 0.46, calibration[1])
-        _calibration_label(canvas, "rank", 10, 0.38, 0.58, 0.071, MUTED)
-        canvas.image("rank_value", Region(LABELS, calibration[2] * 18, 768, 18, 32),
-                     centered(0.62, 0.58, 0.043, 0.096), TEAL)
-        _calibration_label(canvas, "calibration_continue", 5, 0.5, 0.738, 0.062)
-    elif phase == CalibrationPhase.OVERLOAD:
-        _calibration_label(canvas, "calibration_overload", 3, 0.5, 0.41, 0.105, RED)
-        _calibration_label(canvas, "calibration_retry", 4, 0.5, 0.60, 0.070)
-    else:
-        _calibration_label(canvas, "calibration_observe", 11, 0.5, 0.47, 0.08, MUTED)

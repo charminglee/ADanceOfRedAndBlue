@@ -10,7 +10,7 @@ const W = 768, H = 512;
 const PI = Math.PI, TAU = PI * 2, HALF = PI / 2;
 const BEAT = 60 / 130;                       // 校准节拍，对应 calibration.DESKTOP_BPM
 const ENTRY = [0.885, 0.04, 0.972, 0.17];    // 设置入口，沿用 settings.ENTRY
-const MAP_BOUNDS = [0.65, 0.06, 0.86, 0.16]; // 返回地图，沿用 config.MAP_BUTTON
+const MAP_BOUNDS = uv(548, 36, 112, 40);
 const EASE = 'cubic-bezier(.45,0,.55,1)';
 const OUT = 'cubic-bezier(.22,1,.36,1)';
 
@@ -420,8 +420,8 @@ function divider(left, top, width, split, d = '0s') {
 function screenHeader(title, context) {
   const header = el('<div class="screen-header"></div>');
   header.append(el(`<div class="p-title ana drop-in" data-t="${title}" style="top:0;--d:.04s">${title}</div>`),
-    divider(264, 55, 240, true, '.08s'),
-    el(`<div class="p-ctx fade-in" style="top:74px;--d:.14s">${context}</div>`));
+    divider(264, 55, 240, true, '.08s'));
+  if (context) header.append(el(`<div class="p-ctx fade-in" style="top:74px;--d:.14s">${context}</div>`));
   return header;
 }
 function buildPause(parent, variant, opts = {}) {
@@ -955,101 +955,78 @@ function checkConsistency(samples) {
 }
 const RANKS = 'EDCBAS';
 function mountCalib(layer, state) {
-  const root = el('<div class="layer"></div>');
+  const root = el('<div class="layer calib"></div>');
   layer.append(root);
-  root.append(el('<div class="c-title ana drop-in" data-t="校准" style="left:40px;top:28px">校准</div>'),
-    el('<div class="c-sub fade-in" style="left:40px;top:64px;--d:.1s">听拍测量输入偏移 · 130 BPM</div>'));
-  const map = mapButton();
-  map.classList.add('fade-in');
-  bindHit(map, { onPress: n => { pressFx(n); toast('返回开始地图（预览不跳转）', 'info', 404); } });
-  root.append(map);
+  const header = screenHeader('校准');
+  header.hidden = true;
+  root.append(header);
   if (G.input === 'touch') attachGear(root, { variant: 'map' });
 
-  // 步骤条
-  const steps = el('<div class="steps from-left" style="left:40px;top:150px;--d:.08s"></div>');
-  [['准备', '设定偏移，按任意键开始'], ['采样', '跟随节拍在左右节拍位按键'], ['完成', '保存偏移，用于判定、双球与倒数']].forEach(([a, b], i) => {
-    steps.append(el(`<div class="step" style="top:${i * 70}px"><div class="badge">${i + 1}</div><div class="st">${a}</div>`
-      + `<div class="sd">${b}</div>${i < 2 ? '<div class="vl" style="height:40px"></div>' : ''}</div>`));
-  });
-  root.append(steps);
-
   // 表盘
-  const cx = 384, cy = .517 * H, R = 86;
-  const dial = el(`<div class="dial fade-in" style="left:${cx}px;top:${f1(cy)}px;--d:.12s"></div>`);
+  const R = 86;
+  const dialArea = el('<div class="dial-area" hidden></div>');
+  const dial = el('<div class="dial fade-in" style="--d:.12s"></div>');
   for (let i = 0; i < 60; i++) { const a = i / 60 * TAU; dial.append(el(`<i class="rd" style="left:${f1(R * Math.cos(a))}px;top:${f1(R * Math.sin(a))}px"></i>`)); }
-  const tR = el(`<div class="tgt" style="left:${R}px;top:0"></div>`), tL = el(`<div class="tgt" style="left:${-R}px;top:0"></div>`);
-  dial.append(tR, tL, el(`<div class="tlab" style="left:${R}px;top:18px">节拍位</div>`), el(`<div class="tlab" style="left:${-R}px;top:18px">节拍位</div>`));
   const axis = Array.from({ length: 17 }, () => { const d = el('<i class="ax" style="opacity:0"></i>'); dial.append(d); return d; });
   const pc = el('<div class="planet red c" style="left:0;top:0"></div>'), po = el('<div class="planet blue o"></div>');
   dial.append(pc, po);
   const marks = el('<div></div>');
   dial.append(marks);
-  root.append(dial);
-  const dialHit = el(`<div class="slot hit" style="left:${cx - 110}px;top:${f1(cy - 110)}px;width:220px;height:220px;border-radius:50%"></div>`);
-  root.append(dialHit);
+  const dialHit = el('<div class="slot dial-hit"></div>');
+  dialArea.append(dial, dialHit);
+  root.append(dialArea);
   const flashEl = el('<div class="violet-flash"></div>');
   root.append(flashEl);
 
-  // 右侧面板
-  const panel = el('<div class="cpanel" style="left:506px;top:120px;width:222px;height:330px"></div>');
-  root.append(panel);
+  const panel = el('<div class="cpanel"></div>');
+  const action = el('<div class="calib-action fade-in" hidden><div class="blink"></div></div>');
+  root.append(panel, action);
 
-  const C = { phase: '', offset: 12, samples: [], overload: 0, last: 0, start: G.t + .6, rank: 0, avg: 0, outl: new Set(), auto: true, nextBeat: 0, axisA: 0, shownAxis: 0 };
+  const C = { phase: '', offset: 12, samples: [], overload: 0, last: 0, start: G.t + .6, rank: 0, avg: 0, outl: new Set(), axisA: 0, shownAxis: 0 };
   const heading = t => -(t - C.start) / BEAT * PI;
-  const setSteps = () => {
-    const st = $$('.step', steps);
-    const idx = { ready: 0, sampling: 1, overload: 1, complete: 2, observing: -1 }[C.phase];
-    st.forEach((s, i) => {
-      s.classList.toggle('now', i === idx && C.phase !== 'overload');
-      s.classList.toggle('done', i < idx || (C.phase === 'complete' && i === 2));
-      s.classList.toggle('err', C.phase === 'overload' && i === 1);
-      s.style.opacity = C.phase === 'observing' ? .45 : 1;
-    });
-  };
   let valueEl = null;
   const fmt = ms => `${ms > 0 ? '+' : ''}${ms}`;
   const renderPanel = () => {
     const old = [...panel.children];
     old.forEach(n => n.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, fill: 'forwards' }));
-    after(.12, () => {
+    after(old.length ? .12 : 0, () => {
       old.forEach(n => n.remove());
       const P = C.phase;
+      const ready = P === 'ready';
+      header.hidden = !ready;
+      dialArea.hidden = ready;
+      panel.classList.toggle('ready', ready);
+      action.hidden = P !== 'complete' && P !== 'overload';
       let html = '';
-      if (P === 'ready') {
-        html = '<div class="head blink" style="top:16px">按任意键开始</div>'
-          + '<div class="tip" style="top:40px">或点击表盘开始</div><div class="lab" style="top:76px">输入偏移</div>'
-          + `<div class="big" style="top:102px"><span class="vroll">${fmt(C.offset)}</span><small>ms</small></div>`
-          + '<div class="tip" style="top:152px">普通 ±10 ms · 按住<span class="key">Shift</span>±1 ms</div>'
-          + '<div class="tip" style="top:172px">保存后用于判定、双球与倒数</div>';
+      if (ready) {
+        html = `<div class="big" style="top:4px"><span class="vroll">${fmt(C.offset)}</span><small>ms</small></div>`
+          + '<div class="head blink" style="top:84px;text-align:center">按任意键开始校准</div>';
       } else if (P === 'sampling') {
-        html = '<div class="head" style="top:16px">跟随节拍按键</div><div class="tip" style="top:40px">蓝球到达左右节拍位时按下</div>'
-          + '<div class="lab" style="top:74px">采样 <span class="cnt" style="color:var(--ink)">0</span> / 15</div>'
-          + `<div class="pips" style="top:94px">${'<i></i>'.repeat(15)}</div>`
-          + '<div class="lab" style="top:124px">平均偏移</div><div class="big" style="top:142px"><span class="avg">—</span><small>ms</small></div>'
-          + '<div class="lab" style="top:198px">稳定度</div><div class="rank E" style="top:192px;right:0">—</div>'
-          + '<div class="tip man" style="top:230px"></div>';
+        html = '<div class="head">跟随节拍按键</div>'
+          + '<div class="lab" style="top:36px">采样 <span class="cnt" style="color:var(--ink)">0</span> / 15</div>'
+          + `<div class="pips" style="top:56px">${'<i></i>'.repeat(15)}</div>`
+          + '<div class="lab offset-label">平均偏移</div><div class="big offset-value"><span class="avg">—</span><small>ms</small></div>'
+          + '<div class="lab stability-label">稳定度</div><div class="rank E">—</div>';
       } else if (P === 'complete') {
-        html = '<div class="head stamp hit" style="top:12px;font-size:20px;color:var(--teal);text-align:left;--ao:0px">校准完成</div>'
-          + '<div class="lab" style="top:58px">输入偏移</div>'
-          + `<div class="big" style="top:76px">${fmt(Math.round(C.avg * 1000))}<small>ms</small></div>`
-          + '<div class="lab" style="top:128px">稳定度</div>'
-          + `<div class="big stamp hit rank ${RANKS[C.rank]}" style="top:142px;font-size:44px;--d:.2s;--ao:2px">${RANKS[C.rank]}</div>`
-          + '<div class="tip" style="top:204px">已保存 · 用于判定、双球与倒数</div>'
-          + '<div class="fade-in" style="position:absolute;left:0;right:0;top:236px;--d:1s"><div class="head blink" style="position:static;font-size:12px;--d:1s">按任意键返回地图</div></div>';
+        html = '<div class="head" style="color:var(--teal)">校准完成</div>'
+          + '<div class="lab offset-label">输入偏移</div>'
+          + `<div class="big offset-value">${fmt(Math.round(C.avg * 1000))}<small>ms</small></div>`
+          + '<div class="lab stability-label">稳定度</div>'
+          + `<div class="rank ${RANKS[C.rank]}">${RANKS[C.rank]}</div>`;
+        action.firstElementChild.textContent = '按任意键返回';
       } else if (P === 'overload') {
-        html = '<div class="head" style="top:14px;font-size:20px;color:var(--j-miss)">按得太快了</div>'
-          + '<div class="tip" style="top:46px">连续按键过多，本轮采样已作废</div><div class="tip" style="top:64px">每个节拍位只按一次</div>'
-          + '<div class="fade-in" style="position:absolute;left:0;right:0;top:108px;--d:1s"><div class="head blink" style="position:static;font-size:14px;--d:1s">按任意键重试</div></div>';
+        html = '<div class="head" style="color:var(--j-miss)">按得太快了</div>'
+          + '<div class="tip" style="top:36px">连续按键过多，本轮采样已作废</div>'
+          + '<div class="tip" style="top:56px">每个节拍位只按一次</div>';
+        action.firstElementChild.textContent = '按任意键重试';
       } else {
-        html = '<div class="head" style="top:16px;color:var(--muted)">玩家正在校准</div><div class="tip" style="top:42px">旁观中 · 只显示双球公转</div>';
+        html = '<div class="head" style="color:var(--muted)">玩家正在校准</div>';
       }
       panel.innerHTML = html;
-      [...panel.children].forEach(n => n.animate([{ opacity: 0, transform: 'translateX(12px)' }, { opacity: 1, transform: 'none' }], { duration: 200, easing: OUT, fill: 'backwards' }));
       valueEl = panel.querySelector('.vroll');
-      if (P === 'ready') {
-        [[-1, 506 - 506, 'minus'], [1, 684 - 506, 'plus']].forEach(([d, x, ic]) => {
-          const b = slot(uv(506 + x, 214, 44, 44), btnHTML(`<div class="content">${pix(ICONS[ic])}</div>`, { cls: 'pm', accent: d < 0 ? 'red' : 'blue' }));
-          b.style.left = x + 'px'; b.style.top = '94px';
+      if (ready) {
+        [[-1, 0, 'minus'], [1, 178, 'plus']].forEach(([d, x, ic]) => {
+          const b = slot(uv(x, 0, 44, 44), btnHTML(`<div class="content">${pix(ICONS[ic])}</div>`, { cls: 'pm', accent: d < 0 ? 'red' : 'blue' }));
           bindHit(b, {
             onPress: n => {
               pressFx(n);
@@ -1061,10 +1038,17 @@ function mountCalib(layer, state) {
           panel.append(b);
         });
       }
+      [...panel.children].forEach(n => n.animate([{ opacity: 0, transform: 'translateX(12px)' }, { opacity: 1, transform: 'none' }], { duration: 200, easing: OUT, fill: 'backwards' }));
       if (P === 'sampling') syncSampling();
     });
   };
-  const setPhase = p => { C.phase = p; C.phaseAt = G.t; setSteps(); renderPanel(); if (p !== 'sampling') marks.style.opacity = p === 'complete' ? 1 : p === 'overload' ? .35 : 0; else marks.style.opacity = 1; };
+  const setPhase = p => {
+    C.phase = p;
+    C.phaseAt = G.t;
+    renderPanel();
+    if (p === 'sampling' || p === 'complete') marks.style.opacity = 1;
+    else marks.style.opacity = p === 'overload' ? .35 : 0;
+  };
   const syncSampling = () => {
     const cnt = panel.querySelector('.cnt');
     if (!cnt) return;
@@ -1076,7 +1060,6 @@ function mountCalib(layer, state) {
       rk.textContent = RANKS[C.rank];
       rk.className = 'rank ' + RANKS[C.rank];
     }
-    panel.querySelector('.man').textContent = C.auto ? '预览自动演示中 · 按空格或点表盘改为手动' : '手动采样中';
   };
   const drawMarks = pop => {
     marks.innerHTML = '';
@@ -1105,7 +1088,7 @@ function mountCalib(layer, state) {
     if ((n > 10 && C.rank >= 4) || (n >= 15 && C.rank >= 1)) after(.3, () => { if (C.phase === 'sampling') setPhase('complete'); });
   };
   const startSampling = () => {
-    C.samples = []; C.outl = new Set(); C.overload = 0; C.start = G.t + .6; C.nextBeat = 0; C.auto = true; C.last = G.t;
+    C.samples = []; C.outl = new Set(); C.overload = 0; C.start = G.t + .6; C.last = G.t;
     drawMarks(false);
     setPhase('sampling');
   };
@@ -1124,20 +1107,13 @@ function mountCalib(layer, state) {
     drawMarks(false);
   };
 
-  // 逐帧：公转、节拍位脉冲、自动演示、过载衰减、平均轴
-  let lastBeat = Math.floor((G.t - C.start) / BEAT);
+  // 逐帧：公转、过载衰减、平均轴
   onTick((t, dt) => {
+    if (C.phase === 'ready') return;
     const h = heading(t);
     po.style.left = f1(R * Math.cos(h)) + 'px';
     po.style.top = f1(-R * Math.sin(h)) + 'px';
-    const b = Math.floor((t - C.start) / BEAT);
-    if (b !== lastBeat) { lastBeat = b; restart(b % 2 === 0 ? tR : tL, 'pulse'); }
     if (C.phase === 'sampling') {
-      if (C.auto && t >= C.start) {
-        // 演示：大多数按键晚约 16 ms，第 6 拍故意晚 0.2 秒，展示离群点
-        const due = C.start + C.nextBeat * BEAT + (C.nextBeat === 5 ? .2 : .016 + Math.sin(C.nextBeat * 1.7) * .006);
-        if (t >= due) { C.nextBeat++; tap(due); }
-      }
       C.overload = Math.max(0, C.overload - (t - C.last) / BEAT);
       C.last = t;
       if (C.overload > 1) {
@@ -1161,8 +1137,8 @@ function mountCalib(layer, state) {
     // 沿用 continue_at：完成或过载后 1 秒内的按键不生效
     if ((C.phase === 'complete' || C.phase === 'overload') && G.t - C.phaseAt < 1) return;
     if (C.phase === 'ready') startSampling();
-    else if (C.phase === 'sampling') { if (G.t >= C.start) { C.auto = false; tap(G.t); } }
-    else if (C.phase === 'complete') { toast('返回开始地图（预览回到准备）', 'info', 404, 1.2); after(1, () => { C.samples = []; drawMarks(false); setPhase('ready'); }); }
+    else if (C.phase === 'sampling') tap(G.t);
+    else if (C.phase === 'complete') { toast('返回开始地图（预览回到准备）', 'info', 444, 1.2); after(1, () => { C.samples = []; drawMarks(false); setPhase('ready'); }); }
     else if (C.phase === 'overload') startSampling();
   };
   G.keyHandler = anyKey;
@@ -1307,25 +1283,24 @@ const NOTES = {
 
   calib: `<h2>校准界面</h2><p>跟随 130 BPM 的节拍按键，测量输入偏移。阶段依次为准备、采样、完成，另有过载和旁观两种状态。</p>
   <h3>布局</h3><ul>
-  <li>表盘中心 (0.5, 0.517)，半径与现有采样点相同 (0.112, 0.168)；公转双球仍由场景着色器绘制。</li>
-  <li>节拍位在表盘左右两侧（heading 为 0 与 π），用地砖角标标出，每拍脉冲一次。</li>
-  <li>左侧步骤条始终显示当前阶段；右侧面板的内容随阶段切换。</li>
-  <li>−/+ 移到右侧面板：(0.659, 0.418)–(0.716, 0.504) 与 (0.891, 0.418)–(0.948, 0.504)，需要改 <code>CALIBRATION_OFFSET_BUTTONS</code>。</li></ul>
+  <li>准备页标题沿用暂停界面的居中样式与红蓝分隔线。</li>
+  <li>准备页将 −/+ 与当前偏移居中排成一行，下方显示「按任意键开始校准」。开始采样时显示表盘和公转双球。</li>
+  <li>采样、完成、过载和旁观共用居中的表盘与信息面板。表盘中心为 (0.340, 0.500)，公转半径为 (0.112, 0.168)。</li>
+  <li>采样判定的节拍位置在表盘左右两侧（heading 为 0 与 π）。</li>
+  <li>−/+ 命中区：(0.355, 0.438)–(0.413, 0.523) 与 (0.587, 0.438)–(0.645, 0.523)，需要改 <code>CALIBRATION_OFFSET_BUTTONS</code>。</li></ul>
   <h3>交互</h3><ul>
   <li>准备：按任意键开始；−/+ 每次 ±10 ms，按住 Shift 时 ±1 ms（沿用现状）。</li>
   <li>采样：15 格进度。满足「超过 10 个且稳定度 ≥ A」或「满 15 个且稳定度 ≥ D」即完成（沿用 <code>CalibrationRun</code>）。满 4 个样本后显示平均偏移和青色平均轴。</li>
   <li>离群点改为灰色空心方点。现状用红色，与红球和红色强调色容易混淆。</li>
   <li>过载提示用局内「按太快……」的紫色 #D958FF；按任意键重试。</li>
-  <li>完成和过载后 1 秒内按键不生效（沿用 <code>continue_at</code>），所以「按任意键返回地图 / 重试」在 1 秒后才淡入。</li>
-  <li>「校准完成」盖章与现有 <code>random.orb</code> 音效同时触发；稳定度 A 以上另有 <code>random.levelup</code>。过载闪光对应 <code>random.explode</code>。</li>
-  <li>预览里可直接按空格或点表盘采样；不操作时自动演示。</li></ul>
+  <li>进入完成或过载 1 秒后接受按键（沿用 <code>continue_at</code>），下方居中的「按任意键返回」或「按任意键重试」同时淡入。</li>
+  <li>「校准完成」随面板淡入时触发现有 <code>random.orb</code> 音效；稳定度 A 以上另有 <code>random.levelup</code>。过载闪光对应 <code>random.explode</code>。</li>
+  <li>预览里按键或点击表盘时记录采样。</li></ul>
   <h3>动画</h3><table><tr><th>动作</th><th>时长</th><th>表现</th></tr>
-  <tr><td>节拍位</td><td>0.16s</td><td>每拍放大到 1.22 倍再回落</td></tr>
   <tr><td>采样点</td><td>0.18s</td><td>在按下时刻的公转角弹出，回弹到原大小</td></tr>
   <tr><td>平均轴</td><td>连续</td><td>每帧向新角度靠拢（时间常数约 0.08s）</td></tr>
   <tr><td>偏移数值</td><td>0.15s</td><td>增加时新值从下方滚入，减少时从上方滚入</td></tr>
-  <tr><td>阶段切换</td><td>0.12s + 0.2s</td><td>旧内容淡出，新内容从右侧滑入；步骤条同步变色</td></tr>
-  <tr><td>完成</td><td>0.34s</td><td>「校准完成」和评级字母盖章落下</td></tr>
+  <tr><td>阶段切换</td><td>0.12s + 0.2s</td><td>旧内容淡出，新内容从右侧滑入</td></tr>
   <tr><td>过载</td><td>0.5s</td><td>面板抖动，四周紫色闪光</td></tr></table>`,
 
   songs: `<h2>选曲界面</h2><p>左侧大封面，右侧每页四首（沿用 <code>SONG_PAGE_SIZE</code> = 4），底部是翻页和自动模式开关。</p>

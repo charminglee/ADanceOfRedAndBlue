@@ -9,8 +9,9 @@
 
 
 from ....common.constant import ScreenMode
+from .calibration import CalibrationUI
 from .hud import reload_notice, song_hud
-from .pages import calibration_page, map_page, page_buttons, song_page
+from .pages import map_page, page_buttons, song_page
 from .settings import SettingsMenu
 from .sprites import ParticleSurface
 from .timeline import press_scale
@@ -25,6 +26,7 @@ class ScreenUI(object):
         self.surface = ParticleSurface(component, args.center, args.state['orientation'])
         self.menu = SettingsMenu()
         self.pressed = (None, 0.0)
+        self.calibration = None
         self.apply(args, chart)
 
     def apply(self, args, chart):
@@ -32,6 +34,8 @@ class ScreenUI(object):
         同步页面、谱面和时钟。
         """
         self.state = args.state
+        if self.state['mode'] != ScreenMode.CALIBRATION:
+            self.calibration = None
         self.chart = chart
         self.start = args.start
         self.origin = args.origin
@@ -85,11 +89,14 @@ class ScreenUI(object):
         elif mode == ScreenMode.SONGS:
             song_page(canvas, state)
         elif mode == ScreenMode.CALIBRATION:
-            calibration_page(canvas, calibration)
+            if not self.calibration:
+                self.calibration = CalibrationUI()
+            self.calibration.draw(canvas, calibration, now, point if not self.menu.page else None, self.pressed)
         elif self.chart:
             song_hud(canvas, state, self.chart, now, self.start, self.origin, local.input_offset if local else 0.0)
 
-        for button in page_buttons(state, calibration, auto_play, now, self.start):
+        buttons = () if mode == ScreenMode.CALIBRATION else page_buttons(state, calibration, auto_play, now, self.start)
+        for button in buttons:
             key, pressed_at = self.pressed
             scale = press_scale(now, pressed_at) if key == button.key else 1.0
             button.draw(canvas, focus=float(not self.menu.page and button.hit(point)), scale=scale)

@@ -14,10 +14,11 @@ import mod.client.extraClientApi as client_api
 
 from ...lib.chart import load_chart
 from ...common.config import SCREEN_RANGE
-from ...common.constant import BeatGrade, BlockId, ClientEvent, ClientModule
+from ...common.constant import BeatGrade, BlockId, ClientEvent, ClientModule, ScreenMode
 from ...nuoyanlib import client as nyl
 from ...nuoyanlib.client import LvComp
 from .._base.client import BaseClient
+from ..arcade.calibration import BEAT, PI, TAU
 from .board.board import BoardChart
 from .camera.cues import CameraTrack
 from .view import ScreenView
@@ -135,9 +136,10 @@ class RendererClient(BaseClient):
             if self.ready(view, args.pos, args.dimension):
                 self.visible.add(screen_id)
                 active = screen_id == active_id
-                view.draw(
-                    args.now, args.input_offset if active else 0.0, args.calibration_heading if active else None,
-                )
+                heading = args.calibration_heading if active else None
+                if not active and view.state['mode'] == ScreenMode.CALIBRATION:
+                    heading = ((view.menu_at - args.now) * PI / BEAT) % TAU
+                view.draw(args.now, args.input_offset if active else 0.0, heading)
                 self.BroadcastEvent(ClientEvent.AdrbSceneFrame, {
                     'id': screen_id, 'now': args.now, 'visible': True,
                     'map_offset': view.map_offset, 'map_reveal': view.map_reveal,

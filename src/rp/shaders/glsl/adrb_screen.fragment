@@ -227,7 +227,7 @@ void main() {
     } else if (mode == 2.0) {
         color = drawMenuMap(p, session, screen, scene, EXTRA_ACTOR_UNIFORM3);
     } else if (mode == 7.0 && session.z > 0.0) {
-        vec2 point = (p - vec2(0.5, 0.517)) * vec2(1.5, -1.0) / 0.168;
+        vec2 point = (p - vec2(261.0 / 768.0, 0.5)) * vec2(1.5, -1.0) / 0.168;
         color = drawPlanets(color, point, vec2(cos(session.w), sin(session.w)), screen, vec4(1.0));
     } else if (mode < 6.0) {
         bool playing = mode == 3.0;
