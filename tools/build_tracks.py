@@ -28,7 +28,7 @@ from track_shapes import (
 )
 
 
-ATLAS_PATH = Path("textures/entity/adrb/song_labels.png")
+ATLAS_PATH = Path("textures/entity/adrb/track_data.png")
 LAYOUT_PATH = Path("shaders/glsl/adrb_track_layout.h")
 ATLAS_WIDTH = 512
 MAX_ATLAS_HEIGHT = 4096
@@ -226,9 +226,9 @@ def _hash_cells(keys, size, factors):
     return longest + 1, factors, table
 
 
-def build_tracks(charts, labels, stage):
+def build_tracks(charts, stage):
     """
-    在曲名字图后存放所有谱面的空间索引和完整开始地图，并输出着色器采样布局。
+    生成包含谱面空间索引、开始地图和砖轮廓距离场的图集及采样布局。
     """
     # 曲目头部存储哈希表布局、地砖尺寸和两张判定索引的地址。
     if len(TRACK_PATHS) >= TRACK_CHART_BASE:
@@ -305,7 +305,7 @@ def build_tracks(charts, labels, stage):
 
     # 24 位地址可由 highp float 精确表示，两个尺寸均保持 2 的幂。
     rows = max(1, (len(texels) + ATLAS_WIDTH - 1) // ATLAS_WIDTH)
-    shape_row = labels.height + rows
+    shape_row = rows
     shape_columns = ATLAS_WIDTH // SHAPE_PIXELS
     shape_rows = (len(shapes) + shape_columns - 1) // shape_columns
     # 留出一个完整采样边距，使双线性采样不接触图块外缘的阴影。
@@ -318,9 +318,8 @@ def build_tracks(charts, labels, stage):
         data[3 * index:3 * index + 3] = value.to_bytes(3, "little")
     target = stage / ATLAS_PATH
     target.parent.mkdir(parents=True, exist_ok=True)
-    atlas = Image.new("RGBA", (ATLAS_WIDTH, height))
-    atlas.paste(labels, (0, 0))
-    atlas.paste(Image.frombytes("RGB", (ATLAS_WIDTH, rows), bytes(data)), (0, labels.height))
+    atlas = Image.new("RGB", (ATLAS_WIDTH, height))
+    atlas.paste(Image.frombytes("RGB", (ATLAS_WIDTH, rows), bytes(data)), (0, 0))
     for index, polygon, _ in shapes.values():
         origin = index % shape_columns * SHAPE_PIXELS, shape_row + index // shape_columns * SHAPE_PIXELS
         atlas.paste(shape_image(polygon, extent), origin)
@@ -331,9 +330,8 @@ def build_tracks(charts, labels, stage):
     layout.write_text(
         "// 由 tools/build_tracks.py 生成。\n"
         "const highp vec2 TRACK_ATLAS_SIZE = vec2({0}.0, {1}.0);\n"
-        "const highp float TRACK_LABEL_ROWS = {2}.0;\n"
-        "const int TRACK_BUCKET_PROBES = {3};\n"
-        "const int TRACK_CELL_TILES = {4};\n".format(ATLAS_WIDTH, height, labels.height, max_probes, max_tiles)
+        "const int TRACK_BUCKET_PROBES = {2};\n"
+        "const int TRACK_CELL_TILES = {3};\n".format(ATLAS_WIDTH, height, max_probes, max_tiles)
         + "const int TRACK_CHANNEL_TWEENS = {0};\n".format(max_tweens)
         + "const int TRACK_EFFECT_TWEENS = {0};\n".format(max_effect_tweens)
         + "const highp float TRACK_CHART_HEADER = {0}.0;\n".format(CHART_HEADER)

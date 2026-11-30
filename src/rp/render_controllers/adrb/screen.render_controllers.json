@@ -11,7 +11,7 @@
             "textures": [
                 "Texture.default",
                 "Texture.title_screen",
-                "Texture.song_labels"
+                "Texture.track_data"
             ]
         }
     }

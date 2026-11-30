@@ -9,7 +9,7 @@
             "textures": {
                 "default": "textures/entity/adrb/screen_labels",
                 "title_screen": "textures/entity/adrb/title_screen",
-                "song_labels": "textures/entity/adrb/song_labels"
+                "track_data": "textures/entity/adrb/track_data"
             },
             "geometry": {
                 "default": "geometry.nuoyan.adrb.screen"

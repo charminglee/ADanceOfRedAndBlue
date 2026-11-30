@@ -13,7 +13,7 @@ vec2 directionVector(float code) {
 }
 
 highp float trackTexel(highp float address) {
-    highp vec2 pixel = vec2(mod(address, TRACK_ATLAS_SIZE.x), TRACK_LABEL_ROWS + floor(address / TRACK_ATLAS_SIZE.x));
+    highp vec2 pixel = vec2(mod(address, TRACK_ATLAS_SIZE.x), floor(address / TRACK_ATLAS_SIZE.x));
     highp vec3 bytes = floor(texture2D(TEXTURE_2, (pixel + 0.5) / TRACK_ATLAS_SIZE).rgb * 255.0 + 0.5);
     return dot(bytes, vec3(1.0, 256.0, 65536.0));
 }

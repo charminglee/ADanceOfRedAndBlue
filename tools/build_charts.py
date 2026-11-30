@@ -25,15 +25,13 @@ SOURCE_AUDIO = ROOT / "assets" / "songs"
 FONT = ROOT / "assets" / "font" / "TerrarumSansBitmap.otf"
 TEMP = ROOT / ".tmp"
 CHART_MODULE = re.compile(r"adrb_scripts\.lib\.charts\.[a-z][a-z0-9_]*")
-LABEL_WIDTH = 512
-LABEL_HEIGHT = 32
 
 
 # 复用游戏端的谱面解析，保持音轨和实际游玩使用同一时间轴。
 sys.path.insert(0, str(ROOT / "src" / "bp"))
 from adrb_scripts.lib.chart import CHART_SOUND_PREFIX, load_chart
 from adrb_scripts.common.worlds import (
-    SONG_COVER_EFFECT_PREFIX, SONG_LABEL_ROWS, SONG_LABELS, SONG_UI_DETAIL_HEIGHT, SONG_UI_LABEL_HEIGHT,
+    SONG_COVER_EFFECT_PREFIX, SONG_UI_DETAIL_HEIGHT, SONG_UI_LABEL_HEIGHT,
     SONG_UI_LABEL_WIDTH, SONG_UI_ORDER, SONG_UI_WORLD_HEIGHT, WORLD_CHARTS, WORLD_IDS, WORLDS,
 )
 from build_tracks import build_tracks
@@ -44,29 +42,6 @@ SELECT_LABELS = Path("textures/entity/adrb/song_select_labels.png")
 COVER_TEXTURES = Path("textures/particle/adrb/song_cover")
 COVER_PARTICLES = Path("particles/adrb/song_cover")
 SELECT_PARTICLE = Path("particles/adrb/song_select.particle.json")
-
-
-def build_labels():
-    """
-    将选曲界面和各世界的曲名渲染为等高字图行。
-    """
-    atlas = Image.new("RGBA", (LABEL_WIDTH, SONG_LABEL_ROWS * LABEL_HEIGHT), (255, 255, 255, 0))
-    draw = ImageDraw.Draw(atlas)
-    font = ImageFont.truetype(str(FONT), 24)
-    for index, label in enumerate(SONG_LABELS):
-        size = 24
-        current = font
-        left, top, right, bottom = current.getbbox(label)
-        while right - left > LABEL_WIDTH - 16 and size > 8:
-            size -= 1
-            current = font.font_variant(size=size)
-            left, top, right, bottom = current.getbbox(label)
-        if right - left > LABEL_WIDTH - 16:
-            raise ValueError("曲名过长，字图无法完整显示：{0}".format(label))
-        x = (LABEL_WIDTH - (right - left)) // 2 - left
-        y = index * LABEL_HEIGHT + (LABEL_HEIGHT - (bottom - top)) // 2 - top
-        draw.text((x, y), label, font=current, fill=(255, 255, 255, 255))
-    return atlas
 
 
 def _song_text(draw, text, font, x, y, width, color, center=False):
@@ -181,7 +156,7 @@ def main():
             _publish(stage, outputs)
             print("已生成 {0} 首谱面的选曲字图和封面粒子定义。".format(len(paths)))
             return
-        outputs.extend(build_tracks(paths, build_labels(), stage))
+        outputs.extend(build_tracks(paths, stage))
         if args.tracks_only:
             _publish(stage, outputs)
             print("已生成 {0} 首谱面的完整轨道贴图。".format(len(paths)))
