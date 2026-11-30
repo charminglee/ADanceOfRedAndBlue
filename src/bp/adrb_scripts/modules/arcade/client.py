@@ -351,8 +351,11 @@ class ArcadeClient(BaseClient):
         if cleared:
             progress = nyl.read_setting(Data.PROGRESS_STORE, {}, True)
             chart_id = view.chart.id
-            best = progress[chart_id]['x_score'] if chart_id in progress else 0
-            progress[chart_id] = {'cleared': True, 'x_score': max(best, state['x_score'])}
+            record = progress.setdefault(chart_id, {'x_score': 0})
+            record.update(cleared=True, x_score=max(record['x_score'], state['x_score']))
+            accuracy = state['result'][6]
+            if accuracy >= 0:
+                record['x_accuracy'] = max(record.get('x_accuracy', 0), accuracy)
             nyl.save_setting(Data.PROGRESS_STORE, progress, True)
 
     def _clear_calibration(self):
