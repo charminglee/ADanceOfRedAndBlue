@@ -7,7 +7,7 @@
 通信分成两条通道：
 
 1. **运行时状态通道**：客户端通过 `SetBlockEntityExtraUniforms` 把轨道、镜头、UI 和判定文字写入屏幕主方块，片元着色器从四组 `EXTRA_ACTOR_UNIFORM1..4` 读取数据。
-2. **静态谱面数据通道**：谱面仍在 Python 2.7 模块中编写；构建工具把每条完整轨道编译成哈希索引和 24 位 RGB 数据像素，写进 `song_labels.png`，同时生成 `adrb_track_layout.h`。运行时传曲目编号、歌曲时钟和检查点分支，片元着色器从 `TEXTURE_2` 按网格查询并取样完整轨道。
+2. **静态谱面数据通道**：谱面仍在 Python 2.7 模块中编写。构建工具把每条完整轨道编译成哈希索引和 24 位 RGB 数据像素，写进 `track_data.png`，同时生成 `adrb_track_layout.h`。运行时传曲目编号、歌曲时钟和检查点分支，片元着色器从 `TEXTURE_2` 按网格查询并取样完整轨道。
 
 因此：
 
@@ -28,7 +28,7 @@
         └─ EXTRA_ACTOR_UNIFORM1..4 ──> adrb_screen.fragment
 
 构建期：
-Chart ──> tools/build_tracks.py ──> song_labels.png
+Chart ──> tools/build_tracks.py ──> track_data.png
                                 └─> adrb_track_layout.h
 
 运行时：
@@ -58,7 +58,7 @@ Chart ──> tools/build_tracks.py ──> song_labels.png
 | 着色器 | `src/rp/shaders/glsl/adrb_screen.fragment` | 解码状态、查询轨道并绘制 |
 | 材质 | `src/rp/materials/entity.material` | 将实体材质绑定到该片元着色器 |
 | 轨道构建 | `tools/build_tracks.py` | 生成轨道数据贴图与着色器布局常量 |
-| 完整资源构建 | `tools/build_charts.py` | 同时生成轨道、曲名图、音频切片和音效注册 |
+| 完整资源构建 | `tools/build_charts.py` | 同时生成轨道、共用字形图集、音频切片和音效注册 |
 
 ## 谱面如何加载
 
@@ -126,16 +126,16 @@ py -3 -B tools/build_charts.py
 1. 用项目自己的 `load_chart` 编译全部已注册谱面。
 2. 预摆 `PositionTrack`，将定时 `MoveTrack` 编成按通道分开的补间，包括检查点恢复分支；按起始姿态及动画扫过的范围登记每块砖可能覆盖的网格。
 3. 为每个网格建立哈希桶，候选记录保存砖号和姿态地址。每砖只存一份几何、初始姿态和补间：`Long` 存两端的连接方向，`Short` 存轮廓编号和旋转角。
-4. 把整数写成 24 位 RGB 像素，追加到 `src/rp/textures/entity/adrb/song_labels.png` 的曲名图下方。`Short` 按原版进出角生成的轮廓另存为距离场图块，同尺寸、同夹角的砖可旋转复用；`Long` 由着色器直接绘制切角砖芯和连接段。
-5. 生成 `src/rp/shaders/glsl/adrb_track_layout.h`，同步图集尺寸、数据与轮廓起始行、最大探测次数和单格最大砖数。
+4. 从 `src/rp/textures/entity/adrb/track_data.png` 的第一行起，把整数写成 24 位 RGB 像素。`Short` 按原版进出角生成的轮廓接在轨道数据后面，同尺寸、同夹角的砖可旋转复用。`Long` 由着色器直接绘制切角砖芯和连接段。
+5. 生成 `src/rp/shaders/glsl/adrb_track_layout.h`，同步图集尺寸、轮廓起始行、最大探测次数和单格最大砖数。
 
 生成后的常量类似：
 
 ```glsl
 const highp vec2 TRACK_ATLAS_SIZE = vec2(512.0, 512.0);
-const highp float TRACK_LABEL_ROWS = 256.0;
-const int TRACK_BUCKET_PROBES = 6;
-const int TRACK_CELL_TILES = 24;
+const highp float TRACK_SHAPE_ROW = 283.0;
+const int TRACK_BUCKET_PROBES = 7;
+const int TRACK_CELL_TILES = 27;
 ```
 
 材质中只对采样器 2 使用点采样：
@@ -451,11 +451,11 @@ origin = self.origin - input_offset
 
 | GLSL | 实体纹理键 | 文件 | 用途 |
 | --- | --- | --- | --- |
-| `TEXTURE_0` | `Texture.default` | `screen_labels.png` | 界面文字、数字、判定字图、按钮字图 |
-| `TEXTURE_1` | `Texture.title_screen` | `title_screen.png` | 标题页图标和图案 |
-| `TEXTURE_2` | `Texture.song_labels` | `song_labels.png` | 曲名字图 + 完整轨道哈希数据 |
+| `TEXTURE_0` | `Texture.font_atlas` | `font_atlas.png` | 共用字形，含标题、判定和粒子界面文字 |
+| `TEXTURE_1` | `Texture.graphics_atlas` | `graphics_atlas.png` | 地砖图标、地砖纹理和供着色器采样的其他图形 |
+| `TEXTURE_2` | `Texture.track_data` | `track_data.png` | 完整轨道哈希数据、开始地图格和砖轮廓距离场 |
 
-`TEXTURE_2` 同时承担曲名字图和轨道数据贴图。数据从 `TRACK_LABEL_ROWS` 指定的行开始。
+标题星空和地图展开时的标题淡出由 `adrb_title.h` 绘制。修改界面静态文字时更新 `texts.py` 并运行 `py -3 -B tools/build_charts.py --song-select-only`。构建脚本使用 TerrarumSansBitmap，以 32×32 像素图格生成字形，并在 `font_layout.py` 记录每个字符的 UV 和进位。新增着色器图标或纹理时，在 `graphics_atlas.png` 放置图块并在 `adrb_graphics.h` 登记取样坐标。
 
 ### 3. 方块实体 uniform
 
@@ -499,7 +499,7 @@ py -3 -B tools/build_charts.py
 
 - 完整轨道数据贴图。
 - `adrb_track_layout.h`。
-- 曲名图。
+- 共用字形图集和 UV 索引。
 - 音频切片和音效注册。
 
 如果音频切片已经存在且只想刷新棋盘，可执行：
