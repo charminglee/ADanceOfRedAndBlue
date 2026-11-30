@@ -21,6 +21,7 @@ CHART = {
     ),
     'settings': {
         'bpm': 150.0,
+        'artist': "Hafiz Azman",
         'offset': 30.0,
         'countdown_ticks': 4,
         'separate_countdown_time': False,

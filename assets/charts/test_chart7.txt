@@ -200,7 +200,7 @@
   "pathData": "RDL/DRRR/DL/DRRR/DL/DRRDLDR/DLDLLLLLLLURDLLLLLLLURDLLLLDRULLLLDRULLLLDDDRRRRRRRRRRRDL/DRRRRRRR/DL/DRRDLURRRRRDLURRRRDLURDDDDLURDDLLDR/DLLDRDL/DRRDLDR/DLLDRDL/DRDR/DL/DRRDLDR/DLLDRDL/DRRDLDR/DLLLURDDDLURDDLLLLUR/UL/UR",
   "settings": {
     "version": 15,
-    "artist": "",
+    "artist": "Cadence Hira",
     "specialArtistType": "None",
     "artistPermission": "",
     "song": "Spin 2 Win",

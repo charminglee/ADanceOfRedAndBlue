@@ -171,7 +171,7 @@
   "pathData": "RRRRRRRRRRRRRRRR\nRRRRRRRRRRRRRRRD\nRRRRRRRRRRRRRRRD\nRRRRRRRRRRRRRRRD\nRRRRRRRRRRRRRRRU\nRRRRRRRRRRRRRRRU\nRRRRRRRRRRRRRURU\nRRRRRRRRRDRDRDRD\nRRRRRRRRRRRRRURU\nRRRRRRRRRDRDRRRU\nRSRSRSRSRSRSRS",
   "settings": {
     "version": 15,
-    "artist": "",
+    "artist": "Hafiz Azman",
     "specialArtistType": "None",
     "artistPermission": "",
     "song": "A Dance of Fire and Ice",

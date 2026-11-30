@@ -33,7 +33,7 @@ LABEL_HEIGHT = 32
 sys.path.insert(0, str(ROOT / "src" / "bp"))
 from adrb_scripts.lib.chart import CHART_SOUND_PREFIX, load_chart
 from adrb_scripts.common.worlds import (
-    SONG_ARTISTS, SONG_COVER_EFFECT_PREFIX, SONG_LABEL_ROWS, SONG_LABELS, SONG_UI_DETAIL_HEIGHT, SONG_UI_LABEL_HEIGHT,
+    SONG_COVER_EFFECT_PREFIX, SONG_LABEL_ROWS, SONG_LABELS, SONG_UI_DETAIL_HEIGHT, SONG_UI_LABEL_HEIGHT,
     SONG_UI_LABEL_WIDTH, SONG_UI_ORDER, SONG_UI_WORLD_HEIGHT, WORLD_CHARTS, WORLD_IDS, WORLDS,
 )
 from build_tracks import build_tracks
@@ -94,7 +94,7 @@ def build_song_select_labels(charts):
     for index, (world, slot) in enumerate(SONG_UI_ORDER):
         name, path = WORLD_CHARTS[world][slot]
         chart = charts[path]
-        artist = SONG_ARTISTS.get(chart.id, "")
+        artist = chart.artist
         top = index * SONG_UI_DETAIL_HEIGHT / 2
         _song_text(draw, name, fonts[16], 0, top, 258, ink)
         _song_text(draw, artist, fonts[11], 0, top + 23, 258, muted)

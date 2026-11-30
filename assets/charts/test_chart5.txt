@@ -168,7 +168,7 @@
   ],
   "settings": {
     "version": 18,
-    "artist": "",
+    "artist": "Jade Kim",
     "specialArtistType": "None",
     "artistPermission": "",
     "song": "5-X The Midnight Train",

@@ -22,6 +22,7 @@ BP = ROOT / "src" / "bp"
 CHARTS = BP / "adrb_scripts" / "lib" / "charts"
 TEMP = ROOT / ".tmp"
 SETTING_FIELDS = (
+    ('artist', 'artist'),
     ('offset', 'offset'),
     ('countdownTicks', 'countdown_ticks'),
     ('separateCountdownTime', 'separate_countdown_time'),

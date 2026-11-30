@@ -117,6 +117,9 @@ class Chart(object):
         以出段所在的砖号挂动作，计算每段落点和每个检查点恢复位置。
         """
         settings = data['settings']
+        self.artist = settings.get('artist', "")
+        if not isinstance(self.artist, str):
+            raise ValueError("settings.artist must be a string")
         angles = [_number(angle, "angle_data[{0}]".format(i)) for i, angle in enumerate(data['angle_data'])]
         first_direction = next((angle for angle in angles if angle != 999.0), None)
         if first_direction is None:

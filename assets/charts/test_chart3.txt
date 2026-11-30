@@ -163,7 +163,7 @@
   ],
   "settings": {
     "version": 18,
-    "artist": "",
+    "artist": "Hafiz Azman",
     "specialArtistType": "None",
     "artistPermission": "",
     "song": "3-X THE WIND-UP",

@@ -176,7 +176,7 @@
   "pathData": "RERRRERRRERRRERRREURREURREURREUR\n\n\nRREULL/LQURR/REULL/LQURR/REULL/LQURR/REULL/LQU\n\nLLttDLLLttDLLLttDLLLttDL\nLLttDLLLttDLLLttDLLLttDL\n\nLSLSLSLSLXDXLXDXLXLXLLLL\n\nLLQLLLQURR/REULL/LQURDLLQLLL\nQLLLQURR/RERUL\n",
   "settings": {
     "version": 15,
-    "artist": "",
+    "artist": "Jade Kim",
     "specialArtistType": "None",
     "artistPermission": "",
     "song": "Love Letters",

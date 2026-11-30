@@ -48,22 +48,6 @@ WORLD_CHARTS = {world['id']: world['charts'] for world in WORLDS}
 SONG_COVER_EFFECT_PREFIX = "nuoyan:adrb_ui_song_cover_"
 
 
-SONG_ARTISTS = {
-    'test_chart1': "Hafiz Azman",
-    'test_chart2': "Hafiz Azman",
-    'test_chart3': "Hafiz Azman",
-    'test_chart4': "Jade Kim",
-    'test_chart5': "Jade Kim",
-    'test_chart6': "Jade Kim",
-    'test_chart7': "Cadence Hira",
-    'test_chart8': "Jade Kim & Hafiz Azman",
-    'test_chart9': "cYsmix",
-    'test_chart10': "Riya",
-    'test_chart11': "Yooh",
-    'test_chart12': "Riya",
-}
-
-
 # 与选曲着色器索引对应。多世界引用同一曲名时共用字图行。
 SONG_AUTO_PLAY_LABEL = "自动模式"
 SONG_LABELS = (

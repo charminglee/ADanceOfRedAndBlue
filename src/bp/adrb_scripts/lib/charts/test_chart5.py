@@ -21,6 +21,7 @@ CHART = {
     ),
     'settings': {
         'bpm': 170,
+        'artist': "Jade Kim",
         'offset': 1453,
         'countdown_ticks': 4,
         'separate_countdown_time': True,

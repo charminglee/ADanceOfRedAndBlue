@@ -149,7 +149,7 @@
   "pathData": "RRRRDDDDRRRRDDDDRRRRDDDDRRRRRUUURRRRDDDDRRRRDDDDRRRRDDDDRRRRUUUURS<RSRSRSR>XRXRXRXR>RRRRRRRRUOUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUULOLLLUUUULLLLUUUULLLLUUUULLLLLDDD",
   "settings": {
     "version": 15,
-    "artist": "",
+    "artist": "Hafiz Azman",
     "specialArtistType": "None",
     "artistPermission": "",
     "song": "Offbeats",
