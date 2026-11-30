@@ -102,8 +102,31 @@ class ScreenUI(object):
             button.draw(canvas, focus=float(not self.menu.page and button.hit(point)), scale=scale)
         if local:
             reload_notice(canvas, local.reload_status)
-            self.menu.draw(canvas, state, self.chart, point, local.mobile, now)
+            self._draw_menu(canvas, point, local.mobile, now)
         self.surface.draw(canvas.sprites)
+
+    def _draw_menu(self, canvas, point, mobile, now):
+        """
+        将设置菜单整组放到基础页面之前，保留组内层级和正面投影尺寸。
+        """
+        overlay = Canvas()
+        self.menu.draw(overlay, self.state, self.chart, point, mobile, now)
+        if not overlay.sprites:
+            return
+
+        page_top = max([sprite.depth for sprite in canvas.sprites.itervalues()] or [0])
+        menu_bottom = min(sprite.depth for sprite in overlay.sprites.itervalues())
+        lift = page_top + 1 - menu_bottom
+        if lift <= 0:
+            canvas.sprites.update(overlay.sprites)
+            return
+
+        # 每层向相机靠近 0.004 格，等比缩小屏面坐标以抵消透视放大。
+        for key, sprite in overlay.sprites.iteritems():
+            distance = 1.65 - (0.012 + 0.004 * sprite.depth)
+            projection = (distance - 0.004 * lift) / distance
+            bounds = tuple(0.5 + (edge - 0.5) * projection for edge in sprite.bounds)
+            canvas.sprites[key] = sprite._replace(bounds=bounds, depth=sprite.depth + lift)
 
     def hide(self):
         """
