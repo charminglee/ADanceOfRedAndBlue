@@ -13,10 +13,11 @@
 """
 
 
-from ....common.worlds import (
-    SONG_COVER_EFFECT_PREFIX, SONG_UI_DETAIL_HEIGHT, SONG_UI_LABEL_HEIGHT, SONG_UI_LABEL_WIDTH, SONG_UI_ORDER,
-    SONG_UI_WORLD_HEIGHT, WORLD_IDS,
-)
+from collections import namedtuple
+
+from ....common.worlds import SONG_COVER_EFFECT_PREFIX, WORLDS
+from .font import Label, label
+from .font_layout import SONG_CREDITS
 from .pause import LIGHTS, _perimeter
 from .sprites import Atlas, Region
 from .widgets import Button
@@ -26,11 +27,16 @@ WIDTH, HEIGHT = 768.0, 512.0
 # 选曲背景要越过屏面着色器略微提前写入的深度。
 LAYER_OFFSET = 2
 WHITE = (1.0, 1.0, 1.0)
+INK = (242 / 255.0, 242 / 255.0, 235 / 255.0)
 MUTED = (158 / 255.0, 176 / 255.0, 191 / 255.0)
 DIM = (94 / 255.0, 107 / 255.0, 125 / 255.0)
+NEW_INK = (1.0, 0.44, 0.49)
+CLEARED_INK = (0.40, 0.86, 0.69)
+AUTO_INK = (0.63, 0.82, 1.0)
 MINI_FRAME = (38 / 255.0, 46 / 255.0, 64 / 255.0)
 EMPTY_COVER = (11 / 255.0, 14 / 255.0, 22 / 255.0)
 ART = Atlas("nuoyan:adrb_ui_song_select", 2048, 1024)
+Badge = namedtuple("Badge", "region label tint")
 
 SKY = Region(ART, 0, 0, 728, 472)
 SKY_PULSE = Region(ART, 0, 480, 728, 472)
@@ -41,48 +47,45 @@ ROW = tuple(
 )
 PAGER = tuple(Region(ART, 736 + variant * 120, 716, 116, 64) for variant in range(4))
 SWITCH = tuple(Region(ART, 1220 + variant * 164, 716, 160, 64) for variant in range(3))
-PAGER_LABELS = (Region(ART, 1544, 0, 184, 80), Region(ART, 1732, 0, 184, 80))
-SWITCH_LABEL = Region(ART, 1544, 84, 144, 80)
-ROW_NEW = Region(ART, 1692, 92, 60, 32)
-ROW_CLEARED = Region(ART, 1756, 92, 76, 32)
-ROW_AUTO = Region(ART, 1836, 92, 64, 32)
+PAGER_ARROWS = (Region(ART, 1544, 0, 184, 80), Region(ART, 1732, 0, 184, 80))
+PAGER_LABELS = tuple(label(key, 92, 40, 13) for key in ("previous_page", "next_page"))
+SWITCH_LABEL = label("automatic", 72, 40, 13)
+ROW_NEW = Badge(Region(ART, 1692, 92, 60, 32), label("new_song", 30, 16, 10), NEW_INK)
+ROW_CLEARED = Badge(Region(ART, 1756, 92, 76, 32), label("cleared_song", 38, 16, 10), CLEARED_INK)
+ROW_AUTO = Badge(Region(ART, 1836, 92, 64, 32), label("auto_badge", 32, 16, 10), AUTO_INK)
 SWITCH_STATES = (Region(ART, 1544, 168, 112, 48), Region(ART, 1660, 168, 112, 48))
-AUTO_NOTE = Region(ART, 1544, 220, 424, 44)
-NEW = Region(ART, 1544, 268, 68, 38)
-CLEARED = Region(ART, 1616, 268, 88, 38)
-LAST_PLAYED = Region(ART, 1784, 268, 104, 32)
+SWITCH_STATE_LABELS = tuple(label(key, 27, 24, 12) for key in ("off", "on"))
+AUTO_NOTE = Badge(Region(ART, 1544, 220, 424, 44), label("auto_note", 212, 22, 13), AUTO_INK)
+NEW = Badge(Region(ART, 1544, 268, 68, 38), label("new_song", 34, 19, 11), NEW_INK)
+CLEARED = Badge(Region(ART, 1616, 268, 88, 38), label("cleared_song", 44, 19, 11), CLEARED_INK)
+LAST_PLAYED = Badge(Region(ART, 1784, 268, 104, 32), label("last_played", 52, 16, 10), MUTED)
 SONG_ENTRY = (Region(ART, 1888, 268, 53, 53), Region(ART, 1948, 268, 53, 53))
 EMPTY = Region(ART, 1664, 324, 368, 202)
-EMPTY_DETAILS = Region(ART, 1900, 666, 132, 100)
-BEST_LABEL = Region(ART, 1792, 724, 100, 38)
+EMPTY_LABEL = label("empty_songs", 184, 20, 15)
+EMPTY_HINT = label("empty_songs_hint", 184, 16, 11)
+EMPTY_DETAILS = (Label(u"—", 66, 24, 20), label("empty_song", 66, 22, 11))
+BEST_LABEL = label("best_accuracy", 50, 19, 10)
 SHEEN = Region(ART, 736, 788, 624, 208)
 TOASTS = tuple(Region(ART, 1372, 788 + index * 59, 448, 58) for index in range(4))
+TOAST_LABELS = tuple(
+    label(key, 224, 29, 13)
+    for key in ("song_error", "empty_songs", "first_page", "last_page")
+)
 COVER_FRAME = Region(ART, 1832, 788, 214, 214)
 GLYPHS = "0123456789/.%"
 GLYPH_ADVANCES = {' ': 0.2, '.': 0.3}
-DIGITS = {
-    size: {glyph: Region(ART, 1664 + index * 26, top, 24, 40) for index, glyph in enumerate(GLYPHS)}
-    for size, top in ((9, 534), (10, 578), (16, 622))
-}
-
-SONG_INDEX = {entry: index for index, entry in enumerate(SONG_UI_ORDER)}
-LABELS = Atlas("nuoyan:adrb_ui_song_select_labels", SONG_UI_LABEL_WIDTH, SONG_UI_LABEL_HEIGHT)
+WORLD_TITLES = {world['id']: Label(world['name'], 512, 44, 28, align=0.0, shadow=True) for world in WORLDS}
+DIGITS = {size: {glyph: Label(glyph, 12, 20, size) for glyph in GLYPHS} for size in (9, 10, 16)}
 
 
-def world_title(world):
+def song_details(name, path):
     """
-    读取世界名和同一字图中的红蓝错色。
+    分别排版列表文字和封面下方的标题、作者及 BPM。
     """
-    top = len(SONG_UI_ORDER) * SONG_UI_DETAIL_HEIGHT + WORLD_IDS.index(world) * SONG_UI_WORLD_HEIGHT
-    return Region(LABELS, 0, top, SONG_UI_LABEL_WIDTH, SONG_UI_WORLD_HEIGHT)
-
-
-def song_details(world, index):
-    """
-    分别读取列表文字和封面下方的标题、作者及 BPM。
-    """
-    top = SONG_INDEX[world, index] * SONG_UI_DETAIL_HEIGHT
-    return Region(LABELS, 0, top, 516, 80), Region(LABELS, 524, top, 440, SONG_UI_DETAIL_HEIGHT)
+    artist, bpm = SONG_CREDITS[path]
+    row = (Label(name, 258, 19.2, 16, align=0.0), Label(artist, 258, 13.2, 11, align=0.0))
+    feature = (Label(name, 220, 22.8, 19), Label(artist, 220, 13.2, 11), Label(bpm, 220, 12, 10))
+    return row, feature
 
 
 def cover(chart_id):
@@ -101,13 +104,27 @@ def image(canvas, key, region, rect, alpha=1.0, depth=5, tint=WHITE):
         return
     depth += LAYER_OFFSET
     x, y, width, height = rect
+    bounds = (x, y, x + width, y + height)
+    if isinstance(region, Label):
+        for suffix, glyph, box, ink, layer in region.layout(bounds, tint, depth):
+            _draw_image(canvas, (key, suffix), glyph, box, alpha, layer, ink)
+        return
+    _draw_image(canvas, key, region, bounds, alpha, depth, tint)
+
+
+def _draw_image(canvas, key, region, bounds, alpha, depth, tint):
+    """
+    将图块或字形裁剪到外框内侧，再补偿所在粒子层的透视。
+    """
+    x, y, end_x, end_y = bounds
     # 镜头正对屏幕时，过场中的滑动图块也要裁剪到外框内侧。
     left, top = max(20.0, x), max(20.0, y)
-    right, bottom = min(748.0, x + width), min(492.0, y + height)
+    right, bottom = min(748.0, end_x), min(492.0, end_y)
     if left >= right or top >= bottom:
         return
-    if left > x or top > y or right < x + width or bottom < y + height:
-        du, dv = (region.width - 1.0) / width, (region.height - 1.0) / height
+    if left > x or top > y or right < end_x or bottom < end_y:
+        du = (region.width - 1.0) / (end_x - x)
+        dv = (region.height - 1.0) / (end_y - y)
         region = Region(
             region.atlas, region.x + (left - x) * du, region.y + (top - y) * dv,
             1.0 + (right - left) * du, 1.0 + (bottom - top) * dv,
@@ -184,3 +201,10 @@ class CardPose(object):
         x, y, width, height = rect
         bounds = self.left + x * self.scale, self.top + y * self.scale, width * self.scale, height * self.scale
         image(self.canvas, (self.key, key), region, bounds, self.alpha * alpha, depth, tint)
+
+    def badge(self, key, badge, rect, alpha, depth):
+        """
+        为徽标底板叠加共用字形。
+        """
+        self.image(key, badge.region, rect, alpha, depth)
+        self.image((key, "text"), badge.label, rect, alpha, depth + 0.5, badge.tint)

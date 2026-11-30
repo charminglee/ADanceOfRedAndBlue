@@ -9,8 +9,8 @@
                 }
             ],
             "textures": [
-                "Texture.default",
-                "Texture.title_screen",
+                "Texture.font_atlas",
+                "Texture.graphics_atlas",
                 "Texture.track_data"
             ]
         }

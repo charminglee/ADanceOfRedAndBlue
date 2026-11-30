@@ -7,8 +7,8 @@
                 "default": "adrb_screen"
             },
             "textures": {
-                "default": "textures/entity/adrb/screen_labels",
-                "title_screen": "textures/entity/adrb/title_screen",
+                "font_atlas": "textures/entity/adrb/font_atlas",
+                "graphics_atlas": "textures/entity/adrb/graphics_atlas",
                 "track_data": "textures/entity/adrb/track_data"
             },
             "geometry": {

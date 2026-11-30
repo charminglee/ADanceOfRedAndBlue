@@ -16,15 +16,13 @@ const vec3 BLUE = vec3(0.24, 0.68, 1.0);
 const vec3 COPPER = vec3(0.78, 0.48, 0.29);
 const vec3 TEAL = vec3(0.40, 0.86, 0.69);
 const vec3 PANEL_BACKGROUND = vec3(12.0, 14.0, 17.0) / 255.0;
+#include "adrb_graphics.h"
 #include "adrb_tile_icons.h"
 #include "adrb_tiles.h"
 #include "adrb_track.h"
 
 const vec2 BOARD_ORIGIN = vec2(0.39, 0.51);
 const vec2 BOARD_GRID_SCALE = vec2(0.112 / 1.5, -0.112);
-bool contains(vec2 p, vec4 area) {
-    return all(greaterThanEqual(p, area.xy)) && all(lessThanEqual(p, area.zw));
-}
 
 vec3 drawFrame(vec3 color, vec2 p) {
     const vec2 resolution = vec2(192.0, 128.0);
@@ -72,6 +70,7 @@ vec3 drawFrame(vec3 color, vec2 p) {
 #include "adrb_planets.h"
 #include "adrb_failure.h"
 #include "adrb_labels.h"
+#include "adrb_title.h"
 
 struct BoardView {
     highp vec2 focus;
@@ -114,51 +113,6 @@ vec3 drawBoard(
     }
     // 复用按一砖距编码的球体样式、虚线交接和烟尘采样。
     return drawPlanets(color, worldPoint / view.tileSize, orbit / view.tileSize, screen, history);
-}
-
-const vec2 TITLE_SIZE = vec2(768.0, 512.0);
-const vec2 START_MAP_ORIGIN = TITLE_TILE_ORIGIN / TITLE_SIZE;
-const vec4 TITLE_ART = vec4(214.0, 50.0, 554.0, 122.0);
-const vec4 TITLE_TILES = vec4(272.0, 153.0, 496.0, 377.0);
-
-vec3 titleSample(vec2 pixel) {
-    return texture2D(TEXTURE_1, pixel / vec2(1024.0, 512.0)).rgb;
-}
-
-vec3 titleBackgroundPatch(vec2 pixel, vec4 bounds) {
-    vec2 a = bounds.xy;
-    vec2 b = bounds.zw;
-    vec2 t = (pixel - a) / (b - a);
-    vec3 horizontal = mix(titleSample(vec2(a.x, pixel.y)), titleSample(vec2(b.x, pixel.y)), t.x);
-    vec3 top = mix(titleSample(a), titleSample(vec2(b.x, a.y)), t.x);
-    vec3 bottom = mix(titleSample(vec2(a.x, b.y)), titleSample(b), t.x);
-    vec3 vertical = mix(titleSample(vec2(pixel.x, a.y)), titleSample(vec2(pixel.x, b.y)), t.y);
-    return horizontal + vertical - mix(top, bottom, t.y);
-}
-
-vec3 drawTitleFloor(vec2 pixel, vec2 tile, vec2 cell, bool showTile) {
-    bool core = max(abs(tile.x), abs(tile.y)) <= 1.0;
-    if (core && showTile && max(abs(cell.x), abs(cell.y)) < 35.0 / 76.0) {
-        float index = (1.0 - tile.y) * 3.0 + tile.x + 1.0;
-        return drawTitleTile(TEXTURE_1, cell * TITLE_TILE_PITCH, index);
-    }
-    if (contains(pixel, TITLE_TILES)) {
-        return titleBackgroundPatch(pixel, TITLE_TILES);
-    }
-    // 标题由粒子层绘制，场景只保留底图。
-    if (contains(pixel, TITLE_ART)) {
-        return titleBackgroundPatch(pixel, TITLE_ART);
-    }
-    return titleSample(pixel);
-}
-
-vec3 drawTitleScreen(vec2 p, highp vec4 session, highp vec3 screen, highp vec2 smoke) {
-    vec2 pixel = p * TITLE_SIZE;
-    vec2 grid = (p - START_MAP_ORIGIN) / BOARD_GRID_SCALE;
-    vec2 tile = floor(grid + 0.5);
-    vec3 color = drawTitleFloor(pixel, tile, grid - tile, true);
-    vec2 orbit = planetOrbit(screen.y, session.z);
-    return drawPlanets(color, grid, orbit, screen, vec4(session.y, session.w, smoke));
 }
 
 // 空格为 0，普通砖为 1，世界入口为世界编号加 1。
@@ -208,7 +162,8 @@ vec3 drawMenuMap(vec2 p, highp vec4 session, highp vec3 screen, highp vec4 mapVi
     vec2 orbit = planetOrbit(screen.y, mapView.w);
     highp vec4 history = vec4(session.y, session.w, mapView.yz);
 
-    return drawPlanets(color, point, orbit, screen, history);
+    color = drawPlanets(color, point, orbit, screen, history);
+    return unfold < 1.0 ? drawTitleWordmark(color, pixel, 1.0 - unfold) : color;
 }
 
 void main() {

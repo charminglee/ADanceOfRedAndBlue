@@ -258,7 +258,7 @@ vec3 drawTrack(vec3 background, highp vec2 point, highp float word, highp float 
         float marker = relative < 0.0 ? 0.0 : floor(geometry / markerBase);
         float edge = longHalfWidth > 0.0 ? trackLongEdge(local, geometry, longHalfWidth) : trackShapeEdge(local, geometry);
         vec4 layer = trackTileInk(
-            TEXTURE_0, local, edge, relative, marker, tempoFrame, address == finishAddress, tint, flash
+            local, edge, relative, marker, tempoFrame, address == finishAddress, tint, flash
         ) * opacity;
         color += transmission * layer.rgb;
         transmission *= 1.0 - layer.a;

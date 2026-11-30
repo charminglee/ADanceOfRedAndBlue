@@ -10,7 +10,7 @@
 
 from math import cos, pi, sin
 
-from .atlas import song_label
+from .font import SONG_SUBTITLES, Label, label
 from .pause import DIVIDER, LIGHTS
 from .sprites import Atlas, Region
 from .timeline import unit
@@ -46,17 +46,17 @@ def _region(x, y, width, height):
 
 
 MASK = _region(0, 0, 364, 4)
-CLEAR_TITLE = _region(0, 8, 144, 48)
-ACCURACY_LABEL = _region(152, 8, 64, 18)
-ACCURACY_CAPTION = _region(220, 8, 96, 16)
+CLEAR_TITLE = label("cleared", 144, 48, 40, shadow=True)
+ACCURACY_LABEL = label("accuracy", 64, 18, 13)
+ACCURACY_CAPTION = label("accuracy_caption", 96, 16, 10)
 RING_BASE = _region(0, 64, 144, 144)
 PIP = _region(152, 64, 28, 28)
 JUDGMENT_LABELS = tuple(
-    _region(192 + index % 3 * 100, 64 + index // 3 * 28, 96, 26)
-    for index in range(7)
+    label("result_" + key, 96, 26, 16)
+    for key in ("early", "perfect", "late", "too_early", "very_early", "very_late", "checkpoints")
 )
-LARGE_DIGITS = {glyph: _region(index * 38, 216, 36, 46) for index, glyph in enumerate(GLYPHS)}
-SMALL_DIGITS = {glyph: _region(index * 28, 268, 24, 26) for index, glyph in enumerate(GLYPHS)}
+LARGE_DIGITS = {glyph: Label(glyph, 36, 46, 34) for glyph in GLYPHS}
+SMALL_DIGITS = {glyph: Label(glyph, 24, 26, 18) for glyph in GLYPHS}
 
 
 def _ring_cell(index):
@@ -144,8 +144,7 @@ def _heading(canvas, name, age):
             _image(canvas, ("clear_divider_cap", index), LIGHTS[index], CENTER + direction * 115.0 * spread,
                    125.0, spread, depth=4)
     _image(canvas, "clear_divider_diamond", LIGHTS[2], CENTER, 125.0, _ease((age - 0.26) / 0.20, FADE), depth=5)
-    _image(canvas, "clear_song", song_label(name), CENTER, 146.5, _ease((age - 0.14) / 0.26, FADE),
-           tint=INK, size=(256, 16))
+    _image(canvas, "clear_song", SONG_SUBTITLES[name], CENTER, 146.5, _ease((age - 0.14) / 0.26, FADE), tint=INK)
 
 
 def _accuracy(canvas, accuracy, age):

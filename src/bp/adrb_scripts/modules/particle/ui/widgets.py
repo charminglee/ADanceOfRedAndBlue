@@ -9,7 +9,8 @@
 
 
 from ...arcade.layout import inside_button
-from .atlas import SOLID, digit
+from .atlas import SOLID
+from .font import Label
 from .sprites import Sprite
 
 
@@ -19,6 +20,7 @@ RED = (1.0, 0.24, 0.31)
 BLUE = (0.24, 0.62, 1.0)
 TEAL = (0.40, 0.86, 0.69)
 COPPER = (0.78, 0.54, 0.36)
+NUMBER_GLYPHS = {glyph: Label(glyph, 16, 20, 20) for glyph in "0123456789.%+-"}
 
 
 def centered(x, y, width, height):
@@ -39,6 +41,10 @@ class Canvas(object):
         """
         放置图集区域。
         """
+        if isinstance(region, Label):
+            for suffix, glyph, rect, ink, layer in region.layout(bounds, tint, depth):
+                self.sprites[(key, suffix)] = Sprite(glyph, rect, ink + (alpha,), layer)
+            return
         self.sprites[key] = Sprite(region, bounds, tint + (alpha,), depth)
 
     def panel(self, key, bounds, tint, alpha=1.0, depth=0):
@@ -54,7 +60,7 @@ class Canvas(object):
         text = str(value)
         start = x - (len(text) - 1) * glyph_width / 2.0
         for index, glyph in enumerate(text):
-            self.image((key, index), digit(glyph), centered(start + index * glyph_width, y, glyph_width, height),
+            self.image((key, index), NUMBER_GLYPHS[glyph], centered(start + index * glyph_width, y, glyph_width, height),
                        tint, alpha)
 
 

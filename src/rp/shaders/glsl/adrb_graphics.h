@@ -1,0 +1,15 @@
+#ifndef ADRB_GRAPHICS_H
+#define ADRB_GRAPHICS_H
+
+const highp vec2 GRAPHICS_ATLAS_SIZE = vec2(512.0);
+const vec2 SNAIL_SPRITES = vec2(0.0, 0.0);
+const vec2 RABBIT_SPRITES = vec2(192.0, 0.0);
+const vec2 TWIRL_SPRITE = vec2(256.0, 0.0);
+const vec2 TITLE_TILE_SPRITES = vec2(0.0, 256.0);
+
+vec4 graphicsSample(vec2 origin, vec2 size, vec2 local) {
+    highp vec2 pixel = origin + clamp(local * size, vec2(0.5), size - 0.5);
+    return texture2D(TEXTURE_1, pixel / GRAPHICS_ATLAS_SIZE);
+}
+
+#endif

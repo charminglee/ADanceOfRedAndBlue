@@ -13,9 +13,18 @@ from ....common.worlds import WORLD_IDS
 from ...arcade.calibration import CalibrationPhase
 from ...arcade.config import FAIL_ANIMATION_DURATION, FAIL_MAP_BUTTON
 from ...arcade.menu import CALIBRATION_TILE, CONTINUE_TILE, EXIT_TILE, WORLD_TILES
-from .atlas import TITLE_WORDMARK, map_label, screen_label
 from .calibration import OFFSET_BUTTONS
+from .font import label
 from .widgets import BLUE, COPPER, INK, MUTED, RED, TEAL, Button, centered
+
+
+RETURN_TO_MAP = label("return_to_map", 134, 29, 19)
+WORLD = label("world", 138, 25, 18)
+RESUME = label("resume", 180, 29, 23)
+NO_PROGRESS = label("no_progress", 131, 23, 18)
+CALIBRATION = label("calibration", 162, 29, 23)
+CALIBRATION_HINT = label("unavailable", 138, 24, 18)
+EXIT = label("exit", 161, 27, 24)
 
 
 def page_buttons(state, calibration, auto_play, now, start):
@@ -26,7 +35,7 @@ def page_buttons(state, calibration, auto_play, now, start):
     if mode == ScreenMode.FAIL:
         if now - start - state['elapsed'] < FAIL_ANIMATION_DURATION:
             return ()
-        return (Button("legacy_map", FAIL_MAP_BUTTON, (map_label(4), 0.174, 0.056), "map"),)
+        return (Button("legacy_map", FAIL_MAP_BUTTON, (RETURN_TO_MAP, 0.174, 0.056), "map"),)
     if mode == ScreenMode.CALIBRATION:
         return OFFSET_BUTTONS if calibration and calibration[0] == CalibrationPhase.READY else ()
     return ()
@@ -44,30 +53,27 @@ def map_page(canvas, state, camera, unfold):
     """
     标注世界入口、继续、校准和退出地砖，随地图展开淡入。
     """
-    if unfold < 1.0:
-        canvas.image("title", TITLE_WORDMARK, (214.0 / 768.0, 50.0 / 512.0, 554.0 / 768.0, 122.0 / 512.0),
-                     (1.0, 1.0, 1.0), 1.0 - unfold)
     if not unfold:
         return
     for tile, world in WORLD_TILES.items():
         x, y = _map_point(tile, camera)
         canvas.panel((tile, "sign"), centered(x, y - 0.19, 0.111, 0.116), (0.15, 0.11, 0.12), unfold)
-        canvas.image((tile, "world"), map_label(7), centered(x, y - 0.215, 0.18, 0.048), COPPER, unfold)
+        canvas.image((tile, "world"), WORLD, centered(x, y - 0.215, 0.18, 0.048), COPPER, unfold)
         canvas.number((tile, "number"), WORLD_IDS.index(world) + 1, x, y - 0.168, 0.024, 0.044, INK, unfold)
     if CONTINUE_TILE:
         x, y = _map_point(CONTINUE_TILE, camera)
-        canvas.image("map_resume", map_label(1), centered(x, y - 0.14, 0.235, 0.056), TEAL, unfold)
+        canvas.image("map_resume", RESUME, centered(x, y - 0.14, 0.235, 0.056), TEAL, unfold)
         world = state['resume_world']
         if world:
-            canvas.image("resume_world", map_label(7), centered(x - 0.021, y - 0.092, 0.157, 0.044), MUTED, unfold)
+            canvas.image("resume_world", WORLD, centered(x - 0.021, y - 0.092, 0.157, 0.044), MUTED, unfold)
             canvas.number("resume_number", world, x + 0.043, y - 0.092, 0.021, 0.041, MUTED, unfold)
         else:
-            canvas.image("map_no_save", map_label(6), centered(x, y - 0.092, 0.17, 0.044), MUTED, unfold)
+            canvas.image("map_no_save", NO_PROGRESS, centered(x, y - 0.092, 0.17, 0.044), MUTED, unfold)
     if CALIBRATION_TILE:
         x, y = _map_point(CALIBRATION_TILE, camera)
-        canvas.image("map_calibration", map_label(2), centered(x, y + 0.13, 0.211, 0.056), BLUE, unfold)
+        canvas.image("map_calibration", CALIBRATION, centered(x, y + 0.13, 0.211, 0.056), BLUE, unfold)
         if state['menu'][:2] == CALIBRATION_TILE:
-            canvas.image("calibration_hint", map_label(3), centered(x, y + 0.18, 0.180, 0.047), MUTED, unfold)
+            canvas.image("calibration_hint", CALIBRATION_HINT, centered(x, y + 0.18, 0.180, 0.047), MUTED, unfold)
     if EXIT_TILE:
         x, y = _map_point(EXIT_TILE, camera)
-        canvas.image("map_exit", screen_label(5), centered(x, y + 0.13, 0.21, 0.053), RED, unfold)
+        canvas.image("map_exit", EXIT, centered(x, y + 0.13, 0.21, 0.053), RED, unfold)

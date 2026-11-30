@@ -9,7 +9,7 @@
 
 
 from ....common.constant import ScreenMode
-from .atlas import placeholder
+from .atlas import GEAR
 from .pause import (
     BACK, CLOSE_DURATION, ICON_FRAME_COUNT, ICON_FRAME_DURATION, card_pose, draw_context,
     draw_footer, draw_heading, draw_mask, is_pause_page, main_cards, shake_offset,
@@ -19,7 +19,7 @@ from .timeline import PRESS_DURATION, Transition, press_scale, smooth, unit
 from .widgets import Button
 
 
-ENTRY = Button("settings_entry", (0.885, 0.04, 0.972, 0.17), (placeholder(6), 0.044, 0.069), "menu")
+ENTRY = Button("settings_entry", (0.885, 0.04, 0.972, 0.17), (GEAR, 0.044, 0.069), "menu")
 ICON_DURATION = ICON_FRAME_COUNT * ICON_FRAME_DURATION
 
 

@@ -1,16 +1,6 @@
 #ifndef ADRB_TILES_H
 #define ADRB_TILES_H
 
-const vec2 TITLE_TILE_ORIGIN = vec2(384.0, 265.0);
-const vec2 TITLE_TILE_PITCH = vec2(76.0, -76.0);
-
-// 图案索引 0–8 从左上角开始，按行排列。local 使用贴图像素坐标。
-vec3 drawTitleTile(sampler2D atlas, vec2 local, float index) {
-    vec2 cell = vec2(mod(index, 3.0), floor(index / 3.0)) - 1.0;
-    vec2 pixel = TITLE_TILE_ORIGIN + cell * abs(TITLE_TILE_PITCH) + local;
-    return texture2D(atlas, pixel / vec2(1024.0, 512.0)).rgb;
-}
-
 vec3 drawMapTile(vec3 color, vec2 point, float scale, bool hasIcon, vec3 accent) {
     if (max(abs(point.x), abs(point.y)) >= scale * 35.0 / 76.0) {
         return color;
@@ -20,7 +10,7 @@ vec3 drawMapTile(vec3 color, vec2 point, float scale, bool hasIcon, vec3 accent)
 }
 
 vec4 trackTileInk(
-    sampler2D icons, vec2 q, float edge, float index, float marker, float tempoFrame, bool finish, vec4 tint, vec4 flash
+    vec2 q, float edge, float index, float marker, float tempoFrame, bool finish, vec4 tint, vec4 flash
 ) {
     if (edge >= 0.042) {
         return vec4(0.0);
@@ -58,9 +48,9 @@ vec4 trackTileInk(
     if (marker == 2.0) {
         ink = drawCheckpointIcon(ink, iconPoint, TEAL);
     } else if (marker == 3.0) {
-        ink = drawRabbitIcon(ink, icons, iconPoint, tempoFrame);
+        ink = drawRabbitIcon(ink, iconPoint, tempoFrame);
     } else if (marker == 5.0) {
-        ink = drawSnailIcon(ink, icons, iconPoint, tempoFrame);
+        ink = drawSnailIcon(ink, iconPoint, tempoFrame);
     } else if (marker == 6.0) {
         vec2 pausePoint = abs(iconPoint);
         if (abs(pausePoint.x - 0.073) < 0.036 && pausePoint.y < 0.135) {
@@ -74,7 +64,7 @@ vec4 trackTileInk(
             ink = TEAL;
         }
     } else if (marker == 1.0 || marker == 4.0) {
-        ink = drawTwirlIcon(ink, icons, iconPoint, marker == 4.0);
+        ink = drawTwirlIcon(ink, iconPoint, marker == 4.0);
     }
     // 预乘颜色保留砖面遮住自身阴影的顺序。
     float shade = shadow * 0.72 * (1.0 - cover);

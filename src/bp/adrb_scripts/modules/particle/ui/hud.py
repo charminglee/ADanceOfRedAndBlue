@@ -13,11 +13,25 @@ import math
 from ....common.constant import ScreenMode
 from ....common.worlds import WORLD_CHARTS
 from ...arcade.config import FAIL_ANIMATION_DURATION, FAIL_RESULT_TIME
-from .atlas import LABELS, song_label
+from .font import Label, label
 from .result import clear_result
-from .sprites import Region
 from .timeline import smooth
 from .widgets import INK, TEAL, centered
+
+
+COUNTDOWN = tuple(Label(str(n), 65, 61, 54) for n in range(1, 4)) + (
+    label("prepare", 130, 61, 54),
+    label("start", 130, 61, 46),
+)
+READY = label("ready", 353, 92, 66)
+COMPLETION = label("completion", 189, 87, 62)
+DIGITS = {char: Label(char, 47, 87, 66) for char in "0123456789%"}
+RELOAD_LABELS = (label("reload_ok", 109, 20, 14), label("reload_unchanged", 109, 20, 14))
+SONG_NAMES = {
+    name: Label(name, 668, 42, 38)
+    for charts in WORLD_CHARTS.values()
+    for name, _ in charts
+}
 
 
 def countdown_stage(song_time, opening, count_in, arc):
@@ -52,13 +66,10 @@ def song_hud(canvas, state, chart, now, start, origin, input_offset):
         opening = arc if step == state['first_step'] else None
         stage = countdown_stage(now - start + origin - input_offset, opening, chart.count_in, arc)
         if stage:
-            # 在图集中心对称裁剪，避开和「3」共用一行的就绪提示。
-            width = 64 if stage <= 3 else 128
-            row = 28 if stage == 5 else 26 - stage
-            label = Region(LABELS, (LABELS.width - width) // 2, row * 64, width, 64)
-            bounds = centered(0.495, 0.277, width * 0.68 / LABELS.width, 0.12)
+            text = COUNTDOWN[stage - 1]
+            bounds = centered(0.495, 0.277, text.width / 1536.0, 0.12)
             # 切换阶段时先设好新发射器的尺寸和 UV，再发射粒子。
-            canvas.image(("countdown", stage), label, bounds, TEAL if stage == 5 else INK)
+            canvas.image(("countdown", stage), text, bounds, TEAL if stage == 5 else INK)
         return
     opacity = 1.0
     if mode == ScreenMode.FAIL:
@@ -69,20 +80,18 @@ def song_hud(canvas, state, chart, now, start, origin, input_offset):
     if mode == ScreenMode.CLEAR:
         clear_result(canvas, name, state['result'], now - start - state['elapsed'])
         return
-    canvas.image("song_title", song_label(name), centered(0.5, 0.084, 0.87, 0.082), alpha=opacity)
+    canvas.image("song_title", SONG_NAMES[name], centered(0.5, 0.084, 0.87, 0.082), alpha=opacity)
     if mode == ScreenMode.READY:
-        canvas.image("ready", Region(LABELS, 0, 1472, 224, 64), (0.27, 0.28, 0.73, 0.46))
+        canvas.image("ready", READY, (0.27, 0.28, 0.73, 0.46))
     elif mode == ScreenMode.FAIL:
         completion = (state['step'] - chart.first_step) * 100 // (chart.length - chart.first_step)
         text = str(completion) + "%"
         width = len(text) * 0.061
         x = 0.5 - (0.246 + 0.026) / 2.0
         for index, glyph in enumerate(text):
-            glyph_index = 10 if glyph == "%" else int(glyph)
-            sprite = Region(LABELS, glyph_index * 32, 1664, 32, 64)
-            canvas.image(("completion", index), sprite,
+            canvas.image(("completion", index), DIGITS[glyph],
                          centered(x - width / 2.0 + (index + 0.5) * 0.061, 0.7305, 0.061, 0.171), alpha=opacity)
-        canvas.image("failure", Region(LABELS, 352, 1664, 160, 64),
+        canvas.image("failure", COMPLETION,
                      centered(0.5 + (width + 0.026) / 2.0, 0.7305, 0.246, 0.171), alpha=opacity)
 
 
@@ -91,5 +100,4 @@ def reload_notice(canvas, status):
     显示现有着色器热更操作的反馈字图。
     """
     if status:
-        canvas.image("reload", Region(LABELS, 384, 1856 + (status - 1) * 24, 128, 24),
-                     centered(0.5, 0.0625, 0.1422, 0.04))
+        canvas.image("reload", RELOAD_LABELS[status - 1], centered(0.5, 0.0625, 0.1422, 0.04))

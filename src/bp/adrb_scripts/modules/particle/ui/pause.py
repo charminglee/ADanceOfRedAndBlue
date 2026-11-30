@@ -10,7 +10,7 @@
 
 from ....common.constant import ScreenMode
 from ....common.worlds import WORLD_CHARTS
-from .atlas import song_label
+from .font import SONG_SUBTITLES, Label, label
 from .sprites import Atlas, Region
 from .timeline import smooth, unit
 from .widgets import Button, centered
@@ -38,30 +38,33 @@ ICONS = {
 }
 LOCK = _region(232, 424, 14, 16)
 CARD_LABELS = {
-    'map': _region(256, 424, 96, 20),
-    'start_auto': _region(256, 448, 96, 20),
-    'restart': _region(232, 614, 96, 20),
-    'details': _region(256, 496, 96, 20),
-    'exit': _region(256, 520, 96, 20),
-    'restart_checkpoint': _region(344, 614, 96, 20),
+    'map': label("back", 96, 20, 16),
+    'start_auto': label("automatic", 96, 20, 16),
+    'restart': label("restart", 96, 20, 16),
+    'details': label("settings", 96, 20, 16),
+    'exit': label("exit", 96, 20, 16),
+    'restart_checkpoint': label("restart_checkpoint", 96, 20, 16),
 }
-BACK_LABEL = _region(256, 552, 96, 24)
-TITLES = tuple(_region(376, 424 + row * 52, 104, 48) for row in range(3))
+BACK_LABEL = label("back_with_arrow", 96, 24, 16)
+TITLES = tuple(label(key, 104, 48, 40, shadow=True) for key in ("pause", "menu", "settings"))
 DIVIDER = _region(0, 652, 224, 2)
 LIGHTS = tuple(_region(232 + index * 36, 638, 32, 32) for index in range(5))
 MASK = _region(0, 680, 364, 6)
-FOOTERS = tuple(_region(0, 692 + index * 20, 384, 18) for index in range(5))
-MAP_CONTEXT = _region(59, 794, 40, 16)
+FOOTERS = tuple(
+    label(key, 384, 18, 12)
+    for key in ("pause_blocked", "close_menu", "close_menu_mobile", "previous_menu", "previous_menu_mobile")
+)
+ESC_KEY = label("esc", 25, 18, 12)
+ESC_CAP = _region(162, 712, 25, 18)
+MAP_CONTEXT = label("pause_map", 256, 16, 12)
 PAGE_CONTEXTS = {
-    ScreenMode.SONGS: _region(69, 814, 19, 16),
-    ScreenMode.CALIBRATION: _region(69, 834, 20, 16),
+    ScreenMode.SONGS: label("pause_songs", 256, 16, 12),
+    ScreenMode.CALIBRATION: label("calibration", 256, 16, 12),
 }
-PROGRESS_PREFIX = _region(232, 794, 42, 16)
-PROGRESS_SUFFIX = _region(280, 794, 85, 16)
-PROGRESS_DIGITS = {
-    glyph: _region(232 + index * 11, 814, 9, 16)
-    for index, glyph in enumerate("0123456789%")
-}
+PROGRESS_PREFIX = label("pause_progress", 48, 16, 12)
+PROGRESS_SUFFIX = label("pause_interrupted", 86, 16, 12)
+CONTEXT_INK = (242.0 / 255, 242.0 / 255, 235.0 / 255)
+CONTEXT_MUTED = (158.0 / 255, 176.0 / 255, 191.0 / 255)
 
 
 WIDTH, HEIGHT = 768.0, 512.0
@@ -243,36 +246,36 @@ def draw_context(canvas, state, chart, alpha, shift):
     """
     center, y = 384.0 + shift, 174.0
     if not chart:
-        _image(canvas, "pause_context", PAGE_CONTEXTS.get(state['mode'], MAP_CONTEXT), center, y, alpha)
+        _image(canvas, "pause_context", PAGE_CONTEXTS.get(state['mode'], MAP_CONTEXT),
+               center, y, alpha, tint=CONTEXT_MUTED)
         return
 
     name = next(name for name, path in WORLD_CHARTS[state['world']] if path == state['chart'])
-    name_color = (242.0 / 255, 242.0 / 255, 235.0 / 255)
+    song = SONG_SUBTITLES[name]
     if not state['interrupted']:
-        _image(canvas, "pause_song", song_label(name), center, y, alpha, size=(256, 16), tint=name_color)
+        _image(canvas, "pause_song", song, center, y, alpha, tint=CONTEXT_INK)
         return
 
     completion = (state['step'] - chart.first_step) * 100 // (chart.length - chart.first_step)
-    digits = str(completion) + "%"
-    # 曲名字图以整行居中存放，按 Terrarum 的半宽与全宽字估算拼接位置。
-    title = name.decode("utf-8") if isinstance(name, bytes) else name
-    name_width = min(256.0, sum(9.6 if ord(char) > 127 else 4.8 for char in title))
-    glyph_advance = 5.40625
-    suffix_width = 30.0 + len(digits) * glyph_advance + 56.40625
-    start = center - (name_width + suffix_width) * 0.5
-    _image(canvas, "pause_song", song_label(name), start + name_width * 0.5, y, alpha, size=(256, 16), tint=name_color)
-    x = start + name_width
-    _image(canvas, "progress_prefix", PROGRESS_PREFIX, x + 21.0, y, alpha)
-    x += 30.0
-    for index, digit in enumerate(digits):
-        _image(canvas, ("progress", index), PROGRESS_DIGITS[digit], x + 4.5, y, alpha)
-        x += glyph_advance
-    _image(canvas, "progress_suffix", PROGRESS_SUFFIX, x + 42.5, y, alpha)
+    progress = Label(str(completion) + "%", 32, 16, 12)
+    parts = (song, PROGRESS_PREFIX, progress, PROGRESS_SUFFIX)
+    left = center - sum(part.advance for part in parts) * 0.5
+    for index, part in enumerate(parts):
+        _image(canvas, ("pause_context", index), part, left + part.advance * 0.5, y, alpha,
+               tint=CONTEXT_MUTED if index else CONTEXT_INK)
+        left += part.advance
 
 
 def draw_footer(canvas, index, alpha, shift, flash=0.0):
     """
     按当前页面显示底部提示。
     """
-    tint = (1.0, 1.0 - 0.42 * flash, 1.0 - 0.35 * flash)
-    _image(canvas, ("pause_footer", index), FOOTERS[index], 384.0 + shift, 407.0, alpha, tint=tint)
+    tint = (1.0, 1.0 - 0.42 * flash, 1.0 - 0.35 * flash) if index == 0 else CONTEXT_MUTED
+    center = 384.0 + shift
+    footer = FOOTERS[index]
+    if index in (1, 3):
+        key_x = center - (footer.advance + 6.0) * 0.5
+        _image(canvas, "pause_esc_cap", ESC_CAP, key_x, 407.0, alpha)
+        _image(canvas, "pause_esc_key", ESC_KEY, key_x, 407.0, alpha, 10, tint=CONTEXT_INK)
+        center += 15.5
+    _image(canvas, ("pause_footer", index), footer, center, 407.0, alpha, tint=tint)
