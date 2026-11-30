@@ -106,3 +106,21 @@ highp vec3 judgmentFontGlyph(highp float x, float grade) {
     }
     return vec3(-1.0);
 }
+const highp vec4 MAP_WORLD_GLYPHS = vec4(74.0, 171.0, -1.0, -1.0);
+const highp vec4 MAP_WORLD_ADVANCES = vec4(26.000000, 26.000000, 0.000000, 0.000000);
+const highp float MAP_WORLD_WIDTH = 52.000000;
+const highp vec4 MAP_RESUME_GLYPHS = vec4(183.0, 185.0, -1.0, -1.0);
+const highp vec4 MAP_RESUME_ADVANCES = vec4(26.000000, 26.000000, 0.000000, 0.000000);
+const highp float MAP_RESUME_WIDTH = 52.000000;
+const highp vec4 MAP_NO_PROGRESS_GLYPHS = vec4(146.0, 143.0, 209.0, 125.0);
+const highp vec4 MAP_NO_PROGRESS_ADVANCES = vec4(26.000000, 26.000000, 26.000000, 26.000000);
+const highp float MAP_NO_PROGRESS_WIDTH = 104.000000;
+const highp vec4 MAP_CALIBRATION_GLYPHS = vec4(154.0, 90.0, -1.0, -1.0);
+const highp vec4 MAP_CALIBRATION_ADVANCES = vec4(26.000000, 26.000000, 0.000000, 0.000000);
+const highp float MAP_CALIBRATION_WIDTH = 52.000000;
+const highp vec4 MAP_UNAVAILABLE_GLYPHS = vec4(146.0, 150.0, 126.0, 141.0);
+const highp vec4 MAP_UNAVAILABLE_ADVANCES = vec4(26.000000, 26.000000, 26.000000, 26.000000);
+const highp float MAP_UNAVAILABLE_WIDTH = 104.000000;
+const highp vec4 MAP_EXIT_GLYPHS = vec4(211.0, 91.0, -1.0, -1.0);
+const highp vec4 MAP_EXIT_ADVANCES = vec4(26.000000, 26.000000, 0.000000, 0.000000);
+const highp float MAP_EXIT_WIDTH = 52.000000;

@@ -20,7 +20,9 @@ from runpy import run_path
 from PIL import Image, ImageDraw, ImageFont
 
 from adrb_scripts.common.worlds import WORLDS
-from adrb_scripts.modules.particle.ui.texts import CALIBRATION_RANKS, DYNAMIC_GLYPHS, JUDGMENTS, TEXTS, TITLE
+from adrb_scripts.modules.particle.ui.texts import (
+    CALIBRATION_RANKS, DYNAMIC_GLYPHS, JUDGMENTS, MAP_LABELS, TEXTS, TITLE,
+)
 
 
 FONT = Path(__file__).resolve().parents[1] / "assets" / "font" / "TerrarumSansBitmap.otf"
@@ -73,6 +75,14 @@ def _add_glyphs(atlas, glyphs, requested):
         glyphs[char] = x / ATLAS_SIZE[0], y / ATLAS_SIZE[1], font.getlength(char)
 
 
+def _glyph_slot(entry):
+    """
+    将字形 UV 换算为统一图格编号。
+    """
+    u, v, _ = entry
+    return int(v * ATLAS_SIZE[1] / CELL_SIZE) * COLUMNS + int(u * COLUMNS)
+
+
 def _shader_run(text, glyphs, indent):
     """
     由字形进位生成片元所在的字符索引和字符内横坐标。
@@ -84,8 +94,8 @@ def _shader_run(text, glyphs, indent):
     ]
     cursor = 0.0
     for index, char in enumerate(text):
-        u, v, advance = glyphs[char]
-        slot = int(v * ATLAS_SIZE[1] / CELL_SIZE) * COLUMNS + int(u * COLUMNS)
+        advance = glyphs[char][2]
+        slot = _glyph_slot(glyphs[char])
         lines.append(
             "{0}if (x < {1:.6f}) return vec3({2}.0, x - {3:.6f}, {4}.0);".format(
                 indent, cursor + advance, slot, cursor, index,
@@ -98,7 +108,7 @@ def _shader_run(text, glyphs, indent):
 
 def _shader_layout(glyphs):
     """
-    为标题和局内判定生成同一套字形取样布局。
+    为标题、局内判定和地图标注生成同一套字形取样布局。
     """
     lines = [
         "// 由 tools/build_font.py 生成。",
@@ -106,20 +116,44 @@ def _shader_layout(glyphs):
         "const highp float FONT_COLUMNS = {0}.0;".format(COLUMNS),
         "const highp float FONT_CELL_SIZE = {0}.0;".format(CELL_SIZE),
         "const highp vec2 FONT_ORIGIN = vec2({0}.0, {1}.0);".format(LEFT, BASELINE),
+    ]
+    lines.extend([
         "",
         "highp vec3 titleFontGlyph(highp float x) {",
         *_shader_run(TITLE, glyphs, "    "),
         "}",
         "",
         "highp vec3 judgmentFontGlyph(highp float x, float grade) {",
-    ]
+    ])
     for text in dict.fromkeys(JUDGMENTS):
         grades = (index for index, label in enumerate(JUDGMENTS, 1) if label == text)
         condition = " || ".join("grade == {0}.0".format(grade) for grade in grades)
         lines.append("    if ({0}) {{".format(condition))
         lines.extend(_shader_run(text, glyphs, "        "))
         lines.append("    }")
-    return "\n".join(lines + ["    return vec3(-1.0);", "}", ""])
+    lines.extend([
+        "    return vec3(-1.0);",
+        "}",
+    ])
+    for key in MAP_LABELS:
+        text = TEXTS[key]
+        slots = [_glyph_slot(glyphs[char]) for char in text]
+        advances = [glyphs[char][2] for char in text]
+        slots.extend([-1] * (4 - len(slots)))
+        advances.extend([0.0] * (4 - len(advances)))
+        name = key.upper()
+        lines.extend([
+            "const highp vec4 MAP_{0}_GLYPHS = vec4({1});".format(
+                name, ", ".join("{0}.0".format(slot) for slot in slots),
+            ),
+            "const highp vec4 MAP_{0}_ADVANCES = vec4({1});".format(
+                name, ", ".join("{0:.6f}".format(advance) for advance in advances),
+            ),
+            "const highp float MAP_{0}_WIDTH = {1:.6f};".format(
+                name, sum(advances),
+            ),
+        ])
+    return "\n".join(lines + [""])
 
 
 def build_font(charts, source, stage):

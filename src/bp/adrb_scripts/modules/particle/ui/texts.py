@@ -14,6 +14,7 @@
 
 
 TITLE = u"红与蓝之舞"
+MAP_LABELS = ("world", "resume", "no_progress", "calibration", "unavailable", "exit")
 DYNAMIC_GLYPHS = u"0123456789.+-%/…"
 JUDGMENTS = (
     u"太快!!", u"太快!", u"稍快!", u"完美!", u"完美!", u"完美!",

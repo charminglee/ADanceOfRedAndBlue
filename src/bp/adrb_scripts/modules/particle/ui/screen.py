@@ -18,7 +18,7 @@ from ....nuoyanlib import client as nyl
 from ...arcade.layout import ORIENTATIONS
 from .calibration import CalibrationUI
 from .hud import reload_notice, song_hud
-from .pages import map_page, page_buttons
+from .pages import map_numbers, page_buttons
 from .settings import SettingsMenu
 from .song_select import SongSelect
 from .timeline import press_scale
@@ -189,7 +189,7 @@ class ScreenUI(object):
         point = local.point if local else None
 
         if mode in (ScreenMode.IDLE, ScreenMode.SELECT):
-            map_page(canvas, state, args.map_offset, args.map_reveal)
+            map_numbers(canvas, state, args.map_offset, args.map_reveal)
         elif mode == ScreenMode.SONGS:
             if not self.songs or self.songs_local != bool(local):
                 self.songs_local = bool(local)

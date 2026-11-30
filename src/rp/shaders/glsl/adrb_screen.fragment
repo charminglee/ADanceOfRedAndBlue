@@ -11,6 +11,7 @@ uniform highp vec4 EXTRA_ACTOR_UNIFORM3;
 uniform highp vec4 EXTRA_ACTOR_UNIFORM4;
 
 const vec3 INK = vec3(0.95, 0.95, 0.92);
+const vec3 MUTED = vec3(0.62, 0.69, 0.75);
 const vec3 RED = vec3(1.0, 0.23, 0.30);
 const vec3 BLUE = vec3(0.24, 0.68, 1.0);
 const vec3 COPPER = vec3(0.78, 0.48, 0.29);
@@ -71,6 +72,33 @@ vec3 drawFrame(vec3 color, vec2 p) {
 #include "adrb_failure.h"
 #include "adrb_labels.h"
 #include "adrb_title.h"
+
+vec3 mapText(
+    vec3 color, vec2 p, vec2 center, float glyphHeight,
+    highp vec4 glyphSlots, highp vec4 glyphAdvances, float glyphWidth, vec3 ink, float opacity
+) {
+    vec2 local = (p - center) / (glyphHeight * vec2(glyphWidth / FONT_CELL_SIZE / 1.5, 1.0)) + 0.5;
+    if (any(lessThan(local, vec2(0.0))) || any(greaterThan(local, vec2(1.0)))) {
+        return color;
+    }
+    highp float x = local.x * glyphWidth;
+    highp float y = local.y * FONT_CELL_SIZE - FONT_ORIGIN.y;
+    highp float slot = glyphSlots.x;
+    highp float cursor = 0.0;
+    if (glyphSlots.y >= 0.0 && x >= glyphAdvances.x) {
+        cursor = glyphAdvances.x;
+        slot = glyphSlots.y;
+    }
+    if (glyphSlots.z >= 0.0 && x >= cursor + glyphAdvances.y) {
+        cursor += glyphAdvances.y;
+        slot = glyphSlots.z;
+    }
+    if (glyphSlots.w >= 0.0 && x >= cursor + glyphAdvances.z) {
+        cursor += glyphAdvances.z;
+        slot = glyphSlots.w;
+    }
+    return mix(color, ink, fontGlyphMask(vec2(slot, x - cursor), y) * opacity);
+}
 
 struct BoardView {
     highp vec2 focus;
@@ -162,6 +190,48 @@ vec3 drawMenuMap(vec2 p, highp vec4 session, highp vec3 screen, highp vec4 mapVi
     vec2 orbit = planetOrbit(screen.y, mapView.w);
     highp vec4 history = vec4(session.y, session.w, mapView.yz);
 
+    if (unfold > 0.0) {
+        highp vec2 worldTile = tile - vec2(0.0, 2.0);
+        float world = menuMapCode(worldTile) - 1.0;
+        if (world >= 1.0) {
+            vec2 anchor = START_MAP_ORIGIN + (worldTile - camera) * BOARD_GRID_SCALE;
+            vec2 signDistance = abs(p - vec2(anchor.x, anchor.y - 0.19));
+            if (signDistance.x <= 0.0555 && signDistance.y <= 0.058) {
+                color = mix(color, vec3(0.15, 0.11, 0.12), unfold);
+            }
+            color = mapText(color, p, vec2(anchor.x, anchor.y - 0.215), 0.050,
+                            MAP_WORLD_GLYPHS, MAP_WORLD_ADVANCES, MAP_WORLD_WIDTH, COPPER, unfold);
+        }
+        if (MENU_MAP_RESUME.z > 0.0) {
+            vec2 anchor = START_MAP_ORIGIN + (MENU_MAP_RESUME.xy - camera) * BOARD_GRID_SCALE;
+            color = mapText(color, p, vec2(anchor.x, anchor.y - 0.14), 0.059,
+                            MAP_RESUME_GLYPHS, MAP_RESUME_ADVANCES, MAP_RESUME_WIDTH, TEAL, unfold);
+            if (resumeWorld < 0.5) {
+                color = mapText(color, p, vec2(anchor.x, anchor.y - 0.092), 0.041,
+                                MAP_NO_PROGRESS_GLYPHS, MAP_NO_PROGRESS_ADVANCES,
+                                MAP_NO_PROGRESS_WIDTH, MUTED, unfold);
+            } else {
+                color = mapText(color, p, vec2(anchor.x - 0.021, anchor.y - 0.092), 0.041,
+                                MAP_WORLD_GLYPHS, MAP_WORLD_ADVANCES, MAP_WORLD_WIDTH, MUTED, unfold);
+            }
+        }
+        if (MENU_MAP_CALIBRATION.z > 0.0) {
+            vec2 anchor = START_MAP_ORIGIN + (MENU_MAP_CALIBRATION.xy - camera) * BOARD_GRID_SCALE;
+            color = mapText(color, p, vec2(anchor.x, anchor.y + 0.13), 0.054,
+                            MAP_CALIBRATION_GLYPHS, MAP_CALIBRATION_ADVANCES,
+                            MAP_CALIBRATION_WIDTH, BLUE, unfold);
+            if (menuTile == MENU_MAP_CALIBRATION.xy) {
+                color = mapText(color, p, vec2(anchor.x, anchor.y + 0.18), 0.046,
+                                MAP_UNAVAILABLE_GLYPHS, MAP_UNAVAILABLE_ADVANCES,
+                                MAP_UNAVAILABLE_WIDTH, MUTED, unfold);
+            }
+        }
+        if (MENU_MAP_EXIT.z > 0.0) {
+            vec2 anchor = START_MAP_ORIGIN + (MENU_MAP_EXIT.xy - camera) * BOARD_GRID_SCALE;
+            color = mapText(color, p, vec2(anchor.x, anchor.y + 0.13), 0.054,
+                            MAP_EXIT_GLYPHS, MAP_EXIT_ADVANCES, MAP_EXIT_WIDTH, RED, unfold);
+        }
+    }
     color = drawPlanets(color, point, orbit, screen, history);
     return unfold < 1.0 ? drawTitleWordmark(color, pixel, 1.0 - unfold) : color;
 }
