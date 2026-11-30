@@ -6,6 +6,10 @@
             "msaaSupport": "Both",
             "+samplerStates": [
                 {
+                    "samplerIndex": 0,
+                    "textureFilter": "Point"
+                },
+                {
                     "samplerIndex": 2,
                     "textureFilter": "Point"
                 }

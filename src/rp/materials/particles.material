@@ -6,6 +6,14 @@
                 "DisableDepthWrite"
             ],
             "fragmentShader": "shaders/adrb_ui_particle.fragment"
+        },
+        "adrb_ui_font:adrb_ui_particles": {
+            "+samplerStates": [
+                {
+                    "samplerIndex": 0,
+                    "textureFilter": "Point"
+                }
+            ]
         }
     }
 }

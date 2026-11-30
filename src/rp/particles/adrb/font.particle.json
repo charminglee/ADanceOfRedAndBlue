@@ -4,7 +4,7 @@
         "description": {
             "identifier": "nuoyan:adrb_ui_font",
             "basic_render_parameters": {
-                "material": "adrb_ui_particles",
+                "material": "adrb_ui_font",
                 "texture": "textures/entity/adrb/font_atlas"
             }
         },
