@@ -669,7 +669,7 @@ function buildSongs(layer, { mode = 'normal', inert = false } = {}) {
     feat.querySelector('.f-author').textContent = s ? s.a : '暂无曲目';
     feat.querySelector('.f-meta').textContent = s ? `BPM ${s.bpm}` : '';
     feat.querySelector('.f-badges').innerHTML = !s ? '' : s.clear
-      ? `<span class="badge ok">已通关</span><span class="badge best">最佳准度 ${s.bestAccuracy.toFixed(2)}%</span>` : '<span class="badge new">新曲</span>';
+      ? `<span class="badge ok">已通关</span><span class="badge best">最佳准度 ${accuracyText(s.bestAccuracy)}%</span>` : '<span class="badge new">新曲</span>';
   };
   const setFeat = i => {
     if (i === featIdx) return;
@@ -859,6 +859,9 @@ function xAccuracy(r) {
   const w = 100 * r.perfect + 75 * (r.slightEarly + r.slightLate) + 40 * (r.veryEarly + r.veryLate) + 20 * (r.tooEarly + r.tooLate);
   return Math.round(w * 100 / n * Math.pow(.9875, r.checkpoints));
 }
+function accuracyText(value) {
+  return value === 100 ? '100' : value.toFixed(2);
+}
 const RESULT_JUDGMENTS = [
   { label: '稍快', value: RESULT.slightEarly, color: 'var(--j-slight)' },
   { label: '完美', value: RESULT.perfect, color: 'var(--j-perfect)' },
@@ -902,7 +905,7 @@ function mountResult(layer, state) {
     onTick(t => {
       const e = t - t0;
       const progress = easeOut((e - .6) / .9);
-      digits.textContent = (acc100 * progress / 100).toFixed(2);
+      digits.textContent = accuracyText(acc100 * progress / 100);
       const lit = Math.round(progress * acc100 / 10000 * pips.length);
       pips.forEach((pip, i) => pip.classList.toggle('on', i < lit));
       counts.forEach(({ number, value, delay }) => {
@@ -1247,7 +1250,7 @@ const NOTES = {
   result: `<h2>结算界面</h2><p>通关后，标题栏、精准度和判定统计从上到下垂直居中排列。按任意打拍键或轻点屏幕返回地图。</p>
   <h3>布局</h3><ul>
   <li>标题栏复用暂停界面的布局，依次显示「通关！」、左红右蓝的分割线和曲名。</li>
-  <li>精准度沿用 X-Accuracy（已乘 0.9875 的检查点次数次方），保留两位小数。精准度数字居中，百分号贴在右侧并与数字底边对齐。外圈 24 格以黑色为底，按精准度比例填色并泛光。</li>
+  <li>精准度沿用 X-Accuracy（已乘 0.9875 的检查点次数次方），100% 时显示整数，其余值保留两位小数。精准度数字居中，百分号贴在右侧并与数字底边对齐。外圈 24 格以黑色为底，按精准度比例填色并泛光。</li>
   <li>判定统计以每项中文名称为居中基准，数字放在名称右侧。第一行是「稍快、完美、稍慢」，第二行是「提前、太快、太慢」，第三行显示已用检查点。</li></ul>
   <h3>判定颜色（与局内判定字一致）</h3><table><tr><th>结算项</th><th>局内文字</th><th>颜色</th></tr>
   <tr><td>稍快</td><td>稍快!</td><td><span class="sw" style="background:#FCFF4D"></span>#FCFF4D</td></tr>
@@ -1295,7 +1298,7 @@ const NOTES = {
   <li>点击规则统一：点列表行或大封面都直接进入准备页，和现状一样只需点一次。</li>
   <li>键鼠 / 手柄：准星瞄到哪一行，左侧就显示哪首的大封面和信息。触屏没有悬停，左侧显示「上次游玩」。</li>
   <li>自动模式开关并排显示「关」和「开」。关闭时左格灰白高亮，开启时右格亮蓝。打开后每行显示 AUTO，大封面下写明「自动演示 · 不保存成绩」（<code>_save_run</code> 在自动模式下直接返回）。</li>
-  <li>已通关 / 新曲读 <code>PROGRESS_STORE</code> 的 cleared；「最佳准度」显示最高 X-Accuracy，保留两位小数。设计稿使用示例准度，当前游戏存档记录的是 X-Score。</li>
+  <li>已通关 / 新曲读 <code>PROGRESS_STORE</code> 的 cleared；「最佳准度」显示最高 X-Accuracy，100% 时显示整数，其余值保留两位小数。设计稿使用示例准度，当前游戏存档记录的是 X-Score。</li>
   <li>到第一页或最后一页时翻页键置灰（现状是隐藏），点击会抖动并提示原因。</li>
   <li>空世界和加载失败沿用现有两条提示；加载失败改为底部红框提示条。</li></ul>
   <div class="warn"><b>建议（不在本次范围）：</b>准备页现在不能回到选曲，点错曲目只能回地图重走一遍。可以在准备页加「返回选曲」。</div>

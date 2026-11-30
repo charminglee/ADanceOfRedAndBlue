@@ -34,6 +34,15 @@ PAGE_EXIT = 0.24
 SONG_EXIT = 0.46
 
 
+def _format_accuracy(value):
+    """
+    精准度为 100% 时省略小数，其余值保留两位小数。
+    """
+    if value == 100.0:
+        return "100"
+    return "{0:.2f}".format(value)
+
+
 class SongSelect(object):
     """
     保存一块屏幕的选曲预览、控件动画和本机成绩。
@@ -216,7 +225,7 @@ class SongSelect(object):
         if 'x_accuracy' not in record:
             card.badge("badge", CLEARED, (98 + shift, 303, 44, 19), alpha, 6)
             return
-        text = "{0:.2f}%".format(record['x_accuracy'] / 100.0)
+        text = _format_accuracy(record['x_accuracy'] / 100.0) + "%"
         width = 48.0 + sum(glyph_advance(glyph, 10) for glyph in text)
         left = 120.0 - (44.0 + width) * 0.5 + shift
         card.badge("badge", CLEARED, (left - 3.0, 303, 44, 19), alpha, 6)

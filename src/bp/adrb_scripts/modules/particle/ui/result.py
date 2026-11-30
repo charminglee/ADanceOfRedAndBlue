@@ -10,11 +10,10 @@
 
 from math import cos, pi, sin
 
-from .font import SONG_SUBTITLES, Label, label
+from .atlas import Atlas, Region
 from .pause import DIVIDER, LIGHTS
-from .sprites import Atlas, Region
 from .timeline import unit
-from .widgets import centered
+from .widgets import Label, SONG_SUBTITLES, centered, label
 
 
 ATLAS = Atlas("nuoyan:adrb_ui_result", 1024, 1024)
@@ -36,6 +35,15 @@ POP = (0.34, 1.56, 0.64, 1.0)
 GLYPHS = "0123456789.-%"
 ADVANCES = dict.fromkeys(GLYPHS, 0.45)
 ADVANCES.update({'.': 0.3, '-': 0.65})
+
+
+def _format_accuracy(value):
+    """
+    精准度为 100% 时省略小数，其余值保留两位小数。
+    """
+    if value == 100.0:
+        return "100"
+    return "{0:.2f}".format(value)
 
 
 def _region(x, y, width, height):
@@ -157,7 +165,7 @@ def _accuracy(canvas, accuracy, age):
     _image(canvas, "clear_accuracy_caption", ACCURACY_CAPTION, CENTER, 290.0,
            _ease((age - 0.60) / 0.26, FADE), tint=CAPTION_INK)
     progress = _count_up((age - 0.60) / 0.90)
-    text = "{0:.2f}".format(accuracy * progress / 100.0) if accuracy >= 0 else "-"
+    text = _format_accuracy(accuracy * progress / 100.0) if accuracy >= 0 else "-"
     width = 34.0 * sum(ADVANCES[glyph] for glyph in text)
     _number(canvas, "clear_accuracy", text, CENTER - width * 0.5, 269.6, 34, INK)
     if accuracy < 0:
