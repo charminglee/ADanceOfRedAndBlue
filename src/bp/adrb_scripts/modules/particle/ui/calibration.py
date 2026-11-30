@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-30
+#   Date  : 2026-12-01
 #  ⠀
 # =================================================
 
@@ -26,7 +26,7 @@ from .widgets import Button, Label, label
 
 ATLAS = Atlas("nuoyan:adrb_ui_calibration", 1024, 512)
 PANEL_LEFT = 388.0
-PANEL_TOP = 168.0
+PANEL_TOP = 156.0
 PANEL_CENTER = 491.0
 PANEL_RIGHT = 594.0
 ORBIT_X = CALIBRATION_ORBIT_CENTER[0] * 768.0
@@ -50,35 +50,38 @@ TITLE = label("calibration", 104, 48, 40, shadow=True)
 BUTTON_FACE = _region(108, 0, 68, 68)
 BUTTON_FOCUS = (_region(180, 0, 68, 68), _region(252, 0, 68, 68))
 BUTTON_FLASH = (_region(324, 0, 68, 68), _region(396, 0, 68, 68))
-BUTTON_SIGNS = tuple(Label(char, 14, 14, 22) for char in "-+")
+BUTTON_SIGNS = tuple(Label(char, 20, 32, 28) for char in "-+")
 MARKS = (_region(468, 20, 9, 9), _region(484, 20, 9, 9))
 OUTLIER_PIP = _region(500, 20, 10, 10)
-START_HINT = label("calibration_start", 160, 20, 16)
+START_HINT = label("calibration_start", 224, 28, 22)
 HEADS = {
-    CalibrationPhase.SAMPLING: (label("calibration_sampling", 160, 20, 16, align=0.0), INK),
-    CalibrationPhase.COMPLETE: (label("calibration_complete", 160, 20, 16, align=0.0), TEAL),
-    CalibrationPhase.OVERLOAD: (label("calibration_overload", 160, 20, 16, align=0.0), (0.85, 0.35, 1.0)),
-    CalibrationPhase.OBSERVING: (label("calibration_observing", 160, 20, 16, align=0.0), (0.62, 0.69, 0.75)),
+    CalibrationPhase.SAMPLING: (label("calibration_sampling", 206, 30, 24, align=0.0), INK),
+    CalibrationPhase.COMPLETE: (label("calibration_complete", 206, 30, 24, align=0.0), TEAL),
+    CalibrationPhase.OVERLOAD: (label("calibration_overload", 206, 30, 24, align=0.0), (0.85, 0.35, 1.0)),
+    CalibrationPhase.OBSERVING: (label("calibration_observing", 206, 30, 24, align=0.0), (0.62, 0.69, 0.75)),
 }
-OVERLOAD_TIPS = tuple(label(key, 168, 16, 11, align=0.0) for key in ("calibration_overload_tip", "calibration_single_press"))
+OVERLOAD_TIPS = tuple(
+    label(key, 260, 22, 17, align=0.0)
+    for key in ("calibration_overload_tip", "calibration_single_press")
+)
 ACTIONS = {
-    CalibrationPhase.COMPLETE: label("calibration_return", 144, 17, 15),
-    CalibrationPhase.OVERLOAD: label("calibration_retry", 144, 17, 15),
+    CalibrationPhase.COMPLETE: label("calibration_return", 192, 28, 22),
+    CalibrationPhase.OVERLOAD: label("calibration_retry", 192, 28, 22),
 }
-OFFSET_LABELS = tuple(label(key, 96, 14, 11, align=0.0) for key in ("average_offset", "input_offset"))
-STABILITY = label("stability", 96, 14, 11, align=0.0)
-COUNT_PREFIX = label("samples", 24, 14, 11, align=0.0)
-COUNT_SUFFIX = label("sample_limit", 32, 14, 11, align=0.0)
-COUNT_DIGITS = tuple(Label(str(index), 8, 14, 11) for index in range(10))
-RANKS = tuple(Label(rank, 18, 27, 25) for rank in CALIBRATION_RANKS)
+OFFSET_LABELS = tuple(label(key, 96, 22, 18, align=0.0) for key in ("average_offset", "input_offset"))
+STABILITY = label("stability", 96, 22, 18, align=0.0)
+COUNT_PREFIX = label("samples", 40, 22, 18, align=0.0)
+COUNT_SUFFIX = label("sample_limit", 40, 22, 18, align=0.0)
+COUNT_DIGITS = tuple(Label(str(index), 12, 22, 18, align=0.0) for index in range(10))
+RANKS = tuple(Label(rank, 32, 36, 32, align=1.0) for rank in CALIBRATION_RANKS)
 RANK_TINTS = ((0.62, 0.69, 0.75),) * 3 + (INK, (0.50, 0.74, 0.92), INK, (0.62, 0.69, 0.75))
-OFFSET_GLYPHS = tuple(Label(glyph, 22, 36, 29) for glyph in u"+-0123456789—")
-OFFSET_ADVANCE = (13.5, 9.0) + (13.5,) * 10 + (19.5,)
-UNIT = label("milliseconds", 26, 36, 12, align=0.0)
+OFFSET_GLYPHS = {glyph: Label(glyph, 40, 44, 40, align=0.0) for glyph in u"+-0123456789—"}
+UNIT = label("milliseconds", 26, 44, 18, align=0.0)
+UNIT_GAP = 4.0
 MUTED = (0.62, 0.69, 0.75)
-DIM = (0.37, 0.42, 0.49)
 OFFSET_BUTTONS = tuple(
-    Button(("offset", direction), bounds, (sign, 14.0 / 768.0, 14.0 / 512.0), "calibration_offset", direction)
+    Button(("offset", direction), bounds, (sign, sign.width / 1536.0, sign.height / 1024.0),
+           "calibration_offset", direction)
     for (direction, bounds), sign in zip(CALIBRATION_OFFSET_BUTTONS, BUTTON_SIGNS)
 )
 
@@ -109,16 +112,16 @@ def _milliseconds(canvas, value, x, y, alpha, roll=(0.0, 1.0)):
     用字形的实际进位将偏移值和毫秒单位作为一组居中。
     """
     if value is None:
-        glyphs = (12,)
+        text = u"—"
     else:
-        text = "%+d" % value if value > 0 else str(value)
-        glyphs = tuple("+-0123456789".index(char) for char in text)
-    width = sum(OFFSET_ADVANCE[glyph] for glyph in glyphs) + 16.0
+        text = u"%+d" % value if value > 0 else u"%d" % value
+    glyphs = [OFFSET_GLYPHS[char] for char in text]
+    width = sum(glyph.advance for glyph in glyphs) + UNIT_GAP + UNIT.advance
     left = x - width * 0.5
     for index, glyph in enumerate(glyphs):
-        _place(canvas, ("milliseconds", index), OFFSET_GLYPHS[glyph], left, y + roll[0], alpha * roll[1])
-        left += OFFSET_ADVANCE[glyph]
-    _place(canvas, "milliseconds_unit", UNIT, left + 3.0, y + 4.0, alpha, MUTED)
+        _place(canvas, ("milliseconds", index), glyph, left, y + roll[0], alpha * roll[1])
+        left += glyph.advance
+    _place(canvas, "milliseconds_unit", UNIT, left + UNIT_GAP, y + 7.0, alpha, MUTED)
 
 
 def _draw_header(canvas, age, alpha):
@@ -192,7 +195,7 @@ class CalibrationUI(object):
             _draw_header(canvas, age, alpha)
             direction, at = self.offset_roll
             roll = _ease_out((now - at) / 0.15) if direction else 1.0
-            _milliseconds(canvas, calibration[1], 384.0 + shift, 228.0, alpha, (direction * 10.0 * (1.0 - roll), roll))
+            _milliseconds(canvas, calibration[1], 384.0 + shift, 224.0, alpha, (direction * 10.0 * (1.0 - roll), roll))
             _image(canvas, "calibration_start", START_HINT, 384.0 + shift, 318.0, alpha * _blink(age))
             self._draw_buttons(canvas, point, pressed, now, alpha, shift)
             return
@@ -207,14 +210,14 @@ class CalibrationUI(object):
         if phase in (CalibrationPhase.SAMPLING, CalibrationPhase.COMPLETE):
             complete = phase == CalibrationPhase.COMPLETE
             measured = complete or len(calibration[5]) >= 4
-            _place(canvas, "calibration_offset", OFFSET_LABELS[complete], left, 252.0, alpha, MUTED)
-            _milliseconds(canvas, calibration[1] if measured else None, PANEL_CENTER + shift, 268.0, alpha)
-            _place(canvas, "calibration_stability", STABILITY, left, 322.0, alpha, MUTED)
+            _place(canvas, "calibration_offset", OFFSET_LABELS[complete], left, 245.0, alpha, MUTED)
+            _milliseconds(canvas, calibration[1] if measured else None, PANEL_CENTER + shift, 271.0, alpha)
+            _place(canvas, "calibration_stability", STABILITY, left, 332.0, alpha, MUTED)
             rank = calibration[2] if measured else 6
-            _place(canvas, "rank_value", RANKS[rank], PANEL_RIGHT + shift - 18.0, 316.0, alpha, RANK_TINTS[rank])
+            _place(canvas, "rank_value", RANKS[rank], PANEL_RIGHT + shift - 32.0, 325.0, alpha, RANK_TINTS[rank])
         elif phase == CalibrationPhase.OVERLOAD:
             for index, region in enumerate(OVERLOAD_TIPS):
-                _place(canvas, ("overload_tip", index), region, left, 204.0 + index * 20.0, alpha, DIM)
+                _place(canvas, ("overload_tip", index), region, left, 199.0 + index * 25.0, alpha, MUTED)
         if phase in ACTIONS and age >= 1.0:
             appear = smooth((age - 1.0) / 0.26) * _blink(age - 1.0)
             _image(canvas, "calibration_action", ACTIONS[phase], 384.0, 409.6, alpha * appear)
@@ -224,19 +227,21 @@ class CalibrationUI(object):
         """
         用十五格进度区分有效样本与离群样本。
         """
-        _place(canvas, "sample_prefix", COUNT_PREFIX, left, 204.0, alpha, MUTED)
-        x = left + 19.8
+        top = 192.0
+        _place(canvas, "sample_prefix", COUNT_PREFIX, left, top, alpha, MUTED)
+        x = left + COUNT_PREFIX.advance + 4.0
         for index, digit in enumerate(str(len(samples))):
-            _place(canvas, ("sample_count", index), COUNT_DIGITS[int(digit)], x, 204.0, alpha)
-            x += 4.95
-        _place(canvas, "sample_limit", COUNT_SUFFIX, x, 204.0, alpha, MUTED)
+            glyph = COUNT_DIGITS[int(digit)]
+            _place(canvas, ("sample_count", index), glyph, x, top, alpha)
+            x += glyph.advance
+        _place(canvas, "sample_limit", COUNT_SUFFIX, x + 4.0, top, alpha, MUTED)
         for index in range(15):
             x = left + 5.0 + index * 14.0
             if index < len(samples) and samples[index][1]:
-                _image(canvas, ("sample_pip", index), OUTLIER_PIP, x, 229.0, alpha)
+                _image(canvas, ("sample_pip", index), OUTLIER_PIP, x, 228.0, alpha)
             else:
                 tint = INK if index < len(samples) else EMPTY_PIP
-                _image(canvas, ("sample_pip", index), SOLID, x, 229.0, alpha, size=(10.0, 10.0), tint=tint)
+                _image(canvas, ("sample_pip", index), SOLID, x, 228.0, alpha, size=(10.0, 10.0), tint=tint)
 
     def _draw_samples(self, canvas, calibration, now, elapsed):
         """

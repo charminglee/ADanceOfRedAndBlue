@@ -304,30 +304,33 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 18px; pa
 @keyframes mkPop { from { transform: scale(0); } 60% { transform: scale(1.35); } }
 .dial .mk.out { background: transparent; box-shadow: inset 0 0 0 2px #7c8798; }
 .dial .ax { position: absolute; width: 3px; height: 3px; margin: -1.5px 0 0 -1.5px; background: var(--teal); opacity: .7; }
-.cpanel { position: relative; width: 206px; height: 176px; }
+.cpanel { position: relative; width: 206px; height: 200px; }
 .cpanel.ready { position: absolute; left: 50%; top: 224px; width: 222px; height: 106px; transform: translateX(-50%); }
-.cpanel .lab { position: absolute; left: 0; right: 0; font-size: 11px; color: var(--muted); }
-.cpanel .big { position: absolute; left: 0; right: 0; font-size: 30px; text-align: center; }
-.cpanel .big small { font-size: 13px; color: var(--muted); margin-left: 3px; }
-.cpanel .head { position: absolute; left: 0; right: 0; top: 0; font-size: 16px; }
-.cpanel .tip { position: absolute; left: 0; right: 0; font-size: 10px; color: var(--dim); line-height: 1.6; }
-.cpanel .offset-label { top: 84px; }
-.cpanel .offset-value { top: 100px; }
-.cpanel .stability-label { top: 154px; }
-.cpanel .pips { position: absolute; left: 0; display: flex; gap: 4px; }
+.cpanel .lab { position: absolute; left: 0; right: 0; font-size: 18px; line-height: 22px; color: var(--muted); }
+.cpanel .big { position: absolute; left: 0; right: 0; font-size: 40px; line-height: 44px; text-align: center; }
+.cpanel .big small { font-size: 18px; line-height: 1; color: var(--muted); margin-left: 4px; }
+.cpanel .head { position: absolute; left: 0; right: 0; top: 0; font-size: 24px; line-height: 30px; }
+.cpanel .start-hint { position: absolute; inset: 80px 0 auto; text-align: center; font-size: 22px; line-height: 28px; }
+.cpanel .tip { position: absolute; top: 43px; left: 0; width: 260px; font-size: 17px; line-height: 22px; color: var(--muted); }
+.cpanel .tip + .tip { top: 68px; }
+.cpanel .sample-count { top: 36px; }
+.cpanel .offset-label { top: 89px; }
+.cpanel .offset-value { top: 115px; }
+.cpanel.ready .offset-value { top: 0; }
+.cpanel .stability-label { top: 176px; }
+.cpanel .pips { position: absolute; top: 67px; left: 0; display: flex; gap: 4px; }
 .cpanel .pips i { width: 10px; height: 10px; background: #222938; transition: background .12s; }
 .cpanel .pips i.on { background: var(--ink); }
 .cpanel .pips i.out { background: transparent; box-shadow: inset 0 0 0 2px #7c8798; }
-.cpanel .rank { position: absolute; top: 148px; right: 0; font-size: 22px; }
-.calib-action { position: absolute; left: 0; right: 0; top: 80%; transform: translateY(-50%); text-align: center; font-size: 14px; --d: 1s; }
+.cpanel .rank { position: absolute; top: 169px; right: 0; font-size: 32px; line-height: 36px; }
+.calib-action { position: absolute; left: 0; right: 0; top: 80%; transform: translateY(-50%); text-align: center; font-size: 22px; line-height: 28px; --d: 1s; }
 .rank.S { color: #fff; } .rank.A { color: var(--blue-ink); } .rank.B { color: var(--ink); } .rank.C, .rank.D, .rank.E { color: var(--muted); }
 .vroll { display: inline-block; }
 .vroll.up { animation: vUp .15s var(--out); }
 .vroll.down { animation: vDown .15s var(--out); }
 @keyframes vUp { from { transform: translateY(10px); opacity: 0; } }
 @keyframes vDown { from { transform: translateY(-10px); opacity: 0; } }
-.pm .content { display: flex; align-items: center; justify-content: center; }
-.pm .content .pix { width: 14px; height: 14px; }
+.pm .content { display: flex; align-items: center; justify-content: center; font-size: 28px; line-height: 32px; }
 .violet-flash { position: absolute; inset: 0; pointer-events: none; z-index: 40;
   background: radial-gradient(ellipse at center, transparent 40%, rgba(217,88,255,.35)); opacity: 0; }
 .violet-flash.go { animation: vflash .5s var(--ease); }

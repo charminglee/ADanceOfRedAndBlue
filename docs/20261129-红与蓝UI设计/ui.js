@@ -156,10 +156,6 @@ const ICONS = {
     '####..####', '#####.####', '##########', '##########'],
   close: ['##........##', '###......###', '.###....###.', '..###..###..', '...######...', '....####....',
     '....####....', '...######...', '..###..###..', '.###....###.', '###......###', '##........##'],
-  plus: ['....##....', '....##....', '....##....', '....##....', '##########', '##########', '....##....',
-    '....##....', '....##....', '....##....'],
-  minus: ['..........', '..........', '..........', '..........', '##########', '##########', '..........',
-    '..........', '..........', '..........'],
   flag: ['#.........', '#tttttt...', '#ttttttt..', '#tttttt...', '#ttttt....', '#.........', '#.........',
     '#.........', '#.........', '#.........', '##........', '###.......'],
 };
@@ -989,12 +985,12 @@ function mountCalib(layer, state) {
       action.hidden = P !== 'complete' && P !== 'overload';
       let html = '';
       if (ready) {
-        html = `<div class="big" style="top:4px"><span class="vroll">${fmt(C.offset)}</span><small>ms</small></div>`
-          + '<div class="head blink" style="top:84px;text-align:center">按任意键开始校准</div>';
+        html = `<div class="big offset-value"><span class="vroll">${fmt(C.offset)}</span><small>ms</small></div>`
+          + '<div class="start-hint blink">按任意键开始校准</div>';
       } else if (P === 'sampling') {
         html = '<div class="head">跟随节拍按键</div>'
-          + '<div class="lab" style="top:36px">采样 <span class="cnt" style="color:var(--ink)">0</span> / 15</div>'
-          + `<div class="pips" style="top:56px">${'<i></i>'.repeat(15)}</div>`
+          + '<div class="lab sample-count">采样 <span class="cnt" style="color:var(--ink)">0</span> / 15</div>'
+          + `<div class="pips">${'<i></i>'.repeat(15)}</div>`
           + '<div class="lab offset-label">平均偏移</div><div class="big offset-value"><span class="avg">—</span><small>ms</small></div>'
           + '<div class="lab stability-label">稳定度</div><div class="rank E">—</div>';
       } else if (P === 'complete') {
@@ -1006,8 +1002,8 @@ function mountCalib(layer, state) {
         action.firstElementChild.textContent = '按任意键返回';
       } else if (P === 'overload') {
         html = '<div class="head" style="color:var(--j-miss)">按得太快了</div>'
-          + '<div class="tip" style="top:36px">连续按键过多，本轮采样已作废</div>'
-          + '<div class="tip" style="top:56px">每个节拍位只按一次</div>';
+          + '<div class="tip">连续按键过多，本轮采样已作废</div>'
+          + '<div class="tip">每个节拍只按一次</div>';
         action.firstElementChild.textContent = '按任意键重试';
       } else {
         html = '<div class="head" style="color:var(--muted)">玩家正在校准</div>';
@@ -1015,8 +1011,8 @@ function mountCalib(layer, state) {
       panel.innerHTML = html;
       valueEl = panel.querySelector('.vroll');
       if (ready) {
-        [[-1, 0, 'minus'], [1, 178, 'plus']].forEach(([d, x, ic]) => {
-          const b = slot(uv(x, 0, 44, 44), btnHTML(`<div class="content">${pix(ICONS[ic])}</div>`, { cls: 'pm', accent: d < 0 ? 'red' : 'blue' }));
+        [[-1, 0, '-'], [1, 178, '+']].forEach(([d, x, sign]) => {
+          const b = slot(uv(x, 0, 44, 44), btnHTML(`<div class="content">${sign}</div>`, { cls: 'pm', accent: d < 0 ? 'red' : 'blue' }));
           bindHit(b, {
             onPress: n => {
               pressFx(n);
@@ -1276,6 +1272,7 @@ const NOTES = {
   <li>准备页标题沿用暂停界面的居中样式与红蓝分隔线。</li>
   <li>准备页将 −/+ 与当前偏移居中排成一行，下方显示「按任意键开始校准」。开始采样时显示表盘和公转双球。</li>
   <li>采样、完成、过载和旁观共用居中的表盘与信息面板。表盘中心为 (0.340, 0.500)，公转半径为 (0.112, 0.168)。</li>
+  <li>按 768×512 设计尺寸，偏移数字 40 px，稳定度评级 32 px，−/+ 符号 28 px，面板标题 24 px，按键提示 22 px，采样、偏移和稳定度标签及 ms 单位 18 px，过载说明 17 px。</li>
   <li>采样判定的节拍位置在表盘左右两侧（heading 为 0 与 π）。</li>
   <li>−/+ 命中区：(0.355, 0.438)–(0.413, 0.523) 与 (0.587, 0.438)–(0.645, 0.523)，需要改 <code>CALIBRATION_OFFSET_BUTTONS</code>。</li></ul>
   <h3>交互</h3><ul>
