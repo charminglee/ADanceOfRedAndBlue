@@ -16,9 +16,9 @@
 from collections import namedtuple
 
 from ....common.worlds import SONG_COVER_EFFECT_PREFIX, WORLDS
+from .atlas import Atlas, Region
 from .font_layout import SONG_CREDITS
 from .pause import LIGHTS, _perimeter
-from .sprites import Atlas, Region
 from .widgets import Button, Label, label
 
 

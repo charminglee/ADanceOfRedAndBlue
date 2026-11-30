@@ -10,7 +10,7 @@
 
 from ....common.constant import ScreenMode
 from ....common.worlds import WORLD_CHARTS
-from .sprites import Atlas, Region
+from .atlas import Atlas, Region
 from .timeline import smooth, unit
 from .widgets import Button, Label, SONG_SUBTITLES, centered, label
 

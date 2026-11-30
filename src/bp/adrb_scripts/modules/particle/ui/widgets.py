@@ -15,9 +15,8 @@
 
 from ....common.worlds import WORLD_CHARTS
 from ...arcade.layout import inside_button
-from .atlas import SOLID
+from .atlas import Atlas, Region, SOLID, Sprite
 from .font_layout import ATLAS_SIZE, BASELINE, CELL_SIZE, FONT_SIZE, GLYPH_UVS, LEFT
-from .sprites import Atlas, Region, Sprite
 from .texts import TEXTS
 
 

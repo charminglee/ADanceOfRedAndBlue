@@ -17,9 +17,8 @@ import math
 
 from ...arcade.calibration import CalibrationPhase
 from ...arcade.config import CALIBRATION_OFFSET_BUTTONS, CALIBRATION_ORBIT_CENTER
-from .atlas import SOLID
+from .atlas import Atlas, Region, SOLID
 from .pause import DIVIDER, LIGHTS, WHITE, _image, _perimeter, shake_offset
-from .sprites import Atlas, Region
 from .texts import CALIBRATION_RANKS
 from .timeline import Transition, press_scale, smooth, unit
 from .widgets import Button, Label, label
