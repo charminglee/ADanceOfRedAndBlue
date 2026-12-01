@@ -644,15 +644,15 @@ function buildSongs(layer, { mode = 'normal', inert = false } = {}) {
   layer.appendChild(root);
   const empty = mode === 'empty';
   const worldName = '铜线回路';
-  root.append(el(`<div class="s-title ana drop-in" data-t="${worldName}" style="left:40px;top:30px">${worldName}</div>`));
+  root.append(el(`<div class="s-title ana drop-in" data-t="${worldName}" style="left:36px;top:34px">${worldName}</div>`));
 
   // 左侧大封面
   const feat = slot(uv(36, 96, 240, 386), btnHTML(`<div class="content">
       <div class="cov" style="left:16px;top:14px;width:208px;height:208px"><canvas width="52" height="52"></canvas><div class="sheen"></div><div class="tag">上次游玩</div></div>
       <div class="cov-frame" style="left:16px;top:14px;width:208px;height:208px"></div>
-      <div class="f-swap" style="top:234px"><div class="f-title"></div><div class="f-author" style="margin-top:2px"></div>
-        <div class="f-meta" style="margin-top:2px"></div><div class="f-badges" style="margin-top:2px"></div></div>
-      <div class="f-auto" style="top:344px">自动演示 · 不保存成绩</div></div>`, { cls: 'feat' }), 'from-left');
+      <div class="f-swap"><div class="f-title"></div><div class="f-author"></div>
+        <div class="f-meta"></div><div class="f-badges"></div></div>
+      <div class="f-auto">自动演示 · 不保存成绩</div></div>`, { cls: 'feat' }), 'from-left');
   feat.style.setProperty('--d', '.05s');
   root.append(feat);
   const cov = feat.querySelector('.cov canvas'), swap = feat.querySelector('.f-swap'), sheen = feat.querySelector('.sheen');
@@ -714,6 +714,7 @@ function buildSongs(layer, { mode = 'normal', inert = false } = {}) {
       launch(featIdx, n);
     },
   });
+  const rowHeight = 76.5, rowGap = 10;
   const buildRows = enter => {
     list.innerHTML = '';
     if (empty) {
@@ -723,11 +724,12 @@ function buildSongs(layer, { mode = 'normal', inert = false } = {}) {
     }
     SONGS.slice(page * 4, page * 4 + 4).forEach((s, j) => {
       const i = page * 4 + j;
-      const r = slot(uv(296, 96 + j * 80, 436, 72), btnHTML(`<div class="content row">
+      const r = slot(uv(296, 96 + j * (rowHeight + rowGap), 436, rowHeight), btnHTML(`<div class="content row">
           <div class="mini"><canvas width="52" height="52"></canvas></div>
-          <div class="no">${String(i + 1).padStart(2, '0')}</div><div class="rt">${s.t}</div><div class="ra">${s.a}</div>
+          <div class="rt">${s.t}</div><div class="ra">${s.a}</div>
           <div class="rs">${s.clear ? '<span class="badge ok">已通关</span>' : '<span class="badge new">新曲</span>'}</div>
-          <div class="rauto"><span class="badge auto">AUTO</span></div></div>`, { cls: 'row-btn', accent: j % 2 ? 'blue' : 'red' }), enter ? 'from-right' : '');
+          <div class="rauto"><span class="badge auto">AUTO</span></div>
+          <div class="no">${String(i + 1).padStart(2, '0')}</div></div>`, { cls: 'row-btn', accent: j % 2 ? 'blue' : 'red' }), enter ? 'from-right' : '');
       r.style.setProperty('--i', j);
       r.style.setProperty('--d', enter === 'first' ? '.12s' : '0s');
       drawCover(r.querySelector('canvas'), s);

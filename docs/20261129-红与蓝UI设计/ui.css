@@ -350,31 +350,31 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 18px; pa
 .cov-frame::before { content: ""; position: absolute; inset: -3px; border: 3px solid transparent;
   border-image: linear-gradient(135deg, var(--red), var(--violet), var(--blue)) 1; }
 .cov .tag { position: absolute; left: 0; top: 0; padding: 2px 6px; font-size: var(--ui-body); background: rgba(8,10,16,.82); color: var(--muted); }
-.f-swap { position: absolute; left: 0; right: 0; }
+.f-swap { position: absolute; left: 0; right: 0; top: 237px; }
 .f-title { font-size: var(--ui-subtitle); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 10px; line-height: 28px; }
 .f-author { font-size: var(--ui-body); color: var(--muted); text-align: center; line-height: 22px;
   padding: 0 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .f-meta { font-size: var(--ui-body); color: var(--dim); text-align: center; line-height: 22px; }
-.f-badges { display: flex; justify-content: center; gap: 6px; }
+.f-badges { display: flex; justify-content: center; gap: 4px; margin-top: 9px; }
 .badge { font-size: var(--ui-body); padding: 0 5px; border: 1px solid currentColor; line-height: 22px; white-space: nowrap; }
 .badge.ok { color: var(--teal); } .badge.new { color: var(--red-ink); } .badge.best { color: var(--muted); }
 .badge.auto { color: var(--blue-ink); }
-.f-auto { position: absolute; left: 14px; right: 14px; height: 26px; display: flex; align-items: center; justify-content: center; font-size: var(--ui-body);
+.f-auto { position: absolute; top: 350px; left: 14px; right: 14px; height: 26px; display: flex; align-items: center; justify-content: center; font-size: var(--ui-body);
   color: #d9efff; background: linear-gradient(90deg, rgba(61,173,255,.08), rgba(61,173,255,.28), rgba(61,173,255,.08));
   opacity: 0; transform: translateY(-6px); transition: opacity .16s var(--ease), transform .16s var(--ease); }
 .auto-on .f-auto { opacity: 1; transform: none; }
-.row .mini { position: absolute; left: 8px; top: 8px; width: 56px; height: 56px; transition: transform .12s var(--back);
+.row .mini { position: absolute; left: 8px; top: calc(50% - 28px); width: 56px; height: 56px; transition: transform .12s var(--back);
   box-shadow: 0 0 0 2px #262e40; background: #000; }
 .row .mini canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
 .focus > .row-btn .mini { transform: scale(1.08); }
-.row .no { position: absolute; left: 74px; top: 3px; font-size: var(--ui-body); color: var(--dim); }
-.row .rt { position: absolute; left: 74px; top: 21px; right: 104px; font-size: var(--ui-subtitle); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.row .ra { position: absolute; left: 74px; top: 47px; right: 104px; font-size: var(--ui-body); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.row .rs { position: absolute; right: 12px; top: 12px; }
-.row .rauto { position: absolute; right: 12px; top: 12px; opacity: 0; transform: translateY(-4px); transition: opacity .16s, transform .16s; }
+.row .no { position: absolute; right: 12px; top: calc(50% + 3px); font-size: var(--ui-body); line-height: 22px; color: var(--muted); }
+.row .rt { position: absolute; left: 74px; top: calc(50% - 23px); right: 104px; font-size: var(--ui-subtitle); line-height: 28px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row .ra { position: absolute; left: 74px; top: calc(50% + 3px); right: 104px; font-size: var(--ui-body); line-height: 22px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row .rs { position: absolute; right: 12px; top: calc(50% - 23px); }
+.row .rauto { position: absolute; right: 12px; top: calc(50% - 23px); opacity: 0; transform: translateY(-4px); transition: opacity .16s, transform .16s; }
 .auto-on .row .rauto { opacity: 1; transform: none; }
 .auto-on .row .rs { opacity: 0; }
-.pager-btn .content { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: var(--ui-body); }
+.pager-btn .content { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: var(--ui-body); }
 .pager-btn .chev { width: 8px; height: 12px; }
 .page-label { position: absolute; display: flex; align-items: center; justify-content: center; font-size: var(--ui-body); color: var(--muted); }
 .auto-switch .content { display: flex; align-items: center; justify-content: space-between; padding: 0 8px; font-size: var(--ui-body); white-space: nowrap; }

@@ -32,6 +32,8 @@ from .timeline import Transition, press_scale, smooth, unit
 LOAD_ERROR, NO_SONGS, FIRST_PAGE, LAST_PAGE = range(4)
 PAGE_EXIT = 0.24
 SONG_EXIT = 0.46
+ROW_HEIGHT = 76.5
+ROW_GAP = 10
 
 
 def _format_accuracy(value):
@@ -89,7 +91,8 @@ class SongSelect(object):
         self.page = page
         first = page * SONG_PAGE_SIZE
         self.rows = tuple(
-            SongButton(("row", slot), (296, 96 + slot * 80, 436, 72), ROW[slot % 2], "song", index)
+            SongButton(("row", slot), (296, 96 + slot * (ROW_HEIGHT + ROW_GAP), 436, ROW_HEIGHT),
+                       ROW[slot % 2], "song", index)
             for slot, index in enumerate(range(first, min(first + SONG_PAGE_SIZE, self.count)))
         )
         self.pager = (
@@ -204,41 +207,42 @@ class SongSelect(object):
         card.image("cover_frame", COVER_FRAME, (13, 11, 214, 214), depth=7)
         if index < 0:
             card.image("cover", SOLID, rect, opacity, tint=EMPTY_COVER)
-            for line, (text, y, tint) in enumerate(zip(EMPTY_DETAILS, (234, 264), (INK, MUTED))):
+            for line, (text, y, tint) in enumerate(zip(EMPTY_DETAILS, (237, 265), (INK, MUTED))):
                 card.image(("empty_details", line), text, (78, y, 84, text.height * 0.5), depth=6, tint=tint)
         else:
             card.image("cover", self.covers[index], rect, opacity)
             if index == self.last_played:
                 card.badge("last_played", LAST_PLAYED, (16 + shift, 14, 68, 22), opacity, 8)
-            for line, (text, y, tint) in enumerate(zip(self.details[index][1], (234, 264, 288), (INK, MUTED, DIM))):
+            for line, (text, y, tint) in enumerate(zip(self.details[index][1], (237, 265, 287), (INK, MUTED, DIM))):
                 card.image(("details", line), text, (10 + shift, y, 220, text.height * 0.5), opacity, depth=6, tint=tint)
             self._draw_best(card, self.records[index], shift, opacity)
-        card.badge("automatic", AUTO_NOTE, (14, 338 + 6 * auto, 212, 26), auto, 6)
+        card.badge("automatic", AUTO_NOTE, (14, 344 + 6 * auto, 212, 26), auto, 6)
 
     def _draw_best(self, card, record, shift, alpha):
         """
         将通关徽标与可用的最佳准度作为一组居中。
         """
+        top = 318
         if not record.get('cleared'):
-            card.badge("badge", NEW, (99 + shift, 312, 42, 24), alpha, 6)
+            card.badge("badge", NEW, (99 + shift, top, 42, 24), alpha, 6)
             return
         if 'x_accuracy' not in record:
-            card.badge("badge", CLEARED, (92 + shift, 312, 56, 24), alpha, 6)
+            card.badge("badge", CLEARED, (92 + shift, top, 56, 24), alpha, 6)
             return
         text = _format_accuracy(record['x_accuracy'] / 100.0) + "%"
         width = 68.0 + sum(glyph_advance(glyph) for glyph in text)
         left = 120.0 - (60.0 + width) * 0.5 + shift
-        card.badge("badge", CLEARED, (left, 312, 56, 24), alpha, 6)
+        card.badge("badge", CLEARED, (left, top, 56, 24), alpha, 6)
         left += 60.0
-        for edge, rect in enumerate(((left, 312, width, 1), (left, 335, width, 1),
-                                     (left, 313, 1, 22), (left + width - 1, 313, 1, 22))):
+        for edge, rect in enumerate(((left, top, width, 1), (left, top + 23, width, 1),
+                                     (left, top + 1, 1, 22), (left + width - 1, top + 1, 1, 22))):
             card.image(("best_edge", edge), SOLID, rect, alpha, depth=6, tint=MUTED)
-        card.image("best_label", BEST_LABEL, (left, 312, 64, 24), alpha, depth=6, tint=MUTED)
+        card.image("best_label", BEST_LABEL, (left, top, 64, 24), alpha, depth=6, tint=MUTED)
 
         def place(key, region, rect, tint):
             card.image(key, region, rect, alpha, depth=6, tint=tint)
 
-        digits(place, "best_number", text, left + 64, 313, MUTED)
+        digits(place, "best_number", text, left + 64, top + 1, MUTED)
 
     def _draw_rows(self, canvas, point, now, auto, alpha):
         """
@@ -261,16 +265,19 @@ class SongSelect(object):
                 shift = -24.0 * progress
             card = self._card(canvas, button, point, now, alpha * amount, shift)
             mini = 56.0 * (1.0 + 0.08 * self.focus[button.key].value(now))
-            margin = 36.0 - mini * 0.5
-            card.image("mini_frame", SOLID, (margin - 2, margin - 2, mini + 4, mini + 4), depth=5, tint=MINI_FRAME)
-            card.image("mini", self.covers[index], (margin, margin, mini, mini), depth=6)
-            for line, (text, y, tint) in enumerate(zip(self.details[index][0], (21, 47), (INK, MUTED))):
+            center_y = button.rect[3] * 0.5
+            mini_left, mini_top = 36.0 - mini * 0.5, center_y - mini * 0.5
+            card.image("mini_frame", SOLID, (mini_left - 2, mini_top - 2, mini + 4, mini + 4), depth=5, tint=MINI_FRAME)
+            card.image("mini", self.covers[index], (mini_left, mini_top, mini, mini), depth=6)
+            for line, (text, y, tint) in enumerate(zip(self.details[index][0], (center_y - 23, center_y + 3), (INK, MUTED))):
                 card.image(("words", line), text, (74, y, 258, text.height * 0.5), depth=6, tint=tint)
-            digits(card.image, "index", "{0:02d}".format(index + 1), 74, 3, DIM)
+            number = "{0:02d}".format(index + 1)
+            width = sum(glyph_advance(glyph) for glyph in number)
+            digits(card.image, "index", number, 424 - width, center_y + 3, MUTED)
             status = ROW_CLEARED if self.records[index].get('cleared') else ROW_NEW
             width = status.label.width * 0.5
-            card.badge("status", status, (424 - width, 10, width, 22), 1.0 - auto, 6)
-            card.badge("auto", ROW_AUTO, (380, 6 + 4 * auto, 44, 22), auto, 7)
+            card.badge("status", status, (424 - width, center_y - 23, width, 22), 1.0 - auto, 6)
+            card.badge("auto", ROW_AUTO, (380, center_y - 27 + 4 * auto, 44, 22), auto, 7)
 
     def _draw_footer(self, canvas, point, now, auto, alpha):
         """
@@ -278,10 +285,10 @@ class SongSelect(object):
         """
         age = now - self.opened_at
         footer = alpha * smooth((age - 0.35) / 0.26)
-        for button, arrow, label, shift in zip(self.pager, PAGER_ARROWS, PAGER_LABELS, (6, -6)):
+        for button, arrow, label, shift in zip(self.pager, PAGER_ARROWS, PAGER_LABELS, (7.5, -7.5)):
             card = self._card(canvas, button, point, now, footer)
             opacity = 1.0 if button.enabled else 0.38
-            card.image("arrow", arrow, (0, 0, 92, 40), opacity)
+            card.image("arrow", arrow, (-shift, 0, 92, 40), opacity)
             card.image("label", label, (shift, 0, 92, 40), opacity, tint=INK)
         text = "{0}/{1}".format(self.page + 1, self.pages) if self.pages else "0 / 0"
         width = sum(glyph_advance(glyph) for glyph in text)
@@ -320,7 +327,7 @@ class SongSelect(object):
             cover_fade = 1.0 - smooth(age / 0.30)
         title = 1.0 - (1.0 - unit((now - self.opened_at) / 0.30)) ** 3
         image(canvas, "songs_title", WORLD_TITLES[self.world],
-              (40, 28 - 12.0 * (1 - title), 512, 44), fade * title, depth=6, tint=INK)
+              (36, 34 - 12.0 * (1 - title), 512, 44), fade * title, depth=6, tint=INK)
         self._draw_feature(canvas, point, now, auto, cover_fade, 1.0 + 0.06 * (1.0 - cover_fade))
         self._draw_rows(canvas, point, now, auto, fade)
         self._draw_footer(canvas, point, now, auto, fade)
