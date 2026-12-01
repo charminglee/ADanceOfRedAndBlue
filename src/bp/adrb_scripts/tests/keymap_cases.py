@@ -25,6 +25,7 @@ def make_keymap_probe(active, clock, listener):
 
     keymap = object.__new__(KeymapClient)
     keymap.active, keymap.clock = active, clock
+    keymap.ready = False
     keymap.retry = keymap.debug_down = keymap.is_mobile = False
     keymap.is_windows = True
     keymap.held = {}
@@ -52,7 +53,7 @@ def run_keymap_cases():
     keymap._cancel_game_touch(args)
     assert not events and not args.cancel
 
-    keymap.AdrbKeymapContext(InputArgs(id="local", retry=False, lock_controls=False))
+    keymap.AdrbKeymapContext(InputArgs(id="local", ready=False, retry=False, lock_controls=False))
     keymap.OnKeyPressInGame(args)
     keymap.OnKeyPressInGame(args)
     assert len(events) == 1 and events[0].command == "up" and events[0].hit
@@ -87,7 +88,7 @@ def run_keymap_cases():
     args.cancel = False
     keymap._cancel_game_touch(args)
     assert args.cancel
-    keymap.AdrbKeymapContext(InputArgs(id="", retry=False, lock_controls=False))
+    keymap.AdrbKeymapContext(InputArgs(id="", ready=False, retry=False, lock_controls=False))
     size = len(events)
     keymap._release(K.KEY_1)
     assert not keymap.held and len(events) == size
@@ -124,7 +125,7 @@ def run_hit_binding_store_case():
 
 def run_bound_play_input_case():
     """
-    MCDK 自检：自定义键在准备页开局，后续击打保留采集时刻、物理键和谱面标签。
+    MCDK 自检：未绑定的键在准备页开局，后续击打保留采集时刻、物理键和谱面标签。
     """
     from mod.common.minecraftEnum import KeyBoardType as K
     from ..common.constant import ScreenMode
@@ -143,9 +144,16 @@ def run_bound_play_input_case():
     clock = iter([2.0, 2.1, 2.2, 2.3, 2.4, 2.5])
     keymap = make_keymap_probe(arcade.active, lambda: next(clock), arcade.AdrbKeymapInput)
     keymap._apply_hit_bindings({'left': (K.KEY_1,), 'right': (K.KEY_2,), 'plain': ()})
-    args = InputArgs(key=K.KEY_1, isDown="1")
+    arcade.player_hidden = False
+    arcade.input_context = ("", None, False)
+    arcade.BroadcastEvent = lambda event, data: keymap.AdrbKeymapContext(InputArgs(data))
+    arcade._sync_keymap()
+    assert keymap.ready
+    args = InputArgs(key=K.KEY_3, isDown="1")
     keymap.OnKeyPressInGame(args)
-    assert view.state['mode'] == ScreenMode.PLAY and arcade.start_key == K.KEY_1
+    assert view.state['mode'] == ScreenMode.PLAY and arcade.start_key == K.KEY_3
+    arcade._sync_keymap()
+    assert not keymap.ready
     args.isDown = "0"
     keymap.OnKeyPressInGame(args)
     assert arcade.start_key is None and not arcade.inputs

@@ -75,7 +75,7 @@ class ArcadeClient(BaseClient):
         self.input_offset_ms = 0
         self.last_run = {}
         self.player_hidden = False
-        self.input_context = ("", False, False)
+        self.input_context = ("", None, False)
         self.shader_reload_notice = (0, 0.0)
 
     def _send(self, action, **data):
@@ -172,12 +172,13 @@ class ArcadeClient(BaseClient):
         """
         进出街机、失败重试和退场镜头分别决定输入范围及原版操作权限。
         """
-        retry = bool(self.active and not self.menu_open and self.screens[self.active].state['mode'] == ScreenMode.FAIL)
-        context = (self.active, retry, self.player_hidden)
+        mode = self.screens[self.active].state['mode'] if self.active and not self.menu_open else None
+        context = (self.active, mode, self.player_hidden)
         if context != self.input_context:
             self.input_context = context
             self.BroadcastEvent(ClientEvent.AdrbKeymapContext, {
-                'id': self.active, 'retry': retry, 'lock_controls': self.player_hidden,
+                'id': self.active, 'ready': mode == ScreenMode.READY, 'retry': mode == ScreenMode.FAIL,
+                'lock_controls': self.player_hidden,
             })
 
     def _judge(self, view, elapsed, key=None, pressed=False, released=False, targets=()):
@@ -507,7 +508,7 @@ class ArcadeClient(BaseClient):
             return
         if failure_animating:
             return
-        if mode in (ScreenMode.READY, ScreenMode.CLEAR) and not hit:
+        if mode == ScreenMode.CLEAR and not hit:
             return
         if mode == ScreenMode.READY:
             self.start_key = args.key
