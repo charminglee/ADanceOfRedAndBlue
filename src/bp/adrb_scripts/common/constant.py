@@ -57,6 +57,7 @@ class ServerEvent(StrEnum):
     服务端自定义事件名称集合。
     """
     AdrbScreenUpdate = auto()
+    AdrbArcadeExit   = auto()
 
 
 class ItemId(StrEnum):

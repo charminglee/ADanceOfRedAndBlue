@@ -162,7 +162,7 @@ class ArcadeServer(BaseServer):
         self._publish(screen)
         return True
 
-    def _release(self, screen):
+    def _release(self, screen, disconnected=False):
         """
         结束当前会话并释放操作权。
         """
@@ -171,6 +171,8 @@ class ArcadeServer(BaseServer):
             del self.player_screens[player_id]
         screen['player'] = ""
         reset_run(screen)
+        if player_id and not disconnected:
+            self.NotifyToClient(player_id, ServerEvent.AdrbArcadeExit, {'id': screen['id']})
 
     # region Engine Events ==================================================
 
@@ -226,7 +228,7 @@ class ArcadeServer(BaseServer):
         """
         if args.id in self.player_screens:
             screen = self.screens[self.player_screens[args.id]]
-            self._release(screen)
+            self._release(screen, disconnected=True)
             self._publish(screen)
 
     # endregion

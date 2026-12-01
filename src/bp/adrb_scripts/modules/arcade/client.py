@@ -95,15 +95,12 @@ class ArcadeClient(BaseClient):
         locked = view.state['mode'] in (ScreenMode.READY, ScreenMode.PLAY) or (
             view.state['mode'] == ScreenMode.FAIL and now - view.start - view.state['elapsed'] < FAIL_ANIMATION_DURATION
         )
+        self.active = screen_id
         if not self.camera.place(view, locked, now):
-            self.camera.release()
-            self._restore_controls()
-            self.active = screen_id
             self._send("exit")
-            self.active = ""
+            self._end(transition=False)
             return
 
-        self.active = screen_id
         saved_offsets = nyl.read_setting(Data.CALIBRATION_STORE, {}, True)
         self.input_offset_ms = 0
         if 'version' in saved_offsets and saved_offsets['version'] == CALIBRATION_VERSION:
@@ -156,9 +153,8 @@ class ArcadeClient(BaseClient):
         if not self.active:
             if not transition:
                 self.camera.release()
-                self._restore_controls()
+                self._restore_player()
             return
-        PlrComp.ActorRender.SetNotRenderAtAll(False)
         view = self.screens[self.active]
         view.stop_sound()
         self.active = ""
@@ -176,14 +172,17 @@ class ArcadeClient(BaseClient):
         ):
             self.camera.release()
         if not self.camera.transition:
-            self._restore_controls()
+            self._restore_player()
         self.shader_reload_notice = (0, 0.0)
-        client_api.HideHudGUI(False)
 
-    def _restore_controls(self):
+    def _restore_player(self):
         """
-        在相机归还后恢复玩家操作，避免返程时玩家移动机位。
+        镜头归还后统一恢复手臂、HUD 和进入前保存的操作权限。
         """
+        if not self.controls:
+            return
+        PlrComp.ActorRender.SetNotRenderAtAll(False)
+        client_api.HideHudGUI(False)
         for set_allowed, allowed in self.controls:
             set_allowed(allowed)
         self.controls = ()
@@ -607,6 +606,9 @@ class ArcadeClient(BaseClient):
         本地玩家离开维度时停止附近屏幕的音轨。
         """
         if args.playerId == PLAYER_ID:
+            if self.active:
+                self._send("exit")
+            self._end(transition=False)
             for view in self.screens.values():
                 view.stop_sound()
 
@@ -753,7 +755,7 @@ class ArcadeClient(BaseClient):
             if not self.camera.update(now):
                 self.camera.release()
             if not self.camera.transition:
-                self._restore_controls()
+                self._restore_player()
         if self.active:
             view = self.screens[self.active]
             mode = view.state['mode']
@@ -869,6 +871,14 @@ class ArcadeClient(BaseClient):
             self._save_input_offset(self.input_offset_ms + args.value)
 
     @server_event
+    def AdrbArcadeExit(self, args):
+        """
+        服务端释放操作权后退出对应街机，旁观屏幕的状态独立更新。
+        """
+        if self.active == args.id:
+            self._end()
+
+    @server_event
     def AdrbScreenUpdate(self, args):
         """
         接收服务端的屏幕和占用状态。
@@ -897,7 +907,7 @@ class ArcadeClient(BaseClient):
         state = args.screen
         screen_id = state['id']
         view = self.screens.get(screen_id)
-        if view and (
+        if view and state['player'] and (
             state['run'] < view.state['run']
             or (screen_id == self.active and state['player'] == PLAYER_ID and args.kind == "run_state")
         ):
@@ -925,8 +935,6 @@ class ArcadeClient(BaseClient):
         self._publish_screen(view, state, now, view.start, view.origin, state.get('judgment', ()))
 
         if state['player'] != PLAYER_ID:
-            if self.active == screen_id:
-                self._end()
             return
         if not self.active:
             self._begin(screen_id, view)
