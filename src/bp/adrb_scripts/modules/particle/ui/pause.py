@@ -191,7 +191,9 @@ def main_cards(state):
     """
     if not is_pause_page(state):
         return MENU_CARDS
-    return PAUSE_CARDS if state['checkpoint'] >= 0 else PAUSE_CARDS_WITHOUT_CHECKPOINT
+    if state['mode'] == ScreenMode.CLEAR or state['checkpoint'] < 0:
+        return PAUSE_CARDS_WITHOUT_CHECKPOINT
+    return PAUSE_CARDS
 
 
 def card_pose(index, count, opened, closing):
@@ -251,11 +253,12 @@ def draw_context(canvas, state, chart, alpha, shift):
 
     name = next(name for name, path in WORLD_CHARTS[state['world']] if path == state['chart'])
     song = SONG_SUBTITLES[name]
-    if not state['interrupted']:
+    cleared = state['mode'] == ScreenMode.CLEAR
+    if not state['interrupted'] and not cleared:
         _image(canvas, "pause_song", song, center, y, alpha, tint=CONTEXT_INK)
         return
 
-    completion = (state['step'] - chart.first_step) * 100 // (chart.length - chart.first_step)
+    completion = 0 if cleared else (state['step'] - chart.first_step) * 100 // (chart.length - chart.first_step)
     progress = Label(str(completion) + "%", 40, 22, BODY_SIZE)
     parts = (song, PROGRESS_PREFIX, progress, PROGRESS_SUFFIX)
     left = center - sum(part.advance for part in parts) * 0.5

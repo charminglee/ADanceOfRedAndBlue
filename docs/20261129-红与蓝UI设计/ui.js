@@ -150,6 +150,18 @@ const ICONS = {
     '.a.....a..#.....', '.a.....a..##....', '.a........###...', '.a..##########..',
     '.a..##########..', '.a........###...', '.a.....a..##....', '.a.....a..#.....',
     '.a.....a........', '.a.....a........', '.aaaaaaa........', '................'],
+  restart: [
+    '................', '................', '.rr.............', '.rr....###......',
+    '.rr...####......', '.rr..#####......', '.rr.######......', '.rr#######......',
+    '.rr#######......', '.rr.######......', '.rr..#####......', '.rr...####......',
+    '.rr....###......', '.rr.............', '................', '................',
+  ],
+  checkpoint: [
+    '................', '................', '.....oooooo.....', '....o......o....',
+    '...o...tt...o...', '...o..tttt..o...', '...o.tttttt.o...', '...otttttttto...',
+    '...otttttttto...', '...o.tttttt.o...', '...o..tttt..o...', '...o...tt...o...',
+    '....o......o....', '.....oooooo.....', '................', '................',
+  ],
   chevL: ['....##', '...##.', '..##..', '.##...', '##....', '##....', '.##...', '..##..', '...##.', '....##'],
   chevR: ['##....', '.##...', '..##..', '...##.', '....##', '....##', '...##.', '..##..', '.##...', '##....'],
   lock: ['...####...', '..#....#..', '.#......#.', '.#......#.', '##########', '##########', '####..####',
@@ -400,8 +412,15 @@ const PAUSE_ACTIONS = [
   { key: 'details', label: '设置', sub: '更多选项', icon: 'gear', accent: 'blue' },
   { key: 'exit', label: '退出', sub: '离开街机', icon: 'exit', accent: 'red' },
 ];
-const ACTION_TEXT = { map: '返回开始地图', auto: '从头开始自动演示「铜线回路」', exit: '退出街机，恢复进入前的视角' };
+const CLEAR_PAUSE_ACTIONS = [
+  { key: 'restart', label: '从头开始', icon: 'restart', accent: 'red' },
+  { key: 'restart_checkpoint', label: '从检查点开始', icon: 'checkpoint', accent: 'blue' },
+  { ...PAUSE_ACTIONS[1], accent: 'red' },
+  ...PAUSE_ACTIONS.slice(-2),
+];
+const ACTION_TEXT = { restart: '从头开始', map: '返回开始地图', auto: '从头开始自动演示「铜线回路」', exit: '退出街机，恢复进入前的视角' };
 function footText(variant) {
+  if (variant === 'clear') return '由于引擎限制，暂停后无法继续游玩歌曲。';
   if (variant === 'play') return '本局已中止 · 请选择一项继续';
   return G.input === 'pc' ? '<span class="key">Esc</span>关闭菜单' : '点右上角 × 关闭菜单';
 }
@@ -417,25 +436,30 @@ function screenHeader(title, context) {
   return header;
 }
 function buildPause(parent, variant, opts = {}) {
-  const root = el('<div class="layer pause"></div>');
+  const cleared = variant === 'clear';
+  const root = el(`<div class="layer pause${cleared ? ' clear-pause' : ''}"></div>`);
   parent.append(root);
   const dim = el('<div class="dim fade-in"></div>');
   const main = el('<div class="layer"></div>');
   root.append(dim, main);
-  const header = variant === 'play'
+  const header = cleared
+    ? screenHeader('暂停', `<em>${SONGS[0].t}</em> · 进度 0% · 本局已中止`)
+    : variant === 'play'
     ? screenHeader('暂停', '<em>铜线回路</em> · 进度 44% · 本局已中止')
     : screenHeader('菜单', '<em>开始地图</em> · 尚未选择曲目');
-  const foot = el(`<div class="p-foot fade-in${variant === 'play' ? ' warn' : ''}" style="top:398px;--d:.5s">${footText(variant)}</div>`);
+  const foot = el(`<div class="p-foot fade-in${variant === 'play' || cleared ? ' warn' : ''}" style="top:398px;--d:.5s">${footText(variant)}</div>`);
   main.append(header, foot);
   let closing = false, det = null, mainAnim = null;
 
-  const cards = PAUSE_ACTIONS.map((a, i) => {
+  const cards = (cleared ? CLEAR_PAUSE_ACTIONS : PAUSE_ACTIONS).map((a, i) => {
     const cx = .5 + (i - 2) * .177;
     const noChart = variant === 'map' && a.key === 'auto';
-    const off = a.key === 'versus' ? '多人对战暂未开放' : noChart ? '先在选曲页选择一首曲目' : '';
+    const off = a.key === 'restart_checkpoint' ? '本局没有可用检查点'
+      : a.key === 'versus' ? '多人对战暂未开放' : noChart ? '先在选曲页选择一首曲目' : '';
     const s = slot([cx - .079, .4195, cx + .079, .6405], btnHTML(`<div class="content card"><div class="bar"></div>`
       + `<div class="ico dimmable">${iconFor(a.icon)}</div><div class="lbl dimmable">${a.label}</div>`
-      + `<div class="sub">${noChart ? '先选择曲目' : a.sub}</div>${off ? `<div class="lock">${pix(ICONS.lock)}</div>` : ''}</div>`,
+      + (cleared ? '' : `<div class="sub">${noChart ? '先选择曲目' : a.sub}</div>`)
+      + `${off ? `<div class="lock">${pix(ICONS.lock)}</div>` : ''}</div>`,
     { accent: a.accent }), 'in-up' + (off ? ' off' : ''));
     s.style.setProperty('--i', i);
     s.style.setProperty('--d', '.06s');
@@ -873,9 +897,10 @@ function mountResult(layer, state) {
   const legacy = state === 'legacy';
   const board = new Board(layer, { mode: 'orbit', pivot: 7, cy: 300, beat: .55 });
   onTick((t, dt) => board.step(dt));
-  layer.append(el('<div class="dim soft fade-in"></div>'));
+  const resultLayer = el('<div class="layer"></div>');
   const root = el('<div class="layer r-summary"></div>');
-  layer.append(root);
+  resultLayer.append(el('<div class="dim soft fade-in"></div>'), root);
+  layer.append(resultLayer);
   const acc = el('<div class="acc"></div>');
   root.append(screenHeader('通关！', `<em>${SONGS[0].t}</em>`), acc);
   const pips = Array.from({ length: 24 }, (_, i) => {
@@ -912,10 +937,32 @@ function mountResult(layer, state) {
       });
     });
   }
-  let leaving = false;
-  G.keyHandler = () => {
-    // 建议的保护时间：通关后 1 秒内不接受返回，避免最后一拍多按直接跳过结算
-    if (leaving || G.t - t0 < 1) return;
+  let leaving = false, menu = null;
+  const gear = G.input === 'touch' ? gearButton() : null;
+  const togglePause = () => {
+    if (leaving) return;
+    if (menu) {
+      if (menu.inDetails()) menu.back();
+      else menu.close();
+      return;
+    }
+    resultLayer.hidden = true;
+    menu = buildPause(layer, 'clear', {
+      gear,
+      onClose: () => { menu = null; resultLayer.hidden = false; if (gear) gear.classList.remove('open'); },
+      onAction: () => after(1.5, () => show('result', 'normal')),
+    });
+    if (gear) { gear.classList.add('open'); layer.append(gear); }
+  };
+  if (gear) {
+    layer.append(gear);
+    bindHit(gear, { onPress: togglePause });
+  }
+  if (state === 'paused') togglePause();
+  G.keyHandler = e => {
+    if (e.key === 'Escape') { togglePause(); return; }
+    // 通关后留出保护时间，避免最后一拍多按直接跳过结算。
+    if (menu || leaving || G.t - t0 < 1) return;
     leaving = true;
     root.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(8px)' }], { duration: 200, easing: EASE, fill: 'forwards' });
     after(.35, () => toast('返回开始地图（预览将重播）', 'info', 240, 1));
@@ -1249,6 +1296,7 @@ const NOTES = {
   <h3>实现提示</h3><ul><li>每张卡约 8 个图元，整页约 50 个。</li><li>遮罩边缘光用一张横向渐变贴图；其余都是纯色矩形加字图。</li></ul>`,
 
   result: `<h2>结算界面</h2><p>通关后，标题栏、精准度和判定统计从上到下垂直居中排列。按任意打拍键或轻点屏幕返回地图。</p>
+  <p>通关后打开菜单时，隐藏结算，按从头开始时的暂停状态显示进度 0%、锁定的检查点卡和底部说明。关闭菜单后恢复结算。</p>
   <h3>布局</h3><ul>
   <li>标题栏复用暂停界面的布局，依次显示「通关！」、左红右蓝的分割线和曲名。</li>
   <li>精准度沿用 X-Accuracy（已乘 0.9875 的检查点次数次方），100% 时显示整数，其余值保留两位小数。精准度数字居中，百分号贴在右侧并与数字底边对齐。外圈 24 格以黑色为底，按精准度比例填色并泛光。</li>
@@ -1326,7 +1374,7 @@ const SCREENS = {
     caption: '键鼠模式下把鼠标当准星：悬停 = 瞄准，点击 = 按下。下方是各状态的单独陈列。' },
   pause: { states: [['play', '游玩中打开'], ['map', '未选曲时打开'], ['details', '设置子页']], mount: mountPause,
     caption: '点卡片看按压与退场；多人对战与未选曲时的自动模式不可用，点击会说明原因。Esc 可试关闭 / 返回。' },
-  result: { states: [['normal', '示例成绩'], ['legacy', '旧存档（无统计）']], mount: mountResult,
+  result: { states: [['normal', '示例成绩'], ['legacy', '旧存档（无统计）'], ['paused', '通关后暂停']], mount: mountResult,
     caption: '示例成绩有 96 次判定，用过 1 次检查点。' },
   calib: { states: [['ready', '准备'], ['sampling', '采样'], ['complete', '完成'], ['overload', '过载'], ['observing', '旁观']], mount: mountCalib,
     caption: '采样阶段可按空格或点击表盘手动采样（连按过快会触发过载）；准备阶段点击内侧按钮微调 1 ms，点击外侧按钮调整 10 ms。' },

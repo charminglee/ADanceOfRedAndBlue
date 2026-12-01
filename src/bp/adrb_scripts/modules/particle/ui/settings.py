@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-30
+#   Date  : 2026-12-01
 #  ⠀
 # =================================================
 
@@ -98,6 +98,14 @@ class SettingsMenu(object):
             break
         return True, ()
 
+    def is_visible(self, now):
+        """
+        菜单的入场、子页与退场共用同一个可见时段。
+        """
+        return self.opened_at is not None and (
+            self.closed_at is None or now - self.closed_at < CLOSE_DURATION
+        )
+
     def pointer_target(self, state, point, mobile, now):
         """
         返回设置层是否遮挡页面，以及准星是否命中可交互控件。
@@ -168,7 +176,7 @@ class SettingsMenu(object):
         shift = -40.0 * detail
         opacity = 1.0 - 2.0 * detail
         text_alpha = opacity * (1.0 - smooth(closing / 0.22))
-        interrupted = state['interrupted']
+        show_interrupt_notice = state['interrupted'] or state['mode'] == ScreenMode.CLEAR
         pause_page = is_pause_page(state)
         drop = 1.0 - (1.0 - unit((opened - 0.04) / 0.30)) ** 3
         spread = 1.0 - (1.0 - unit((opened - 0.08) / 0.32)) ** 3
@@ -192,7 +200,8 @@ class SettingsMenu(object):
             age = now - self.footer_at
             shift += shake_offset(age)
             footer_flash = 1.0 - abs(2.0 * unit(age / 0.50) - 1.0)
-        draw_footer(canvas, 0 if interrupted else 1 + int(mobile), text_alpha * smooth((opened - 0.50) / 0.26),
+        draw_footer(canvas, 0 if show_interrupt_notice else 1 + int(mobile),
+                    text_alpha * smooth((opened - 0.50) / 0.26),
                     shift, footer_flash)
 
     def draw(self, canvas, state, chart, point, mobile, now):
