@@ -496,7 +496,7 @@ class ArcadeClient(BaseClient):
 
     def _press_screen(self, key, now, touch=False):
         """
-        按画面状态分发输入，失败动画结束后按键或点击返回地图。
+        按画面状态分发输入，失败动画结束后按键或点击从检查点重试。
         """
         view = self.screens[self.active]
         mode = view.state['mode']
@@ -525,7 +525,11 @@ class ArcadeClient(BaseClient):
         if mode == ScreenMode.PLAY:
             self._submit_input(view, now, key, True)
             return
-        if mode in (ScreenMode.FAIL, ScreenMode.CLEAR):
+        if mode == ScreenMode.FAIL:
+            self._prepare_song(
+                view, dict(view.state), view.chart.path, now, from_beginning=False, auto_play=view.state['auto_play'],
+            )
+        elif mode == ScreenMode.CLEAR:
             self._return_map(view)
         elif mode == ScreenMode.IDLE:
             self._send("reveal", heading=title_heading(now), resume_world=self.last_run.get('world', ""))
