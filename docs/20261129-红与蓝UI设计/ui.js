@@ -481,9 +481,9 @@ function buildPause(parent, variant, opts = {}) {
       det = el('<div class="layer"></div>');
       det.append(el('<div class="p-title ana" data-t="设置" style="top:92px">设置</div>'), divider(264, 147, 240, false));
       det.append(el('<div class="ph-box" style="left:204px;top:178px;width:360px;height:84px"><div>设置项待定<br>'
-        + '<span style="font-size:10px">现有代码此页只有「返回」，本稿只定义页面切换</span></div></div>'));
+        + '<span style="font-size:var(--ui-body)">现有代码此页只有「返回」，本稿只定义页面切换</span></div></div>'));
       const back = slot(centered(.5, .61, .16, .15), btnHTML(`<div class="content" style="display:flex;align-items:center;`
-        + `justify-content:center;gap:8px;font-size:16px"><span class="chev" style="width:9px;height:15px">${pix(ICONS.chevL)}</span>返回</div>`,
+        + `justify-content:center;gap:8px;font-size:var(--ui-body)"><span class="chev" style="width:9px;height:15px">${pix(ICONS.chevL)}</span>返回</div>`,
       { accent: 'blue' }));
       bindHit(back, { onPress: n => { pressFx(n); after(.14, () => api.back()); } });
       det.append(back, el(`<div class="p-foot" style="top:398px">${G.input === 'pc' ? '<span class="key">Esc</span>回到上一页' : '点「返回」回到上一页'}</div>`));
@@ -650,9 +650,9 @@ function buildSongs(layer, { mode = 'normal', inert = false } = {}) {
   const feat = slot(uv(36, 96, 240, 386), btnHTML(`<div class="content">
       <div class="cov" style="left:16px;top:14px;width:208px;height:208px"><canvas width="52" height="52"></canvas><div class="sheen"></div><div class="tag">上次游玩</div></div>
       <div class="cov-frame" style="left:16px;top:14px;width:208px;height:208px"></div>
-      <div class="f-swap" style="top:234px"><div class="f-title"></div><div class="f-author" style="margin-top:5px"></div>
-        <div class="f-meta" style="margin-top:7px"></div><div class="f-badges" style="margin-top:9px"></div></div>
-      <div class="f-auto" style="top:334px">自动演示 · 不保存成绩</div></div>`, { cls: 'feat' }), 'from-left');
+      <div class="f-swap" style="top:234px"><div class="f-title"></div><div class="f-author" style="margin-top:2px"></div>
+        <div class="f-meta" style="margin-top:2px"></div><div class="f-badges" style="margin-top:2px"></div></div>
+      <div class="f-auto" style="top:344px">自动演示 · 不保存成绩</div></div>`, { cls: 'feat' }), 'from-left');
   feat.style.setProperty('--d', '.05s');
   root.append(feat);
   const cov = feat.querySelector('.cov canvas'), swap = feat.querySelector('.f-swap'), sheen = feat.querySelector('.sheen');
@@ -718,7 +718,7 @@ function buildSongs(layer, { mode = 'normal', inert = false } = {}) {
     list.innerHTML = '';
     if (empty) {
       list.append(el(`<div class="empty fade-in" style="left:296px;top:96px;width:436px;height:312px;--d:.15s">`
-        + `<div class="ei">${pix(emptyRows())}</div>本世界暂无谱面<span style="font-size:10px;color:var(--dim)">曲包上架后会显示在这里</span></div>`));
+        + `<div class="ei">${pix(emptyRows())}</div>本世界暂无谱面<span style="font-size:var(--ui-body);color:var(--dim)">曲包上架后会显示在这里</span></div>`));
       return;
     }
     SONGS.slice(page * 4, page * 4 + 4).forEach((s, j) => {
@@ -881,10 +881,10 @@ function mountResult(layer, state) {
     acc.append(p);
     return p;
   });
-  acc.append(el('<div class="lab fade-in" style="top:-36px;--d:.55s">精准度</div>'));
+  acc.append(el('<div class="lab fade-in" style="top:-44px;--d:.55s">精准度</div>'));
   const num = el(`<div class="num">${legacy ? '<span>—</span>' : '<span>0.00</span><small>%</small>'}</div>`);
   const digits = num.firstElementChild;
-  acc.append(num, el('<div class="xa fade-in" style="top:22px;--d:.6s">X-ACCURACY</div>'));
+  acc.append(num, el('<div class="xa fade-in" style="top:24px;--d:.6s">X-ACCURACY</div>'));
   const stats = el('<div class="r-stats"></div>');
   const counts = RESULT_JUDGMENTS.map(({ label, value, color }, i) => {
     const delay = .7 + i * .06;
@@ -1175,12 +1175,12 @@ function buildSpec() {
     <p style="color:#7d889a;font-size:12px;margin:6px 0 0">来源：adrb_judgments.h gradeTint。局内判定字带深色下投影，结算沿用。</p></section>
   <section><h3>字号（参考像素，屏高 512）</h3><table>
     <tr><th>用途</th><th>字号</th></tr>
-    <tr><td>精准度 / 校准评级</td><td class="px">34 / 44</td></tr>
-    <tr><td>页面标题（红蓝错位）</td><td class="px">28–36</td></tr>
-    <tr><td>选曲页曲名、偏移数值</td><td class="px">19–30</td></tr>
-    <tr><td>按钮名称、判定项</td><td class="px">15–16</td></tr>
-    <tr><td>说明、作者、结算曲名</td><td class="px">11–12</td></tr>
-    <tr><td>最小（键帽、注释）</td><td class="px">9–10</td></tr></table>
+    <tr><td>开场主标题（红与蓝之舞）</td><td class="px">80</td></tr>
+    <tr><td>倒数数字和「预备」</td><td class="px">54</td></tr>
+    <tr><td>倒数结束的「开始！」</td><td class="px">46</td></tr>
+    <tr><td>标题（校准）</td><td class="px">40</td></tr>
+    <tr><td>二级标题（跟随节拍按键）</td><td class="px">24</td></tr>
+    <tr><td>正文（平均偏移）</td><td class="px">18</td></tr></table>
     <p style="color:#7d889a;font-size:12px;margin:6px 0 0">字体为仓库自带 TerrarumSansBitmap（OFL）。屏幕占画面约 87% 高时，1 参考像素约等于 1080p 下 1.8 像素。</p></section>
   <section><h3>动效参数</h3><table>
     <tr><th>动作</th><th>时长</th><th>对应现有代码</th></tr>
@@ -1274,7 +1274,7 @@ const NOTES = {
   <li>准备页标题沿用暂停界面的居中样式与红蓝分隔线。</li>
   <li>准备页将 −10、−1、当前偏移、+1、+10 居中排成一行，下方显示「按任意键开始校准」。开始采样时显示表盘和公转双球。</li>
   <li>采样、完成、过载和旁观共用居中的表盘与信息面板。表盘中心为 (0.340, 0.500)，公转半径为 (0.112, 0.168)。</li>
-  <li>按 768×512 设计尺寸，偏移数字 40 px，稳定度评级 32 px，偏移按钮文字 30 px，面板标题 24 px，按键提示 22 px，采样、偏移和稳定度标签及 ms 单位 18 px，过载说明 17 px。</li>
+  <li>偏移数值用标题字号，阶段标题、稳定度评级和步长数值用二级标题字号，采样、偏移、稳定度标签、单位和按键说明用正文字号。</li>
   <li>采样判定的节拍位置在表盘左右两侧（heading 为 0 与 π）。</li>
   <li>偏移按钮命中区均为 44×44 px，左上角依次为 (217, 224)、(273, 224)、(451, 224)、(507, 224)，对应 <code>CALIBRATION_OFFSET_BUTTONS</code>。</li></ul>
   <h3>交互</h3><ul>

@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-30
+#   Date  : 2026-12-01
 #  ⠀
 # =================================================
 
@@ -13,7 +13,7 @@ from math import cos, pi, sin
 from .atlas import Atlas, Region
 from .pause import DIVIDER, LIGHTS
 from .timeline import unit
-from .widgets import Label, SONG_SUBTITLES, centered, label
+from .widgets import BODY_SIZE, TITLE_SIZE, Label, SONG_SUBTITLES, centered, label
 
 
 ATLAS = Atlas("nuoyan:adrb_ui_result", 1024, 1024)
@@ -33,8 +33,6 @@ SLIDE = (0.22, 1.0, 0.36, 1.0)
 GLOW = (0.25, 0.1, 0.25, 1.0)
 POP = (0.34, 1.56, 0.64, 1.0)
 GLYPHS = "0123456789.-%"
-ADVANCES = dict.fromkeys(GLYPHS, 0.45)
-ADVANCES.update({'.': 0.3, '-': 0.65})
 
 
 def _format_accuracy(value):
@@ -54,17 +52,17 @@ def _region(x, y, width, height):
 
 
 MASK = _region(0, 0, 364, 4)
-CLEAR_TITLE = label("cleared", 144, 48, 40, shadow=True)
-ACCURACY_LABEL = label("accuracy", 64, 18, 13)
-ACCURACY_CAPTION = label("accuracy_caption", 96, 16, 10)
+CLEAR_TITLE = label("cleared", 144, 48, TITLE_SIZE, shadow=True)
+ACCURACY_LABEL = label("accuracy", 64, 22, BODY_SIZE)
+ACCURACY_CAPTION = label("accuracy_caption", 120, 22, BODY_SIZE)
 RING_BASE = _region(0, 64, 144, 144)
 PIP = _region(152, 64, 28, 28)
 JUDGMENT_LABELS = tuple(
-    label("result_" + key, 96, 26, 16)
+    label("result_" + key, 96, 26, BODY_SIZE)
     for key in ("early", "perfect", "late", "too_early", "very_early", "very_late", "checkpoints")
 )
-LARGE_DIGITS = {glyph: Label(glyph, 36, 46, 34) for glyph in GLYPHS}
-SMALL_DIGITS = {glyph: Label(glyph, 24, 26, 18) for glyph in GLYPHS}
+LARGE_DIGITS = {glyph: Label(glyph, 36, 46, TITLE_SIZE) for glyph in GLYPHS}
+SMALL_DIGITS = {glyph: Label(glyph, 24, 26, BODY_SIZE) for glyph in GLYPHS}
 
 
 def _ring_cell(index):
@@ -131,9 +129,10 @@ def _number(canvas, key, text, left, baseline, size, tint, alpha=1.0, scale=1.0)
     """
     沿共同基线逐字排数字，按字号和实际字宽推进。
     """
-    digits, offset = (LARGE_DIGITS, -10.0) if size == 34 else (SMALL_DIGITS, -6.0)
+    digits = LARGE_DIGITS if size == TITLE_SIZE else SMALL_DIGITS
+    offset = -size * (10.0 / 32.0)
     for index, glyph in enumerate(text):
-        width = ADVANCES[glyph] * size * scale
+        width = digits[glyph].advance * scale
         _image(canvas, (key, index), digits[glyph], left + width * 0.5, baseline + offset * scale,
                alpha, scale=scale, tint=tint)
         left += width
@@ -160,17 +159,17 @@ def _accuracy(canvas, accuracy, age):
     从黑底按精准度点亮方格，并把百分号贴在居中数字的右侧基线。
     """
     _image(canvas, "clear_ring_base", RING_BASE, CENTER, RING_Y, depth=2)
-    _image(canvas, "clear_accuracy_label", ACCURACY_LABEL, CENTER, 233.0,
+    _image(canvas, "clear_accuracy_label", ACCURACY_LABEL, CENTER, 227.0,
            _ease((age - 0.55) / 0.26, FADE), tint=MUTED)
-    _image(canvas, "clear_accuracy_caption", ACCURACY_CAPTION, CENTER, 290.0,
+    _image(canvas, "clear_accuracy_caption", ACCURACY_CAPTION, CENTER, 294.0,
            _ease((age - 0.60) / 0.26, FADE), tint=CAPTION_INK)
     progress = _count_up((age - 0.60) / 0.90)
     text = _format_accuracy(accuracy * progress / 100.0) if accuracy >= 0 else "-"
-    width = 34.0 * sum(ADVANCES[glyph] for glyph in text)
-    _number(canvas, "clear_accuracy", text, CENTER - width * 0.5, 269.6, 34, INK)
+    width = sum(LARGE_DIGITS[glyph].advance for glyph in text)
+    _number(canvas, "clear_accuracy", text, CENTER - width * 0.5, 269.6, TITLE_SIZE, INK)
     if accuracy < 0:
         return
-    _number(canvas, "clear_percent", "%", CENTER + width * 0.5 + 2.0, 269.6, 18, MUTED)
+    _number(canvas, "clear_percent", "%", CENTER + width * 0.5 + 2.0, 269.6, BODY_SIZE, MUTED)
 
     # 每格达到四舍五入的阈值后，在 0.1 秒内完成填色和泛光。
     goal = unit(accuracy / 10000.0) * len(RING)
@@ -192,7 +191,7 @@ def _judgments(canvas, result, age):
         baseline = 380.0 + index // 3 * 30.0
         text = str(int(result[index] * _count_up((age - delay) / 0.45) + 0.5)) if result[6] >= 0 else "-"
         _image(canvas, ("clear_judgment_label", index), JUDGMENT_LABELS[index], x, baseline - 6.0, alpha, tint=tint)
-        _number(canvas, ("clear_judgment_value", index), text, x + 24.8, baseline, 18, tint, alpha)
+        _number(canvas, ("clear_judgment_value", index), text, x + 24.8, baseline, BODY_SIZE, tint, alpha)
 
     pop = _ease((age - 1.55) / 0.24, POP)
     alpha, scale = unit(pop), 0.6 + 0.4 * pop
@@ -200,7 +199,7 @@ def _judgments(canvas, result, age):
     _image(canvas, "clear_checkpoint_label", JUDGMENT_LABELS[6], CENTER, baseline - 6.0 * scale,
            alpha, scale=scale, tint=INK)
     text = str(result[7]) if result[7] >= 0 else "-"
-    _number(canvas, "clear_checkpoint_value", text, CENTER + 44.0 * scale, baseline, 18, INK, alpha, scale)
+    _number(canvas, "clear_checkpoint_value", text, CENTER + 44.0 * scale, baseline, BODY_SIZE, INK, alpha, scale)
 
 
 def clear_result(canvas, name, result, age):

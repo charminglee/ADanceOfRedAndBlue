@@ -74,10 +74,10 @@ vec3 drawFrame(vec3 color, vec2 p) {
 #include "adrb_title.h"
 
 vec3 mapText(
-    vec3 color, vec2 p, vec2 center, float glyphHeight,
+    vec3 color, vec2 p, vec2 center, float fontSize,
     highp vec4 glyphSlots, highp vec4 glyphAdvances, float glyphWidth, vec3 ink, float opacity
 ) {
-    vec2 local = (p - center) / (glyphHeight * vec2(glyphWidth / FONT_CELL_SIZE / 1.5, 1.0)) + 0.5;
+    vec2 local = (p - center) * TITLE_SIZE / (fontSize * vec2(glyphWidth / FONT_CELL_SIZE, 1.0)) + 0.5;
     if (any(lessThan(local, vec2(0.0))) || any(greaterThan(local, vec2(1.0)))) {
         return color;
     }
@@ -199,36 +199,36 @@ vec3 drawMenuMap(vec2 p, highp vec4 session, highp vec3 screen, highp vec4 mapVi
             if (signDistance.x <= 0.0555 && signDistance.y <= 0.058) {
                 color = mix(color, vec3(0.15, 0.11, 0.12), unfold);
             }
-            color = mapText(color, p, vec2(anchor.x, anchor.y - 0.215), 0.050,
+            color = mapText(color, p, vec2(anchor.x, anchor.y - 0.215), UI_SUBTITLE_SIZE,
                             MAP_WORLD_GLYPHS, MAP_WORLD_ADVANCES, MAP_WORLD_WIDTH, COPPER, unfold);
         }
         if (MENU_MAP_RESUME.z > 0.0) {
             vec2 anchor = START_MAP_ORIGIN + (MENU_MAP_RESUME.xy - camera) * BOARD_GRID_SCALE;
-            color = mapText(color, p, vec2(anchor.x, anchor.y - 0.14), 0.059,
+            color = mapText(color, p, vec2(anchor.x, anchor.y - 0.14), UI_SUBTITLE_SIZE,
                             MAP_RESUME_GLYPHS, MAP_RESUME_ADVANCES, MAP_RESUME_WIDTH, TEAL, unfold);
             if (resumeWorld < 0.5) {
-                color = mapText(color, p, vec2(anchor.x, anchor.y - 0.092), 0.041,
+                color = mapText(color, p, vec2(anchor.x, anchor.y - 0.092), UI_BODY_SIZE,
                                 MAP_NO_PROGRESS_GLYPHS, MAP_NO_PROGRESS_ADVANCES,
                                 MAP_NO_PROGRESS_WIDTH, MUTED, unfold);
             } else {
-                color = mapText(color, p, vec2(anchor.x - 0.021, anchor.y - 0.092), 0.041,
+                color = mapText(color, p, vec2(anchor.x - 0.008, anchor.y - 0.092), UI_BODY_SIZE,
                                 MAP_WORLD_GLYPHS, MAP_WORLD_ADVANCES, MAP_WORLD_WIDTH, MUTED, unfold);
             }
         }
         if (MENU_MAP_CALIBRATION.z > 0.0) {
             vec2 anchor = START_MAP_ORIGIN + (MENU_MAP_CALIBRATION.xy - camera) * BOARD_GRID_SCALE;
-            color = mapText(color, p, vec2(anchor.x, anchor.y + 0.09), 0.054,
+            color = mapText(color, p, vec2(anchor.x, anchor.y + 0.09), UI_SUBTITLE_SIZE,
                             MAP_CALIBRATION_GLYPHS, MAP_CALIBRATION_ADVANCES,
                             MAP_CALIBRATION_WIDTH, BLUE, unfold);
             if (menuTile == MENU_MAP_CALIBRATION.xy) {
-                color = mapText(color, p, vec2(anchor.x, anchor.y + 0.18), 0.046,
+                color = mapText(color, p, vec2(anchor.x, anchor.y + 0.18), UI_BODY_SIZE,
                                 MAP_UNAVAILABLE_GLYPHS, MAP_UNAVAILABLE_ADVANCES,
                                 MAP_UNAVAILABLE_WIDTH, MUTED, unfold);
             }
         }
         if (MENU_MAP_EXIT.z > 0.0) {
             vec2 anchor = START_MAP_ORIGIN + (MENU_MAP_EXIT.xy - camera) * BOARD_GRID_SCALE;
-            color = mapText(color, p, vec2(anchor.x, anchor.y + 0.09), 0.054,
+            color = mapText(color, p, vec2(anchor.x, anchor.y + 0.09), UI_SUBTITLE_SIZE,
                             MAP_EXIT_GLYPHS, MAP_EXIT_ADVANCES, MAP_EXIT_WIDTH, RED, unfold);
         }
     }

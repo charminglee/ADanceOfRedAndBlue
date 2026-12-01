@@ -21,7 +21,7 @@ from .atlas import Atlas, Region, SOLID
 from .pause import DIVIDER, LIGHTS, WHITE, _image, _perimeter, shake_offset
 from .texts import CALIBRATION_RANKS
 from .timeline import Transition, press_scale, smooth, unit
-from .widgets import Button, Label, label
+from .widgets import BODY_SIZE, SUBTITLE_SIZE, TITLE_SIZE, Button, Label, label
 
 
 ATLAS = Atlas("nuoyan:adrb_ui_calibration", 1024, 512)
@@ -46,40 +46,40 @@ def _region(x, y, width, height):
     return Region(ATLAS, x * 2, y * 2, width * 2, height * 2)
 
 
-TITLE = label("calibration", 104, 48, 40, shadow=True)
+TITLE = label("calibration", 104, 48, TITLE_SIZE, shadow=True)
 BUTTON_FACE = _region(108, 0, 68, 68)
 BUTTON_FOCUS = (_region(180, 0, 68, 68), _region(252, 0, 68, 68))
 BUTTON_FLASH = (_region(324, 0, 68, 68), _region(396, 0, 68, 68))
 MARKS = (_region(468, 20, 9, 9), _region(484, 20, 9, 9))
 OUTLIER_PIP = _region(500, 20, 10, 10)
-START_HINT = label("calibration_start", 224, 28, 22)
+START_HINT = label("calibration_start", 224, 28, BODY_SIZE)
 HEADS = {
-    CalibrationPhase.SAMPLING: (label("calibration_sampling", 206, 30, 24, align=0.0), INK),
-    CalibrationPhase.COMPLETE: (label("calibration_complete", 206, 30, 24, align=0.0), TEAL),
-    CalibrationPhase.OVERLOAD: (label("calibration_overload", 206, 30, 24, align=0.0), (0.85, 0.35, 1.0)),
-    CalibrationPhase.OBSERVING: (label("calibration_observing", 206, 30, 24, align=0.0), (0.62, 0.69, 0.75)),
+    CalibrationPhase.SAMPLING: (label("calibration_sampling", 206, 30, SUBTITLE_SIZE, align=0.0), INK),
+    CalibrationPhase.COMPLETE: (label("calibration_complete", 206, 30, SUBTITLE_SIZE, align=0.0), TEAL),
+    CalibrationPhase.OVERLOAD: (label("calibration_overload", 206, 30, SUBTITLE_SIZE, align=0.0), (0.85, 0.35, 1.0)),
+    CalibrationPhase.OBSERVING: (label("calibration_observing", 206, 30, SUBTITLE_SIZE, align=0.0), (0.62, 0.69, 0.75)),
 }
 OVERLOAD_TIPS = tuple(
-    label(key, 260, 22, 17, align=0.0)
+    label(key, 260, 22, BODY_SIZE, align=0.0)
     for key in ("calibration_overload_tip", "calibration_single_press")
 )
 ACTIONS = {
-    CalibrationPhase.COMPLETE: label("calibration_return", 192, 28, 22),
-    CalibrationPhase.OVERLOAD: label("calibration_retry", 192, 28, 22),
+    CalibrationPhase.COMPLETE: label("calibration_return", 192, 28, BODY_SIZE),
+    CalibrationPhase.OVERLOAD: label("calibration_retry", 192, 28, BODY_SIZE),
 }
-OFFSET_LABELS = tuple(label(key, 96, 22, 18, align=0.0) for key in ("average_offset", "input_offset"))
-STABILITY = label("stability", 96, 22, 18, align=0.0)
-COUNT_PREFIX = label("samples", 40, 22, 18, align=0.0)
-COUNT_SUFFIX = label("sample_limit", 40, 22, 18, align=0.0)
-COUNT_DIGITS = tuple(Label(str(index), 12, 22, 18, align=0.0) for index in range(10))
-RANKS = tuple(Label(rank, 32, 36, 32, align=1.0) for rank in CALIBRATION_RANKS)
+OFFSET_LABELS = tuple(label(key, 96, 22, BODY_SIZE, align=0.0) for key in ("average_offset", "input_offset"))
+STABILITY = label("stability", 96, 22, BODY_SIZE, align=0.0)
+COUNT_PREFIX = label("samples", 40, 22, BODY_SIZE, align=0.0)
+COUNT_SUFFIX = label("sample_limit", 40, 22, BODY_SIZE, align=0.0)
+COUNT_DIGITS = tuple(Label(str(index), 12, 22, BODY_SIZE, align=0.0) for index in range(10))
+RANKS = tuple(Label(rank, 32, 36, SUBTITLE_SIZE, align=1.0) for rank in CALIBRATION_RANKS)
 RANK_TINTS = ((0.62, 0.69, 0.75),) * 3 + (INK, (0.50, 0.74, 0.92), INK, (0.62, 0.69, 0.75))
-OFFSET_GLYPHS = {glyph: Label(glyph, 40, 44, 40, align=0.0) for glyph in u"+-0123456789—"}
-UNIT = label("milliseconds", 26, 44, 18, align=0.0)
+OFFSET_GLYPHS = {glyph: Label(glyph, 40, 44, TITLE_SIZE, align=0.0) for glyph in u"+-0123456789—"}
+UNIT = label("milliseconds", 26, 44, BODY_SIZE, align=0.0)
 UNIT_GAP = 4.0
 MUTED = (0.62, 0.69, 0.75)
 OFFSET_BUTTONS = tuple(
-    Button(("offset", delta), bounds, (Label("%+d" % delta, 44, 44, 30), 44.0 / 768.0, 44.0 / 512.0),
+    Button(("offset", delta), bounds, (Label("%+d" % delta, 44, 44, SUBTITLE_SIZE), 44.0 / 768.0, 44.0 / 512.0),
            "calibration_offset", delta)
     for delta, bounds in CALIBRATION_OFFSET_BUTTONS
 )

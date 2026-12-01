@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-30
+#   Date  : 2026-12-01
 #  ⠀
 # =================================================
 
@@ -15,19 +15,19 @@ from ....common.worlds import WORLD_CHARTS
 from ...arcade.config import FAIL_ANIMATION_DURATION, FAIL_RESULT_TIME
 from .result import clear_result
 from .timeline import smooth
-from .widgets import INK, Label, TEAL, centered, label
+from .widgets import BODY_SIZE, INK, TEAL, TITLE_SIZE, Label, centered, label
 
 
 COUNTDOWN = tuple(Label(str(n), 65, 61, 54) for n in range(1, 4)) + (
     label("prepare", 130, 61, 54),
     label("start", 130, 61, 46),
 )
-READY = label("ready", 353, 92, 66)
-COMPLETION = label("completion", 189, 87, 62)
-DIGITS = {char: Label(char, 47, 87, 66) for char in "0123456789%"}
-RELOAD_LABELS = (label("reload_ok", 109, 20, 14), label("reload_unchanged", 109, 20, 14))
+READY = label("ready", 353, 92, TITLE_SIZE)
+COMPLETION = label("completion", 189, 87, TITLE_SIZE)
+DIGITS = {char: Label(char, 47, 87, TITLE_SIZE) for char in "0123456789%"}
+RELOAD_LABELS = (label("reload_ok", 128, 22, BODY_SIZE), label("reload_unchanged", 128, 22, BODY_SIZE))
 SONG_NAMES = {
-    name: Label(name, 668, 42, 38)
+    name: Label(name, 668, 42, TITLE_SIZE)
     for charts in WORLD_CHARTS.values()
     for name, _ in charts
 }
@@ -79,19 +79,24 @@ def song_hud(canvas, state, chart, now, start, origin, input_offset):
     if mode == ScreenMode.CLEAR:
         clear_result(canvas, name, state['result'], now - start - state['elapsed'])
         return
-    canvas.image("song_title", SONG_NAMES[name], centered(0.5, 0.084, 0.87, 0.082), alpha=opacity)
+    canvas.image("song_title", SONG_NAMES[name], centered(0.5, 0.084, 668.0 / 768, 42.0 / 512), alpha=opacity)
     if mode == ScreenMode.READY:
-        canvas.image("ready", READY, (0.27, 0.28, 0.73, 0.46))
+        canvas.image("ready", READY, centered(0.5, 0.37, 353.0 / 768, 92.0 / 512))
     elif mode == ScreenMode.FAIL:
         completion = (state['step'] - chart.first_step) * 100 // (chart.length - chart.first_step)
         text = str(completion) + "%"
-        width = len(text) * 0.061
-        x = 0.5 - (0.246 + 0.026) / 2.0
+        width = sum(DIGITS[glyph].advance for glyph in text)
+        gap = 12.0
+        left = 384.0 - (width + gap + COMPLETION.advance) * 0.5
         for index, glyph in enumerate(text):
-            canvas.image(("completion", index), DIGITS[glyph],
-                         centered(x - width / 2.0 + (index + 0.5) * 0.061, 0.7305, 0.061, 0.171), alpha=opacity)
-        canvas.image("failure", COMPLETION,
-                     centered(0.5 + (width + 0.026) / 2.0, 0.7305, 0.246, 0.171), alpha=opacity)
+            digit = DIGITS[glyph]
+            canvas.image(("completion", index), digit, centered(
+                (left + digit.advance * 0.5) / 768, 0.7305, digit.width / 1536.0, digit.height / 1024.0,
+            ), alpha=opacity)
+            left += digit.advance
+        canvas.image("failure", COMPLETION, centered(
+            (left + gap + COMPLETION.advance * 0.5) / 768, 0.7305, COMPLETION.width / 1536.0, COMPLETION.height / 1024.0,
+        ), alpha=opacity)
 
 
 def reload_notice(canvas, status):
@@ -99,4 +104,4 @@ def reload_notice(canvas, status):
     显示现有着色器热更操作的反馈字图。
     """
     if status:
-        canvas.image("reload", RELOAD_LABELS[status - 1], centered(0.5, 0.0625, 0.1422, 0.04))
+        canvas.image("reload", RELOAD_LABELS[status - 1], centered(0.5, 0.0625, 128.0 / 768, 22.0 / 512))

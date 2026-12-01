@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-30
+#   Date  : 2026-12-01
 #  ⠀
 # =================================================
 
@@ -12,7 +12,7 @@ from ....common.constant import ScreenMode
 from ....common.worlds import WORLD_CHARTS
 from .atlas import Atlas, Region
 from .timeline import smooth, unit
-from .widgets import Button, Label, SONG_SUBTITLES, centered, label
+from .widgets import BODY_SIZE, TITLE_SIZE, Button, Label, SONG_SUBTITLES, centered, label
 
 
 ATLAS = Atlas("nuoyan:adrb_ui_pause", 1024, 2048)
@@ -37,31 +37,31 @@ ICONS = {
 }
 LOCK = _region(232, 424, 14, 16)
 CARD_LABELS = {
-    'map': label("back", 96, 20, 16),
-    'start_auto': label("automatic", 96, 20, 16),
-    'restart': label("restart", 96, 20, 16),
-    'details': label("settings", 96, 20, 16),
-    'exit': label("exit", 96, 20, 16),
-    'restart_checkpoint': label("restart_checkpoint", 96, 20, 16),
+    'map': label("back", 96, 22, BODY_SIZE),
+    'start_auto': label("automatic", 96, 22, BODY_SIZE),
+    'restart': label("restart", 96, 22, BODY_SIZE),
+    'details': label("settings", 96, 22, BODY_SIZE),
+    'exit': label("exit", 96, 22, BODY_SIZE),
+    'restart_checkpoint': label("restart_checkpoint", 96, 22, BODY_SIZE),
 }
-BACK_LABEL = label("back_with_arrow", 96, 24, 16)
-TITLES = tuple(label(key, 104, 48, 40, shadow=True) for key in ("pause", "menu", "settings"))
+BACK_LABEL = label("back_with_arrow", 96, 24, BODY_SIZE)
+TITLES = tuple(label(key, 104, 48, TITLE_SIZE, shadow=True) for key in ("pause", "menu", "settings"))
 DIVIDER = _region(0, 652, 224, 2)
 LIGHTS = tuple(_region(232 + index * 36, 638, 32, 32) for index in range(5))
 MASK = _region(0, 680, 364, 6)
 FOOTERS = tuple(
-    label(key, 384, 18, 12)
+    label(key, 384, 22, BODY_SIZE)
     for key in ("pause_blocked", "close_menu", "close_menu_mobile", "previous_menu", "previous_menu_mobile")
 )
-ESC_KEY = label("esc", 25, 18, 12)
+ESC_KEY = label("esc", 32, 22, BODY_SIZE)
 ESC_CAP = _region(162, 712, 25, 18)
-MAP_CONTEXT = label("pause_map", 256, 16, 12)
+MAP_CONTEXT = label("pause_map", 256, 22, BODY_SIZE)
 PAGE_CONTEXTS = {
-    ScreenMode.SONGS: label("pause_songs", 256, 16, 12),
-    ScreenMode.CALIBRATION: label("calibration", 256, 16, 12),
+    ScreenMode.SONGS: label("pause_songs", 256, 22, BODY_SIZE),
+    ScreenMode.CALIBRATION: label("calibration", 256, 22, BODY_SIZE),
 }
-PROGRESS_PREFIX = label("pause_progress", 48, 16, 12)
-PROGRESS_SUFFIX = label("pause_interrupted", 86, 16, 12)
+PROGRESS_PREFIX = label("pause_progress", 64, 22, BODY_SIZE)
+PROGRESS_SUFFIX = label("pause_interrupted", 112, 22, BODY_SIZE)
 CONTEXT_INK = (242.0 / 255, 242.0 / 255, 235.0 / 255)
 CONTEXT_MUTED = (158.0 / 255, 176.0 / 255, 191.0 / 255)
 
@@ -256,7 +256,7 @@ def draw_context(canvas, state, chart, alpha, shift):
         return
 
     completion = (state['step'] - chart.first_step) * 100 // (chart.length - chart.first_step)
-    progress = Label(str(completion) + "%", 32, 16, 12)
+    progress = Label(str(completion) + "%", 40, 22, BODY_SIZE)
     parts = (song, PROGRESS_PREFIX, progress, PROGRESS_SUFFIX)
     left = center - sum(part.advance for part in parts) * 0.5
     for index, part in enumerate(parts):
@@ -274,7 +274,7 @@ def draw_footer(canvas, index, alpha, shift, flash=0.0):
     footer = FOOTERS[index]
     if index in (1, 3):
         key_x = center - (footer.advance + 6.0) * 0.5
-        _image(canvas, "pause_esc_cap", ESC_CAP, key_x, 407.0, alpha)
+        _image(canvas, "pause_esc_cap", ESC_CAP, key_x, 407.0, alpha, size=(32, 22))
         _image(canvas, "pause_esc_key", ESC_KEY, key_x, 407.0, alpha, 10, tint=CONTEXT_INK)
         center += 15.5
     _image(canvas, ("pause_footer", index), footer, center, 407.0, alpha, tint=tint)

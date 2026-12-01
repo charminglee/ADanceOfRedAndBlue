@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-30
+#   Date  : 2026-12-01
 #  ⠀
 # =================================================
 
@@ -19,7 +19,7 @@ from ....common.worlds import SONG_COVER_EFFECT_PREFIX, WORLDS
 from .atlas import Atlas, Region
 from .font_layout import SONG_CREDITS
 from .pause import LIGHTS, _perimeter
-from .widgets import Button, Label, label
+from .widgets import BODY_SIZE, SUBTITLE_SIZE, TITLE_SIZE, Button, Label, label
 
 
 WIDTH, HEIGHT = 768.0, 512.0
@@ -47,33 +47,32 @@ ROW = tuple(
 PAGER = tuple(Region(ART, 736 + variant * 120, 716, 116, 64) for variant in range(4))
 SWITCH = tuple(Region(ART, 1220 + variant * 164, 716, 160, 64) for variant in range(3))
 PAGER_ARROWS = (Region(ART, 1544, 0, 184, 80), Region(ART, 1732, 0, 184, 80))
-PAGER_LABELS = tuple(label(key, 92, 40, 13) for key in ("previous_page", "next_page"))
-SWITCH_LABEL = label("automatic", 72, 40, 13)
-ROW_NEW = Badge(Region(ART, 1692, 92, 60, 32), label("new_song", 30, 16, 10), NEW_INK)
-ROW_CLEARED = Badge(Region(ART, 1756, 92, 76, 32), label("cleared_song", 38, 16, 10), CLEARED_INK)
-ROW_AUTO = Badge(Region(ART, 1836, 92, 64, 32), label("auto_badge", 32, 16, 10), AUTO_INK)
+PAGER_LABELS = tuple(label(key, 92, 40, BODY_SIZE) for key in ("previous_page", "next_page"))
+SWITCH_LABEL = label("automatic", 72, 40, BODY_SIZE)
+ROW_NEW = Badge(Region(ART, 1692, 92, 60, 32), label("new_song", 36, 22, BODY_SIZE), NEW_INK)
+ROW_CLEARED = Badge(Region(ART, 1756, 92, 76, 32), label("cleared_song", 52, 22, BODY_SIZE), CLEARED_INK)
+ROW_AUTO = Badge(Region(ART, 1836, 92, 64, 32), label("auto_badge", 44, 22, BODY_SIZE), AUTO_INK)
 SWITCH_STATES = (Region(ART, 1544, 168, 112, 48), Region(ART, 1660, 168, 112, 48))
-SWITCH_STATE_LABELS = tuple(label(key, 27, 24, 12) for key in ("off", "on"))
-AUTO_NOTE = Badge(Region(ART, 1544, 220, 424, 44), label("auto_note", 212, 22, 13), AUTO_INK)
-NEW = Badge(Region(ART, 1544, 268, 68, 38), label("new_song", 34, 19, 11), NEW_INK)
-CLEARED = Badge(Region(ART, 1616, 268, 88, 38), label("cleared_song", 44, 19, 11), CLEARED_INK)
-LAST_PLAYED = Badge(Region(ART, 1784, 268, 104, 32), label("last_played", 52, 16, 10), MUTED)
+SWITCH_STATE_LABELS = tuple(label(key, 27, 24, BODY_SIZE) for key in ("off", "on"))
+AUTO_NOTE = Badge(Region(ART, 1544, 220, 424, 44), label("auto_note", 212, 26, BODY_SIZE), AUTO_INK)
+NEW = Badge(Region(ART, 1544, 268, 68, 38), label("new_song", 42, 24, BODY_SIZE), NEW_INK)
+CLEARED = Badge(Region(ART, 1616, 268, 88, 38), label("cleared_song", 56, 24, BODY_SIZE), CLEARED_INK)
+LAST_PLAYED = Badge(Region(ART, 1784, 268, 104, 32), label("last_played", 68, 22, BODY_SIZE), MUTED)
 SONG_ENTRY = (Region(ART, 1888, 268, 53, 53), Region(ART, 1948, 268, 53, 53))
 EMPTY = Region(ART, 1664, 324, 368, 202)
-EMPTY_LABEL = label("empty_songs", 184, 20, 15)
-EMPTY_HINT = label("empty_songs_hint", 184, 16, 11)
-EMPTY_DETAILS = (Label(u"—", 66, 24, 20), label("empty_song", 66, 22, 11))
-BEST_LABEL = label("best_accuracy", 50, 19, 10)
+EMPTY_LABEL = label("empty_songs", 208, 28, SUBTITLE_SIZE)
+EMPTY_HINT = label("empty_songs_hint", 208, 22, BODY_SIZE)
+EMPTY_DETAILS = (Label(u"—", 84, 28, SUBTITLE_SIZE), label("empty_song", 84, 24, BODY_SIZE))
+BEST_LABEL = label("best_accuracy", 64, 24, BODY_SIZE)
 TOASTS = tuple(Region(ART, 1372, 788 + index * 59, 448, 58) for index in range(4))
 TOAST_LABELS = tuple(
-    label(key, 224, 29, 13)
+    label(key, 264, 29, BODY_SIZE)
     for key in ("song_error", "empty_songs", "first_page", "last_page")
 )
 COVER_FRAME = Region(ART, 1832, 788, 214, 214)
 GLYPHS = "0123456789/.%"
-GLYPH_ADVANCES = {' ': 0.2, '.': 0.3}
-WORLD_TITLES = {world['id']: Label(world['name'], 512, 44, 28, align=0.0, shadow=True) for world in WORLDS}
-DIGITS = {size: {glyph: Label(glyph, 12, 20, size) for glyph in GLYPHS} for size in (9, 10, 16)}
+WORLD_TITLES = {world['id']: Label(world['name'], 512, 44, TITLE_SIZE, align=0.0, shadow=True) for world in WORLDS}
+DIGITS = {glyph: Label(glyph, 14, 22, BODY_SIZE) for glyph in GLYPHS + " "}
 
 
 def song_details(name, path):
@@ -81,8 +80,8 @@ def song_details(name, path):
     分别排版列表文字和封面下方的标题、作者及 BPM。
     """
     artist, bpm = SONG_CREDITS[path]
-    row = (Label(name, 258, 19.2, 16, align=0.0), Label(artist, 258, 13.2, 11, align=0.0))
-    feature = (Label(name, 220, 22.8, 19), Label(artist, 220, 13.2, 11), Label(bpm, 220, 12, 10))
+    row = (Label(name, 258, 28, SUBTITLE_SIZE, align=0.0), Label(artist, 258, 22, BODY_SIZE, align=0.0))
+    feature = (Label(name, 220, 28, SUBTITLE_SIZE), Label(artist, 220, 22, BODY_SIZE), Label(bpm, 220, 22, BODY_SIZE))
     return row, feature
 
 
@@ -137,21 +136,21 @@ def _draw_image(canvas, key, region, bounds, alpha, depth, tint):
     canvas.image(key, region, bounds, tint, alpha, depth)
 
 
-def glyph_advance(glyph, size):
+def glyph_advance(glyph):
     """
     使用设计稿数字的字宽来排列页码、序号和准度。
     """
-    return size * GLYPH_ADVANCES.get(glyph, 0.45)
+    return DIGITS[glyph].advance
 
 
-def digits(place, key, text, left, top, size, tint):
+def digits(place, key, text, left, top, tint):
     """
     沿同一行排版数字和标点。
     """
     for index, glyph in enumerate(text):
-        advance = glyph_advance(glyph, size)
+        advance = glyph_advance(glyph)
         if glyph != " ":
-            place((key, index), DIGITS[size][glyph], (left + (advance - 12.0) * 0.5, top, 12, 20), tint=tint)
+            place((key, index), DIGITS[glyph], (left + (advance - 14.0) * 0.5, top, 14, 22), tint=tint)
         left += advance
 
 

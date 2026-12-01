@@ -26,6 +26,9 @@ RED = (1.0, 0.24, 0.31)
 BLUE = (0.24, 0.62, 1.0)
 TEAL = (0.40, 0.86, 0.69)
 COPPER = (0.78, 0.54, 0.36)
+TITLE_SIZE = 40
+SUBTITLE_SIZE = 24
+BODY_SIZE = 18
 FONT = Atlas("nuoyan:adrb_ui_font", *ATLAS_SIZE)
 GLYPHS = {
     char: Region(FONT, int(u * FONT.width), int(v * FONT.height), CELL_SIZE, CELL_SIZE)
@@ -89,11 +92,11 @@ def label(key, width, height, size, align=0.5, shadow=False):
 
 
 SONG_SUBTITLES = {
-    name: Label(name, 256, 16, 12)
+    name: Label(name, 256, 22, BODY_SIZE)
     for charts in WORLD_CHARTS.values()
     for name, _ in charts
 }
-NUMBER_GLYPHS = {glyph: Label(glyph, 16, 20, 20) for glyph in "0123456789.%+-"}
+NUMBER_GLYPHS = {glyph: Label(glyph, 16, 22, BODY_SIZE) for glyph in "0123456789.%+-"}
 
 
 def centered(x, y, width, height):

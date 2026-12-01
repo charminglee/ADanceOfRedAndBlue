@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-29
+#   Date  : 2026-12-01
 #  ⠀
 # =================================================
 
@@ -41,9 +41,9 @@ def map_numbers(canvas, state, camera, unfold):
         return
     for tile, world in WORLD_TILES.items():
         x, y = _map_point(tile, camera)
-        canvas.number((tile, "number"), WORLD_IDS.index(world) + 1, x, y - 0.168, 0.024, 0.044,
+        canvas.number((tile, "number"), WORLD_IDS.index(world) + 1, x, y - 0.168, 16.0 / 768, 22.0 / 512,
                       INK, unfold)
     world = state['resume_world']
     if CONTINUE_TILE and world:
         x, y = _map_point(CONTINUE_TILE, camera)
-        canvas.number("resume_number", world, x + 0.043, y - 0.092, 0.021, 0.041, MUTED, unfold)
+        canvas.number("resume_number", world, x + 0.028, y - 0.092, 16.0 / 768, 22.0 / 512, MUTED, unfold)
