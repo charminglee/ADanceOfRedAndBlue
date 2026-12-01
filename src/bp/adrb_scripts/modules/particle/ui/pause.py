@@ -54,12 +54,7 @@ TITLES = tuple(label(key, 104, 48, TITLE_SIZE, shadow=True) for key in ("pause",
 DIVIDER = _region(0, 652, 224, 2)
 LIGHTS = tuple(_region(232 + index * 36, 638, 32, 32) for index in range(5))
 MASK = _region(0, 680, 364, 6)
-FOOTERS = tuple(
-    label(key, 384, 22, BODY_SIZE)
-    for key in ("pause_blocked", "close_menu", "close_menu_mobile", "previous_menu", "previous_menu_mobile")
-)
-ESC_KEY = label("esc", 32, 22, BODY_SIZE)
-ESC_CAP = _region(162, 712, 25, 18)
+INTERRUPT_NOTICE = label("pause_blocked", 384, 22, BODY_SIZE)
 MAP_CONTEXT = label("pause_map", 256, 22, BODY_SIZE)
 PAGE_CONTEXTS = {
     ScreenMode.SONGS: label("pause_songs", 256, 22, BODY_SIZE),
@@ -273,16 +268,9 @@ def draw_context(canvas, state, chart, alpha, shift):
         left += part.advance
 
 
-def draw_footer(canvas, index, alpha, shift, flash=0.0):
+def draw_interrupt_notice(canvas, alpha, shift, flash):
     """
-    按当前页面显示底部提示。
+    展示歌曲中断后无法继续的状态说明。
     """
-    tint = (1.0, 1.0 - 0.42 * flash, 1.0 - 0.35 * flash) if index == 0 else CONTEXT_MUTED
-    center = 384.0 + shift
-    footer = FOOTERS[index]
-    if index in (1, 3):
-        key_x = center - (footer.advance + 6.0) * 0.5
-        _image(canvas, "pause_esc_cap", ESC_CAP, key_x, 407.0, alpha, size=(32, 22))
-        _image(canvas, "pause_esc_key", ESC_KEY, key_x, 407.0, alpha, 10, tint=CONTEXT_INK)
-        center += 15.5
-    _image(canvas, ("pause_footer", index), footer, center, 407.0, alpha, tint=tint)
+    tint = (1.0, 1.0 - 0.42 * flash, 1.0 - 0.35 * flash)
+    _image(canvas, "pause_interrupt_notice", INTERRUPT_NOTICE, 384.0 + shift, 407.0, alpha, tint=tint)

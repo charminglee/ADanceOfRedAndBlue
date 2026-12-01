@@ -1,0 +1,104 @@
+{
+    "namespace": "adrb_key_hints",
+    "keycap": {
+        "$show_separator|default": false,
+        "type": "image",
+        "texture": "textures/ui/adrb/keycap",
+        "size": [4, 11],
+        "anchor_from": "left_middle",
+        "anchor_to": "left_middle",
+        "controls": [
+            {
+                "separator": {
+                    "type": "label",
+                    "font_scale_factor": 0.8,
+                    "text": "/",
+                    "visible": "$show_separator",
+                    "anchor_from": "left_middle",
+                    "anchor_to": "center",
+                    "offset": [-4, 0],
+                    "layer": 2,
+                    "shadow": true,
+                    "color": [0.73, 0.79, 0.84]
+                }
+            },
+            {
+                "key": {
+                    "type": "label",
+                    "font_scale_factor": 0.8,
+                    "text": "",
+                    "layer": 2,
+                    "shadow": true,
+                    "color": [0.95, 0.95, 0.92]
+                }
+            }
+        ]
+    },
+    "row": {
+        "type": "panel",
+        "anchor_from": "bottom_right",
+        "anchor_to": "bottom_right",
+        "size": [100, 12],
+        "visible": false,
+        "controls": [
+            {
+                "cap@adrb_key_hints.keycap": {}
+            },
+            {
+                "second_cap@adrb_key_hints.keycap": {
+                    "$show_separator": true,
+                    "visible": false
+                }
+            },
+            {
+                "action": {
+                    "type": "label",
+                    "font_scale_factor": 0.8,
+                    "text": "",
+                    "layer": 2,
+                    "shadow": true,
+                    "anchor_from": "left_middle",
+                    "anchor_to": "left_middle",
+                    "color": [0.73, 0.79, 0.84]
+                }
+            }
+        ]
+    },
+    "content@common.empty_panel": {
+        "controls": [
+            {
+                "row0@adrb_key_hints.row": {
+                    "offset": [-4, -2]
+                }
+            },
+            {
+                "row1@adrb_key_hints.row": {
+                    "offset": [-4, -15]
+                }
+            },
+            {
+                "row2@adrb_key_hints.row": {
+                    "offset": [-4, -28]
+                }
+            },
+            {
+                "row3@adrb_key_hints.row": {
+                    "offset": [-4, -41]
+                }
+            },
+            {
+                "row4@adrb_key_hints.row": {
+                    "offset": [-4, -54]
+                }
+            }
+        ]
+    },
+    "main@common.base_screen": {
+        "$use_loading_bars": false,
+        "$screen_content": "adrb_key_hints.content",
+        "$screen_animations": [],
+        "$background_animations": [],
+        "absorbs_input": false,
+        "should_steal_mouse": false
+    }
+}

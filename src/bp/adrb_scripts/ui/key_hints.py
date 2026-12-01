@@ -1,0 +1,142 @@
+# -*- coding: utf-8 -*-
+# =================================================
+#  ⠀
+#   Author: Nuoyan <https://github.com/charminglee>
+#   Email : 1279735247@qq.com
+#   Date  : 2026-12-02
+#  ⠀
+# =================================================
+
+
+"""
+按当前街机页面和控件状态生成 PC 操作提示，在全屏 JSON UI 中按优先级排列。
+"""
+
+
+import mod.client.extraClientApi as client_api
+
+from ..common.constant import ScreenMode
+from ..modules.arcade.calibration import CalibrationPhase
+from ..modules.particle.ui.pause import BACK as BACK_BUTTON, main_cards
+
+
+CONTENT = (
+    "/variables_button_mappings_and_controls/safezone_screen_matrix"
+    "/inner_matrix/safezone_screen_panel/root_screen_panel"
+)
+BACK = ("Esc", "返回")
+CONFIRM = ("空格", "确认")
+
+
+def page_hints(view, frame):
+    """
+    主操作排在最上方，导航和设置居中，返回操作排在末尾。
+    """
+    state, menu, songs = view.state, view.menu, view.songs
+    mode = state['mode']
+    if menu.pending or songs and songs.busy:
+        return ()
+    if menu.page == "details":
+        return (("空格", "返回"), BACK) if menu.can_press(0, (BACK_BUTTON,), frame.now) else (BACK,)
+    if menu.page:
+        buttons = main_cards(state)
+        index = buttons.index(menu.selected(state))
+        rows = (CONFIRM,) if menu.can_press(index, buttons, frame.now) else ()
+        rows += ((("A", "D"), "切换"),)
+        return rows if state['interrupted'] else rows + (("Esc", "关闭"),)
+    if mode == ScreenMode.SONGS:
+        rows = []
+        if songs:
+            if songs.rows:
+                rows.append(("空格", "开始"))
+            if len(songs.rows) > 1:
+                rows.append((("W", "S"), "选曲"))
+            previous, following = songs.pager
+            if previous.enabled and following.enabled:
+                rows.append((("Q", "E"), "翻页"))
+            elif previous.enabled:
+                rows.append(("Q", "上一页"))
+            elif following.enabled:
+                rows.append(("E", "下一页"))
+            rows.append(("X", "自动模式"))
+        return tuple(rows) + (BACK,)
+    if mode == ScreenMode.CALIBRATION:
+        phase = frame.calibration[0]
+        if phase == CalibrationPhase.READY:
+            return (("空格", "开始校准"), (("A", "D"), "±1 ms"),
+                    (("Q", "E"), "±10 ms"), BACK)
+        if frame.page_input_ready:
+            if phase == CalibrationPhase.COMPLETE:
+                return (("空格", "返回地图"), BACK)
+            if phase == CalibrationPhase.OVERLOAD:
+                return (("空格", "重试"), BACK)
+        return (BACK,)
+    if mode == ScreenMode.PLAY:
+        return (("Esc", "暂停"),)
+    if mode == ScreenMode.SELECT:
+        return (("Esc", "菜单"),)
+    if mode == ScreenMode.IDLE:
+        return (("空格", "进入游戏"), ("Esc", "退出"))
+    if mode == ScreenMode.READY:
+        return (("任意键", "开始"), BACK)
+    if mode == ScreenMode.FAIL and frame.page_input_ready:
+        return (("任意键", "重试"), BACK)
+    return (BACK,)
+
+
+class KeyHints(client_api.GetScreenNodeCls()):
+    """
+    复用五行提示控件，仅在提示变化时更新文字与可见性。
+    """
+    def __init__(self, namespace, name, params):
+        super(KeyHints, self).__init__(namespace, name, params)
+        self.rows = ()
+        self.controls = []
+
+    def Create(self):
+        for index in range(5):
+            path = CONTENT + "/row%d" % index
+            caps = []
+            for name in ("cap", "second_cap"):
+                cap = self.GetBaseUIControl(path + "/" + name)
+                caps.append((cap, cap.GetChildByPath("/key").asLabel()))
+            self.controls.append((
+                self.GetBaseUIControl(path), caps,
+                self.GetBaseUIControl(path + "/action").asLabel(),
+            ))
+        self._draw()
+
+    def set_rows(self, rows):
+        if rows != self.rows:
+            self.rows = rows
+            self._draw()
+
+    def _draw(self):
+        action_width = 0.0
+        visible_rows = []
+        for index, (row, caps, action) in enumerate(self.controls):
+            visible = index < len(self.rows)
+            row.SetVisible(visible)
+            if not visible:
+                continue
+            keys, action_text = self.rows[-1 - index]
+            if isinstance(keys, basestring):
+                keys = (keys,)
+            x = 0
+            for slot, (cap, key) in enumerate(caps):
+                cap.SetVisible(slot < len(keys))
+                if slot < len(keys):
+                    if slot:
+                        x += 8  # 两个键帽间留出斜杠的位置。
+                    key.SetText(keys[slot], True)
+                    cap_width = key.GetSize()[0] + 4
+                    cap.SetFullSize('x', {'absoluteValue': cap_width})
+                    cap.SetFullPosition('x', {'absoluteValue': x})
+                    x += cap_width
+            action.SetFullPosition('x', {'absoluteValue': x + 3})
+            action.SetText(action_text, True)
+            action_width = max(action_width, action.GetSize()[0])
+            visible_rows.append((row, x + 3))
+        # 各行锚定右下角，预留相同的说明列宽即可对齐键帽右缘。
+        for row, action_x in visible_rows:
+            row.SetFullSize('x', {'absoluteValue': action_x + action_width})

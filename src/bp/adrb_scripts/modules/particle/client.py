@@ -15,10 +15,11 @@
 
 import mod.client.extraClientApi as client_api
 
-from ...common.constant import ClientEvent, ClientModule
+from ...common.constant import ClientEvent, ClientModule, MOD_NAME, UI_CLS_PATH
 from ...lib.chart import load_chart
 from ...nuoyanlib import client as nyl
 from ...nuoyanlib.client import LvComp
+from ...ui.key_hints import page_hints
 from .._base.client import BaseClient
 from .ui.screen import ScreenUI
 from .ui.settings import SettingsMenu
@@ -36,6 +37,7 @@ class ParticleClient(BaseClient):
         super(ParticleClient, self).__init__(namespace, system_name)
         self.screens = {}
         self.local = None
+        self.key_hints = None
 
     @arcade_event
     def AdrbRenderScreen(self, args):
@@ -55,6 +57,8 @@ class ParticleClient(BaseClient):
         """
         拆除屏幕时移走其粒子。
         """
+        if self.key_hints and self.local and self.local.active == args.id:
+            self.key_hints.set_rows(())
         view = self.screens.pop(args.id, None)
         if view:
             view.hide()
@@ -67,6 +71,15 @@ class ParticleClient(BaseClient):
         if self.local and self.local.active != args.active and self.local.active in self.screens:
             self.screens[self.local.active].menu = SettingsMenu()
         self.local = args
+        if args.keyboard:
+            view = self.screens.get(args.active)
+            rows = page_hints(view, args) if view else ()
+            if rows and not self.key_hints:
+                client_api.RegisterUI(MOD_NAME, "adrb_key_hints", UI_CLS_PATH + ".key_hints.KeyHints",
+                                      "adrb_key_hints.main")
+                self.key_hints = client_api.CreateUI(MOD_NAME, "adrb_key_hints", {'isHud': 1})
+            if self.key_hints:
+                self.key_hints.set_rows(rows)
 
     @arcade_event
     def AdrbUIInput(self, args):
@@ -108,4 +121,6 @@ class ParticleClient(BaseClient):
         for screen in self.screens.values():
             screen.hide()
         self.screens.clear()
+        if self.key_hints:
+            self.key_hints.SetRemove()
         super(ParticleClient, self).Destroy()

@@ -27,7 +27,6 @@ COUNTDOWN = tuple(Label(str(n), 65, 61, 54) for n in range(1, 4)) + (
     label("prepare", 130, 61, 54),
     label("start", 130, 61, 46),
 )
-READY = label("ready", 353, 92, TITLE_SIZE)
 COMPLETION = label("completion", 189, 87, TITLE_SIZE)
 DIGITS = {char: Label(char, 47, 87, TITLE_SIZE) for char in "0123456789%"}
 RELOAD_LABELS = (label("reload_ok", 128, 22, BODY_SIZE), label("reload_unchanged", 128, 22, BODY_SIZE))
@@ -85,9 +84,7 @@ def song_hud(canvas, state, chart, now, start, origin, input_offset):
         clear_result(canvas, name, state['result'], now - start - state['elapsed'])
         return
     canvas.image("song_title", SONG_NAMES[name], centered(0.5, 0.084, 668.0 / 768, 42.0 / 512), alpha=opacity)
-    if mode == ScreenMode.READY:
-        canvas.image("ready", READY, centered(0.5, 0.37, 353.0 / 768, 92.0 / 512))
-    elif mode == ScreenMode.FAIL:
+    if mode == ScreenMode.FAIL:
         completion = (state['step'] - chart.first_step) * 100 // (chart.length - chart.first_step)
         text = str(completion) + "%"
         width = sum(DIGITS[glyph].advance for glyph in text)

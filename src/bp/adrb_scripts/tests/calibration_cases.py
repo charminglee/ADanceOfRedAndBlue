@@ -80,10 +80,10 @@ def run_calibration_cases():
     canvas = Canvas()
     ui.draw(canvas, finished, 2.5, None, (None, 0.0))
     assert {key: canvas.sprites[key].bounds for key in aligned} == aligned
-    assert 'calibration_action' not in canvas.sprites
+    assert not any(key[0] == 'calibration_action' for key in canvas.sprites)
     canvas = Canvas()
     ui.draw(canvas, finished, 3.4, None, (None, 0.0))
-    assert canvas.sprites['calibration_action'].color[3] > 0.0
+    assert not any(key[0] == 'calibration_action' for key in canvas.sprites)
 
     # 三个离群点锁在 E 档，淘汰最早的样本后重新评级。
     sliding = CalibrationRun(0.0)

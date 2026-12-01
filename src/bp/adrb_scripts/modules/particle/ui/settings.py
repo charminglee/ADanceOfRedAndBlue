@@ -17,7 +17,7 @@ from ....common.constant import ScreenMode
 from .atlas import GEAR
 from .pause import (
     BACK, CLOSE_DURATION, ICON_FRAME_COUNT, ICON_FRAME_DURATION, card_pose, draw_context,
-    draw_footer, draw_heading, draw_mask, is_pause_page, main_cards, shake_offset,
+    draw_interrupt_notice, draw_heading, draw_mask, is_pause_page, main_cards, shake_offset,
 )
 from .song_select_art import SONG_ENTRY, image as song_image
 from .timeline import PRESS_DURATION, Transition, press_scale, smooth, unit
@@ -91,22 +91,26 @@ class SettingsMenu(object):
             return True, self.toggle(state, now)
         if not self.page:
             return False, ()
-        age = now - self.opened_at
-        if self.pending or age < 0.18:
-            return True, ()
-        detail = self.details.value(now)
-        if (self.page == "details" and detail < 0.55) or (self.page == "main" and detail > 0.45):
-            return True, ()
         buttons = (BACK,) if self.page == "details" else main_cards(state)
         for index, button in enumerate(buttons):
-            if not button.enabled or not button.hit(point):
-                continue
-            if self.page == "main" and card_pose(index, len(buttons), age, 0.0)[0] < 0.5:
+            if not button.hit(point) or not self.can_press(index, buttons, now):
                 continue
             self.pressed = (button.key, now)
             self.pending = (button.action, now + PRESS_DURATION)
             break
         return True, ()
+
+    def can_press(self, index, buttons, now):
+        """
+        控件开始接受确认输入时，才在 HUD 上显示确认键。
+        """
+        age = now - self.opened_at
+        if self.pending or age < 0.18 or not buttons[index].enabled:
+            return False
+        detail = self.details.value(now)
+        if self.page == "details":
+            return detail >= 0.55
+        return detail <= 0.45 and card_pose(index, len(buttons), age, 0.0)[0] >= 0.5
 
     def is_visible(self, now):
         """
@@ -173,7 +177,7 @@ class SettingsMenu(object):
             flash = min(smooth(age / 0.06), 1.0 - smooth((age - 0.06) / 0.14))
         button.draw(canvas, alpha, shift, offset, scale, focus if button.enabled else 0.0, flash, frame, now)
 
-    def _draw_main(self, canvas, state, chart, point, mobile, now, opened, closing, detail):
+    def _draw_main(self, canvas, state, chart, point, now, opened, closing, detail):
         """
         合成暂停首页及其入场、退场和切页动画。
         """
@@ -197,7 +201,7 @@ class SettingsMenu(object):
                 self._draw_card(canvas, button, alpha * opacity, shift, offset, scale,
                                 hover if alpha > 0.5 else None, now)
 
-        if not pause_page:
+        if not pause_page or not show_interrupt_notice:
             return
         footer_flash = 0.0
         if self.footer_at is not None:
@@ -205,9 +209,8 @@ class SettingsMenu(object):
             age = now - max(self.footer_at, self.opened_at + FOOTER_ENTER_DELAY + FOOTER_FADE_DURATION)
             shift += shake_offset(age)
             footer_flash = 1.0 - abs(2.0 * unit(age / 0.50) - 1.0)
-        draw_footer(canvas, 0 if show_interrupt_notice else 1 + int(mobile),
-                    text_alpha * smooth((opened - FOOTER_ENTER_DELAY) / FOOTER_FADE_DURATION),
-                    shift, footer_flash)
+        alpha = text_alpha * smooth((opened - FOOTER_ENTER_DELAY) / FOOTER_FADE_DURATION)
+        draw_interrupt_notice(canvas, alpha, shift, footer_flash)
 
     def draw(self, canvas, state, chart, point, mobile, now):
         """
@@ -220,14 +223,13 @@ class SettingsMenu(object):
             draw_mask(canvas, opened, closing)
             # 两页共用粒子深度，先淡出旧页，再淡入新页。
             if detail < 0.5:
-                self._draw_main(canvas, state, chart, point, mobile, now, opened, closing, detail)
+                self._draw_main(canvas, state, chart, point, now, opened, closing, detail)
             elif detail > 0.5:
                 opacity = 2.0 * detail - 1.0
                 shift = 40.0 * (1.0 - detail)
                 hover = point if self.page == "details" and detail >= 0.55 else None
                 draw_heading(canvas, 2, opacity, shift)
                 self._draw_card(canvas, BACK, opacity, shift, 0.0, 1.0, hover, now)
-                draw_footer(canvas, 3 + int(mobile), opacity, shift)
 
         if mobile and not state['interrupted']:
             pressed, at = self.pressed

@@ -52,7 +52,6 @@ BUTTON_FOCUS = (_region(180, 0, 68, 68), _region(252, 0, 68, 68))
 BUTTON_FLASH = (_region(324, 0, 68, 68), _region(396, 0, 68, 68))
 MARKS = (_region(468, 20, 9, 9), _region(484, 20, 9, 9))
 OUTLIER_PIP = _region(500, 20, 10, 10)
-START_HINT = label("calibration_start", 224, 28, BODY_SIZE)
 HEADS = {
     CalibrationPhase.SAMPLING: (label("calibration_sampling", 206, 30, SUBTITLE_SIZE, align=0.0), INK),
     CalibrationPhase.COMPLETE: (label("calibration_complete", 206, 30, SUBTITLE_SIZE, align=0.0), TEAL),
@@ -63,10 +62,6 @@ OVERLOAD_TIPS = tuple(
     label(key, 260, 22, BODY_SIZE, align=0.0)
     for key in ("calibration_overload_tip", "calibration_single_press")
 )
-ACTIONS = {
-    CalibrationPhase.COMPLETE: label("calibration_return", 192, 28, BODY_SIZE),
-    CalibrationPhase.OVERLOAD: label("calibration_retry", 192, 28, BODY_SIZE),
-}
 OFFSET_LABELS = tuple(label(key, 96, 22, BODY_SIZE, align=0.0) for key in ("average_offset", "input_offset"))
 STABILITY = label("stability", 96, 22, BODY_SIZE, align=0.0)
 COUNT_PREFIX = label("samples", 40, 22, BODY_SIZE, align=0.0)
@@ -97,13 +92,6 @@ def _ease_out(value):
     在停止前衰减入场位移。
     """
     return 1.0 - (1.0 - unit(value)) ** 3
-
-
-def _blink(age):
-    """
-    按设计稿的周期在全亮与四成亮度间过渡。
-    """
-    return 1.0 - 0.6 * smooth(1.0 - abs(age % 1.6 / 0.8 - 1.0))
 
 
 def _milliseconds(canvas, value, x, y, alpha, roll=(0.0, 1.0)):
@@ -195,7 +183,6 @@ class CalibrationUI(object):
             direction, at = self.offset_roll
             roll = _ease_out((now - at) / 0.15) if direction else 1.0
             _milliseconds(canvas, calibration[1], 384.0 + shift, 224.0, alpha, (direction * 10.0 * (1.0 - roll), roll))
-            _image(canvas, "calibration_start", START_HINT, 384.0 + shift, 318.0, alpha * _blink(age))
             self._draw_buttons(canvas, point, pressed, now, alpha, shift)
             return
 
@@ -217,9 +204,6 @@ class CalibrationUI(object):
         elif phase == CalibrationPhase.OVERLOAD:
             for index, region in enumerate(OVERLOAD_TIPS):
                 _place(canvas, ("overload_tip", index), region, left, 199.0 + index * 25.0, alpha, MUTED)
-        if phase in ACTIONS and age >= 1.0:
-            appear = smooth((age - 1.0) / 0.26) * _blink(age - 1.0)
-            _image(canvas, "calibration_action", ACTIONS[phase], 384.0, 409.6, alpha * appear)
 
     @staticmethod
     def _draw_progress(canvas, samples, left, alpha):

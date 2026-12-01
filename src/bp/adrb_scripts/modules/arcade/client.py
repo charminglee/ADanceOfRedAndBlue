@@ -608,6 +608,7 @@ class ArcadeClient(BaseClient):
         pos = PlrComp.Pos.GetPos() if self.screens else ()
         dimension = LvComp.Game.GetCurrentDimension() if pos else None
         calibration = ()
+        page_input_ready = False
         if not self.active and self.camera.transition:
             if not self.camera.update(now):
                 self.camera.release()
@@ -648,6 +649,10 @@ class ArcadeClient(BaseClient):
             failure_animating = (
                 mode == ScreenMode.FAIL and now - view.start - view.state['elapsed'] < FAIL_ANIMATION_DURATION
             )
+            page_input_ready = not (
+                failure_animating or view.state['menu_intro'] and now - view.menu_at < INTRO_DURATION
+                or self.calibration and now < self.calibration.continue_at
+            )
             locked = not self.menu_open and not view.state['interrupted'] and (
                 mode in (ScreenMode.READY, ScreenMode.PLAY) or failure_animating
             )
@@ -667,6 +672,7 @@ class ArcadeClient(BaseClient):
             self.BroadcastEvent(ClientEvent.AdrbUIFrame, {
                 'active': self.active, 'mobile': self.is_mobile, 'keyboard': self.is_windows,
                 'reload_status': reload_status,
+                'page_input_ready': page_input_ready, 'now': now,
                 'input_offset': self.input_offset_ms / 1000.0, 'auto_play': self.auto_play, 'calibration': calibration,
             })
             self.BroadcastEvent(ClientEvent.AdrbRenderFrame, {
