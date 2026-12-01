@@ -664,8 +664,9 @@ function buildSongs(layer, { mode = 'normal', inert = false } = {}) {
     feat.querySelector('.f-title').textContent = s ? s.t : '—';
     feat.querySelector('.f-author').textContent = s ? s.a : '暂无曲目';
     feat.querySelector('.f-meta').textContent = s ? `BPM ${s.bpm}` : '';
+    const best = s?.bestAccuracy == null ? '—' : accuracyText(s.bestAccuracy) + '%';
     feat.querySelector('.f-badges').innerHTML = !s ? '' : s.clear
-      ? `<span class="badge ok">已通关</span><span class="badge best">最佳准度 ${accuracyText(s.bestAccuracy)}%</span>` : '<span class="badge new">新曲</span>';
+      ? `<span class="badge ok">已通关</span><span class="badge best">最佳准度 ${best}</span>` : '<span class="badge new">新曲</span>';
   };
   const setFeat = i => {
     if (i === featIdx) return;
@@ -1299,7 +1300,7 @@ const NOTES = {
   <li>点击规则统一：点列表行或大封面都直接进入准备页，和现状一样只需点一次。</li>
   <li>键鼠 / 手柄：准星瞄到哪一行，左侧就显示哪首的大封面和信息。触屏没有悬停，左侧显示「上次游玩」。</li>
   <li>自动模式开关并排显示「关」和「开」。关闭时左格灰白高亮，开启时右格亮蓝。打开后每行显示 AUTO，大封面下写明「自动演示 · 不保存成绩」（<code>_save_run</code> 在自动模式下直接返回）。</li>
-  <li>已通关 / 新曲读 <code>PROGRESS_STORE</code> 的 cleared；「最佳准度」显示最高 X-Accuracy，100% 时显示整数，其余值保留两位小数。设计稿使用示例准度，当前游戏存档记录的是 X-Score。</li>
+  <li>已通关 / 新曲读 <code>PROGRESS_STORE</code> 的 cleared；「最佳准度」显示最高 X-Accuracy，100% 时显示整数，其余值保留两位小数。只有 X-Score 的旧通关存档显示「—」，完成一局带准度的成绩后更新。</li>
   <li>到第一页或最后一页时翻页键置灰（现状是隐藏），点击会抖动并提示原因。</li>
   <li>空世界和加载失败沿用现有两条提示；加载失败改为底部红框提示条。</li></ul>
   <div class="warn"><b>建议（不在本次范围）：</b>准备页现在不能回到选曲，点错曲目只能回地图重走一遍。可以在准备页加「返回选曲」。</div>

@@ -70,7 +70,7 @@ TOAST_LABELS = tuple(
     for key in ("song_error", "empty_songs", "first_page", "last_page")
 )
 COVER_FRAME = Region(ART, 1832, 788, 214, 214)
-GLYPHS = "0123456789/.%"
+GLYPHS = u"0123456789/.%—"
 WORLD_TITLES = {world['id']: Label(world['name'], 512, 44, TITLE_SIZE, align=0.0, shadow=True) for world in WORLDS}
 DIGITS = {glyph: Label(glyph, 14, 22, BODY_SIZE) for glyph in GLYPHS + " "}
 

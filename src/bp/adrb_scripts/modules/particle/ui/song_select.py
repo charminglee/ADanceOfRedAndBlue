@@ -220,17 +220,14 @@ class SongSelect(object):
 
     def _draw_best(self, card, record, shift, alpha):
         """
-        将通关徽标与可用的最佳准度作为一组居中。
+        将通关徽标和最佳准度作为一组居中，旧成绩显示缺少准度。
         """
         top = 318
         if not record.get('cleared'):
             card.badge("badge", NEW, (99 + shift, top, 42, 24), alpha, 6)
             return
-        if 'x_accuracy' not in record:
-            card.badge("badge", CLEARED, (92 + shift, top, 56, 24), alpha, 6)
-            return
-        text = _format_accuracy(record['x_accuracy'] / 100.0) + "%"
-        width = 68.0 + sum(glyph_advance(glyph) for glyph in text)
+        text = _format_accuracy(record['x_accuracy'] / 100.0) + "%" if 'x_accuracy' in record else u"—"
+        width = 73.0 + sum(glyph_advance(glyph) for glyph in text)
         left = 120.0 - (60.0 + width) * 0.5 + shift
         card.badge("badge", CLEARED, (left, top, 56, 24), alpha, 6)
         left += 60.0
@@ -242,7 +239,7 @@ class SongSelect(object):
         def place(key, region, rect, tint):
             card.image(key, region, rect, alpha, depth=6, tint=tint)
 
-        digits(place, "best_number", text, left + 64, top + 1, MUTED)
+        digits(place, "best_number", text, left + 67, top + 1, MUTED)
 
     def _draw_rows(self, canvas, point, now, auto, alpha):
         """
