@@ -53,7 +53,8 @@ def run_map_input_cases():
     """
     from mod.common.minecraftEnum import KeyBoardType
     from ..modules.arcade.client import ArcadeClient
-    from ..modules.arcade.config import PLAY_INPUTS, TOUCH_INPUT
+    from ..modules.keymap.config import LEFT_KEYS, RIGHT_KEYS
+    from .keymap_cases import InputArgs, make_keymap_probe
 
     class Probe(object):
         pass
@@ -67,18 +68,17 @@ def run_map_input_cases():
     client.screens = {client.active: view}
     client.clock = lambda: now
     client.is_windows, client.is_mobile, client.menu_open = True, False, False
-    client.keys_down = set()
-    client._ui_command = ArcadeClient._ui_command.im_func.__get__(client)
     client._press_screen = ArcadeClient._press_screen.im_func.__get__(client)
+    keymap = make_keymap_probe(client.active, client.clock, ArcadeClient.AdrbKeymapInput.im_func.__get__(client))
     client._step_on_map = ArcadeClient._step_on_map.im_func.__get__(client)
     client.last_run = {}
     actions = []
     client._send = lambda action, **data: actions.append((action, data))
 
     # 鼠标和触屏由独立事件分发，键盘走原生按键入口。
-    keyboard = set(PLAY_INPUTS) - {KeyBoardType.KEY_MOUSE_LEFT, KeyBoardType.KEY_MOUSE_RIGHT, TOUCH_INPUT}
+    keyboard = set(LEFT_KEYS + RIGHT_KEYS)
     keyboard.add(KeyBoardType.KEY_SPACE)
-    args = Probe()
+    args = InputArgs()
     args.isDown = "1"
     cases = (
         (ScreenMode.IDLE, ("reveal", {'heading': title_heading(now), 'resume_world': ""})),
@@ -86,10 +86,10 @@ def run_map_input_cases():
     )
     for mode, expected in cases:
         view.state['mode'] = mode
-        client.keys_down.clear()
+        keymap.held.clear()
         for key in sorted(keyboard):
             args.key = key
-            ArcadeClient.OnKeyPressInGame.im_func(client, args)
+            keymap.OnKeyPressInGame(args)
             assert actions == [expected], (mode, key)
             del actions[:]
     return {'ok': True, 'keys': len(keyboard), 'pages': len(cases)}

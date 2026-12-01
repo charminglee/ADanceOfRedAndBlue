@@ -327,19 +327,21 @@ vec3 decodeRenderWord(float word)
 | 触屏按下 | `GetEntityByCoordEvent()` | 合并同次按下的多个引擎回调 |
 | 触屏松开 | `GetEntityByCoordReleaseClientEvent()` / `TapOrHoldReleaseClientEvent()` | 释放 `touch` |
 
-`keys_down` 用来去重。长按产生的重复键盘回调不会重复触发一次新的 beat。
+这些引擎事件由客户端 `KeymapClient` 接收。街机通过 `AdrbKeymapContext` 通知它何时接管和释放输入。街机外的点击按原版规则处理，开发环境的 F10 仍可重载着色器。
 
-### 2. 物理按键映射
+### 2. 本地广播与击打键位
 
-普通 beat 判定接受当前输入事件中的按键标识 `key`。相机谱面的 `SetInputEvent` 还需要把物理键转换成谱面语义：
+其他客户端模块可订阅来自 `KeymapClient` 的 `AdrbKeymapInput`。每次物理按下或松开各广播一次。事件包含街机 `id`、物理键码 `key`、设备 `source`、动作 `command`、能否击打 `hit`、谱面镜头标签 `targets`、按下状态 `pressed` 和采集时刻 `now`。例如默认 W 同时携带 `command="up"` 和 `hit=True`，菜单优先处理上移，游玩页按击打处理。松开沿用按下时的键位和标签。
 
-- 左半键区转成 `Action1`。
-- 右半键区转成 `Action2`。
-- 回车同时属于 `Action2` 和 `Confirm`。
-- 空格转成 `Confirm`。
-- 方向键转成 `Up`、`Down`、`Left`、`Right`。
+`KeymapClient.get_hit_bindings()` 返回三组独立的键码列表。修改后调用 `set_hit_bindings(bindings)` 提交完整配置，返回 `True` 表示已保存到本机跨世界配置。分组如下。
 
-映射表是 `CAMERA_INPUT_TARGETS`。
+| 配置组 | 谱面镜头标签 | 默认输入 |
+| --- | --- | --- |
+| `left` | `Action1` | 左半区字母键 |
+| `right` | `Action2` | 右半区字母键 |
+| `plain` | 无左右手标签 | 鼠标左右键 |
+
+键码取自 `KeyBoardType`，同一个键只能属于一个击打组。固定操作优先，例如 Windows 上的 Esc 和鼠标右键始终返回。触屏始终可击打，点中菜单控件时由控件先处理。菜单导航和开发快捷键使用固定映射。
 
 ### 3. 屏幕按钮与谱面打拍的分流
 
@@ -349,17 +351,13 @@ vec3 decodeRenderWord(float word)
 - `SELECT`：按当前球方位尝试落到相邻地图格。
 - `SONGS`：上一页、下一页或选择曲目。
 - `CALIBRATION`：采样或调整输入偏移。
-- `READY`：接受打拍白名单中的键盘按键、鼠标点击或触屏轻触来启动曲目。启动键的按下与松开只用于开局。
+- `READY`：接受当前绑定的击打键或触屏轻触来启动曲目。启动键的按下与松开只用于开局。
 - `PLAY`：输入直接交给本地打拍判定。
-- `CLEAR`：任意打拍白名单输入直接返回地图，不做按钮命中检测。
+- `CLEAR`：击打后返回地图。
 
-选曲、校准页面通过右上角的地图按钮回到开始地图，失败页面的地图按钮位于底部；退出游戏需走到地图上的退出格。
+失败演出结束后，按键或点击可以重试。返回键仍按界面导航处理。
 
-选曲、校准和失败结算有可瞄准的屏内按钮。鼠标和手柄在这些页面显示准星，通过 `LvComp.Camera.PickFacing()` 取得命中方块。触屏直接通过 `GetChosen()` 取得触点命中的方块。过渡期间隐藏准星。
-
-命中方块后，`block_hit_uv()` 把 3×2 的六个方块面归一化到同一个 `0..1` 屏幕 UV；`inside_button()` 再判断是否落在着色器绘制的按钮区域内。
-
-这样按钮虽然是由着色器画出来的，点击区域却由 Python 用相同的归一化坐标判断。
+触屏通过 `GetChosen()` 取得命中方块，`block_hit_uv()` 把命中位置换算成街机屏幕的归一化坐标。粒子界面优先处理触点命中的控件。桌面菜单使用固定导航键和确认键操作。
 
 ### 4. 本地判定
 

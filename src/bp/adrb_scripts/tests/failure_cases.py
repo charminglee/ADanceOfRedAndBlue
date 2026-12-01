@@ -147,7 +147,8 @@ def run_failure_input_cases():
     """
     from mod.common.minecraftEnum import KeyBoardType
     from ..modules.arcade.client import ArcadeClient
-    from ..modules.arcade.config import TOUCH_INPUT
+    from ..modules.keymap.config import TOUCH_INPUT
+    from .keymap_cases import InputArgs, make_keymap_probe
 
     class Probe(object):
         pass
@@ -167,7 +168,8 @@ def run_failure_input_cases():
     client.inputs = []
     client.calibration_inputs = []
     client.last_run = {'world': WORLD_IDS[0]}
-    client.keys_down = set()
+    client.camera = Probe()
+    client.camera.reset_idle_timer = lambda now: None
     client.start_key = client.local_run = None
     sends = []
     retries = []
@@ -183,9 +185,7 @@ def run_failure_input_cases():
 
     client._touch_point = lambda view: (0.42, 0.58)
     client._ui_input = ui_input
-    client._ui_command = ArcadeClient._ui_command.im_func.__get__(client)
     client._press_screen = ArcadeClient._press_screen.im_func.__get__(client)
-    client._release_input = ArcadeClient._release_input.im_func.__get__(client)
     client._submit_input = ArcadeClient._submit_input.im_func.__get__(client)
     client._return_map = ArcadeClient._return_map.im_func.__get__(client)
     client._send = lambda action, **data: sends.append((action, data))
@@ -196,6 +196,10 @@ def run_failure_input_cases():
         KeyBoardType.KEY_SPACE, KeyBoardType.KEY_1, KeyBoardType.KEY_ESCAPE, KeyBoardType.KEY_LSHIFT,
     )
     pointer = (KeyBoardType.KEY_MOUSE_LEFT, KeyBoardType.KEY_MOUSE_RIGHT, TOUCH_INPUT)
+    keymap = make_keymap_probe(client.active, lambda: now, ArcadeClient.AdrbKeymapInput.im_func.__get__(client))
+    keymap.retry = True
+    keymap._touch_mode = lambda: client.is_mobile
+    args = InputArgs()
     blocked_inputs = 0
     for age in (0.0, 0.3, FAIL_COLLISION_TIME, FAIL_RESULT_TIME, FAIL_ANIMATION_DURATION - 0.01,
                 FAIL_ANIMATION_DURATION + 0.01):
@@ -205,16 +209,17 @@ def run_failure_input_cases():
             prior_retries = len(retries)
             client.is_mobile = key == TOUCH_INPUT
             client.is_windows = not client.is_mobile
+            keymap.is_mobile, keymap.is_windows = client.is_mobile, client.is_windows
             if key in keyboard:
-                args = Probe()
                 args.key, args.isDown = str(key), "1"
-                ArcadeClient.OnKeyPressInGame.im_func(client, args)
-                assert client.keys_down == {key}
+                keymap.OnKeyPressInGame(args)
+                assert set(keymap.held) == {key}
                 args.isDown = "0"
-                ArcadeClient.OnKeyPressInGame.im_func(client, args)
-                assert not client.keys_down
+                keymap.OnKeyPressInGame(args)
+                assert not keymap.held
             else:
-                client._press_screen(key, now, touch=client.is_mobile)
+                keymap._mouse_press(args, key)
+                keymap._release(key)
             if key in (KeyBoardType.KEY_ESCAPE, KeyBoardType.KEY_MOUSE_RIGHT):
                 assert navigation.pop() == "back"
                 assert len(retries) == prior_retries
@@ -225,11 +230,14 @@ def run_failure_input_cases():
                 assert retries[prior_retries:] == [(screen, 4, screen.chart.path, now, False, False)]
 
     client._touch_point = lambda view: (0.93, 0.1)
-    client._press_screen(TOUCH_INPUT, now, touch=True)
+    keymap.GetEntityByCoordEvent(args)
+    keymap._touch_release(args)
     assert len(retries) == len(keyboard) + len(pointer) - 2 and not sends
     screen.state['mode'] = ScreenMode.CLEAR
     client.is_windows = True
-    client._press_screen(KeyBoardType.KEY_F, now)
+    keymap.is_windows = True
+    keymap.retry = False
+    keymap._press(KeyBoardType.KEY_F, "keyboard")
     assert sends == [("map", {'resume_world': WORLD_IDS[0]})]
     return {'ok': True, 'blocked_inputs': blocked_inputs, 'retries': len(retries)}
 

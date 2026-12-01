@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-28
+#   Date  : 2026-12-02
 #  ⠀
 # =================================================
 
@@ -24,6 +24,7 @@ class ClientModule(Enum):
     """
     客户端功能模块注册表。
     """
+    Keymap      = ordered(("KeymapClient", MODULES_PATH + ".keymap.client"))
     Arcade      = ordered(("ArcadeClient", MODULES_PATH + ".arcade.client"))
     Renderer    = ordered(("RendererClient", MODULES_PATH + ".renderer.client"))
     Particle    = ordered(("ParticleClient", MODULES_PATH + ".particle.client"))
@@ -47,6 +48,9 @@ class ClientEvent(StrEnum):
     AdrbJudgment            = auto()
     AdrbRenderFrame         = auto()
     AdrbUIFrame             = auto()
+    AdrbKeymapContext       = auto()
+    AdrbKeymapInput         = auto()
+    AdrbShadersReloaded     = auto()
     AdrbUIInput             = auto()
     AdrbUIAction            = auto()
     AdrbSceneFrame          = auto()
@@ -92,6 +96,7 @@ class Data(StrEnum):
     PROGRESS_STORE    = auto()
     LAST_RUN_STORE    = auto()
     CALIBRATION_STORE = auto()
+    HIT_BINDINGS_STORE = auto()
 
 
 class ScreenMode(IntEnum):
