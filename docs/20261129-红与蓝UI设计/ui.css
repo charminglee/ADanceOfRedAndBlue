@@ -351,7 +351,8 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 18px; pa
 .cov-frame { position: absolute; pointer-events: none; }
 .cov-frame::before { content: ""; position: absolute; inset: -3px; border: 3px solid transparent;
   border-image: linear-gradient(135deg, var(--red), var(--violet), var(--blue)) 1; }
-.cov .tag { position: absolute; left: 0; top: 0; padding: 2px 6px; font-size: var(--ui-body); background: rgba(8,10,16,.82); color: var(--muted); }
+.cov .tag { position: absolute; left: 0; top: 0; width: 68px; height: 22px; display: grid; place-items: center;
+  font-size: var(--ui-body); line-height: 22px; background: rgba(9,10,16,.82); color: var(--muted); }
 .f-swap { position: absolute; left: 0; right: 0; top: 237px; }
 .f-title { font-size: var(--ui-subtitle); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 10px; line-height: 28px; }
 .f-author { font-size: var(--ui-body); color: var(--muted); text-align: center; line-height: 22px;
