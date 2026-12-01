@@ -176,17 +176,47 @@ class ArcadeServer(BaseServer):
 
     # region Engine Events ==================================================
 
+    @nyl.event("ServerItemTryUseEvent")
+    @nyl.event("StartDestroyBlockServerEvent")
+    @nyl.event("ServerPlayerTryDestroyBlockEvent")
+    @nyl.event("PlayerAttackEntityEvent")
+    @nyl.event("PlayerInteractServerEvent")
+    @nyl.event("ItemReleaseUsingServerEvent")
+    @nyl.event("PlayerTrySleepServerEvent")
+    @nyl.event("CommandBlockContainerOpenEvent")
+    def _cancel_player_action(self, args):
+        """
+        按发起者的街机会话拦截原版操作。
+        """
+        if args.playerId in self.player_screens:
+            args.cancel = True
+
+    def ServerEntityTryPlaceBlockEvent(self, args):
+        if args.entityId in self.player_screens:
+            args.cancel = True
+
+    def StartRidingServerEvent(self, args):
+        if args.actorId in self.player_screens:
+            args.cancel = True
+
+    def OnPlayerActiveShieldServerEvent(self, args):
+        if args.cancelable and args.playerId in self.player_screens:
+            args.cancel = True
+
     def ServerItemUseOnEvent(self, args):
         """
-        屏蔽对屏幕的物品使用，在点击其他方块的顶面时允许放出屏幕。
+        拦截街机内的物品使用，街机外允许用放置器在方块顶面放出屏幕。
         """
-        if args.blockName in (BlockId.ADRB_SCREEN_ANCHOR, BlockId.ADRB_SCREEN_PART):
+        if (
+            args.entityId in self.player_screens
+            or args.blockName in (BlockId.ADRB_SCREEN_ANCHOR, BlockId.ADRB_SCREEN_PART)
+        ):
             args.ret = True
             return
         item = args.itemDict
         if not item or item['newItemName'] != ItemId.ADRB_SCREEN_PLACER:
             return
-        if args.entityId in self.player_screens or args.face != Facing.Up:
+        if args.face != Facing.Up:
             return
         args.ret = True
         dimension = CF(args.entityId).Dimension.GetEntityDimensionId()
@@ -196,6 +226,9 @@ class ArcadeServer(BaseServer):
         """
         从屏幕正面进入选曲界面。
         """
+        if args.playerId in self.player_screens:
+            args.cancel = True
+            return
         key = (args.dimensionId, (args.x, args.y, args.z))
         if key not in self.parts:
             return

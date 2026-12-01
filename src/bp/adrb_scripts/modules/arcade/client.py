@@ -554,7 +554,23 @@ class ArcadeClient(BaseClient):
 
     # region Engine Events ==================================================
 
+    @nyl.event("PlayerTryDropItemClientEvent")
+    @nyl.event("ClientItemTryUseEvent")
+    @nyl.event("ClientBlockUseEvent")
+    @nyl.event("StartDestroyBlockClientEvent")
+    @nyl.event("PlayerTryDestroyBlockClientEvent")
+    @nyl.event("ItemReleaseUsingClientEvent")
+    def _cancel_player_action(self, args):
+        """
+        街机占用输入期间拦截本地玩家的原版操作。
+        """
+        if self.active and args.playerId == PLAYER_ID:
+            args.cancel = True
+
     def ClientItemUseOnEvent(self, args):
+        if self.active and args.entityId == PLAYER_ID:
+            args.ret = True
+            return
         if args.blockName in (BlockId.ADRB_SCREEN_ANCHOR, BlockId.ADRB_SCREEN_PART):
             args.ret = True
             # 取消原版使用后，引擎可能不再向服务端转发这次点击。
