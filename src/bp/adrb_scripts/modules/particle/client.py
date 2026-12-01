@@ -3,9 +3,14 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-29
+#   Date  : 2026-12-01
 #  ⠀
 # =================================================
+
+
+"""
+实现粒子界面客户端入口，消费街机状态和渲染投影，生成交互 UI 并将控件操作回传给街机。
+"""
 
 
 import mod.client.extraClientApi as client_api

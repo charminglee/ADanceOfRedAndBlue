@@ -3,9 +3,14 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-28
+#   Date  : 2026-12-01
 #  ⠀
 # =================================================
+
+
+"""
+将近期判定等级、持续时间和目标地砖编码到棋盘帧数据，为地砖反馈提供着色器参数。
+"""
 
 
 from .board.track import TRACK_FLOOR_BASE

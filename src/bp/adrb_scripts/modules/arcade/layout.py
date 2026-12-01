@@ -3,9 +3,14 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-23
+#   Date  : 2026-12-01
 #  ⠀
 # =================================================
+
+
+"""
+计算街机屏幕的空间布局，包括朝向判定、六格占用、世界坐标换算、命中点 UV 和按钮命中测试。
+"""
 
 
 from ...common.constant import ScreenFacing

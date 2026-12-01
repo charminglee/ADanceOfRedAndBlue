@@ -8,6 +8,11 @@
 # =================================================
 
 
+"""
+维护客户端对局的歌曲时钟与音轨播放状态，负责开局、续关、同步时钟和停止播放。
+"""
+
+
 from ...nuoyanlib.client import LvComp
 from ...common.constant import ScreenMode
 from .layout import ORIENTATIONS, screen_center

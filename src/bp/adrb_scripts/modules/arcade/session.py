@@ -3,9 +3,14 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-27
+#   Date  : 2026-12-01
 #  ⠀
 # =================================================
+
+
+"""
+组织一局游戏的开始、检查点续关和判定结算，汇总判定统计、X-Accuracy 与通关结果。
+"""
 
 
 from ...common.constant import BeatGrade, FAILED_GRADES, ScreenMode

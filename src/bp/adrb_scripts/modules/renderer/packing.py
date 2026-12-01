@@ -3,9 +3,14 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-26
+#   Date  : 2026-12-01
 #  ⠀
 # =================================================
+
+
+"""
+将画面状态编码进 float32 uniform word，为着色器传递模式、颜色、相位、镜头和整数数据。
+"""
 
 
 import math

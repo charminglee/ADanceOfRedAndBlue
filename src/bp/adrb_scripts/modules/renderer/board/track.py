@@ -3,9 +3,14 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-28
+#   Date  : 2026-12-01
 #  ⠀
 # =================================================
+
+
+"""
+编译谱面地砖的布局、连接方向与移动/动画通道，维护按歌曲时钟求值的轨道姿态。
+"""
 
 
 from collections import defaultdict

@@ -3,9 +3,14 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-28
+#   Date  : 2026-12-01
 #  ⠀
 # =================================================
+
+
+"""
+解析曲目中的镜头移动、震动、判定触发与输入条件，编译为可共享的 CameraTrack 时间表。
+"""
 
 
 from bisect import bisect_right

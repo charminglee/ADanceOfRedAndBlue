@@ -3,9 +3,14 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-27
+#   Date  : 2026-12-01
 #  ⠀
 # =================================================
+
+
+"""
+运行街机镜头时间表，管理补间、跟随、震动和判定输入，输出当前镜头中心、旋转与缩放。
+"""
 
 
 from bisect import bisect_right

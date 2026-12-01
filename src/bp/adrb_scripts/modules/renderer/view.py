@@ -3,9 +3,14 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-28
+#   Date  : 2026-12-01
 #  ⠀
 # =================================================
+
+
+"""
+组装单个街机屏幕的棋盘、开始地图、双球和镜头状态，生成并提交逐帧渲染参数。
+"""
 
 
 from collections import deque

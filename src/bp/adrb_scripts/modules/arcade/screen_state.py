@@ -3,9 +3,14 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-27
+#   Date  : 2026-12-01
 #  ⠀
 # =================================================
+
+
+"""
+创建和重置街机的共享对局状态，定义客户端与服务端同步的运行字段，并保留会话编号和菜单位置。
+"""
 
 
 from ...common.constant import BeatGrade, ScreenMode

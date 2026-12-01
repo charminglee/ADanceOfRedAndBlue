@@ -8,6 +8,11 @@
 # =================================================
 
 
+"""
+绘制通关结算页，包括标题、X-Accuracy、判定统计、数字滚动和分行入场动画。
+"""
+
+
 from math import cos, pi, sin
 
 from .atlas import Atlas, Region

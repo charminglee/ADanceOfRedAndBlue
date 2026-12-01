@@ -3,9 +3,14 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-28
+#   Date  : 2026-12-01
 #  ⠀
 # =================================================
+
+
+"""
+实现单局节奏判定，将输入时刻映射到谱面落点，处理判定等级、X-Score、漏拍与多按惩罚。
+"""
 
 
 from ...common.constant import BeatGrade, FAILED_GRADES, WRONG_INPUT_GRADES

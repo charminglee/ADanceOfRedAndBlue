@@ -3,9 +3,14 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-28
+#   Date  : 2026-12-01
 #  ⠀
 # =================================================
+
+
+"""
+实现屏幕渲染客户端入口，订阅街机共享状态和判定事件，为附近屏幕创建视图并提交每帧 uniform。
+"""
 
 
 from itertools import chain

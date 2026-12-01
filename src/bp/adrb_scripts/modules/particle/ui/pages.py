@@ -8,6 +8,11 @@
 # =================================================
 
 
+"""
+提供校准页输入控件与开始地图数字标注，将地图格和世界入口投影到粒子界面坐标。
+"""
+
+
 from ....common.constant import ScreenMode
 from ....common.worlds import WORLD_IDS
 from ...arcade.calibration import CalibrationPhase

@@ -3,9 +3,14 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-28
+#   Date  : 2026-12-01
 #  ⠀
 # =================================================
+
+
+"""
+管理进入街机后的玩家摄像机，处理菜单机位平滑过渡、游玩视角锁定、闲置回正和退出恢复。
+"""
 
 
 from ...nuoyanlib.client import LvComp, PlrComp

@@ -1,6 +1,11 @@
 # -*- coding: utf-8 -*-
 # 由 tools/build_font.py 生成。UV 为图格左上角坐标，进位以生成时的像素计。
 
+"""
+登记字体图集签名、尺寸、基线、字形 UV 与字宽，为粒子文字和数字排版提供生成后的静态度量数据。
+"""
+
+
 FONT_SIGNATURE = ('e04e2411a26126c5461e636e28ee5fd9ee75fae231ec46723d5fc8f0d860c330', (1024, 2048), 64, 64, 4, 52)
 ATLAS_SHA256 = 'acc67961e12ca6fb66e8f62f4e05f4448325afdf36ffdcd72f7e05f616f06d63'
 ATLAS_SIZE = (1024, 2048)

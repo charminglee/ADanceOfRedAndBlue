@@ -8,6 +8,11 @@
 # =================================================
 
 
+"""
+实现暂停和菜单覆盖层，管理主卡片、设置子页、图标序列帧、焦点、入场退场与移动端入口交互。
+"""
+
+
 from ....common.constant import ScreenMode
 from ....common.worlds import WORLD_CHARTS
 from .atlas import Atlas, Region

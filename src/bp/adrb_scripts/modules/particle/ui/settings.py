@@ -8,6 +8,11 @@
 # =================================================
 
 
+"""
+实现街机暂停菜单与设置子页，统一管理主卡片、详情页、移动端入口及所有控件的焦点和按压动画。
+"""
+
+
 from ....common.constant import ScreenMode
 from .atlas import GEAR
 from .pause import (
