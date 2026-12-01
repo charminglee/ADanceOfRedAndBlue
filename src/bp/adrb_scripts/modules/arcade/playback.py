@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-28
+#   Date  : 2026-12-01
 #  ⠀
 # =================================================
 
@@ -13,11 +13,16 @@ from ...common.constant import ScreenMode
 from .layout import ORIENTATIONS, screen_center
 
 
+# ModSDK 在开播后几帧内按 ID 停止可能永久失效，按文档留出至少 15 个客户端 tick。
+SOUND_STOP_DELAY = 0.55
+
+
 class ScreenPlayback(object):
     """
     保存客户端对局的歌曲时钟和音轨播放状态。
     """
-    def __init__(self, state, chart, now):
+    def __init__(self, state, chart, now, clock):
+        self.clock = clock
         self.state = state
         self.chart = chart
         self.anchor = tuple(state['anchor'])
@@ -25,6 +30,7 @@ class ScreenPlayback(object):
         self.orientation = state['orientation']
         self.yaw = ORIENTATIONS[self.orientation][2]
         self.sound = ""
+        self.sound_started_at = 0.0
         self.menu_at = now - state['menu_elapsed']
         self._set_clock(state, now)
 
@@ -63,9 +69,15 @@ class ScreenPlayback(object):
         """
         停止该屏幕的音轨。
         """
-        if self.sound:
-            LvComp.CustomAudio.StopCustomMusicById(self.sound)
-            self.sound = ""
+        if not self.sound:
+            return
+        sound, self.sound = self.sound, ""
+        stop = LvComp.CustomAudio.StopCustomMusicById
+        delay = self.sound_started_at + SOUND_STOP_DELAY - self.clock()
+        if delay > 0.0:
+            LvComp.Game.AddTimer(delay, stop, sound)
+        else:
+            stop(sound)
 
     def play_song(self, submitted_at, from_broadcast=False):
         """
@@ -82,6 +94,7 @@ class ScreenPlayback(object):
         sound = LvComp.CustomAudio.PlayCustomMusic(self.sound_name, self.center)
         if sound and not sound.startswith("-"):
             self.sound = sound
+            self.sound_started_at = self.clock()
             if not from_broadcast:
                 self.start = submitted_at
         return bool(self.sound)

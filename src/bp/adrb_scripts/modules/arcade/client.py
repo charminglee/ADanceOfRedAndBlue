@@ -830,8 +830,11 @@ class ArcadeClient(BaseClient):
         action = args.action
         if action == "menu":
             self.menu_open = args.value
-            if self.menu_open and view.state['mode'] == ScreenMode.PLAY and not view.state['interrupted']:
-                self._interrupt_song(view, args.now)
+            if self.menu_open:
+                if view.state['mode'] == ScreenMode.PLAY and not view.state['interrupted']:
+                    self._interrupt_song(view, args.now)
+                else:
+                    view.stop_sound()
         elif action == "map":
             self.menu_open = False
             self._return_map(view)
@@ -896,7 +899,7 @@ class ArcadeClient(BaseClient):
             prior_mode = view.state['mode']
             view.apply(state, chart, now, clock_sync=args.get('clock_sync', False))
         else:
-            view = ScreenPlayback(state, chart, now)
+            view = ScreenPlayback(state, chart, now, self.clock)
             self.screens[screen_id] = view
             prior_mode = ScreenMode.IDLE
 
