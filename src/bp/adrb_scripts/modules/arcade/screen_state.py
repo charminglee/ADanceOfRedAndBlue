@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-12-01
+#   Date  : 2026-12-02
 #  ⠀
 # =================================================
 
@@ -38,6 +38,7 @@ def initial_run():
         'menu_intro': False,
         'resume_world': 0,
         'song_page': 0,
+        'song_parent': ScreenMode.SELECT,
         'song_error': False,
         'run': 0,
         'step': 0,

@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-12-01
+#   Date  : 2026-12-02
 #  ⠀
 # =================================================
 
@@ -97,6 +97,7 @@ class ArcadeServer(BaseServer):
         data = dict(screen)
         sync_at = data.pop('sync_at')
         data.pop('audio_run')
+        data.pop('song_parent')
         menu_at = data.pop('menu_at')
         now = time.time()
         data['menu_elapsed'] = now - menu_at if menu_at else 0.0
@@ -251,10 +252,23 @@ class ArcadeServer(BaseServer):
         if args.screen != screen['id']:
             return
         mode = screen['mode']
-        if args.action == "exit":
+        action = args.action
+        if action == "back":
+            # 等待切页期间重复按下的返回仍指向旧页，不能再退出新页。
+            if args.mode != mode or mode in (ScreenMode.SELECT, ScreenMode.PLAY):
+                return
+            if mode == ScreenMode.IDLE:
+                action = "exit"
+        if action == "exit":
             self._release(screen)
-        elif (args.action == "reveal" and mode == ScreenMode.IDLE) or args.action == "map":
-            if args.action == "reveal":
+        elif (
+            action == "back"
+            and mode in (ScreenMode.READY, ScreenMode.FAIL, ScreenMode.CLEAR)
+            and screen['song_parent'] == ScreenMode.SONGS
+        ):
+            screen.update(mode=ScreenMode.SONGS, chart="", elapsed=0.0, interrupted=False, song_error=False)
+        elif (action == "reveal" and mode == ScreenMode.IDLE) or action in ("map", "back"):
+            if action == "reveal":
                 heading = args.heading
                 if type(heading) not in (int, float) or not TITLE_HEADING - 2.0 * math.pi <= heading <= TITLE_HEADING:
                     return
@@ -276,23 +290,23 @@ class ArcadeServer(BaseServer):
                 direction = (menu[2] + 2) % len(DIRECTIONS)
                 tile = adjacent_tile(menu, direction)
                 screen['menu'] = tile + (direction, menu[3] + 1) if tile in MAP_TILES else MENU_SPAWN
-            screen['menu_intro'] = args.action == "reveal"
+            screen['menu_intro'] = action == "reveal"
             screen['mode'] = ScreenMode.SELECT
             screen['chart'] = ""
             screen['interrupted'] = False
             screen['menu_at'] = time.time()
             world = args.resume_world
             screen['resume_world'] = WORLD_IDS.index(world) + 1 if world in WORLD_IDS else 0
-        elif args.action == "move" and mode == ScreenMode.SELECT:
+        elif action == "move" and mode == ScreenMode.SELECT:
             if not self._move_on_map(screen, args):
                 return
-        elif args.action == "song_page" and mode == ScreenMode.SONGS:
+        elif action == "song_page" and mode == ScreenMode.SONGS:
             page = args.page
             songs = WORLD_CHARTS[screen['world']]
             if type(page) is not int or not 0 <= page * SONG_PAGE_SIZE < len(songs):
                 return
             screen['song_page'] = page
-        elif args.action == "run_state":
+        elif action == "run_state":
             state = {key: args.state[key] for key in RUN_SYNC_FIELDS}
             if state['run'] < screen['run'] or state['world'] not in WORLD_CHARTS:
                 return
@@ -310,6 +324,9 @@ class ArcadeServer(BaseServer):
                 or not state['chart'] or state['run'] <= screen['audio_run']
             ):
                 return
+            # 从选曲或地图「继续」进曲时记录上一页，重试沿用同一入口。
+            if mode in (ScreenMode.SONGS, ScreenMode.SELECT) and state['mode'] in (ScreenMode.READY, ScreenMode.PLAY):
+                screen['song_parent'] = mode
             now = time.time()
             if state['menu'] != screen['menu']:
                 screen['menu_at'] = now
@@ -323,7 +340,7 @@ class ArcadeServer(BaseServer):
             )
             return
         elif (
-            args.action == "camera_input" and mode == ScreenMode.PLAY
+            action == "camera_input" and mode == ScreenMode.PLAY
             and not screen['interrupted'] and args.run == screen['run']
         ):
             self.BroadcastToAllClient(ServerEvent.AdrbScreenUpdate, {

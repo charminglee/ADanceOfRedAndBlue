@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-12-01
+#   Date  : 2026-12-02
 #  ⠀
 # =================================================
 
@@ -136,7 +136,7 @@ class RhythmRun(object):
         self.multipress_failed = self.multipress_damage > 1.0 or self.consecutive_multipresses > 8
         return damage or self.consecutive_multipresses > 5
 
-    def update(self, elapsed, pressed=False, key="", released=False):
+    def update(self, elapsed, pressed=False, key=None, released=False):
         """
         执行一次输入判定或漏拍检查，并返回本次新增的结果。
         """

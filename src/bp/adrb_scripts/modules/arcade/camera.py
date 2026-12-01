@@ -43,7 +43,6 @@ class ScreenCamera(object):
         self._idle_target = None
         self._idle_rotation = None
         self._idle_since = 0.0
-        self._pointing_ui = False
 
     def reset_idle_timer(self, now):
         """
@@ -60,7 +59,6 @@ class ScreenCamera(object):
         position = (x + nx * 2.15, y, z + nz * 2.15)
         self.playing = playing
         self.returning = False
-        self._pointing_ui = False
         rotation = (0.0, float(view.yaw + 180), 0.0)
         self._idle_target = None if playing else rotation
         return self.set_pose(position, rotation, now)
@@ -72,7 +70,6 @@ class ScreenCamera(object):
         if self.home is None:
             return False
         self.returning = True
-        self._pointing_ui = False
         self._idle_target = None
         position, rotation = self.home
         return self.set_pose(position, rotation, now)
@@ -97,13 +94,13 @@ class ScreenCamera(object):
         self.transition = (now, None, target)
         return self.update(now)
 
-    def update(self, now, pointing_ui=False):
+    def update(self, now):
         """
         更新机位过渡，或在菜单镜头闲置后回正朝向。
         """
         if not self.transition:
             if self._idle_target:
-                return self._update_idle(now, pointing_ui)
+                return self._update_idle(now)
             return True
         started, start, (target_pos, target_rot) = self.transition
         # 首次渲染回调仍能读到旧机位，留出一帧让引擎更新第一人称机位。
@@ -157,18 +154,11 @@ class ScreenCamera(object):
             self.reset_idle_timer(now)
         return True
 
-    def _update_idle(self, now, pointing_ui):
+    def _update_idle(self, now):
         """
-        准星位于可交互控件上时暂停回正，离开控件后重新等待一秒。
+        在玩家停止转动镜头后恢复街机朝向。
         """
         camera = LvComp.Camera
-        if pointing_ui:
-            self._pointing_ui = True
-            self.reset_idle_timer(now)
-            return True
-        if self._pointing_ui:
-            self._pointing_ui = False
-            self.reset_idle_timer(now)
         rotation = camera.GetCameraRotation()
         # 用上一次显著转动作为基准，细小的连续转动也能累计为活动。
         if any(abs(delta) > ROTATION_IDLE_EPSILON for delta in _rotation_delta(self._idle_rotation, rotation)):
@@ -202,4 +192,3 @@ class ScreenCamera(object):
         self.locked_pose = None
         self.playing = False
         self.returning = False
-        self._pointing_ui = False

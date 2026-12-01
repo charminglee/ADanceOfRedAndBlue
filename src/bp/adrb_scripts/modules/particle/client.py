@@ -71,12 +71,9 @@ class ParticleClient(BaseClient):
     @arcade_event
     def AdrbUIInput(self, args):
         """
-        处理准星悬停、一次点击或 Esc，回传是否命中可交互控件或消耗输入。
+        分发键盘导航和触屏输入，回传控件操作。
         """
         if args.id in self.screens:
-            if args.kind == "hover":
-                args.handled = self.screens[args.id].hover(args)
-                return
             args.handled, action = self.screens[args.id].press(args)
             if action:
                 self._send_action(args.id, action, args.now)

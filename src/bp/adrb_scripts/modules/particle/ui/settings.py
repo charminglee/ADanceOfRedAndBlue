@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-12-01
+#   Date  : 2026-12-02
 #  ⠀
 # =================================================
 
@@ -26,6 +26,8 @@ from .widgets import Button
 
 ENTRY = Button("settings_entry", (0.885, 0.04, 0.972, 0.17), (GEAR, 0.044, 0.069), "menu")
 ICON_DURATION = ICON_FRAME_COUNT * ICON_FRAME_DURATION
+FOOTER_ENTER_DELAY = 0.50
+FOOTER_FADE_DURATION = 0.26
 
 
 class SettingsMenu(object):
@@ -33,6 +35,7 @@ class SettingsMenu(object):
     管理本地设置菜单、详情页和所有控件的入场、焦点及按压动画。
     """
     def __init__(self):
+        self.index = 0
         self.page = ""
         self.opened_at = None
         self.closed_at = None
@@ -45,11 +48,12 @@ class SettingsMenu(object):
 
     def toggle(self, state, now):
         """
-        切换菜单或从设置返回首页。暂停后 Esc 提醒玩家选择一项操作。
+        切换菜单或从设置返回首页。中断歌曲后，返回操作重播提示动画。
         """
         if self.pending:
             return ()
         if self.page == "details":
+            self.index = 0
             self.page = "main"
             self.details.set(0.0, now)
             return ()
@@ -59,6 +63,7 @@ class SettingsMenu(object):
         if self.page:
             self.close(now)
         else:
+            self.index = 0
             self.page = "main"
             self.opened_at = now
             self.closed_at = None
@@ -111,21 +116,14 @@ class SettingsMenu(object):
             self.closed_at is None or now - self.closed_at < CLOSE_DURATION
         )
 
-    def pointer_target(self, state, point, mobile, now):
+    def selected(self, state, step=0):
         """
-        返回设置层是否遮挡页面，以及准星是否命中可交互控件。
+        按显示顺序移动焦点，跳过不可用的检查点操作。
         """
-        if mobile and not state['interrupted'] and ENTRY.hit(point):
-            return True, True
-        closing = now - self.closed_at if self.closed_at is not None else 0.0
-        if not self.page:
-            return self.closed_at is not None and closing < CLOSE_DURATION, False
         buttons = (BACK,) if self.page == "details" else main_cards(state)
-        for button in buttons:
-            if not button.enabled or not button.hit(point):
-                continue
-            return True, True
-        return True, False
+        enabled = [button for button in buttons if button.enabled]
+        self.index = (self.index + step) % len(enabled)
+        return enabled[self.index]
 
     def advance(self, now):
         """
@@ -136,6 +134,7 @@ class SettingsMenu(object):
         action, _ = self.pending
         if action in ("details", "back"):
             self.pending = None
+            self.index = 0
             self.page = "details" if action == "details" else "main"
             self.details.set(float(self.page == "details"), now)
             return ()
@@ -189,7 +188,7 @@ class SettingsMenu(object):
                      spread, smooth((opened - 0.26) / 0.20))
         draw_context(canvas, state, chart, text_alpha * smooth((opened - 0.14) / 0.26), shift)
 
-        # 只有当前上层页面的卡片接受准星焦点。
+        # 只有当前上层页面的卡片接受输入焦点。
         hover = point if self.page == "main" and detail <= 0.45 and self.closed_at is None else None
         buttons = main_cards(state)
         for index, button in enumerate(buttons):
@@ -202,11 +201,12 @@ class SettingsMenu(object):
             return
         footer_flash = 0.0
         if self.footer_at is not None:
-            age = now - self.footer_at
+            # 入场时按下返回，让抖动和闪烁等提示文字亮起后再播放。
+            age = now - max(self.footer_at, self.opened_at + FOOTER_ENTER_DELAY + FOOTER_FADE_DURATION)
             shift += shake_offset(age)
             footer_flash = 1.0 - abs(2.0 * unit(age / 0.50) - 1.0)
         draw_footer(canvas, 0 if show_interrupt_notice else 1 + int(mobile),
-                    text_alpha * smooth((opened - 0.50) / 0.26),
+                    text_alpha * smooth((opened - FOOTER_ENTER_DELAY) / FOOTER_FADE_DURATION),
                     shift, footer_flash)
 
     def draw(self, canvas, state, chart, point, mobile, now):

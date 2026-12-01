@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-12-01
+#   Date  : 2026-12-02
 #  ⠀
 # =================================================
 
@@ -134,8 +134,8 @@ class ScreenUI(object):
         """
         if self.songs and self.songs.busy:
             return True, ()
-        if args.kind == "escape":
-            return True, self.menu.toggle(self.state, args.now)
+        if args.kind != "press":
+            return self.keyboard(args)
         handled, action = self.menu.press(self.state, args.point, args.mobile, args.now)
         if handled or not args.page_buttons or args.point is None:
             return handled, action
@@ -147,24 +147,42 @@ class ScreenUI(object):
                 return True, (button.action, button.value)
         return False, ()
 
-    def hover(self, args):
+    def keyboard(self, args):
         """
-        判断准星是否命中设置菜单或当前页面上的可交互按钮。
+        先处理模态菜单，再分发选曲和校准快捷键。
         """
-        point = args.point
-        if point is None:
-            return False
-        covered, hovered = self.menu.pointer_target(self.state, point, args.mobile, args.now)
-        if covered:
-            return hovered
-        if not args.page_buttons:
-            return False
-        if self.songs:
-            return self.songs.hover(point)
-        return any(
-            button.enabled and button.hit(point)
-            for button in page_buttons(self.state, args.calibration)
-        )
+        kind, now = args.kind, args.now
+        mode = self.state['mode']
+        if kind == "back":
+            if self.menu.page or mode in (ScreenMode.SELECT, ScreenMode.PLAY):
+                return True, self.menu.toggle(self.state, now)
+            return True, ("back", None)
+
+        if self.menu.page:
+            if not self.menu.pending:
+                step = {"up": -1, "decrease": -1, "down": 1, "increase": 1}.get(kind, 0)
+                button = self.menu.selected(self.state, step)
+                if kind == "confirm":
+                    return self.menu.press(self.state, button.center, False, now)
+            return True, ()
+        if mode == ScreenMode.SONGS:
+            if self.songs:
+                button = self.songs.selected({"up": -1, "down": 1}.get(kind, 0))
+                if kind in ("previous", "next"):
+                    button = self.songs.pager[int(kind == "next")]
+                elif kind == "auto":
+                    button = self.songs.switch
+                elif kind != "confirm":
+                    return True, ()
+                return self.songs.press(button.center, now)
+            return True, ()
+        delta = {"previous": -10, "next": 10, "decrease": -1, "increase": 1}.get(kind)
+        if delta is not None:
+            for button in page_buttons(self.state, args.calibration):
+                if button.value == delta:
+                    self.pressed = (button.key, now)
+                    return True, (button.action, delta)
+        return False, ()
 
     def advance(self, now):
         """
@@ -185,7 +203,8 @@ class ScreenUI(object):
         mode = state['mode']
         calibration = local.calibration if local else ()
         auto_play = local.auto_play if local else False
-        point = local.point if local else None
+        keyboard = local and local.keyboard
+        point = self.menu.selected(state).center if keyboard and self.menu.page else None
 
         if mode in (ScreenMode.IDLE, ScreenMode.SELECT):
             map_numbers(canvas, state, args.map_offset, args.map_reveal)
@@ -198,7 +217,8 @@ class ScreenUI(object):
                     last = nyl.read_setting(Data.LAST_RUN_STORE, {}, True)
                     last_chart = last.get('chart', "").rsplit(".", 1)[-1]
                 self.songs = SongSelect(state, now, progress, last_chart)
-            self.songs.draw(canvas, point if not self.menu.page else None, now, auto_play)
+            song_point = self.songs.selected().center if keyboard and not self.menu.page else None
+            self.songs.draw(canvas, song_point, now, auto_play)
         elif mode == ScreenMode.CALIBRATION:
             if not self.calibration:
                 self.calibration = CalibrationUI()

@@ -143,10 +143,11 @@ def run_failure_center_cases():
 
 def run_failure_input_cases():
     """
-    验证动效期间屏蔽输入，结束后键盘、鼠标和触屏均可从检查点重试。
+    验证 Esc 和右键统一分发返回操作，其余输入在失败动效结束后从检查点重试。
     """
     from mod.common.minecraftEnum import KeyBoardType
-    from ..modules.arcade.client import ArcadeClient, ESCAPE_KEY, MOUSE_LEFT, MOUSE_RIGHT, TOUCH_INPUT
+    from ..modules.arcade.client import ArcadeClient
+    from ..modules.arcade.config import TOUCH_INPUT
 
     class Probe(object):
         pass
@@ -167,23 +168,34 @@ def run_failure_input_cases():
     client.calibration_inputs = []
     client.last_run = {'world': WORLD_IDS[0]}
     client.keys_down = set()
+    client.start_key = client.local_run = None
     sends = []
     retries = []
 
-    def ui_input(view, kind, point, now, page_buttons, mobile):
+    navigation = []
+
+    def ui_input(view, kind, point, now, page_buttons=False, mobile=False):
+        if kind == "back":
+            navigation.append(kind)
+            return True
         assert kind == "press" and not page_buttons and mobile
         return point == (0.93, 0.1)
 
-    client._screen_point = lambda view, touch: (0.42, 0.58)
+    client._touch_point = lambda view: (0.42, 0.58)
     client._ui_input = ui_input
+    client._ui_command = ArcadeClient._ui_command.im_func.__get__(client)
     client._press_screen = ArcadeClient._press_screen.im_func.__get__(client)
+    client._release_input = ArcadeClient._release_input.im_func.__get__(client)
+    client._submit_input = ArcadeClient._submit_input.im_func.__get__(client)
     client._return_map = ArcadeClient._return_map.im_func.__get__(client)
     client._send = lambda action, **data: sends.append((action, data))
     client._prepare_song = lambda view, state, path, now, from_beginning, auto_play: retries.append(
         (view, state['checkpoint'], path, now, from_beginning, auto_play)
     )
-    keyboard = ("32", "49", ESCAPE_KEY, str(KeyBoardType.KEY_LSHIFT))
-    pointer = (MOUSE_LEFT, MOUSE_RIGHT, TOUCH_INPUT)
+    keyboard = (
+        KeyBoardType.KEY_SPACE, KeyBoardType.KEY_1, KeyBoardType.KEY_ESCAPE, KeyBoardType.KEY_LSHIFT,
+    )
+    pointer = (KeyBoardType.KEY_MOUSE_LEFT, KeyBoardType.KEY_MOUSE_RIGHT, TOUCH_INPUT)
     blocked_inputs = 0
     for age in (0.0, 0.3, FAIL_COLLISION_TIME, FAIL_RESULT_TIME, FAIL_ANIMATION_DURATION - 0.01,
                 FAIL_ANIMATION_DURATION + 0.01):
@@ -192,24 +204,32 @@ def run_failure_input_cases():
         for key in keyboard + pointer:
             prior_retries = len(retries)
             client.is_mobile = key == TOUCH_INPUT
+            client.is_windows = not client.is_mobile
             if key in keyboard:
                 args = Probe()
-                args.key, args.isDown = key, "1"
-                client.keys_down.clear()
+                args.key, args.isDown = str(key), "1"
                 ArcadeClient.OnKeyPressInGame.im_func(client, args)
+                assert client.keys_down == {key}
+                args.isDown = "0"
+                ArcadeClient.OnKeyPressInGame.im_func(client, args)
+                assert not client.keys_down
             else:
                 client._press_screen(key, now, touch=client.is_mobile)
-            if age < FAIL_ANIMATION_DURATION:
+            if key in (KeyBoardType.KEY_ESCAPE, KeyBoardType.KEY_MOUSE_RIGHT):
+                assert navigation.pop() == "back"
+                assert len(retries) == prior_retries
+            elif age < FAIL_ANIMATION_DURATION:
                 assert len(retries) == prior_retries
                 blocked_inputs += 1
             else:
                 assert retries[prior_retries:] == [(screen, 4, screen.chart.path, now, False, False)]
 
-    client._screen_point = lambda view, touch: (0.93, 0.1)
+    client._touch_point = lambda view: (0.93, 0.1)
     client._press_screen(TOUCH_INPUT, now, touch=True)
-    assert len(retries) == len(keyboard) + len(pointer) and not sends
+    assert len(retries) == len(keyboard) + len(pointer) - 2 and not sends
     screen.state['mode'] = ScreenMode.CLEAR
-    client._press_screen("32", now)
+    client.is_windows = True
+    client._press_screen(KeyBoardType.KEY_F, now)
     assert sends == [("map", {'resume_world': WORLD_IDS[0]})]
     return {'ok': True, 'blocked_inputs': blocked_inputs, 'retries': len(retries)}
 

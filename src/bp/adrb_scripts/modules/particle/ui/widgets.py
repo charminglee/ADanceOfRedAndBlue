@@ -153,6 +153,11 @@ class Button(object):
         self.accent = accent
         self.enabled = enabled
 
+    @property
+    def center(self):
+        left, top, right, bottom = self.bounds
+        return (left + right) * 0.5, (top + bottom) * 0.5
+
     def hit(self, point):
         """
         判断当前输入是否落在按钮内，禁用的按钮仍可遮挡下方内容。

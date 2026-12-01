@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-12-01
+#   Date  : 2026-12-02
 #  ⠀
 # =================================================
 
@@ -20,7 +20,7 @@ import mod.client.extraClientApi as client_api
 from mod.common.minecraftEnum import InputMode, KeyBoardType, OptionId
 
 from ...common.config import SCREEN_RANGE
-from ...common.constant import BlockId, ClientEvent, ClientModule, Data, MOD_NAME, ScreenMode, BeatGrade
+from ...common.constant import BlockId, ClientEvent, ClientModule, Data, ScreenMode, BeatGrade
 from ...nuoyanlib import client as nyl
 from ...nuoyanlib.client import LvComp, PlrComp, PLAYER_ID
 from .._base.client import BaseClient
@@ -31,7 +31,10 @@ from ...lib.chart import START_LEAD, load_chart
 from ...common.worlds import WORLD_CHARTS, WORLD_IDS
 from .calibration import BEAT, PI, TAU, CalibrationPhase, CalibrationRank, CalibrationRun
 from .camera import ScreenCamera
-from .config import CALIBRATION_SOUND, CALIBRATION_VERSION, FAIL_ANIMATION_DURATION, SERVER_SYSTEM
+from .config import (
+    AUTO_PLAY_KEYS, CALIBRATION_SOUND, CALIBRATION_VERSION, CAMERA_INPUT_TARGETS,
+    FAIL_ANIMATION_DURATION, PLAY_INPUTS, SERVER_SYSTEM, TOUCH_INPUT, UI_KEYS,
+)
 from .layout import block_hit_uv, screen_blocks
 from .playback import ScreenPlayback
 from .rhythm import RhythmRun
@@ -43,20 +46,7 @@ server_event = nyl.event(sys_name=SERVER_SYSTEM)
 particle_event = nyl.event(sys_name=ClientModule.Particle.value[0])
 
 
-CROSSHAIR_UI = "adrb_crosshair"
 BUTTON_MODES = (ScreenMode.SONGS, ScreenMode.CALIBRATION)
-SHADER_RELOAD_KEY = str(KeyBoardType.KEY_F10)
-MOUSE_LEFT = str(KeyBoardType.KEY_MOUSE_LEFT)
-MOUSE_RIGHT = str(KeyBoardType.KEY_MOUSE_RIGHT)
-TOUCH_INPUT = "touch"
-ESCAPE_KEY = str(KeyBoardType.KEY_ESCAPE)
-
-# 街机键盘白名单，同时保留左右手键区和空格的镜头输入映射。
-CAMERA_INPUT_TARGETS = {str(ord(key)): ("Action1",) for key in "QWERTASDFGZXCVB"}
-CAMERA_INPUT_TARGETS.update({str(ord(key)): ("Action2",) for key in "YUIOPHJKLMN"})
-CAMERA_INPUT_TARGETS[str(KeyBoardType.KEY_SPACE)] = ("Confirm",)
-PLAY_INPUTS = frozenset(CAMERA_INPUT_TARGETS).union((MOUSE_LEFT, MOUSE_RIGHT, TOUCH_INPUT))
-AUTO_PLAY_KEYS = (str(ord("F")), str(ord("J")))
 
 
 # region Arcade Client ==================================================
@@ -81,7 +71,7 @@ class ArcadeClient(BaseClient):
         self.local_run = None
         self.menu_open = False
         self.auto_play = False
-        self.start_key = ""
+        self.start_key = None
         self.calibration = None
         self.calibration_inputs = []
         self.calibration_audio = ""
@@ -89,8 +79,6 @@ class ArcadeClient(BaseClient):
         self.last_run = {}
         self.controls = ()
         self.shader_reload_notice = (0, 0.0)
-        self.crosshair = None
-        self.crosshair_visible = False
 
     def _send(self, action, **data):
         """
@@ -160,7 +148,6 @@ class ArcadeClient(BaseClient):
         for set_allowed, _ in self.controls:
             set_allowed(False)
         client_api.HideHudGUI(True)
-        self.crosshair = client_api.CreateUI(MOD_NAME, CROSSHAIR_UI, {'isHud': 1})
 
     def _end(self, transition=True):
         """
@@ -178,7 +165,7 @@ class ArcadeClient(BaseClient):
         self.local_run = None
         self.menu_open = False
         self.auto_play = False
-        self.start_key = ""
+        self.start_key = None
         self._clear_calibration()
         self.keys_down.clear()
         del self.inputs[:]
@@ -190,10 +177,6 @@ class ArcadeClient(BaseClient):
             self.camera.release()
         if not self.camera.transition:
             self._restore_controls()
-        if self.crosshair:
-            self.crosshair.SetRemove()
-            self.crosshair = None
-            self.crosshair_visible = False
         self.shader_reload_notice = (0, 0.0)
         client_api.HideHudGUI(False)
 
@@ -205,7 +188,7 @@ class ArcadeClient(BaseClient):
             set_allowed(allowed)
         self.controls = ()
 
-    def _judge(self, view, elapsed, key="", pressed=False, released=False):
+    def _judge(self, view, elapsed, key=None, pressed=False, released=False):
         """
         按本地时间判定节拍，向旁观客户端同步进度。
         """
@@ -255,13 +238,13 @@ class ArcadeClient(BaseClient):
                 break
             next_step = chart.next_steps[run.step]
             next_is_hold = next_step < chart.length and chart.arcs[next_step].hold is not None
-            held = next(iter(run.hold_keys), "")
+            held = next(iter(run.hold_keys), None)
             if chart.arcs[run.step].hold is not None and not next_is_hold:
-                self._judge(view, at, held, released=bool(held))
+                self._judge(view, at, held, released=held is not None)
             else:
                 key = second_key if held == first_key else first_key
                 self._judge(view, at, key, pressed=True)
-                if held:
+                if held is not None:
                     self._judge(view, at, held, released=True)
                 if not next_is_hold:
                     self._judge(view, at, key, released=True)
@@ -319,7 +302,7 @@ class ArcadeClient(BaseClient):
         view.apply(state, chart, now)
         del self.inputs[:]
         self.local_run = None
-        self.start_key = ""
+        self.start_key = None
         if auto_play:
             self._start_play(view, now)
         else:
@@ -438,12 +421,11 @@ class ArcadeClient(BaseClient):
             tuple((heading, index in run.outliers) for index, (heading, _) in enumerate(run.samples)),
         )
 
-    def _screen_point(self, view, touch):
+    def _touch_point(self, view):
         """
-        将触点或准星的方块命中转换成屏幕坐标。
+        将触点命中的方块位置转换为街机屏幕坐标。
         """
-        camera = LvComp.Camera
-        hit = camera.GetChosen() if touch else camera.PickFacing()
+        hit = LvComp.Camera.GetChosen()
         if hit['type'] != "Block":
             return None
         block_pos = (hit['x'], hit['y'], hit['z'])
@@ -455,6 +437,21 @@ class ArcadeClient(BaseClient):
             hit['hitPosZ'] - block_pos[2],
         )
         return block_hit_uv(view.anchor, view.orientation, block_pos, offset)
+
+    def _ui_command(self, key):
+        """
+        读取本平台支持的界面键位，非移动平台也支持键盘返回。
+        """
+        command = UI_KEYS.get(key)
+        if self.is_windows:
+            return command
+        if (
+            command == "back"
+            and not self.is_mobile
+            and key not in (KeyBoardType.KEY_MOUSE_LEFT, KeyBoardType.KEY_MOUSE_RIGHT)
+        ):
+            return command
+        return None
 
     def _ui_input(self, view, kind, point, now, page_buttons=False, mobile=False):
         """
@@ -482,7 +479,7 @@ class ArcadeClient(BaseClient):
         立即止住音轨和判定，向旁观端同步停下时的画面。
         """
         self.local_run = None
-        self.start_key = ""
+        self.start_key = None
         del self.inputs[:]
         state = dict(view.state, interrupted=True, elapsed=now - view.start, wrong_input=())
         view.apply(state, view.chart, now)
@@ -505,16 +502,34 @@ class ArcadeClient(BaseClient):
         """
         view = self.screens[self.active]
         mode = view.state['mode']
-        pointer = key in (MOUSE_LEFT, MOUSE_RIGHT, TOUCH_INPUT)
+        command = self._ui_command(key)
+        if command == "back":
+            self._ui_input(view, command, None, now)
+            return
+        pointer = key in (KeyBoardType.KEY_MOUSE_LEFT, KeyBoardType.KEY_MOUSE_RIGHT, TOUCH_INPUT)
         failure_animating = (
             mode == ScreenMode.FAIL and now - view.start - view.state['elapsed'] < FAIL_ANIMATION_DURATION
         )
         page_buttons = mode in BUTTON_MODES
         mobile_entry = self.is_mobile and pointer
-        if (self.menu_open or mobile_entry or page_buttons) and self._ui_input(
-            view, "press", self._screen_point(view, touch), now, page_buttons, mobile_entry,
-        ):
-            return
+        if touch and (self.menu_open or mobile_entry or page_buttons):
+            if self._ui_input(view, "press", self._touch_point(view), now, page_buttons, mobile_entry):
+                return
+        elif self.is_windows and not touch:
+            if self.menu_open or page_buttons:
+                if command and self._ui_input(view, command, None, now, page_buttons):
+                    return
+            sampling = (
+                mode == ScreenMode.CALIBRATION and self.calibration
+                and self.calibration.phase == CalibrationPhase.SAMPLING
+            )
+            if (
+                mode not in (ScreenMode.PLAY, ScreenMode.FAIL)
+                and not sampling
+                and not (mode in (ScreenMode.IDLE, ScreenMode.SELECT) and key in PLAY_INPUTS)
+                and command != "confirm"
+            ):
+                return
         if self.menu_open or view.state['interrupted']:
             return
         if view.state['menu_intro'] and now - view.menu_at < INTRO_DURATION:
@@ -581,17 +596,6 @@ class ArcadeClient(BaseClient):
             if not self.active:
                 self._send("enter", block=(args.x, args.y, args.z), face=args.face)
 
-    def UiInitFinished(self, args):
-        """
-        注册不接管游戏输入的准星界面。
-        """
-        client_api.RegisterUI(
-            MOD_NAME,
-            CROSSHAIR_UI,
-            "mod.client.ui.screenNode.ScreenNode",
-            "adrb_crosshair.main",
-        )
-
     def OnLocalPlayerStopLoading(self, args):
         """
         加载完毕后获取当前世界的屏幕列表。
@@ -606,7 +610,6 @@ class ArcadeClient(BaseClient):
             for view in self.screens.values():
                 view.stop_sound()
 
-    @nyl.event()
     def UnLoadClientAddonScriptsBefore(self, args):
         """
         在卸载街机脚本前归还视角和玩家设置。
@@ -615,11 +618,11 @@ class ArcadeClient(BaseClient):
 
     def _is_touch_input(self):
         """
-        识别触屏及 PC 模拟触屏。
+        PC 鼠标使用确认和返回，移动端按触屏模式分发。
         """
         return (
-            PlrComp.PlayerView.GetToggleOption(OptionId.INPUT_MODE) == InputMode.Touch
-            or self.is_windows and client_api.IsTouchWithMouse()
+            not self.is_windows
+            and PlrComp.PlayerView.GetToggleOption(OptionId.INPUT_MODE) == InputMode.Touch
         )
 
     def _mouse_press(self, args, key, now):
@@ -644,33 +647,33 @@ class ArcadeClient(BaseClient):
         if key in self.keys_down:
             self.keys_down.remove(key)
             if key == self.start_key:
-                self.start_key = ""
-            elif self.active:
+                self.start_key = None
+            elif self.active and self._ui_command(key) != "back":
                 self._submit_input(self.screens[self.active], now, key, False)
 
     def LeftClickBeforeClientEvent(self, args):
         """
         接收鼠标左键按下。
         """
-        self._mouse_press(args, MOUSE_LEFT, self.clock())
+        self._mouse_press(args, KeyBoardType.KEY_MOUSE_LEFT, self.clock())
 
     def RightClickBeforeClientEvent(self, args):
         """
         接收鼠标右键按下。
         """
-        self._mouse_press(args, MOUSE_RIGHT, self.clock())
+        self._mouse_press(args, KeyBoardType.KEY_MOUSE_RIGHT, self.clock())
 
     def LeftClickReleaseClientEvent(self, args):
         """
         接收普通鼠标左键松开。
         """
-        self._release_input(MOUSE_LEFT, self.clock())
+        self._release_input(KeyBoardType.KEY_MOUSE_LEFT, self.clock())
 
     def RightClickReleaseClientEvent(self, args):
         """
         接收普通鼠标右键松开。
         """
-        self._release_input(MOUSE_RIGHT, self.clock())
+        self._release_input(KeyBoardType.KEY_MOUSE_RIGHT, self.clock())
 
     def GetEntityByCoordEvent(self, args):
         """
@@ -704,32 +707,39 @@ class ArcadeClient(BaseClient):
 
     def OnKeyPressInGame(self, args):
         """
-        每次按下触发一次调试热更或街机输入。
+        将 ModSDK 的字符串键码转为整数后分发按下和松开事件。
         """
+        key = int(args.key)
+        isDown = int(args.isDown)
         now = self.clock()
-        if args.key in (MOUSE_LEFT, MOUSE_RIGHT):
+        if key in (KeyBoardType.KEY_MOUSE_LEFT, KeyBoardType.KEY_MOUSE_RIGHT):
             return
         mode = self.screens[self.active].state['mode'] if self.active else None
         failure_input = mode == ScreenMode.FAIL and not self.menu_open
-        reload_shaders = not failure_input and args.key == SHADER_RELOAD_KEY and "DEBUG_ENV_SCRIPT.Config" in sys.modules
+        reload_shaders = (
+            not failure_input
+            and key == KeyBoardType.KEY_F10
+            and "DEBUG_ENV_SCRIPT.Config" in sys.modules
+        )
         if not self.active and not reload_shaders:
             return
-        if args.isDown == "0":
-            self._release_input(args.key, now)
+        if not isDown:
+            self._release_input(key, now)
             return
-        if not failure_input and not reload_shaders and args.key not in CAMERA_INPUT_TARGETS:
-            if args.key != ESCAPE_KEY or self.is_mobile:
-                return
-        if args.key in self.keys_down:
+        if (
+            not failure_input
+            and not reload_shaders
+            and key not in CAMERA_INPUT_TARGETS
+            and self._ui_command(key) != "back"
+        ):
             return
-        self.keys_down.add(args.key)
+        if key in self.keys_down:
+            return
+        self.keys_down.add(key)
         if reload_shaders:
             LvComp.Game.AddTimer(0.0, self._reload_shaders)
             return
-        if args.key == ESCAPE_KEY and not failure_input:
-            self._ui_input(self.screens[self.active], "escape", None, now)
-        else:
-            self._press_screen(args.key, now)
+        self._press_screen(key, now)
 
     def GameRenderTickEvent(self, args):
         """
@@ -738,7 +748,6 @@ class ArcadeClient(BaseClient):
         now = self.clock()
         pos = PlrComp.Pos.GetPos() if self.screens else ()
         dimension = LvComp.Game.GetCurrentDimension() if pos else None
-        point = None
         calibration = ()
         if not self.active and self.camera.transition:
             if not self.camera.update(now):
@@ -780,42 +789,25 @@ class ArcadeClient(BaseClient):
             failure_animating = (
                 mode == ScreenMode.FAIL and now - view.start - view.state['elapsed'] < FAIL_ANIMATION_DURATION
             )
-            page_buttons = mode in BUTTON_MODES
-            crosshair_visible = (
-                (self.menu_open or page_buttons)
-                and not self.camera.transition
-                and PlrComp.PlayerView.GetToggleOption(OptionId.INPUT_MODE) in (InputMode.Mouse, InputMode.GamePad)
-                and not (self.is_windows and client_api.IsTouchWithMouse())
-            )
-            point = self._screen_point(view, touch=False) if crosshair_visible else None
-            pointing_ui = (
-                point is not None
-                and (self.menu_open or page_buttons)
-                and self._ui_input(view, "hover", point, now, page_buttons, False)
-            )
             locked = not self.menu_open and not view.state['interrupted'] and (
                 mode in (ScreenMode.READY, ScreenMode.PLAY) or failure_animating
             )
             if locked != self.camera.playing:
                 camera_ready = self.camera.place(view, locked, now)
             else:
-                camera_ready = self.camera.update(now, pointing_ui)
+                camera_ready = self.camera.update(now)
             if not camera_ready:
                 self._send("exit")
                 self._end(transition=False)
                 return
-            if self.crosshair:
-                visible = crosshair_visible and not self.camera.transition
-                if visible != self.crosshair_visible:
-                    self.crosshair.SetScreenVisible(visible)
-                    self.crosshair_visible = visible
         if pos:
             # 听拍校准同时对齐公转与判定。
             reload_status, notice_until = self.shader_reload_notice
             if now >= notice_until:
                 reload_status = 0
             self.BroadcastEvent(ClientEvent.AdrbUIFrame, {
-                'active': self.active, 'mobile': self.is_mobile, 'point': point, 'reload_status': reload_status,
+                'active': self.active, 'mobile': self.is_mobile, 'keyboard': self.is_windows,
+                'reload_status': reload_status,
                 'input_offset': self.input_offset_ms / 1000.0, 'auto_play': self.auto_play, 'calibration': calibration,
             })
             self.BroadcastEvent(ClientEvent.AdrbRenderFrame, {
@@ -844,6 +836,15 @@ class ArcadeClient(BaseClient):
                     self._interrupt_song(view, args.now)
                 else:
                     view.stop_sound()
+        elif action == "back":
+            mode = view.state['mode']
+            # 采样和结果都属于本轮校准，返回先结束本轮并恢复准备页。
+            if mode == ScreenMode.CALIBRATION and self.calibration:
+                self._clear_calibration()
+                return
+            del self.inputs[:]
+            del self.calibration_inputs[:]
+            self._send("back", mode=int(mode), resume_world=self.last_run.get('world', ""))
         elif action == "map":
             self.menu_open = False
             self._return_map(view)

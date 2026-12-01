@@ -14,7 +14,7 @@ from ..common.constant import BeatGrade, ScreenMode
 from ..lib.chart import Chart, START_LEAD
 from ..modules.arcade.menu import (
     DIRECTIONS, EXIT_TILE, MAP_TILES, MENU_SPAWN, ORBIT_PERIOD, TITLE_HEADING,
-    _parse_layout,
+    _parse_layout, title_heading,
 )
 from ..modules.arcade.rhythm import RhythmRun
 from ..modules.arcade.screen_state import initial_run
@@ -45,6 +45,54 @@ def run_map_layout_cases():
         raise AssertionError("duplicate exit tiles must be rejected")
 
     return {'ok': True}
+
+
+def run_map_input_cases():
+    """
+    开发期自检：标题页和开始地图上，所有打歌键和确认键都能触发落砖。
+    """
+    from mod.common.minecraftEnum import KeyBoardType
+    from ..modules.arcade.client import ArcadeClient
+    from ..modules.arcade.config import PLAY_INPUTS, TOUCH_INPUT
+
+    class Probe(object):
+        pass
+
+    now = 100.0
+    view = Probe()
+    view.state = initial_run()
+    view.menu_at = now
+    client = Probe()
+    client.active = "map_test"
+    client.screens = {client.active: view}
+    client.clock = lambda: now
+    client.is_windows, client.is_mobile, client.menu_open = True, False, False
+    client.keys_down = set()
+    client._ui_command = ArcadeClient._ui_command.im_func.__get__(client)
+    client._press_screen = ArcadeClient._press_screen.im_func.__get__(client)
+    client._step_on_map = ArcadeClient._step_on_map.im_func.__get__(client)
+    client.last_run = {}
+    actions = []
+    client._send = lambda action, **data: actions.append((action, data))
+
+    # 鼠标和触屏由独立事件分发，键盘走原生按键入口。
+    keyboard = set(PLAY_INPUTS) - {KeyBoardType.KEY_MOUSE_LEFT, KeyBoardType.KEY_MOUSE_RIGHT, TOUCH_INPUT}
+    keyboard.add(KeyBoardType.KEY_SPACE)
+    args = Probe()
+    args.isDown = "1"
+    cases = (
+        (ScreenMode.IDLE, ("reveal", {'heading': title_heading(now), 'resume_world': ""})),
+        (ScreenMode.SELECT, ("move", {'direction': 0, 'turn': MENU_SPAWN[3]})),
+    )
+    for mode, expected in cases:
+        view.state['mode'] = mode
+        client.keys_down.clear()
+        for key in sorted(keyboard):
+            args.key = key
+            ArcadeClient.OnKeyPressInGame.im_func(client, args)
+            assert actions == [expected], (mode, key)
+            del actions[:]
+    return {'ok': True, 'keys': len(keyboard), 'pages': len(cases)}
 
 
 def unpack_menu(frame):

@@ -88,6 +88,7 @@ class SongSelect(object):
         """
         使用同一组卡片矩形绘制与命中，保留两端的置灰翻页键。
         """
+        self.index = 0
         self.page = page
         first = page * SONG_PAGE_SIZE
         self.rows = tuple(
@@ -116,11 +117,14 @@ class SongSelect(object):
             self.toast = (LOAD_ERROR, now)
         self.error = state['song_error']
 
-    def hover(self, point):
+    def selected(self, step=0):
         """
-        报告可交互控件命中，供准星和镜头使用。
+        选中当前页的曲目，空列表保留自动模式开关。
         """
-        return not self.busy and any(button.enabled and button.hit(point) for button in self.buttons)
+        if not self.rows:
+            return self.switch
+        self.index = (self.index + step) % len(self.rows)
+        return self.rows[self.index]
 
     def press(self, point, now):
         """
@@ -160,7 +164,7 @@ class SongSelect(object):
 
     def _preview(self, index, now):
         """
-        准星进入新列表行时开始切换封面。
+        选中新列表行时开始切换封面。
         """
         if index != self.target:
             self._feature_pose(now)

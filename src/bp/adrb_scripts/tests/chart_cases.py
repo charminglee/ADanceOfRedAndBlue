@@ -8,6 +8,8 @@
 # =================================================
 
 
+from mod.common.minecraftEnum import KeyBoardType
+
 from ..lib.chart import Chart
 from ..common.constant import BeatGrade, ScreenMode
 from ..modules.arcade.rhythm import MULTIPRESS_WINDOW, RhythmRun, is_hit
@@ -55,14 +57,18 @@ def run_chart_cases():
     start_run(screen, chart, True, 0.0)
     run = RhythmRun(chart, screen['first_step'])
     for step, key, pressed, released in (
-        (0, "A", True, False), (1, "A", True, False), (3, "A", True, False),
-        (4, "B", True, False), (5, "B", False, True), (6, "A", True, False),
+        (0, KeyBoardType.KEY_A, True, False),
+        (1, KeyBoardType.KEY_A, True, False),
+        (3, KeyBoardType.KEY_A, True, False),
+        (4, KeyBoardType.KEY_B, True, False),
+        (5, KeyBoardType.KEY_B, False, True),
+        (6, KeyBoardType.KEY_A, True, False),
     ):
         if step == 3:
-            assert run.update(wait.start + 0.2 - run.origin, True, key="C") == BeatGrade.NONE
+            assert run.update(wait.start + 0.2 - run.origin, True, key=KeyBoardType.KEY_C) == BeatGrade.NONE
         at = chart.arcs[step].target - run.origin
         if step == 5:
-            assert run.update(at, True, key="C") == BeatGrade.NONE
+            assert run.update(at, True, key=KeyBoardType.KEY_C) == BeatGrade.NONE
         grade = run.update(at, pressed, key=key, released=released)
         assert grade == BeatGrade.X_PERFECT
         apply_judgment(screen, run, grade)
@@ -77,9 +83,9 @@ def run_chart_cases():
     run = RhythmRun(chart, 0)
     for step in (0, 1, 3):
         at = chart.arcs[step].target - run.origin
-        assert run.update(at, True, key="A") == BeatGrade.X_PERFECT
+        assert run.update(at, True, key=KeyBoardType.KEY_A) == BeatGrade.X_PERFECT
     early = chart.arcs[4].motion_start + 0.05 - run.origin
-    assert run.update(early, key="A", released=True) == BeatGrade.MISS
+    assert run.update(early, key=KeyBoardType.KEY_A, released=True) == BeatGrade.MISS
 
     run = RhythmRun(chart, screen['first_step'])
     opening = chart.arcs[4].target - run.origin
@@ -106,7 +112,7 @@ def run_timed_input_cases():
     for fps in (30, 60, 120):
         run = RhythmRun(chart, 0)
         frame = 0
-        for key, at in (("A", 0.040), ("B", 0.052)):
+        for key, at in ((KeyBoardType.KEY_A, 0.040), (KeyBoardType.KEY_B, 0.052)):
             while frame / float(fps) < at:
                 run.update(frame / float(fps))
                 frame += 1
@@ -117,16 +123,16 @@ def run_timed_input_cases():
 
     for delta, multi in ((MULTIPRESS_WINDOW, True), (MULTIPRESS_WINDOW + 0.001, False)):
         run = RhythmRun(chart, 0)
-        run.update(0.040, True, key="A")
-        run.update(0.040 + delta, True, key="B")
+        run.update(0.040, True, key=KeyBoardType.KEY_A)
+        run.update(0.040 + delta, True, key=KeyBoardType.KEY_B)
         assert (run.feedback_grade == BeatGrade.MULTIPRESS) == multi
     dense = Chart("adrb_scripts.tests.timed_input", {
         'angle_data': (0, 160, 160, 160, 160, 160),
         'settings': {'bpm': 600, 'countdown_ticks': 0, 'song_filename': "timed_input.ogg"},
     })
     run = RhythmRun(dense, 0)
-    run.update(dense.arcs[0].target, True, key="A")
-    run.update(dense.arcs[1].target, True, key="B")
+    run.update(dense.arcs[0].target, True, key=KeyBoardType.KEY_A)
+    run.update(dense.arcs[1].target, True, key=KeyBoardType.KEY_B)
     assert run.feedback_grade == BeatGrade.X_PERFECT
 
     holds = Chart("adrb_scripts.tests.timed_input", {
@@ -138,15 +144,15 @@ def run_timed_input_cases():
         ),
     })
     run = RhythmRun(holds, 0)
-    assert run.update(0.0, True, key="A") == BeatGrade.X_PERFECT
-    assert run.update(0.010, True, key="B") == BeatGrade.NONE
-    assert run.update(0.020, key="A", released=True) == BeatGrade.NONE
-    assert run.hold_keys == {"B"}
-    assert run.update(holds.arcs[1].target, True, key="C") == BeatGrade.X_PERFECT
-    assert run.update(holds.arcs[1].target + 0.010, key="B", released=True) == BeatGrade.NONE
-    assert run.update(holds.arcs[2].target, key="C", released=True) == BeatGrade.X_PERFECT
+    assert run.update(0.0, True, key=KeyBoardType.KEY_A) == BeatGrade.X_PERFECT
+    assert run.update(0.010, True, key=KeyBoardType.KEY_B) == BeatGrade.NONE
+    assert run.update(0.020, key=KeyBoardType.KEY_A, released=True) == BeatGrade.NONE
+    assert run.hold_keys == {KeyBoardType.KEY_B}
+    assert run.update(holds.arcs[1].target, True, key=KeyBoardType.KEY_C) == BeatGrade.X_PERFECT
+    assert run.update(holds.arcs[1].target + 0.010, key=KeyBoardType.KEY_B, released=True) == BeatGrade.NONE
+    assert run.update(holds.arcs[2].target, key=KeyBoardType.KEY_C, released=True) == BeatGrade.X_PERFECT
     run = RhythmRun(holds, 0)
-    run.update(0.0, True, key="A")
-    assert run.update(0.006, key="A", released=True) == BeatGrade.MISS
-    assert run.update(0.012, True, key="B") == BeatGrade.NONE
+    run.update(0.0, True, key=KeyBoardType.KEY_A)
+    assert run.update(0.006, key=KeyBoardType.KEY_A, released=True) == BeatGrade.MISS
+    assert run.update(0.012, True, key=KeyBoardType.KEY_B) == BeatGrade.NONE
     return {'ok': True, 'fps': (30, 60, 120), 'hold': True}
