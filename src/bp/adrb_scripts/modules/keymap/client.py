@@ -34,6 +34,7 @@ class KeymapClient(BaseClient):
         self.is_mobile = platform in (1, 2)
         self.clock = time.clock if self.is_windows else time.time
         self.active = ""
+        self.ready = False
         self.retry = False
         self.controls = ()
         self.held = {}
@@ -86,6 +87,7 @@ class KeymapClient(BaseClient):
             self.active = args.id
             if self.active and not self.bindings:
                 self.get_hit_bindings()
+        self.ready = args.ready
         self.retry = args.retry
         if args.lock_controls and not self.controls:
             operation = LvComp.Operation
@@ -130,13 +132,20 @@ class KeymapClient(BaseClient):
         elif not self.is_mobile and key == KeyBoardType.KEY_ESCAPE:
             command = "back"
         hit = key in self.hit_targets and command != "back"
-        if not command and not hit and not self.retry:
-            return
+        if not command:
+            if hit:
+                command = "hit"
+            elif self.ready:
+                command = "start"
+            elif self.retry:
+                command = "retry"
+            else:
+                return
         targets = self.hit_targets.get(key, ())
         if key == KeyBoardType.KEY_SPACE:
             targets += ("Confirm",)
         data = {
-            'id': self.active, 'key': key, 'source': source, 'command': command or ("hit" if hit else "retry"),
+            'id': self.active, 'key': key, 'source': source, 'command': command,
             'hit': hit, 'targets': targets, 'pressed': True, 'now': now,
         }
         self.held[key] = data

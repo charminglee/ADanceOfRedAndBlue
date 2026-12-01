@@ -23,7 +23,7 @@ JUDGMENTS = (
 TEXTS = {
     'start': u"开始！",
     'prepare': u"预备",
-    'ready': u"点按或按 F 开始",
+    'ready': u"按任意键开始",
     'completion': u"完成度",
     'reload_ok': u"着色器热更成功",
     'reload_unchanged': u"着色器未更新",
