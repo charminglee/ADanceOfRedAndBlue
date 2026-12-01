@@ -40,10 +40,9 @@ vec3 drawJudgment(
     highp float channels = trackPoseChannels(address, variant);
     highp vec2 world = trackCenter(address + 1.0, channels, tick) * view.tileSize - focus;
     highp mat2 inverse = mat2(view.axis.x, -view.axis.y, view.axis.y, view.axis.x);
-    highp vec2 anchor = view.origin + (inverse * world) * BOARD_WORLD_SCALE / view.zoom;
-    highp vec2 delta = (p - anchor) * TITLE_SIZE + vec2(0.0, 49.0 / view.zoom);
-    highp vec2 local = delta / (UI_SUBTITLE_SIZE * vec2(8.0, 1.0)) + 0.5;
-    const float shadowShift = 1.3 / UI_SUBTITLE_SIZE;
+    highp vec2 tileOffset = (p - view.origin) * view.zoom - (inverse * world) * BOARD_WORLD_SCALE;
+    vec2 local = (tileOffset + vec2(0.0, 0.095625)) / (vec2(0.304, 0.057) * 0.8) + 0.5;
+    const float shadowShift = 0.0032 / 0.057;
     if (any(lessThan(local, vec2(0.0))) || any(greaterThan(local, vec2(1.0, 1.0 + shadowShift)))) {
         return color;
     }

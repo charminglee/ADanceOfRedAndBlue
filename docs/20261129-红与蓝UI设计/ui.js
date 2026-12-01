@@ -1222,7 +1222,7 @@ function buildSpec() {
     <tr><td style="color:var(--j-too)">太慢!!</td><td>计入「太慢」</td><td class="mono">#FF0000</td></tr>
     <tr><td style="color:var(--j-miss)">失误…… / 按太快……</td><td>—（校准过载借用）</td><td class="mono">#D958FF</td></tr>
     <tr><td style="color:var(--j-multi)">多次按键!!</td><td>—</td><td class="mono">#00FFED</td></tr></table>
-    <p style="color:#7d889a;font-size:12px;margin:6px 0 0">来源：adrb_judgments.h gradeTint。局内判定字带深色下投影，结算沿用。</p></section>
+    <p style="color:#7d889a;font-size:12px;margin:6px 0 0">来源：adrb_judgments.h gradeTint。局内判定字随镜头缩放，深色下投影沿用到结算。</p></section>
   <section><h3>字号（参考像素，屏高 512）</h3><table>
     <tr><th>用途</th><th>字号</th></tr>
     <tr><td>开场主标题（红与蓝之舞）</td><td class="px">80</td></tr>
