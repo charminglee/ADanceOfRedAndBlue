@@ -815,6 +815,9 @@ class ArcadeClient(BaseClient):
             view = ScreenPlayback(state, chart, now, self.clock)
             self.screens[screen_id] = view
             prior_mode = ScreenMode.IDLE
+        clear_age = args.get('clear_age', 0.0)
+        if clear_age:
+            view.start = now - state['elapsed'] - clear_age
 
         # 开播广播只触发到达时同维度且听音范围内的客户端。
         if args.get('audio_start') and state['player'] != PLAYER_ID:

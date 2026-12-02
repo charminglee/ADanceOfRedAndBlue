@@ -21,6 +21,8 @@ from ...nuoyanlib.client import LvComp
 from ..arcade.calibration import BEAT, PI
 from ..arcade.config import FAIL_ANIMATION_DURATION, FAIL_COLLISION_TIME
 from ..arcade.menu import DIRECTIONS, INTRO_DURATION, ORBIT_PERIOD, orbit_heading, title_heading
+from .background.background import background_tick
+from .background.config import SONG_BACKGROUNDS
 from .board.board import BoardLayer, TEMPO_ICON_FPS, TEMPO_ICON_LOOP_FRAMES
 from .board.planets import (
     ORBIT_DASHES_PER_SECOND, PlanetMotion, REVOLUTION, SMOKE_LIFETIME, opening_radius, pack_circular_planets,
@@ -58,7 +60,9 @@ class ScreenView(object):
         """
         frame = self.frame(now, input_offset, calibration_heading)
         if self.state['mode'] in (ScreenMode.READY, ScreenMode.PLAY, ScreenMode.FAIL, ScreenMode.CLEAR):
-            frame = pack_board_frame(frame, self.board.chart.layout, self.state['step'], self.judgments, now)
+            background = self.background
+            tick = background_tick(background[1], self.state, now, self.start, self.origin) if background else 0
+            frame = pack_board_frame(frame, self.board.chart.layout, self.state['step'], self.judgments, now, tick)
         block_info = LvComp.BlockInfo
         accepted = True
         for index, values in enumerate(frame):
@@ -73,6 +77,7 @@ class ScreenView(object):
         创建独立的棋盘和镜头运行状态。
         """
         self.board = BoardLayer(chart) if chart else None
+        self.background = SONG_BACKGROUNDS.get(chart.path) if chart else None
         self.judgments = deque(maxlen=JUDGMENT_LIMIT)
         self.camera_track = camera_track
         self.camera = None

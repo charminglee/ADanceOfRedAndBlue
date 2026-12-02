@@ -113,6 +113,8 @@ class ArcadeServer(BaseServer):
             data['wrong_input'] = ()
             if screen['mode'] == ScreenMode.PLAY and not screen['interrupted']:
                 data['elapsed'] += now - sync_at
+            elif screen['mode'] == ScreenMode.CLEAR:
+                message['clear_age'] = max(0.0, now - sync_at)
             self.NotifyToClient(player_id, ServerEvent.AdrbScreenUpdate, message)
         else:
             if audio_start:
