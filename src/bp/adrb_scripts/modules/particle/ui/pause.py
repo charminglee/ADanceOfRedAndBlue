@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-12-01
+#   Date  : 2026-12-02
 #  ⠀
 # =================================================
 
@@ -40,10 +40,12 @@ ICONS = {
     key: tuple(_region(frame * 34, 424 + row * 34, 32, 32) for frame in range(ICON_FRAME_COUNT))
     for row, key in enumerate(ICON_ROWS)
 }
+ICONS['stop_auto'] = ICONS['start_auto']
 LOCK = _region(232, 424, 14, 16)
 CARD_LABELS = {
     'map': label("back", 96, 22, BODY_SIZE),
     'start_auto': label("automatic", 96, 22, BODY_SIZE),
+    'stop_auto': label("stop_auto", 112, 22, BODY_SIZE),
     'restart': label("restart", 96, 22, BODY_SIZE),
     'details': label("settings", 96, 22, BODY_SIZE),
     'exit': label("exit", 96, 22, BODY_SIZE),
@@ -170,10 +172,8 @@ PAUSE_CARDS = tuple(
     _card(index, len(PAUSE_KEYS), key, action="map" if key == "exit" else key)
     for index, key in enumerate(PAUSE_KEYS)
 )
-PAUSE_CARDS_WITHOUT_CHECKPOINT = (
-    PAUSE_CARDS[0],
-    _card(1, len(PAUSE_KEYS), "restart_checkpoint", enabled=False),
-) + PAUSE_CARDS[2:]
+LOCKED_CHECKPOINT = _card(1, len(PAUSE_KEYS), "restart_checkpoint", enabled=False)
+STOP_AUTO = _card(2, len(PAUSE_KEYS), "stop_auto")
 MENU_CARDS = tuple(_card(index, len(MENU_KEYS), key) for index, key in enumerate(MENU_KEYS))
 BACK = PauseCard("settings_back", centered(0.5, 0.61, 0.16, 0.15), BACK_LABEL, BACK_ART, action="back")
 
@@ -187,13 +187,14 @@ def is_pause_page(state):
 
 def main_cards(state):
     """
-    为绘制和输入选取同一组卡片，根据本轮进度启用检查点操作。
+    为绘制和输入选取同一组卡片，同步本轮的检查点和自动模式。
     """
     if not is_pause_page(state):
         return MENU_CARDS
+    restart, checkpoint, auto, details, exit_card = PAUSE_CARDS
     if state['mode'] == ScreenMode.CLEAR or state['checkpoint'] < 0:
-        return PAUSE_CARDS_WITHOUT_CHECKPOINT
-    return PAUSE_CARDS
+        checkpoint = LOCKED_CHECKPOINT
+    return restart, checkpoint, STOP_AUTO if state['auto_play'] else auto, details, exit_card
 
 
 def card_pose(index, count, opened, closing):

@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-30
+#   Date  : 2026-12-02
 #  ⠀
 # =================================================
 
@@ -36,6 +36,7 @@ TEXTS = {
     'back': u"返回",
     'back_with_arrow': u"‹ 返回",
     'automatic': u"自动模式",
+    'stop_auto': u"退出自动模式",
     'restart': u"从头开始",
     'restart_checkpoint': u"从检查点开始",
     'settings': u"设置",

@@ -272,9 +272,10 @@ class ArcadeClient(BaseClient):
                 'id': state['id'], 'run': state['run'], 'result': judgment, 'now': now,
             })
 
-    def _prepare_song(self, view, state, path, now, from_beginning=True, saved_run=(), auto_play=False):
+    def _prepare_song(self, view, state, path, now, from_beginning=True, saved_run=(), auto_play=False,
+                      start_immediately=False):
         """
-        加载谱面和起点，自动模式选曲后直接开局。
+        加载谱面和起点，自动游玩或从暂停页退出自动模式时直接开局。
         """
         try:
             chart = load_chart(path, client_api.ImportModule)
@@ -296,10 +297,10 @@ class ArcadeClient(BaseClient):
         del self.inputs[:]
         self.local_run = None
         self.start_key = None
-        if auto_play:
+        self._save_run(view)
+        if auto_play or start_immediately:
             self._start_play(view, now)
         else:
-            self._save_run(view)
             self._publish_run(view, now)
 
     def _start_play(self, view, now):
@@ -750,6 +751,10 @@ class ArcadeClient(BaseClient):
             )
         elif action == "auto_play":
             self.auto_play = not self.auto_play
+        elif action == "stop_auto":
+            self.menu_open = False
+            self.auto_play = False
+            self._prepare_song(view, dict(view.state), view.chart.path, args.now, start_immediately=True)
         elif action == "song":
             path = WORLD_CHARTS[view.state['world']][args.value][1]
             self._prepare_song(view, dict(view.state), path, args.now, auto_play=self.auto_play)
