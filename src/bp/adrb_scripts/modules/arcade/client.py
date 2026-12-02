@@ -509,8 +509,6 @@ class ArcadeClient(BaseClient):
             return
         if failure_animating:
             return
-        if mode == ScreenMode.CLEAR and not hit:
-            return
         if mode == ScreenMode.READY:
             self.start_key = args.key
             self._start_play(view, now)
@@ -524,7 +522,8 @@ class ArcadeClient(BaseClient):
                 view, dict(view.state), view.chart.path, now, from_beginning=False, auto_play=view.state['auto_play'],
             )
         elif mode == ScreenMode.CLEAR:
-            self._return_map(view)
+            if command in ("confirm", "press"):
+                self._return_map(view)
         elif mode == ScreenMode.IDLE:
             self._send("reveal", heading=title_heading(now), resume_world=self.last_run.get('world', ""))
         elif mode == ScreenMode.SELECT:

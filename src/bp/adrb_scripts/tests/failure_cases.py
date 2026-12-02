@@ -234,10 +234,16 @@ def run_failure_input_cases():
     keymap._touch_release(args)
     assert len(retries) == len(keyboard) + len(pointer) - 2 and not sends
     screen.state['mode'] = ScreenMode.CLEAR
-    client.is_windows = True
-    keymap.is_windows = True
+    client.is_windows = keymap.is_windows = True
+    client.is_mobile = keymap.is_mobile = False
     keymap.retry = False
     keymap._press(KeyBoardType.KEY_F, "keyboard")
+    keymap._release(KeyBoardType.KEY_F)
+    keymap._press(KeyBoardType.KEY_ESCAPE, "keyboard")
+    keymap._release(KeyBoardType.KEY_ESCAPE)
+    assert navigation == ["back"] and not sends
+    keymap._press(KeyBoardType.KEY_SPACE, "keyboard")
+    keymap._release(KeyBoardType.KEY_SPACE)
     assert sends == [("map", {'resume_world': WORLD_IDS[0]})]
     return {'ok': True, 'blocked_inputs': blocked_inputs, 'retries': len(retries)}
 
