@@ -18,10 +18,11 @@ import math
 from ...arcade.calibration import CalibrationPhase
 from ...arcade.config import CALIBRATION_OFFSET_BUTTONS, CALIBRATION_ORBIT_CENTER
 from .atlas import Atlas, Region, SOLID
+from .font_layout import FONT_SIZE
 from .pause import DIVIDER, LIGHTS, WHITE, _image, _perimeter, shake_offset
 from .texts import CALIBRATION_RANKS
 from .timeline import Transition, press_scale, smooth, unit
-from .widgets import BODY_SIZE, SUBTITLE_SIZE, TITLE_SIZE, Button, Label, label
+from .widgets import BODY_SIZE, GLYPHS, SUBTITLE_SIZE, TITLE_SIZE, Button, Label, label
 
 
 ATLAS = Atlas("nuoyan:adrb_ui_calibration", 1024, 512)
@@ -77,8 +78,24 @@ OFFSET_GLYPHS = {glyph: Label(glyph, 40, 44, TITLE_SIZE, align=0.0) for glyph in
 UNIT = label("milliseconds", 26, 44, BODY_SIZE, align=0.0)
 UNIT_GAP = 4.0
 MUTED = (0.62, 0.69, 0.75)
+
+
+def _offset_label(delta):
+    """
+    两个十毫秒按钮共用数字位置，并对齐符号的可见左缘。
+    """
+    if delta != 10:
+        return Label("%+d" % delta, 44, 44, SUBTITLE_SIZE)
+    text = Label("-10", 44, 44, SUBTITLE_SIZE)
+    _, left, top, right, bottom = text.placements[0]
+    # 字体图集中，加号的首列笔画比减号靠右 3 像素。
+    bearing = 3.0 * SUBTITLE_SIZE / FONT_SIZE
+    text.placements[0] = (GLYPHS[u"+"], left - bearing, top, right - bearing, bottom)
+    return text
+
+
 OFFSET_BUTTONS = tuple(
-    Button(("offset", delta), bounds, (Label("%+d" % delta, 44, 44, SUBTITLE_SIZE), 44.0 / 768.0, 44.0 / 512.0),
+    Button(("offset", delta), bounds, (_offset_label(delta), 44.0 / 768.0, 44.0 / 512.0),
            "calibration_offset", delta)
     for delta, bounds in CALIBRATION_OFFSET_BUTTONS
 )
