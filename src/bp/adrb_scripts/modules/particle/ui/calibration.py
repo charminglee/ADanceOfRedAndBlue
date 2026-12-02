@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-12-01
+#   Date  : 2026-12-02
 #  ⠀
 # =================================================
 
@@ -47,6 +47,10 @@ def _region(x, y, width, height):
 
 
 TITLE = label("calibration", 104, 48, TITLE_SIZE, shadow=True)
+START_PREFIX = label("press_key", 40, 28, BODY_SIZE, align=1.0)
+SPACE_KEY = label("space_key", 40, 24, BODY_SIZE)
+START_ACTION = label("calibration_start", 80, 28, BODY_SIZE, align=0.0)
+MOBILE_START = label("calibration_start_mobile", 120, 28, BODY_SIZE)
 BUTTON_FACE = _region(108, 0, 68, 68)
 BUTTON_FOCUS = (_region(180, 0, 68, 68), _region(252, 0, 68, 68))
 BUTTON_FLASH = (_region(324, 0, 68, 68), _region(396, 0, 68, 68))
@@ -142,7 +146,7 @@ class CalibrationUI(object):
         self.offset_roll = (0, 0.0)
         self.focus = tuple(Transition(0.12) for _ in OFFSET_BUTTONS)
 
-    def draw(self, canvas, calibration, now, point, pressed):
+    def draw(self, canvas, calibration, now, point, pressed, keyboard=True, mobile=False):
         """
         先同步采样反馈，再按当前面板的入场或退场姿态绘制。
         """
@@ -167,13 +171,14 @@ class CalibrationUI(object):
 
         if now < self.enter_at:
             self._draw_panel(canvas, self.previous, now, 1.0, unit((self.enter_at - now) / EXIT_DURATION),
-                             0.0, point, pressed)
+                             0.0, point, pressed, keyboard, mobile)
             return
         self.previous = None
         arrival = _ease_out((now - self.enter_at) / ENTER_DURATION)
-        self._draw_panel(canvas, calibration, now, now - self.changed_at, arrival, 12.0 * (1.0 - arrival), point, pressed)
+        self._draw_panel(canvas, calibration, now, now - self.changed_at, arrival,
+                         12.0 * (1.0 - arrival), point, pressed, keyboard, mobile)
 
-    def _draw_panel(self, canvas, calibration, now, age, alpha, shift, point, pressed):
+    def _draw_panel(self, canvas, calibration, now, age, alpha, shift, point, pressed, keyboard, mobile):
         """
         准备页独立居中，其他阶段共用右侧面板的布局。
         """
@@ -184,6 +189,18 @@ class CalibrationUI(object):
             roll = _ease_out((now - at) / 0.15) if direction else 1.0
             _milliseconds(canvas, calibration[1], 384.0 + shift, 224.0, alpha, (direction * 10.0 * (1.0 - roll), roll))
             self._draw_buttons(canvas, point, pressed, now, alpha, shift)
+            y = 344.0
+            if keyboard:
+                # 两侧文字按实际字宽居中，键帽沿用快捷键提示的灰蓝边框和加厚底边。
+                x = 384.0 + shift + (START_PREFIX.advance - START_ACTION.advance) * 0.5
+                _image(canvas, "start_prefix", START_PREFIX, x - 46.0, y, alpha, tint=MUTED)
+                _image(canvas, "space_key_edge", SOLID, x, y, alpha, size=(40.0, 24.0), tint=(0.396, 0.447, 0.529))
+                _image(canvas, "space_key_face", SOLID, x, y - 1.0, alpha, 10, size=(36.0, 18.0),
+                       tint=(0.094, 0.118, 0.161))
+                _image(canvas, "space_key", SPACE_KEY, x, y - 1.0, alpha, 11, tint=INK)
+                _image(canvas, "start_action", START_ACTION, x + 66.0, y, alpha, tint=MUTED)
+            elif mobile:
+                _image(canvas, "mobile_start", MOBILE_START, 384.0 + shift, y, alpha, tint=MUTED)
             return
 
         if phase == CalibrationPhase.OVERLOAD:
