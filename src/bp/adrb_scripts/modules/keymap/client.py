@@ -205,9 +205,6 @@ class KeymapClient(BaseClient):
             args.cancel = True
 
     def OnKeyPressInGame(self, args):
-        """
-        键盘事件忽略引擎重复上报的鼠标键，开发环境 F10 在街机外也能使用。
-        """
         key = int(args.key)
         if key in MOUSE_KEYS:
             return
