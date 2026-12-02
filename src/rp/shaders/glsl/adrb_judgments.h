@@ -5,21 +5,26 @@ highp vec2 splitBoardWord(highp float word, highp float base) {
 }
 
 void decodeBoardFields(
-    inout highp vec4 feedback, inout highp vec4 track, inout highp vec4 orbit,
-    out highp vec4 labels, out highp float lastLabel
+    highp float camera, highp vec3 cameraDigits, inout highp vec4 feedback, inout highp vec4 track,
+    inout highp vec4 orbit, out highp vec4 labels, out highp float lastLabel, out highp float backgroundTick
 ) {
     highp vec2 tempo = splitBoardWord(feedback.x, 1024.0);
     highp vec2 clock = splitBoardWord(track.z, 16777216.0);
-    highp vec2 step = splitBoardWord(track.w, TRACK_FLOOR_BASE);
+    highp vec2 floorWord = splitBoardWord(track.w, TRACK_FLOOR_BASE);
     highp vec2 planetX = splitBoardWord(orbit.x, 65536.0);
     highp vec2 planetY = splitBoardWord(orbit.y, 65536.0);
-    feedback.x = tempo.x;
-    track.zw = vec2(clock.x, step.x);
+    // 低 8 位来自三个字内的空位，高 6 位来自编码值的符号。
+    highp float flags = dot(1.0 - step(vec4(0.0), vec4(camera, feedback.x, track.zw)), vec4(1.0, 2.0, 4.0, 8.0));
+    flags += dot(1.0 - step(vec2(0.0), orbit.xy), vec2(16.0, 32.0));
+    backgroundTick = floor(tempo.x / 32.0) + 32.0 * floor(cameraDigits.z / 256.0)
+        + 128.0 * floor(planetX.y / 8192.0) + 256.0 * flags;
+    feedback.x = mod(tempo.x, 32.0);
+    track.zw = vec2(clock.x, floorWord.x);
     orbit.xy = (vec2(planetX.x, planetY.x) - 30000.0) / 10000.0;
 
     // 第四条分布在当前砖号和球位 Y，第五条分布在轨道时钟和节奏图标。
-    labels = vec4(planetX.y, mod(planetY.y, 8192.0), mod(tempo.y, 8192.0),
-                  step.y + 4096.0 * floor(planetY.y / 8192.0));
+    labels = vec4(mod(planetX.y, 8192.0), mod(planetY.y, 8192.0), mod(tempo.y, 8192.0),
+                  floorWord.y + 4096.0 * floor(planetY.y / 8192.0));
     lastLabel = floor(tempo.y / 8192.0) + 128.0 * clock.y;
 }
 

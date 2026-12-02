@@ -64,6 +64,7 @@ class BoardChart(object):
     缓存独立于视野的棋盘与当前地砖数据。
     """
     def __init__(self, chart):
+        self.path = chart.path
         self.directions = chart.directions
         self.layout = TrackLayout(chart)
         self.tiles = tuple(pose[:2] for pose in self.layout.poses)

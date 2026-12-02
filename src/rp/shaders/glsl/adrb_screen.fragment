@@ -125,6 +125,7 @@ highp vec2 boardPoint(vec2 p, BoardView view) {
     return rotate * local + view.focus;
 }
 
+#include "adrb_backgrounds.h"
 #include "adrb_judgments.h"
 
 vec3 drawBoard(
@@ -262,14 +263,18 @@ void main() {
         highp vec4 orbit = EXTRA_ACTOR_UNIFORM4;
         highp vec4 labels;
         highp float lastLabel;
-        decodeBoardFields(scene, track, orbit, labels, lastLabel);
+        highp float backgroundTick;
+        highp vec3 camera = decodeRenderWord(session.z);
+        decodeBoardFields(session.z, camera, scene, track, orbit, labels, lastLabel, backgroundTick);
+        BoardView view = decodeBoardView(camera, orbit.zw, trackTileSize(track.z));
+        color = drawSongBackground(color, mod(track.z, TRACK_CHART_BASE), backgroundTick, p,
+                                   boardPoint(p, view) + track.xy);
         highp vec4 history = vec4(1.0);
         if (playing) history = vec4(session.y, session.w, scene.w, scene.y);
         if (failed) {
             history = vec4(session.y, session.w, scene.z, scene.w);
             color = mix(color, failureBackdrop(p), failureReveal(failAge));
         }
-        BoardView view = decodeBoardView(decodeRenderWord(session.z), orbit.zw, trackTileSize(track.z));
         vec2 boardPixel = failed ? p + failureShake(failAge) : p;
         color = drawBoard(color, boardPixel, view, screen, track, orbit.xy, history, scene.x);
         if (failed && failAge >= FAIL_COLLISION_TIME) {

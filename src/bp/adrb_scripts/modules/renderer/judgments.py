@@ -13,6 +13,8 @@
 """
 
 
+from math import ldexp
+
 from .board.track import TRACK_FLOOR_BASE
 from .packing import WORD_BASE, pack_render_word
 
@@ -23,9 +25,9 @@ _FLOOR_BIAS = 6
 _LABEL_BASE = 1 << 13
 
 
-def pack_board_frame(frame, layout, step, judgments, now):
+def pack_board_frame(frame, layout, step, judgments, now, background_tick):
     """
-    在棋盘数据的空余位写入判定。每条保留 6 位透明度、4 位等级和 3 位相对落砖序号。
+    在棋盘数据的空余位写入判定和 14 位背景时间。
     """
     labels = []
     rank = layout.judgment_ranks[step]
@@ -41,13 +43,23 @@ def pack_board_frame(frame, layout, step, judgments, now):
     session, feedback, track, orbit = frame
 
     # 第四条拆入当前砖号和绕行球 Y，第五条拆入曲目时钟和节奏图标。
-    tempo = pack_render_word((int(feedback[0]), third + _LABEL_BASE * (fifth % 128)))
+    tempo = pack_render_word((int(feedback[0]) + 32 * (background_tick % 32), third + _LABEL_BASE * (fifth % 128)))
     clock = pack_render_word((int(track[2]), fifth // 128), 1 << 24)
     floor = pack_render_word((step, fourth % 4096), TRACK_FLOOR_BASE)
     planet_x = int(round(orbit[0] * 10000.0)) + 30000
     planet_y = int(round(orbit[1] * 10000.0)) + 30000
-    packed_orbit = (
-        pack_render_word((planet_x, first), 1 << 16),
-        pack_render_word((planet_y, second + _LABEL_BASE * (fourth // 4096)), 1 << 16),
+    # 背景时间低 8 位依次占用节奏图标、镜头和绕行球 X 的空位。镜头字第 28 位对应指数加 32。
+    camera = ldexp(session[2], 32 * (background_tick // 32 % 4))
+    x = pack_render_word((planet_x, first + _LABEL_BASE * (background_tick // 128 % 2)), 1 << 16)
+    y = pack_render_word((planet_y, second + _LABEL_BASE * (fourth // 4096)), 1 << 16)
+    # 高 6 位借用这六个编码值的符号，原字段均按绝对值解码。
+    camera, tempo, clock, floor, x, y = (
+        -word if background_tick & (256 << index) else word
+        for index, word in enumerate((camera, tempo, clock, floor, x, y))
     )
-    return session, (tempo,) + feedback[1:], track[:2] + (clock, floor), packed_orbit + orbit[2:]
+    return (
+        (session[0], session[1], camera, session[3]),
+        (tempo,) + feedback[1:],
+        track[:2] + (clock, floor),
+        (x, y) + orbit[2:],
+    )
