@@ -44,8 +44,7 @@ Chart ──> tools/build_tracks.py ──> track_data.png
 | 谱面原件 | `src/bp/adrb_scripts/lib/charts/*.py` | 导出 `CHART` 字典 |
 | 谱面编译 | `src/bp/adrb_scripts/lib/chart.py` | 校验字段、计算角度、落点、时间轴、检查点和音频切片 |
 | 服务端会话 | `src/bp/adrb_scripts/modules/arcade/server.py` | 屏幕占用、菜单、对局快照缓存与转发 |
-| 对局同步字段 | `src/bp/adrb_scripts/modules/arcade/screen_state.py` | 屏幕初始状态与同步快照字段 |
-| 客户端结算 | `src/bp/adrb_scripts/modules/arcade/session.py` | 更新步号、分数、检查点和失败／通关状态 |
+| 街机会话 | `src/bp/adrb_scripts/modules/arcade/session.py` | 初始化与重置屏幕、定义同步快照字段，以及在本地处理开局、续玩、判定和结算 |
 | 客户端输入 | `src/bp/adrb_scripts/modules/arcade/client.py` | 键盘、鼠标、触屏、本地判定与服务端同步 |
 | 本地节奏状态 | `src/bp/adrb_scripts/modules/arcade/rhythm.py` | 按歌曲时刻计算判定等级、长按、连击和漏拍 |
 | 渲染入口 | `src/bp/adrb_scripts/modules/renderer/client.py` | 接收状态，建立屏幕视图，每帧提交绘制参数 |

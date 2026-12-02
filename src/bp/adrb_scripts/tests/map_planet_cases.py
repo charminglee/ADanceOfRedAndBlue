@@ -18,8 +18,7 @@ from ..modules.arcade.menu import (
 )
 from ..modules.arcade.page_transition import BALL_FLIGHT
 from ..modules.arcade.rhythm import RhythmRun
-from ..modules.arcade.screen_state import initial_run
-from ..modules.arcade.session import start_saved_run
+from ..modules.arcade.session import initial_run, start_saved_run
 from ..modules.renderer.board.board import BoardChart, BoardLayer
 from ..modules.renderer.packing import DASH_PHASE_STEPS, WORD_BASE
 from ..modules.renderer.board.planets import REVOLUTION, SMOKE_LAUNCH_SCALE

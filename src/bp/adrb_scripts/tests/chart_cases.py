@@ -13,8 +13,7 @@ from mod.common.minecraftEnum import KeyBoardType
 from ..lib.chart import Chart
 from ..common.constant import BeatGrade, ScreenMode
 from ..modules.arcade.rhythm import MULTIPRESS_WINDOW, RhythmRun, is_hit
-from ..modules.arcade.screen_state import initial_run
-from ..modules.arcade.session import apply_judgment, start_run
+from ..modules.arcade.session import apply_judgment, initial_run, start_run
 from ..modules.renderer.board.board import BoardChart
 
 

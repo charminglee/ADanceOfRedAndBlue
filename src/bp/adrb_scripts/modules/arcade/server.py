@@ -30,7 +30,7 @@ from .menu import (
 from ...common.worlds import WORLD_CHARTS, WORLD_IDS
 from .config import CLIENT_SYSTEM, SONG_PAGE_SIZE
 from .layout import facing_player, screen_blocks
-from .screen_state import RUN_SYNC_FIELDS, initial_run, reset_run
+from .session import RUN_SYNC_FIELDS, initial_run, reset_run
 
 
 client_event = nyl.event(sys_name=CLIENT_SYSTEM)

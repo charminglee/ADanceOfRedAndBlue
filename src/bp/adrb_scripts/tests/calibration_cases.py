@@ -17,8 +17,7 @@ from ..lib.chart import Chart
 from ..modules.arcade.calibration import BEAT, CalibrationPhase, CalibrationRank, CalibrationRun, _round_even
 from ..modules.arcade.config import FAIL_ANIMATION_DURATION
 from ..modules.arcade.rhythm import RhythmRun
-from ..modules.arcade.screen_state import initial_run
-from ..modules.arcade.session import start_run
+from ..modules.arcade.session import initial_run, start_run
 from ..modules.renderer.board.board import BoardChart
 from ..modules.particle.ui.calibration import CalibrationUI, MARKS
 from ..modules.particle.ui.hud import song_hud

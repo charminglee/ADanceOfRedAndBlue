@@ -9,7 +9,7 @@ from ..common.worlds import WORLD_CHARTS, WORLD_IDS
 from ..lib.chart import Chart
 from ..modules.arcade.config import FAIL_ANIMATION_DURATION, FAIL_COLLISION_TIME, FAIL_RESULT_TIME
 from ..modules.arcade.rhythm import RhythmRun
-from ..modules.arcade.screen_state import initial_run
+from ..modules.arcade.session import initial_run
 from ..modules.renderer.board.board import BoardChart, BoardLayer
 from ..modules.renderer.camera.cues import CameraTrack
 from ..modules.renderer.board.planets import failure_orbit

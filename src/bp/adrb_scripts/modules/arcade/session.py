@@ -3,19 +3,75 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-12-01
+#   Date  : 2026-12-03
 #  ⠀
 # =================================================
 
 
 """
-组织一局游戏的开始、检查点续关和判定结算，汇总判定统计、X-Accuracy 与通关结果。
+管理街机会话的初始化、重置和同步字段，以及对局的开局、续玩、判定和结算。
 """
 
 
 from ...common.constant import BeatGrade, FAILED_GRADES, ScreenMode
+from ...common.worlds import WORLD_IDS
 from ...lib.chart import START_LEAD
+from .menu import MENU_SPAWN
 from .rhythm import is_hit, x_score
+
+
+# region Shared Session State ==================================================
+
+
+RUN_SYNC_FIELDS = (
+    'mode', 'world', 'chart', 'menu', 'menu_intro', 'song_page', 'song_error', 'run',
+    'step', 'first_step', 'grade', 'wrong_input', 'checkpoint', 'checkpoint_score', 'x_score', 'elapsed', 'result',
+    'interrupted',
+)
+
+
+def initial_run():
+    """
+    创建街机状态。谱面只有在选曲后才绑定。
+    """
+    return {
+        'mode': ScreenMode.IDLE,
+        'world': WORLD_IDS[0],
+        'chart': "",
+        'menu': MENU_SPAWN,
+        'menu_at': 0.0,
+        'menu_intro': False,
+        'resume_world': 0,
+        'song_page': 0,
+        'song_parent': ScreenMode.SELECT,
+        'song_error': False,
+        'run': 0,
+        'step': 0,
+        'first_step': 0,
+        'grade': BeatGrade.NONE,
+        'wrong_input': (),
+        'checkpoint': -1,
+        'checkpoint_score': 0,
+        'x_score': 0,
+        'elapsed': 0.0,
+        'result': (),
+        'interrupted': False,
+    }
+
+
+def reset_run(screen):
+    """
+    重置会话，保留单调递增的对局编号。
+    """
+    run = screen['run']
+    screen.update(initial_run())
+    screen['run'] = run
+
+
+# endregion
+
+
+# region Local Run ==================================================
 
 
 def start_run(screen, chart, from_beginning, now, checkpoint_statistics=()):
@@ -116,3 +172,6 @@ def apply_judgment(screen, run, grade):
         screen['elapsed'] = run.last_feedback_at
         if screen['mode'] == ScreenMode.CLEAR:
             screen['result'] = _clear_result(counts, stats['checkpoints_used'])
+
+
+# endregion

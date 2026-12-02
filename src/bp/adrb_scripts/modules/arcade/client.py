@@ -36,8 +36,7 @@ from .layout import block_hit_uv, screen_blocks
 from .page_transition import page_progress
 from .playback import ScreenPlayback
 from .rhythm import RhythmRun
-from .screen_state import RUN_SYNC_FIELDS
-from .session import apply_judgment, start_run, start_saved_run
+from .session import RUN_SYNC_FIELDS, apply_judgment, start_run, start_saved_run
 
 
 server_event = nyl.event(sys_name=SERVER_SYSTEM)
