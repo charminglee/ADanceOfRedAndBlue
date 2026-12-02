@@ -30,12 +30,12 @@ CONFIRM = ("空格", "确认")
 
 def page_hints(view, frame):
     """
-    主操作排在最上方，导航和设置居中，返回操作排在末尾。
+    主操作排在最上方，返回操作排在末尾。切页期间返回 None，沿用当前提示。
     """
     state, menu, songs = view.state, view.menu, view.songs
     mode = state['mode']
     if menu.pending or songs and songs.busy:
-        return ()
+        return None
     if menu.page == "details":
         return (("空格", "返回"), BACK) if menu.can_press(0, (BACK_BUTTON,), frame.now) else (BACK,)
     if menu.page:
@@ -45,20 +45,21 @@ def page_hints(view, frame):
         rows += ((("A", "D"), "切换"),)
         return rows if state['interrupted'] else rows + (("Esc", "关闭"),)
     if mode == ScreenMode.SONGS:
+        if not songs:
+            return None
         rows = []
-        if songs:
-            if songs.rows:
-                rows.append(("空格", "开始"))
-            if len(songs.rows) > 1:
-                rows.append((("W", "S"), "切换"))
-            previous, following = songs.pager
-            if previous.enabled and following.enabled:
-                rows.append((("Q", "E"), "翻页"))
-            elif previous.enabled:
-                rows.append(("Q", "上一页"))
-            elif following.enabled:
-                rows.append(("E", "下一页"))
-            rows.append(("X", "自动模式"))
+        if songs.rows:
+            rows.append(("空格", "开始"))
+        if len(songs.rows) > 1:
+            rows.append((("W", "S"), "切换"))
+        previous, following = songs.pager
+        if previous.enabled and following.enabled:
+            rows.append((("Q", "E"), "翻页"))
+        elif previous.enabled:
+            rows.append(("Q", "上一页"))
+        elif following.enabled:
+            rows.append(("E", "下一页"))
+        rows.append(("X", "自动模式"))
         return tuple(rows) + (BACK,)
     if mode == ScreenMode.CALIBRATION:
         phase = frame.calibration[0]

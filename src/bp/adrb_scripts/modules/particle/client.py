@@ -74,6 +74,8 @@ class ParticleClient(BaseClient):
         if args.keyboard:
             view = self.screens.get(args.active)
             rows = page_hints(view, args) if view else ()
+            if rows is None:
+                return
             if rows and not self.key_hints:
                 client_api.RegisterUI(MOD_NAME, "adrb_key_hints", UI_CLS_PATH + ".key_hints.KeyHints",
                                       "adrb_key_hints.main")
