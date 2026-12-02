@@ -8,20 +8,23 @@ varying vec4 color;
 varying vec4 fogColor;
 #endif
 
+// 给图集取样与粒子颜色插值留出半个 8 位透明度阶梯。
+const float OPAQUE_ALPHA = 254.5 / 255.0;
+
 void main() {
     vec4 pixel = texture2D(TEXTURE_0, uv) * color;
     // 图集留白和完全淡出的像素不遮挡下层。
     if (pixel.a <= 0.0) {
         discard;
     }
-    // 不透明的球心和卡面写入深度，半透明光边只与背景混色。
+    // 不透明的卡面和装饰写入深度，半透明光边只与背景混色。
 #ifdef ADRB_GLOW_CORE
-    if (pixel.a < 1.0) {
+    if (pixel.a < OPAQUE_ALPHA) {
         discard;
     }
 #endif
 #ifdef ADRB_GLOW_FRINGE
-    if (pixel.a >= 1.0) {
+    if (pixel.a >= OPAQUE_ALPHA) {
         discard;
     }
 #endif
