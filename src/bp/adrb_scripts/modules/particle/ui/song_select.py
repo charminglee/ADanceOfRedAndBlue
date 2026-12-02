@@ -198,7 +198,7 @@ class SongSelect(object):
             flash = min(smooth((now - at) / 0.06), 1.0 - smooth((now - at - 0.06) / 0.14))
         if self.rejected[0] == button.key:
             offset += shake_offset(now - self.rejected[1])
-        return CardPose(canvas, button, alpha, offset, scale, focus.value(now), flash, now)
+        return CardPose(canvas, button, alpha, offset, scale, focus.value(now), flash)
 
     def _draw_feature(self, canvas, point, now, auto, alpha, scale):
         """

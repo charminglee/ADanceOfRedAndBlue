@@ -285,10 +285,9 @@ class Board {
 }
 
 /* ---------- 通用控件 ---------- */
-const ODOTS = '<i class="odot r"></i><i class="odot b"></i>';
 function btnHTML(content, { accent = '', cls = '' } = {}) {
   return `<div class="btn np ${cls}"${accent ? ` data-accent="${accent}"` : ''}><div class="edge"></div><div class="face"></div>`
-    + `<div class="glow"></div>${content}${ODOTS}</div>`;
+    + `<div class="glow"></div>${content}</div>`;
 }
 function slot(bounds, inner, cls = '') { return el(`<div class="slot ${cls}" style="${box(bounds)}">${inner}</div>`); }
 /** 键鼠悬停视为准星瞄准；触屏只在按下时反馈。 */
@@ -335,26 +334,6 @@ function spinGear(node) {
   };
   after(.05, tick);
 }
-/** 沿矩形边框的位置，供红蓝双点绕行。 */
-function perim(w, h, s) {
-  const P = 2 * (w + h);
-  s = ((s % P) + P) % P;
-  if (s < w) return [s, 0];
-  s -= w; if (s < h) return [w, s];
-  s -= h; if (s < w) return [w - s, h];
-  s -= w; return [0, h - s];
-}
-function orbitDots(t) {
-  $$('#layer .focus > .btn, #gallery .focus > .btn').forEach(btn => {
-    const r = btn.querySelector(':scope > .odot.r'), b = btn.querySelector(':scope > .odot.b');
-    if (!r) return;
-    const w = btn.offsetWidth, h = btn.offsetHeight, s = (t / 1.6 % 1) * 2 * (w + h);
-    const [rx, ry] = perim(w, h, 2 * w + h + s), [bx, by] = perim(w, h, w + s);
-    r.style.transform = `translate(${rx}px,${ry}px)`;
-    b.style.transform = `translate(${bx}px,${by}px)`;
-  });
-}
-
 /* ---------- 设置按钮 ---------- */
 function gearButton({ esc = false, ghost = false } = {}) {
   const s = el(`<div class="slot gear-slot${ghost ? ' ghost' : ''}" style="${box(ENTRY)}">
@@ -821,7 +800,7 @@ function buildGallery() {
   const gal = $('#gallery');
   const items = [
     ['idle', '常态', '描边 62% 亮度，齿轮静止'],
-    ['focus', '瞄准', '上浮、边框全亮，齿轮转 45°，红蓝双点绕行'],
+    ['focus', '瞄准', '上浮、边框全亮，齿轮转 45°'],
     ['press', '按下', '0.14 秒缩至 0.91 回弹'],
     ['open', '菜单已打开', '图标变 ×，原位再点即关闭'],
     ['hold', '游玩中长按', '半透明常驻，长按 0.4 秒逐格点亮'],
@@ -1241,14 +1220,13 @@ function buildSpec() {
     <tr><td>按下</td><td>0.14s，最小 0.91</td><td>press_scale</td></tr>
     <tr><td>校准印章</td><td>0.34s 回弹</td><td>新增 back_out 缓动</td></tr>
     <tr><td>结算计数</td><td>0.45s 减速递增</td><td>Canvas.number</td></tr>
-    <tr><td>齿轮转动</td><td>6 帧 × 0.05s</td><td>新增帧切换</td></tr>
-    <tr><td>双点绕行</td><td>1.6s 一周</td><td>每帧改位置</td></tr></table></section>
+    <tr><td>齿轮转动</td><td>6 帧 × 0.05s</td><td>新增帧切换</td></tr></table></section>
   <section><h3>图标（16×16 像素，按钮内放大 3 倍）</h3><div class="icons">
     ${icons.map(([n, s]) => `<div><div class="ib">${s}</div>${n}</div>`).join('')}</div>
     <p style="color:#7d889a;font-size:12px;margin:8px 0 0">白色为主体，红 / 蓝只用于双球与按钮强调色（「a」位随卡片强调色变化）。</p></section>
   <section><h3>控件图元组成</h3><table>
     <tr><th>控件</th><th>图元</th></tr>
-    <tr><td>按钮</td><td>边框 + 面板（同现有 edge / face）+ 光晕 + 图标 / 字 + 2 个绕行点</td></tr>
+    <tr><td>按钮</td><td>边框 + 面板（同现有 edge / face）+ 光晕 + 图标 / 字</td></tr>
     <tr><td>暂停卡片</td><td>按钮 + 强调色条 + 说明字，约 8 个</td></tr>
     <tr><td>精准度环</td><td>24 个方格 + 数字逐位</td></tr>
     <tr><td>判定统计</td><td>六组判定名称和计数，另有一组检查点名称和次数</td></tr>
@@ -1267,13 +1245,13 @@ const NOTES = {
   <li>本局中止后入口隐藏（沿用现状），只能经菜单里的「返回」离开。</li></ul>
   <div class="warn"><b>建议（需改代码）：</b>游玩中打拍和点按钮都用触屏点击。现状轻点入口就会打开菜单并中止本局，容易误触。建议游玩中改为长按 0.4 秒打开：16 格环形进度依次点亮，松手后回退。可在「游玩中 · 触屏长按」里试按。</div>
   <h3>动画</h3><table><tr><th>动作</th><th>时长</th><th>表现</th></tr>
-  <tr><td>瞄准</td><td>0.12s</td><td>上浮 4px，边框全亮，光晕淡入；齿轮 6 帧转 45°；红蓝双点沿边框绕行（1.6s 一周）</td></tr>
+  <tr><td>瞄准</td><td>0.12s</td><td>上浮 4px，边框全亮，光晕淡入；齿轮 6 帧转 45°</td></tr>
   <tr><td>按下</td><td>0.14s</td><td>缩至 0.91 后回弹，面板闪色</td></tr>
   <tr><td>打开 / 关闭</td><td>0.16s</td><td>齿轮缩小淡出，× 回弹放大</td></tr>
   <tr><td>长按</td><td>0.4s</td><td>16 格依次点亮（红→紫→蓝），松手 0.2s 回退</td></tr></table>
   <h3>实现提示</h3><ul>
   <li>粒子目前没有旋转变量，齿轮转动用 6 帧字图切换（每帧 7.5°，第 6 帧与首帧重合）。</li>
-  <li>描边渐变烘焙进底板贴图；双点绕行就是每帧改两个圆点粒子的位置。</li></ul>`,
+  <li>描边渐变烘焙进底板贴图。</li></ul>`,
 
   pause: `<h2>暂停界面</h2><p>一排五张卡片：返回、自动模式、多人对战、设置、退出。卡片强调色红蓝交替；图标为 16×16 像素图，放大 3 倍。</p>
   <h3>布局</h3><ul>
@@ -1288,7 +1266,7 @@ const NOTES = {
   <div class="warn"><b>与现有代码的差异：</b>中途打开菜单会调用 <code>_interrupt_song</code>，且 <code>interrupted</code> 时只保留「返回」。要在暂停时显示五项，需要放开这条限制：自动模式改为从头自动演示本曲，设置和退出照常可用。</div>
   <h3>动画</h3><table><tr><th>动作</th><th>时长</th><th>表现</th></tr>
   <tr><td>打开</td><td>0.26s</td><td>遮罩淡入到 80%（现状 68%，选曲页封面较亮需要更暗），左右边缘透出红 / 蓝光；标题下落；分隔线从中心向两侧展开，红蓝球分开；卡片每隔 0.08s 上浮就位</td></tr>
-  <tr><td>瞄准</td><td>0.12s</td><td>卡片上浮 4px，边框全亮，图标放大 1.08，双点绕行；设置卡的齿轮转 45°</td></tr>
+  <tr><td>瞄准</td><td>0.12s</td><td>卡片上浮 4px，边框全亮，图标放大 1.08；设置卡的齿轮转 45°</td></tr>
   <tr><td>按下</td><td>0.14s</td><td>缩放回弹并闪色，随后整页退场 0.2s 再执行（沿用 pending 机制）</td></tr>
   <tr><td>不可用</td><td>0.28s</td><td>左右抖动 3px，底部提示 1.6s</td></tr>
   <tr><td>切到设置</td><td>0.2s</td><td>首页左移淡出，子页从右侧滑入</td></tr>
@@ -1354,7 +1332,7 @@ const NOTES = {
   <div class="warn"><b>建议（不在本次范围）：</b>准备页现在不能回到选曲，点错曲目只能回地图重走一遍。可以在准备页加「返回选曲」。</div>
   <h3>动画</h3><table><tr><th>动作</th><th>时长</th><th>表现</th></tr>
   <tr><td>进入</td><td>0.32s</td><td>世界名称从上方落下，大封面从左滑入，列表行每隔 0.06s 从右滑入，翻页与开关淡入</td></tr>
-  <tr><td>瞄准行</td><td>0.12s</td><td>行上浮，边框提亮，小封面放大 1.08，双点绕行；左侧旧内容 0.09s 左移淡出，新内容 0.14s 从右滑入，封面扫过一道光</td></tr>
+  <tr><td>瞄准行</td><td>0.12s</td><td>行上浮，边框提亮，小封面放大 1.08；左侧旧内容 0.09s 左移淡出，新内容 0.14s 从右滑入，封面扫过一道光</td></tr>
   <tr><td>翻页</td><td>0.16s + 0.26s</td><td>旧行依次左移淡出，新行依次从右滑入，数字页码更新</td></tr>
   <tr><td>开关</td><td>0.16s</td><td>高亮切换到当前状态，开启时 AUTO 标记和封面下方的自动演示说明淡入</td></tr>
   <tr><td>开局</td><td>0.14s + 0.3s</td><td>按压回弹后其他元素淡出，封面放大，进入准备页</td></tr></table>
@@ -1362,7 +1340,7 @@ const NOTES = {
 
   spec: `<h2>设计规范</h2><p>五个界面共用的颜色、字号、动效参数、图标和图元组成。</p>
   <h3>原则</h3><ul>
-  <li>红与蓝来自双球：红蓝成对出现（分隔线两端、按钮绕行双点、强调色交替），紫色只在二者交汇处出现。</li>
+  <li>红与蓝来自双球：分隔线两端分别使用红色和蓝色，按钮强调色交替使用红蓝，紫色只在二者交汇处出现。</li>
   <li>沿用现有视觉：深蓝星空、像素字体、地砖角标、外框流动亮带。</li>
   <li>动画只用位移、缩放、透明度、着色、帧切换，都能用现有 <code>ParticleSurface</code> 每帧改变量实现。</li>
   <li>不可用的控件只置灰，不隐藏，并在点击时说明原因。</li></ul>`,
@@ -1488,7 +1466,6 @@ function setupControls() {
     if (G.keyHandler && $('#spec').hidden) G.keyHandler(e);
   });
   window.addEventListener('resize', () => { fit(); after(.1, drawHits); });
-  G.tickers.add(t => orbitDots(t));
   let hn = 0;
   G.tickers.add(() => { if (G.hits && ++hn % 20 === 0) drawHits(); });
 }

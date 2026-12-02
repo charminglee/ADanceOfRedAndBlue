@@ -175,7 +175,7 @@ class SettingsMenu(object):
             age = now - pressed_at
             scale *= press_scale(now, pressed_at)
             flash = min(smooth(age / 0.06), 1.0 - smooth((age - 0.06) / 0.14))
-        button.draw(canvas, alpha, shift, offset, scale, focus if button.enabled else 0.0, flash, frame, now)
+        button.draw(canvas, alpha, shift, offset, scale, focus if button.enabled else 0.0, flash, frame)
 
     def _draw_main(self, canvas, state, chart, point, now, opened, closing, detail):
         """

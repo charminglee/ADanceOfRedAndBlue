@@ -19,7 +19,7 @@ from ...arcade.calibration import CalibrationPhase
 from ...arcade.config import CALIBRATION_OFFSET_BUTTONS, CALIBRATION_ORBIT_CENTER
 from .atlas import Atlas, Region, SOLID, glow
 from .font_layout import FONT_SIZE
-from .pause import DIVIDER, LIGHTS, WHITE, _image, _perimeter, shake_offset
+from .pause import DIVIDER, LIGHTS, WHITE, _image, shake_offset
 from .texts import CALIBRATION_RANKS
 from .timeline import Transition, press_scale, smooth, unit
 from .widgets import BODY_SIZE, GLYPHS, SUBTITLE_SIZE, TITLE_SIZE, Button, Label, label
@@ -292,7 +292,7 @@ class CalibrationUI(object):
 
     def _draw_buttons(self, canvas, point, pressed, now, alpha, shift):
         """
-        加减按钮共用刻角边框，命中后播放浮起、环绕光点与按压反馈。
+        加减按钮共用刻角边框，绘制选中时的浮起和高亮，以及按压反馈。
         """
         pressed_key, pressed_at = pressed
         for index, button in enumerate(OFFSET_BUTTONS):
@@ -312,10 +312,3 @@ class CalibrationUI(object):
                 flash = smooth(elapsed / 0.06) * (1.0 - smooth((elapsed - 0.06) / 0.14))
                 _image(canvas, (button.key, "flash"), BUTTON_FLASH[accent], x, y, alpha * flash, 11, scale)
             _image(canvas, (button.key, "sign"), button.label[0], x, y, alpha, 12, scale)
-            if lit:
-                size = 44.0 * scale
-                distance = now % 1.6 / 1.6 * 4.0 * size + size
-                for dot in range(2):
-                    dx, dy = _perimeter(size, size, distance + (1 - dot) * 2.0 * size)
-                    _image(canvas, (button.key, "light", dot), LIGHTS[3 + dot],
-                           x - size * 0.5 + dx, y - size * 0.5 + dy, alpha * lit, 13, scale)
