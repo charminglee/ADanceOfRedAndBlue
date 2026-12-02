@@ -222,7 +222,8 @@ class ScreenUI(object):
         elif mode == ScreenMode.CALIBRATION:
             if not self.calibration:
                 self.calibration = CalibrationUI()
-            self.calibration.draw(canvas, calibration, now, point if not self.menu.page else None, self.pressed)
+            self.calibration.draw(canvas, calibration, now, point if not self.menu.page else None,
+                                  self.pressed, keyboard, local and local.mobile)
         elif self.chart and not (mode == ScreenMode.CLEAR and local and self.menu.is_visible(now)):
             song_hud(canvas, state, self.chart, now, self.start, self.origin, local.input_offset if local else 0.0)
 

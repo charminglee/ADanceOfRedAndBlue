@@ -80,6 +80,8 @@ def page_hints(view, frame):
         return (("空格", "进入游戏"), ("Esc", "退出"))
     if mode == ScreenMode.FAIL and frame.page_input_ready:
         return (("任意键", "重试"), BACK)
+    if mode == ScreenMode.CLEAR:
+        return (("空格", "继续"),)
     return (BACK,)
 
 
