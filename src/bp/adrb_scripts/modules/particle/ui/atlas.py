@@ -17,6 +17,7 @@ from collections import namedtuple
 
 
 Atlas = namedtuple("Atlas", "effect width height")
+GlowAtlas = namedtuple("GlowAtlas", "effect width height core")
 Region = namedtuple("Region", "atlas x y width height")
 Sprite = namedtuple("Sprite", "region bounds color depth")
 
@@ -24,3 +25,12 @@ Sprite = namedtuple("Sprite", "region bounds color depth")
 GRAPHICS = Atlas("nuoyan:adrb_ui_graphics", 512, 512)
 GEAR = Region(GRAPHICS, 448, 0, 54, 48)
 SOLID = Region(GRAPHICS, 511, 511, 1, 1)
+
+
+def glow(region):
+    """
+    光边和不透明主体分别绑定混合材质和深度材质，两者共用同一块图集。
+    """
+    atlas = region.atlas
+    core = atlas._replace(effect=atlas.effect + "_glow_core")
+    return region._replace(atlas=GlowAtlas(atlas.effect + "_glow", atlas.width, atlas.height, core))

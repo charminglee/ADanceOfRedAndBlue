@@ -15,7 +15,7 @@
 
 from ....common.constant import ScreenMode
 from ....common.worlds import WORLD_CHARTS
-from .atlas import Atlas, Region
+from .atlas import Atlas, Region, glow
 from .timeline import smooth, unit
 from .widgets import BODY_SIZE, TITLE_SIZE, Button, Label, SONG_SUBTITLES, centered, label
 
@@ -54,7 +54,7 @@ CARD_LABELS = {
 BACK_LABEL = label("back_with_arrow", 96, 24, BODY_SIZE)
 TITLES = tuple(label(key, 104, 48, TITLE_SIZE, shadow=True) for key in ("pause", "menu", "settings"))
 DIVIDER = _region(0, 652, 224, 2)
-LIGHTS = tuple(_region(232 + index * 36, 638, 32, 32) for index in range(5))
+LIGHTS = tuple(glow(_region(232 + index * 36, 638, 32, 32)) for index in range(5))
 MASK = _region(0, 680, 364, 6)
 INTERRUPT_NOTICE = label("pause_blocked", 384, 22, BODY_SIZE)
 MAP_CONTEXT = label("pause_map", 256, 22, BODY_SIZE)
@@ -112,7 +112,7 @@ class PauseCard(Button):
     """
     def __init__(self, key, bounds, label, surfaces, icon_frames=(), enabled=True, action=None):
         super(PauseCard, self).__init__(key, bounds, label, action or key, enabled=enabled)
-        self.surfaces = surfaces
+        self.surfaces = surfaces[:1] + tuple(glow(region) for region in surfaces[1:])
         self.icon_frames = icon_frames
 
     def draw(self, canvas, alpha, shift, offset, scale, focus, flash, frame, now):

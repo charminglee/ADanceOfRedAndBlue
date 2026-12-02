@@ -16,7 +16,7 @@
 from collections import namedtuple
 
 from ....common.worlds import SONG_COVER_EFFECT_PREFIX, WORLDS
-from .atlas import Atlas, Region
+from .atlas import Atlas, Region, glow
 from .font_layout import SONG_CREDITS
 from .pause import LIGHTS, _perimeter
 from .widgets import BODY_SIZE, SUBTITLE_SIZE, TITLE_SIZE, Button, Label, label
@@ -163,7 +163,7 @@ class SongButton(Button):
         bounds = x / WIDTH, y / HEIGHT, (x + width) / WIDTH, (y + height) / HEIGHT
         super(SongButton, self).__init__(key, bounds, None, action, value, enabled=enabled)
         self.rect = rect
-        self.skin = skin
+        self.skin = (skin[0], glow(skin[1]), glow(skin[2])) + skin[3:]
 
 
 class CardPose(object):

@@ -14,6 +14,17 @@ void main() {
     if (pixel.a <= 0.0) {
         discard;
     }
+    // 不透明的球心和卡面写入深度，半透明光边只与背景混色。
+#ifdef ADRB_GLOW_CORE
+    if (pixel.a < 1.0) {
+        discard;
+    }
+#endif
+#ifdef ADRB_GLOW_FRINGE
+    if (pixel.a >= 1.0) {
+        discard;
+    }
+#endif
 #ifdef ENABLE_FOG
     pixel.rgb = mix(pixel.rgb, fogColor.rgb, fogColor.a);
 #endif
