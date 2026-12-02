@@ -50,7 +50,7 @@ def page_hints(view, frame):
             if songs.rows:
                 rows.append(("空格", "开始"))
             if len(songs.rows) > 1:
-                rows.append((("W", "S"), "选曲"))
+                rows.append((("W", "S"), "切换"))
             previous, following = songs.pager
             if previous.enabled and following.enabled:
                 rows.append((("Q", "E"), "翻页"))
@@ -112,7 +112,7 @@ class KeyHints(client_api.GetScreenNodeCls()):
             self._draw()
 
     def _draw(self):
-        action_width = 0.0
+        max_caps_width = 0.0
         visible_rows = []
         for index, (row, caps, action) in enumerate(self.controls):
             visible = index < len(self.rows)
@@ -122,21 +122,21 @@ class KeyHints(client_api.GetScreenNodeCls()):
             keys, action_text = self.rows[-1 - index]
             if isinstance(keys, basestring):
                 keys = (keys,)
-            x = 0
+            action.SetText(action_text, True)
+            caps_x = action.GetSize()[0] + 3
+            caps_width = 0
             for slot, (cap, key) in enumerate(caps):
                 cap.SetVisible(slot < len(keys))
                 if slot < len(keys):
                     if slot:
-                        x += 8  # 两个键帽间留出斜杠的位置。
+                        caps_width += 8  # 两个键帽间留出斜杠的位置。
                     key.SetText(keys[slot], True)
                     cap_width = key.GetSize()[0] + 4
                     cap.SetFullSize('x', {'absoluteValue': cap_width})
-                    cap.SetFullPosition('x', {'absoluteValue': x})
-                    x += cap_width
-            action.SetFullPosition('x', {'absoluteValue': x + 3})
-            action.SetText(action_text, True)
-            action_width = max(action_width, action.GetSize()[0])
-            visible_rows.append((row, x + 3))
-        # 各行锚定右下角，预留相同的说明列宽即可对齐键帽右缘。
-        for row, action_x in visible_rows:
-            row.SetFullSize('x', {'absoluteValue': action_x + action_width})
+                    cap.SetFullPosition('x', {'absoluteValue': caps_x + caps_width})
+                    caps_width += cap_width
+            max_caps_width = max(max_caps_width, caps_width)
+            visible_rows.append((row, caps_x))
+        # 从右侧预留相同的键帽列宽，对齐文字右缘和首个键帽左缘。
+        for row, caps_x in visible_rows:
+            row.SetFullSize('x', {'absoluteValue': caps_x + max_caps_width})
