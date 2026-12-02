@@ -73,7 +73,7 @@ class ParticleClient(BaseClient):
         self.local = args
         if args.keyboard:
             view = self.screens.get(args.active)
-            rows = page_hints(view, args) if view else ()
+            rows = page_hints(view, args) if view and not args.transitioning else ()
             if rows is None:
                 return
             if rows and not self.key_hints:
@@ -103,7 +103,7 @@ class ParticleClient(BaseClient):
             view.hide()
             return
         local = self.local if self.local and self.local.active == args.id else None
-        if local:
+        if local and not args.get('transition'):
             action = view.advance(args.now)
             if action:
                 self._send_action(args.id, action, args.now)

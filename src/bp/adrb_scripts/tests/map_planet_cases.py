@@ -16,6 +16,7 @@ from ..modules.arcade.menu import (
     DIRECTIONS, EXIT_TILE, MAP_TILES, MENU_SPAWN, ORBIT_PERIOD, TITLE_HEADING,
     _parse_layout, title_heading,
 )
+from ..modules.arcade.page_transition import BALL_FLIGHT
 from ..modules.arcade.rhythm import RhythmRun
 from ..modules.arcade.screen_state import initial_run
 from ..modules.arcade.session import start_saved_run
@@ -63,6 +64,7 @@ def run_map_input_cases():
     view = Probe()
     view.state = initial_run()
     view.menu_at = now
+    view.transition = ()
     client = Probe()
     client.active = "map_test"
     client.screens = {client.active: view}
@@ -92,6 +94,15 @@ def run_map_input_cases():
             keymap.OnKeyPressInGame(args)
             assert actions == [expected], (mode, key)
             del actions[:]
+    view.transition = (BALL_FLIGHT, now, 0.36)
+    args.key = KeyBoardType.KEY_SPACE
+    keymap.held.clear()
+    keymap.OnKeyPressInGame(args)
+    assert not actions
+    now += view.transition[2]
+    keymap.held.clear()
+    keymap.OnKeyPressInGame(args)
+    assert actions == [("move", {'direction': 3, 'turn': MENU_SPAWN[3]})]
     return {'ok': True, 'keys': len(keyboard), 'pages': len(cases)}
 
 

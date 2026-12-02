@@ -33,6 +33,7 @@ from .config import (
     CALIBRATION_SOUND, CALIBRATION_VERSION, FAIL_ANIMATION_DURATION, SERVER_SYSTEM,
 )
 from .layout import block_hit_uv, screen_blocks
+from .page_transition import page_progress
 from .playback import ScreenPlayback
 from .rhythm import RhythmRun
 from .screen_state import RUN_SYNC_FIELDS
@@ -265,7 +266,7 @@ class ArcadeClient(BaseClient):
             self._sync_keymap()
         self.BroadcastEvent(ClientEvent.AdrbRenderScreen, {
             'state': state, 'now': now, 'start': start, 'origin': origin,
-            'center': view.center, 'yaw': view.yaw, 'menu_at': view.menu_at,
+            'center': view.center, 'yaw': view.yaw, 'menu_at': view.menu_at, 'transition': view.transition,
         })
         if judgment:
             self.BroadcastEvent(ClientEvent.AdrbJudgment, {
@@ -480,6 +481,8 @@ class ArcadeClient(BaseClient):
         按画面状态分发输入，失败动画结束后按键或点击从检查点重试。
         """
         now = args.now
+        if view.transition and page_progress(view.transition, now) < 1.0:
+            return
         mode = view.state['mode']
         command = args.command
         hit = args.hit
@@ -609,6 +612,7 @@ class ArcadeClient(BaseClient):
         dimension = LvComp.Game.GetCurrentDimension() if pos else None
         calibration = ()
         page_input_ready = False
+        transitioning = False
         if not self.active and self.camera.transition:
             if not self.camera.update(now):
                 self.camera.release()
@@ -649,8 +653,9 @@ class ArcadeClient(BaseClient):
             failure_animating = (
                 mode == ScreenMode.FAIL and now - view.start - view.state['elapsed'] < FAIL_ANIMATION_DURATION
             )
+            transitioning = bool(view.transition) and page_progress(view.transition, now) < 1.0
             page_input_ready = not (
-                failure_animating or view.state['menu_intro'] and now - view.menu_at < INTRO_DURATION
+                transitioning or failure_animating or view.state['menu_intro'] and now - view.menu_at < INTRO_DURATION
                 or self.calibration and now < self.calibration.continue_at
             )
             locked = not self.menu_open and not view.state['interrupted'] and (
@@ -672,7 +677,7 @@ class ArcadeClient(BaseClient):
             self.BroadcastEvent(ClientEvent.AdrbUIFrame, {
                 'active': self.active, 'mobile': self.is_mobile, 'keyboard': self.is_windows,
                 'reload_status': reload_status,
-                'page_input_ready': page_input_ready, 'now': now,
+                'page_input_ready': page_input_ready, 'transitioning': transitioning, 'now': now,
                 'input_offset': self.input_offset_ms / 1000.0, 'auto_play': self.auto_play, 'calibration': calibration,
             })
             self.BroadcastEvent(ClientEvent.AdrbRenderFrame, {
@@ -718,6 +723,8 @@ class ArcadeClient(BaseClient):
         if not self.active or args.id != self.active:
             return
         view = self.screens[self.active]
+        if view.transition and page_progress(view.transition, args.now) < 1.0:
+            return
         action = args.action
         if action == "menu":
             self.menu_open = args.value

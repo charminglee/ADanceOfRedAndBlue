@@ -16,6 +16,7 @@
 from ...nuoyanlib.client import LvComp
 from ...common.constant import ScreenMode
 from .layout import ORIENTATIONS, screen_center
+from .page_transition import page_transition
 
 
 # ModSDK 在开播后几帧内按 ID 停止可能永久失效，按文档留出至少 15 个客户端 tick。
@@ -37,6 +38,7 @@ class ScreenPlayback(object):
         self.sound = ""
         self.sound_started_at = 0.0
         self.menu_at = now - state['menu_elapsed']
+        self.transition = ()
         self._set_clock(state, now)
 
     def _set_clock(self, state, now):
@@ -62,6 +64,8 @@ class ScreenPlayback(object):
             self._set_clock(state, now)
         elif clock_sync:
             self.start = now - state['elapsed']
+        if state['mode'] != self.state['mode']:
+            self.transition = page_transition(self.state, state, now)
         if state['menu'] != self.state['menu'] or (
             state['mode'] == ScreenMode.SELECT and self.state['mode'] != ScreenMode.SELECT
         ):

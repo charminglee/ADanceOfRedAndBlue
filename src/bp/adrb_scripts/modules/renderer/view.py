@@ -21,6 +21,7 @@ from ...nuoyanlib.client import LvComp
 from ..arcade.calibration import BEAT, PI
 from ..arcade.config import FAIL_ANIMATION_DURATION, FAIL_COLLISION_TIME
 from ..arcade.menu import DIRECTIONS, INTRO_DURATION, ORBIT_PERIOD, orbit_heading, title_heading
+from ..arcade.page_transition import page_progress
 from .background.background import background_tick
 from .background.config import SONG_BACKGROUNDS
 from .board.board import BoardLayer, TEMPO_ICON_FPS, TEMPO_ICON_LOOP_FRAMES
@@ -30,6 +31,7 @@ from .board.planets import (
 from .camera.motion import CameraMotion, FollowCamera
 from .judgments import JUDGMENT_LIMIT, pack_board_frame
 from .packing import pack_camera_word, pack_screen_word
+from .page_transition import PageMotion, board_balls, map_balls
 
 
 class ScreenView(object):
@@ -43,6 +45,10 @@ class ScreenView(object):
         self.yaw = screen['yaw']
         self.model_ready = False
         self.uniforms = ()
+        self.scene_frame = ()
+        self.ball_positions = ()
+        self.page_motion = None
+        self.page_phase = ()
         self.map_offset = (0.0, 0.0)
         self.map_reveal = 0.0
         self._start_scene(chart, camera_track, state)
@@ -63,6 +69,15 @@ class ScreenView(object):
             background = self.background
             tick = background_tick(background[1], self.state, now, self.start, self.origin) if background else 0
             frame = pack_board_frame(frame, self.board.chart.layout, self.state['step'], self.judgments, now, tick)
+        scene_frame = (frame, self.ball_positions)
+        self.page_phase = ()
+        if self.page_motion:
+            progress = page_progress(self.page_motion.timing, now)
+            if progress < 1.0:
+                frame = self.page_motion.compose(frame, self.ball_positions, progress)
+                self.page_phase = (self.page_motion.timing[0], progress)
+            else:
+                self.page_motion = None
         block_info = LvComp.BlockInfo
         accepted = True
         for index, values in enumerate(frame):
@@ -71,6 +86,8 @@ class ScreenView(object):
             accepted = block_info.SetBlockEntityExtraUniforms(self.anchor, index + 1, values) and accepted
         if accepted:
             self.uniforms = frame
+            if not self.page_motion:
+                self.scene_frame = scene_frame
 
     def _start_scene(self, chart, camera_track, state):
         """
@@ -93,6 +110,13 @@ class ScreenView(object):
         previous_chart = self.board.chart if self.board else None
         mode = state['mode']
         previous_mode = self.state['mode']
+        if mode != previous_mode:
+            timing = screen.get('transition', ())
+            self.page_motion = (
+                PageMotion(timing, self.state, state, self.scene_frame) if timing and self.scene_frame else None
+            )
+            # 连续切页时，只能用实际显示过的页面作离场帧。
+            self.scene_frame = ()
         if (
             state['run'] != self.state['run'] or chart != previous_chart or camera_track != self.camera_track
             or (mode == ScreenMode.PLAY and (
@@ -127,6 +151,8 @@ class ScreenView(object):
         """
         清除不可见屏幕的拖尾历史并重置关卡镜头。
         """
+        self.scene_frame = self.page_phase = ()
+        self.page_motion = None
         self.menu_planets.clear()
         if self.board:
             if not self.camera_track:
@@ -139,6 +165,7 @@ class ScreenView(object):
         """
         state = self.state
         mode = state['mode']
+        self.ball_positions = ()
         if mode == ScreenMode.CALIBRATION:
             if calibration_heading is None:
                 return ((pack_screen_word(mode), 0.0, 0.0, 0.0),)
@@ -184,7 +211,12 @@ class ScreenView(object):
             focus = self.camera.frame(camera_time, grid_pivot, chart.tiles[min(step + 1, chart.length)])
             rotation, zoom = 0.0, 1.0
         orbit = board.orbit + tuple(round(value * tile_size - axis, 4) for value, axis in zip(focus, pivot))
-        camera = pack_camera_word(rotation, zoom, bool(self.camera_track))
+        authored = bool(self.camera_track)
+        camera = pack_camera_word(rotation, zoom, authored)
+        if not playing:
+            collapsed = ready or (failed and fail_age >= FAIL_COLLISION_TIME)
+            positions = (0.0, 0.0) + orbit[2:] if collapsed else orbit
+            self.ball_positions = board_balls(positions, tile_size, rotation, zoom, authored, 0 if ready else board.color)
         tempo_frame = int(max(0.0, elapsed - input_offset) * TEMPO_ICON_FPS) % TEMPO_ICON_LOOP_FRAMES
         if ready:
             dash_phase = -ready_age * ORBIT_DASHES_PER_SECOND * chart.arcs[step].clockwise
@@ -269,6 +301,7 @@ class ScreenView(object):
         camera_y = round(vertical - min(2.0, max(0.0, vertical)), 4)
         self.map_offset = (camera_x, camera_y)
         self.map_reveal = reveal * reveal * (3.0 - 2.0 * reveal)
+        self.ball_positions = map_balls((x, y), self.map_offset, heading, extent, color)
         return (
             session,
             (camera_x, smoke[2], smoke[3], extent),

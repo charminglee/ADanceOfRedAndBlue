@@ -16,11 +16,14 @@
 from ....common.constant import Data, ScreenMode
 from ....nuoyanlib import client as nyl
 from ...arcade.layout import ORIENTATIONS
+from ...arcade.page_transition import TILE_DOMINO
 from .calibration import CalibrationUI
+from .domino import domino_sprites
 from .hud import reload_notice, song_hud
 from .pages import map_numbers, page_buttons
 from .settings import SettingsMenu
 from .song_select import SongSelect
+from .timeline import smooth
 from .widgets import Canvas
 
 
@@ -110,12 +113,17 @@ class ScreenUI(object):
         self.calibration = None
         self.songs = None
         self.songs_local = False
+        self.state = args.state
+        self.sprites = {}
+        self.departure = {}
         self.apply(args, chart)
 
     def apply(self, args, chart):
         """
         同步页面、谱面和时钟。
         """
+        if args.state['mode'] != self.state['mode']:
+            self.departure = self.sprites if args.get('transition') else {}
         self.state = args.state
         if self.state['mode'] != ScreenMode.CALIBRATION:
             self.calibration = None
@@ -230,7 +238,28 @@ class ScreenUI(object):
         if local:
             reload_notice(canvas, local.reload_status)
             self._draw_menu(canvas, point, local.mobile, now)
-        self.surface.draw(canvas.sprites)
+        self.sprites = canvas.sprites
+        transition = args.get('transition')
+        if not transition:
+            self.departure = {}
+            self.surface.draw(self.sprites)
+            return
+
+        effect, progress = transition
+        if effect == TILE_DOMINO:
+            self.surface.draw(domino_sprites(self.departure, self.sprites, progress))
+            return
+
+        if progress < 0.5:
+            sprites = self.departure
+            alpha = 1.0 - smooth(progress / 0.44)
+        else:
+            sprites = self.sprites
+            alpha = smooth((progress - 0.56) / (1.0 - 0.56))
+        self.surface.draw({
+            key: sprite._replace(color=sprite.color[:3] + (sprite.color[3] * alpha,))
+            for key, sprite in sprites.iteritems()
+        } if alpha > 0.0 else {})
 
     def _draw_menu(self, canvas, point, mobile, now):
         """
@@ -259,4 +288,5 @@ class ScreenUI(object):
         """
         回收离开可见范围或被拆除的屏幕的所有粒子。
         """
+        self.sprites = self.departure = {}
         self.surface.draw({})

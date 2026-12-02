@@ -22,6 +22,24 @@ vec3 sphere(vec3 color, vec2 p, vec2 center, vec3 accent, float radius) {
     return mix(color, accent * light, body);
 }
 
+vec3 drawPlanetPair(
+    vec3 color, vec2 point, vec2 anchorCenter, vec2 movingCenter,
+    vec3 anchor, vec3 moving, bool showMoving, float anchorWeight
+) {
+    float radius = mix(MOVING_BALL_RADIUS, ANCHOR_BALL_RADIUS, anchorWeight);
+    float anchorDistance = length(point - anchorCenter) / radius;
+    float halo = 0.36 * (1.0 - smoothstep(0.98, 1.18, anchorDistance));
+    color = mix(color, anchor, halo * anchorWeight);
+    if (showMoving) {
+        color = sphere(color, point, movingCenter, moving, MOVING_BALL_RADIUS);
+    }
+    return sphere(color, point, anchorCenter, anchor, radius);
+}
+
+vec3 smokeColor(vec3 color, vec3 accent, vec2 coverage) {
+    return color * (1.0 - coverage.x) + accent * coverage.y;
+}
+
 vec2 smokeCoverage(vec2 offset, float age, float clock) {
     float radius = mix(MOVING_BALL_RADIUS, SMOKE_RADIUS, smoothstep(0.0, 0.14, age)) * (1.0 - 0.48 * age);
     float bounds = radius * (1.0 + SMOKE_ROUGHNESS);
@@ -189,6 +207,21 @@ vec4 sprayTrailSparks(vec4 layer, vec2 point, float age, float slot, float blue)
     return layer;
 }
 
+vec4 trailSparks(
+    vec4 layer, vec2 offset, vec2 travel, vec2 radial, float age, float slot, float blue
+) {
+    float speedSquared = dot(travel, travel);
+    if (speedSquared <= 0.000001 || dot(offset, offset) >= 0.64
+        || age >= SPARK_MAX_LIFETIME + SMOKE_SAMPLE_SECONDS) {
+        return layer;
+    }
+    vec2 direction = travel * inversesqrt(speedSquared);
+    vec2 outward = vec2(-direction.y, direction.x);
+    if (dot(outward, radial) < 0.0) outward = -outward;
+    vec2 local = vec2(dot(offset, direction), dot(offset, outward));
+    return sprayTrailSparks(layer, local, age, slot, blue);
+}
+
 vec3 drawSmoke(
     vec3 color, vec2 point, vec2 movingCenter, highp vec4 history, highp vec3 screen, float mode
 ) {
@@ -317,15 +350,10 @@ vec3 drawSmoke(
                 vec2 radial = center - pivot;
                 motion = vec2(radial.y, -radial.x) * (link < 2.5 ? 1.0 : -1.0);
             }
-            float speedSquared = dot(motion, motion);
-            if (link > 0.5 && speedSquared > 0.000001) {
-                vec2 direction = motion * inversesqrt(speedSquared);
-                vec2 outward = vec2(-direction.y, direction.x);
-                if (dot(outward, center - pivot) < 0.0) outward = -outward;
-                vec2 local = vec2(dot(offset, direction), dot(offset, outward));
+            if (link > 0.5) {
                 // 环形采样移位时，同一粒子的种子仍取出生时对应的采样槽。
                 float slot = mod(smokeTick + float(i) + 1.0, 8.0);
-                sparks = sprayTrailSparks(sparks, local, sparkAge, slot, sampleData.w);
+                sparks = trailSparks(sparks, offset, motion, center - pivot, sparkAge, slot, sampleData.w);
             }
         }
 
@@ -350,7 +378,7 @@ vec3 drawSmoke(
                 ));
             }
         } else {
-            color = color * (1.0 - coverage.x) + accent * coverage.y;
+            color = smokeColor(color, accent, coverage);
             accent = sampleData.w < 0.5 ? RED : BLUE;
             coverage = smokeCoverage(point - center, age, cycle);
         }
@@ -372,7 +400,7 @@ vec3 drawSmoke(
             ));
         }
     }
-    color = color * (1.0 - coverage.x) + accent * coverage.y;
+    color = smokeColor(color, accent, coverage);
     return color * (1.0 - sparks.a) + sparks.rgb;
 }
 
@@ -426,13 +454,7 @@ vec3 drawPlanets(vec3 color, vec2 point, vec2 orbit, highp vec3 screen, highp ve
     }
     color = drawSmoke(color, point, movingCenter, history, screen, mode);
     if (nearPlanets) {
-        float anchorDistance = length(point) / ANCHOR_BALL_RADIUS;
-        float halo = 0.36 * (1.0 - smoothstep(0.98, 1.18, anchorDistance));
-        color = mix(color, anchor, halo);
-        if (!ready) {
-            color = sphere(color, point, movingCenter, moving, MOVING_BALL_RADIUS);
-        }
-        color = sphere(color, point, vec2(0.0), anchor, ANCHOR_BALL_RADIUS);
+        color = drawPlanetPair(color, point, vec2(0.0), movingCenter, anchor, moving, !ready, 1.0);
     }
     return color;
 }

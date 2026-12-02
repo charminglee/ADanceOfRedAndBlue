@@ -130,13 +130,16 @@ highp vec2 boardPoint(vec2 p, BoardView view) {
 
 vec3 drawBoard(
     vec3 color, vec2 p, BoardView view, highp vec3 screen, highp vec4 track, vec2 orbit,
-    highp vec4 history, float tempoFrame
+    highp vec4 history, float tempoFrame, bool planets
 ) {
     if (view.zoom <= 0.0) {
         return color;
     }
     highp vec2 worldPoint = boardPoint(p, view);
     color = drawTrack(color, (worldPoint + track.xy) / view.tileSize, track.z, track.w, tempoFrame);
+    if (!planets) {
+        return color;
+    }
     if (mod(screen.z, 8.0) == 5.0 && failureAge(screen) >= FAIL_COLLISION_TIME) {
         return drawFailureBurst(color, worldPoint / view.tileSize, screen);
     }
@@ -153,7 +156,9 @@ float menuMapCode(highp vec2 tile) {
     return trackTexel(MENU_MAP_OFFSET + cell.y * MENU_MAP_SIZE.x + cell.x);
 }
 
-vec3 drawMenuMap(vec2 p, highp vec4 session, highp vec3 screen, highp vec4 mapView, highp vec4 mapPosition) {
+vec3 drawMenuMap(
+    vec2 p, highp vec4 session, highp vec3 screen, highp vec4 mapView, highp vec4 mapPosition, bool planets
+) {
     float reveal = session.z;
     float unfold = smoothstep(0.0, 1.0, reveal);
     highp vec2 camera = vec2(mapView.x, mapPosition.z);
@@ -187,10 +192,6 @@ vec3 drawMenuMap(vec2 p, highp vec4 session, highp vec3 screen, highp vec4 mapVi
             color = mix(color, drawDiamondIcon(color, cell, 1.0, accent), unfold);
         }
     }
-    vec2 point = grid - menuTile;
-    vec2 orbit = planetOrbit(screen.y, mapView.w);
-    highp vec4 history = vec4(session.y, session.w, mapView.yz);
-
     if (unfold > 0.0) {
         highp vec2 worldTile = tile - vec2(0.0, 2.0);
         float world = menuMapCode(worldTile) - 1.0;
@@ -233,9 +234,20 @@ vec3 drawMenuMap(vec2 p, highp vec4 session, highp vec3 screen, highp vec4 mapVi
                             MAP_EXIT_GLYPHS, MAP_EXIT_ADVANCES, MAP_EXIT_WIDTH, RED, unfold);
         }
     }
-    color = drawPlanets(color, point, orbit, screen, history);
+    if (planets) {
+        vec2 orbit = planetOrbit(screen.y, mapView.w);
+        highp vec4 history = vec4(session.y, session.w, mapView.yz);
+        color = drawPlanets(color, grid - menuTile, orbit, screen, history);
+    }
     return unfold < 1.0 ? drawTitleWordmark(color, pixel, 1.0 - unfold) : color;
 }
+
+vec3 drawCalibrationPlanets(vec3 color, vec2 p, highp vec3 screen, float heading) {
+    vec2 point = (p - vec2(261.0 / 768.0, 0.5)) * vec2(1.5, -1.0) / 0.168;
+    return drawPlanets(color, point, vec2(cos(heading), sin(heading)), screen, vec4(1.0));
+}
+
+#include "adrb_page_transition.h"
 
 void main() {
     highp vec4 session = EXTRA_ACTOR_UNIFORM1;
@@ -247,26 +259,41 @@ void main() {
     highp vec3 screen = decodeRenderWord(session.x);
     float mode = mod(screen.z, 8.0);
     highp vec4 scene = EXTRA_ACTOR_UNIFORM2;
+    highp vec4 motion = EXTRA_ACTOR_UNIFORM4;
+    bool domino = mode == 2.0 && session.z >= 2.0;
+    bool flying = session.y < 0.0 && session.y > -1.0;
+    highp vec3 flightView = vec3(1.0, 0.0, 1.0);
+    DominoFace face = DominoFace(p, 1.0, 0.0, 0.0);
+    if (domino) {
+        session.z -= 2.0;
+        face = dominoFaceAt(p, motion.xy);
+    }
     vec3 color = PANEL_BACKGROUND;
     if (mode == 1.0) {
         color = drawTitleScreen(p, session, screen, scene.zw);
-    } else if (mode == 2.0) {
-        color = drawMenuMap(p, session, screen, scene, EXTRA_ACTOR_UNIFORM3);
-    } else if (mode == 7.0 && session.z > 0.0) {
-        vec2 point = (p - vec2(261.0 / 768.0, 0.5)) * vec2(1.5, -1.0) / 0.168;
-        color = drawPlanets(color, point, vec2(cos(session.w), sin(session.w)), screen, vec4(1.0));
+    } else if (mode == 2.0 && face.side == 1.0) {
+        color = drawMenuMap(face.point, session, screen, scene, EXTRA_ACTOR_UNIFORM3, !flying);
+    } else if (mode == 2.0 || mode == 7.0) {
+        bool calibration = mode == 7.0 && session.z > 0.0;
+        if (calibration || (domino && face.side == 2.0 && motion.z < 0.0)) {
+            highp vec3 planets = calibration ? screen : decodeRenderWord(motion.z);
+            color = drawCalibrationPlanets(color, face.point, planets, calibration ? session.w : motion.w);
+        }
     } else if (mode < 6.0) {
         bool playing = mode == 3.0;
         bool failed = mode == 5.0;
         float failAge = failed ? failureAge(screen) : 0.0;
         highp vec4 track = EXTRA_ACTOR_UNIFORM3;
-        highp vec4 orbit = EXTRA_ACTOR_UNIFORM4;
+        highp vec4 orbit = motion;
         highp vec4 labels;
         highp float lastLabel;
         highp float backgroundTick;
         highp vec3 camera = decodeRenderWord(session.z);
         decodeBoardFields(session.z, camera, scene, track, orbit, labels, lastLabel, backgroundTick);
         BoardView view = decodeBoardView(camera, orbit.zw, trackTileSize(track.z));
+        if (flying && view.zoom > 0.0) {
+            flightView = vec3(view.axis, view.tileSize / (TRACK_WORLD_REFERENCE_SIZE * view.zoom));
+        }
         color = drawSongBackground(color, mod(track.z, TRACK_CHART_BASE), backgroundTick, p,
                                    boardPoint(p, view) + track.xy);
         highp vec4 history = vec4(1.0);
@@ -276,7 +303,7 @@ void main() {
             color = mix(color, failureBackdrop(p), failureReveal(failAge));
         }
         vec2 boardPixel = failed ? p + failureShake(failAge) : p;
-        color = drawBoard(color, boardPixel, view, screen, track, orbit.xy, history, scene.x);
+        color = drawBoard(color, boardPixel, view, screen, track, orbit.xy, history, scene.x, !flying);
         if (failed && failAge >= FAIL_COLLISION_TIME) {
             float flash = 1.0 - smoothstep(0.0, 0.14, failAge - FAIL_COLLISION_TIME);
             color = mix(color, vec3(0.91, 0.91, 1.0), 0.55 * flash * flash);
@@ -292,6 +319,11 @@ void main() {
         }
     }
 
+    if (domino) {
+        color = mix(color, mix(RED, BLUE, face.blue), face.highlight);
+    } else if (flying) {
+        color = drawBallFlight(color, p, session, scene, screen, flightView);
+    }
     vec4 outputColor = vec4(drawFrame(color, p), 1.0);
     applyFog(outputColor, fogColor);
     gl_FragColor = outputColor;

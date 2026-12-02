@@ -161,6 +161,7 @@ def run_failure_input_cases():
     screen.chart = Probe()
     screen.chart.path = WORLD_CHARTS[WORLD_IDS[0]][0][1]
     screen.start = 100.0
+    screen.transition = ()
     client = Probe()
     client.active = "failure_test"
     client.menu_open = False

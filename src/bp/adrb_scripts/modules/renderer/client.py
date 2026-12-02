@@ -147,7 +147,7 @@ class RendererClient(BaseClient):
                 view.draw(args.now, args.input_offset if active else 0.0, heading)
                 self.BroadcastEvent(ClientEvent.AdrbSceneFrame, {
                     'id': screen_id, 'now': args.now, 'visible': True,
-                    'map_offset': view.map_offset, 'map_reveal': view.map_reveal,
+                    'map_offset': view.map_offset, 'map_reveal': view.map_reveal, 'transition': view.page_phase,
                 })
             elif screen_id in self.visible:
                 self.visible.remove(screen_id)
