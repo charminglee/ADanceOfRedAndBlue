@@ -17,7 +17,7 @@ from ....common.constant import ScreenMode
 from .atlas import GEAR
 from .pause import (
     BACK, CLOSE_DURATION, HEIGHT, ICON_FRAME_COUNT, ICON_FRAME_DURATION, WIDTH, OffsetAdjustment, OffsetButton,
-    card_pose, draw_context, draw_heading, draw_interrupt_notice, draw_mask, is_pause_page, main_cards, shake_offset,
+    card_pose, draw_context, draw_description, draw_heading, draw_mask, is_pause_page, main_cards, shake_offset,
 )
 from .song_select_art import SONG_ENTRY, image as song_image
 from .timeline import PRESS_DURATION, Transition, press_scale, smooth, unit
@@ -223,7 +223,6 @@ class SettingsMenu(object):
         shift = -40.0 * detail
         opacity = 1.0 - 2.0 * detail
         text_alpha = opacity * (1.0 - smooth(closing / 0.22))
-        show_interrupt_notice = state['interrupted'] or state['mode'] == ScreenMode.CLEAR
         pause_page = is_pause_page(state)
         drop = 1.0 - (1.0 - unit((opened - 0.04) / 0.30)) ** 3
         spread = 1.0 - (1.0 - unit((opened - 0.08) / 0.32)) ** 3
@@ -240,20 +239,39 @@ class SettingsMenu(object):
                 self._draw_card(canvas, button, alpha * opacity, shift, offset, scale,
                                 hover if alpha > 0.5 else None, now)
 
-        if not pause_page:
-            return
         footer = smooth((opened - FOOTER_ENTER_DELAY) / FOOTER_FADE_DURATION)
         alpha = text_alpha * footer
-        self.adjustment.draw(canvas, offset_ms, now, hover if footer >= 0.5 else None, self.pressed, alpha, shift)
-        if not show_interrupt_notice:
+        offset_point = hover if footer >= 0.5 else None
+        if pause_page:
+            self.adjustment.draw(canvas, offset_ms, now, offset_point, self.pressed, alpha, shift)
+        if self.closed_at is not None and not self.pending:
+            draw_description(canvas, "close_menu", text_alpha, shift)
             return
+
+        description = self.pending[0] if self.pending else next(
+            (button.action for button in buttons if button.enabled and button.hit(hover)), None,
+        )
+        if description == "map" and state['mode'] == ScreenMode.SELECT:
+            description = "close_menu"
+        elif pause_page and not description:
+            if any(
+                button.hit(offset_point) or (point is None and button.key == self.pressed[0])
+                for button in PAUSE_OFFSET_BUTTONS
+            ):
+                description = "calibration_offset"
+            elif point is None and (state['interrupted'] or state['mode'] == ScreenMode.CLEAR):
+                description = "restart"
+
         footer_flash = 0.0
-        if self.footer_at is not None:
+        if pause_page and self.footer_at is not None:
             # 入场时按下返回，让抖动和闪烁等提示文字亮起后再播放。
             age = now - max(self.footer_at, self.opened_at + FOOTER_ENTER_DELAY + FOOTER_FADE_DURATION)
-            shift += shake_offset(age)
-            footer_flash = 1.0 - abs(2.0 * unit(age / 0.50) - 1.0)
-        draw_interrupt_notice(canvas, alpha, shift, footer_flash)
+            if age < 0.50:
+                description = "restart"
+                shift += shake_offset(age)
+                footer_flash = 1.0 - abs(2.0 * unit(age / 0.50) - 1.0)
+        if description:
+            draw_description(canvas, description, alpha, shift, footer_flash)
 
     def draw(self, canvas, state, chart, point, mobile, now, offset_ms=0):
         """
