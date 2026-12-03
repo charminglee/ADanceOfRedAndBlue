@@ -152,18 +152,11 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 18px; pa
 .btn.flash > .face { animation: flash .2s var(--ease); }
 @keyframes flash { 30% { background-color: color-mix(in srgb, var(--accent, #fff) 40%, var(--face)); } }
 
-.odot { position: absolute; left: 0; top: 0; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%;
-  opacity: 0; transition: opacity .12s; pointer-events: none; z-index: 3; }
-.odot.r { background: #ff9aa4; box-shadow: 0 0 0 1px var(--red), 0 0 7px 1px rgba(255,59,77,.85); }
-.odot.b { background: #b9e1ff; box-shadow: 0 0 0 1px var(--blue), 0 0 7px 1px rgba(61,173,255,.85); }
-.focus > .btn > .odot { opacity: 1; }
-
 .off > .btn > .edge { background: #3a4253; opacity: .75; }
 .off > .btn > .face { background-color: #0d1017; }
 .off > .btn .dimmable { opacity: .38; filter: grayscale(1); }
 .off.focus > .btn { --ly: 0px; }
 .off.focus > .btn > .glow { opacity: 0; }
-.off .odot { display: none; }
 .shake { animation: shake .28s linear; }
 @keyframes shake { 20% { translate: -3px 0; } 40% { translate: 3px 0; } 60% { translate: -2px 0; } 80% { translate: 2px 0; } }
 

@@ -15,7 +15,7 @@
 
 from ....common.worlds import WORLD_CHARTS
 from ...arcade.layout import inside_button
-from .atlas import Atlas, Region, SOLID, Sprite
+from .atlas import Atlas, GlowAtlas, Region, SOLID, Sprite
 from .font_layout import ATLAS_SIZE, BASELINE, CELL_SIZE, FONT_SIZE, GLYPH_UVS, LEFT
 from .texts import TEXTS
 
@@ -121,7 +121,10 @@ class Canvas(object):
             for suffix, glyph, rect, ink, layer in region.layout(bounds, tint, depth):
                 self.sprites[(key, suffix)] = Sprite(glyph, rect, ink + (alpha,), layer)
             return
-        self.sprites[key] = Sprite(region, bounds, tint + (alpha,), depth)
+        sprite = Sprite(region, bounds, tint + (alpha,), depth)
+        self.sprites[key] = sprite
+        if isinstance(region.atlas, GlowAtlas):
+            self.sprites[(key, "glow_core")] = sprite._replace(region=region._replace(atlas=region.atlas.core))
 
     def panel(self, key, bounds, tint, alpha=1.0, depth=0):
         """

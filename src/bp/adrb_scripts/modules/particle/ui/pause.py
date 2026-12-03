@@ -15,7 +15,7 @@
 
 from ....common.constant import ScreenMode
 from ....common.worlds import WORLD_CHARTS
-from .atlas import Atlas, Region
+from .atlas import Atlas, Region, glow
 from .timeline import smooth, unit
 from .widgets import BODY_SIZE, TITLE_SIZE, Button, Label, SONG_SUBTITLES, centered, label
 
@@ -54,7 +54,7 @@ CARD_LABELS = {
 BACK_LABEL = label("back_with_arrow", 96, 24, BODY_SIZE)
 TITLES = tuple(label(key, 104, 48, TITLE_SIZE, shadow=True) for key in ("pause", "menu", "settings"))
 DIVIDER = _region(0, 652, 224, 2)
-LIGHTS = tuple(_region(232 + index * 36, 638, 32, 32) for index in range(5))
+LIGHTS = tuple(glow(_region(232 + index * 36, 638, 32, 32)) for index in range(3))
 MASK = _region(0, 680, 364, 6)
 INTERRUPT_NOTICE = label("pause_blocked", 384, 22, BODY_SIZE)
 MAP_CONTEXT = label("pause_map", 256, 22, BODY_SIZE)
@@ -92,32 +92,18 @@ def _image(canvas, key, region, x, y, alpha, depth=9, scale=1.0, size=None, tint
     canvas.image(key, region, bounds, tint, alpha, depth)
 
 
-def _perimeter(width, height, distance):
-    """
-    求红蓝光点沿卡片边缘顺时针移动的位置。
-    """
-    distance %= 2.0 * (width + height)
-    if distance < width:
-        return distance, 0.0
-    if distance < width + height:
-        return width, distance - width
-    if distance < 2.0 * width + height:
-        return 2.0 * width + height - distance, height
-    return 0.0, 2.0 * (width + height) - distance
-
-
 class PauseCard(Button):
     """
     绑定暂停页刻角卡片的画面、命中区域和图标序列。
     """
     def __init__(self, key, bounds, label, surfaces, icon_frames=(), enabled=True, action=None):
         super(PauseCard, self).__init__(key, bounds, label, action or key, enabled=enabled)
-        self.surfaces = surfaces
+        self.surfaces = surfaces[:1] + tuple(glow(region) for region in surfaces[1:])
         self.icon_frames = icon_frames
 
-    def draw(self, canvas, alpha, shift, offset, scale, focus, flash, frame, now):
+    def draw(self, canvas, alpha, shift, offset, scale, focus, flash, frame):
         """
-        使卡面、文字、序列帧和光点共用位置及缩放。
+        使卡面、文字和图标共用位置及缩放。
         """
         left, top, right, bottom = self.bounds
         x = (left + right) * WIDTH * 0.5 + shift
@@ -146,14 +132,6 @@ class PauseCard(Button):
             if not self.enabled:
                 _image(canvas, (self.key, "lock"), LOCK, x + width * 0.5 - 16.0 * scale,
                        y - height * 0.5 + 18.0 * scale, alpha, 12, scale)
-
-        if focus:
-            perimeter = 2.0 * (width + height)
-            distance = now % 1.6 / 1.6 * perimeter + width
-            for index in range(2):
-                dx, dy = _perimeter(width, height, distance + (1 - index) * perimeter * 0.5)
-                _image(canvas, (self.key, "light", index), LIGHTS[3 + index],
-                       x - width * 0.5 + dx, y - height * 0.5 + dy, alpha * focus, 13, scale)
 
 
 def _card(index, count, key, action=None, enabled=True):

@@ -16,9 +16,8 @@
 from collections import namedtuple
 
 from ....common.worlds import SONG_COVER_EFFECT_PREFIX, WORLDS
-from .atlas import Atlas, Region
+from .atlas import Atlas, Region, glow
 from .font_layout import SONG_CREDITS
-from .pause import LIGHTS, _perimeter
 from .widgets import BODY_SIZE, SUBTITLE_SIZE, TITLE_SIZE, Button, Label, label
 
 
@@ -163,14 +162,14 @@ class SongButton(Button):
         bounds = x / WIDTH, y / HEIGHT, (x + width) / WIDTH, (y + height) / HEIGHT
         super(SongButton, self).__init__(key, bounds, None, action, value, enabled=enabled)
         self.rect = rect
-        self.skin = skin
+        self.skin = (skin[0], glow(skin[1]), glow(skin[2])) + skin[3:]
 
 
 class CardPose(object):
     """
     让卡面与卡片内部的图块共用同一组动画变换。
     """
-    def __init__(self, canvas, button, alpha, offset, scale, focus, flash, now):
+    def __init__(self, canvas, button, alpha, offset, scale, focus, flash):
         self.canvas = canvas
         self.key = button.key
         self.alpha = alpha
@@ -185,11 +184,6 @@ class CardPose(object):
         self.image("face", skin[variant], face, depth=2)
         self.image("hover", skin[1], face, focus, depth=3)
         self.image("flash", skin[2], face, flash, depth=4)
-        if focus:
-            cycle = now % 1.6 / 1.6 * 2.0 * (width + height)
-            for index, phase in enumerate((width * 2 + height, width)):
-                x, y = _perimeter(width, height, cycle + phase)
-                self.image(("light", index), LIGHTS[3 + index], (x - 16, y - 16, 32, 32), focus, depth=8)
 
     def image(self, key, region, rect, alpha=1.0, depth=5, tint=WHITE):
         """

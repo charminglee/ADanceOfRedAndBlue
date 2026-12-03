@@ -7,6 +7,19 @@
             ],
             "fragmentShader": "shaders/adrb_ui_particle.fragment"
         },
+        "adrb_ui_glow:adrb_ui_particles": {
+            "+states": [
+                "DisableDepthWrite"
+            ],
+            "+defines": [
+                "ADRB_GLOW_FRINGE"
+            ]
+        },
+        "adrb_ui_glow_core:adrb_ui_particles": {
+            "+defines": [
+                "ADRB_GLOW_CORE"
+            ]
+        },
         "adrb_ui_font:adrb_ui_particles": {
             "+samplerStates": [
                 {

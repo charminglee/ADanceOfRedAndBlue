@@ -17,9 +17,9 @@ import math
 
 from ...arcade.calibration import CalibrationPhase
 from ...arcade.config import CALIBRATION_OFFSET_BUTTONS, CALIBRATION_ORBIT_CENTER
-from .atlas import Atlas, Region, SOLID
+from .atlas import Atlas, Region, SOLID, glow
 from .font_layout import FONT_SIZE
-from .pause import DIVIDER, LIGHTS, WHITE, _image, _perimeter, shake_offset
+from .pause import DIVIDER, LIGHTS, WHITE, _image, shake_offset
 from .texts import CALIBRATION_RANKS
 from .timeline import Transition, press_scale, smooth, unit
 from .widgets import BODY_SIZE, GLYPHS, SUBTITLE_SIZE, TITLE_SIZE, Button, Label, label
@@ -53,8 +53,8 @@ SPACE_KEY = label("space_key", 40, 24, BODY_SIZE)
 START_ACTION = label("calibration_start", 80, 28, BODY_SIZE, align=0.0)
 MOBILE_START = label("calibration_start_mobile", 120, 28, BODY_SIZE)
 BUTTON_FACE = _region(108, 0, 68, 68)
-BUTTON_FOCUS = (_region(180, 0, 68, 68), _region(252, 0, 68, 68))
-BUTTON_FLASH = (_region(324, 0, 68, 68), _region(396, 0, 68, 68))
+BUTTON_FOCUS = tuple(glow(_region(x, 0, 68, 68)) for x in (180, 252))
+BUTTON_FLASH = tuple(glow(_region(x, 0, 68, 68)) for x in (324, 396))
 MARKS = (_region(468, 20, 9, 9), _region(484, 20, 9, 9))
 OUTLIER_PIP = _region(500, 20, 10, 10)
 HEADS = {
@@ -292,7 +292,7 @@ class CalibrationUI(object):
 
     def _draw_buttons(self, canvas, point, pressed, now, alpha, shift):
         """
-        加减按钮共用刻角边框，命中后播放浮起、环绕光点与按压反馈。
+        加减按钮共用刻角边框，绘制选中时的浮起和高亮，以及按压反馈。
         """
         pressed_key, pressed_at = pressed
         for index, button in enumerate(OFFSET_BUTTONS):
@@ -312,10 +312,3 @@ class CalibrationUI(object):
                 flash = smooth(elapsed / 0.06) * (1.0 - smooth((elapsed - 0.06) / 0.14))
                 _image(canvas, (button.key, "flash"), BUTTON_FLASH[accent], x, y, alpha * flash, 11, scale)
             _image(canvas, (button.key, "sign"), button.label[0], x, y, alpha, 12, scale)
-            if lit:
-                size = 44.0 * scale
-                distance = now % 1.6 / 1.6 * 4.0 * size + size
-                for dot in range(2):
-                    dx, dy = _perimeter(size, size, distance + (1 - dot) * 2.0 * size)
-                    _image(canvas, (button.key, "light", dot), LIGHTS[3 + dot],
-                           x - size * 0.5 + dx, y - size * 0.5 + dy, alpha * lit, 13, scale)
