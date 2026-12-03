@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-12-02
+#   Date  : 2026-12-04
 #  ⠀
 # =================================================
 
@@ -202,20 +202,25 @@ class ArcadeClient(BaseClient):
             if data['ignore'] and not run.auto_play:
                 return
 
-        previous = run.step
-        grade = run.update(elapsed, pressed, key, released)
-        if grade == BeatGrade.NONE:
-            return
         state = view.state
-        prior_checkpoint = state['checkpoint']
-        apply_judgment(state, run, grade)
-        if run.finished:
-            self.local_run = None
-            if state['mode'] == ScreenMode.FAIL:
-                view.stop_sound()
-        if state['mode'] == ScreenMode.CLEAR or state['checkpoint'] != prior_checkpoint:
-            self._save_run(view)
-        self._publish_run(view, view.start + elapsed, judgment=(previous, run.step, int(grade), elapsed))
+        while True:
+            # 不死模式先结算超时和上一组多按的惩罚，保留本次按键。
+            pending_failure = run.no_fail and (run.multipress_failed or run.is_overdue(elapsed))
+            previous = run.step
+            grade = run.update(elapsed) if pending_failure else run.update(elapsed, pressed, key, released)
+            if grade == BeatGrade.NONE:
+                return
+            prior_checkpoint = state['checkpoint']
+            apply_judgment(state, run, grade)
+            if run.finished:
+                self.local_run = None
+                if state['mode'] == ScreenMode.FAIL:
+                    view.stop_sound()
+            if state['mode'] == ScreenMode.CLEAR or state['checkpoint'] != prior_checkpoint:
+                self._save_run(view)
+            self._publish_run(view, view.start + elapsed, judgment=(previous, run.step, int(grade), elapsed))
+            if not pending_failure or run.finished:
+                return
 
     def _advance_auto_play(self, view, elapsed):
         """
@@ -245,8 +250,7 @@ class ArcadeClient(BaseClient):
         先刷新本地画面，再将对局快照交给服务端转发。
         """
         state = view.state
-        render_state = {key: value for key, value in state.items() if key != 'run_stats'}
-        self._publish_screen(view, render_state, now, view.start, view.origin, judgment)
+        self._publish_screen(view, state, now, view.start, view.origin, judgment)
         snapshot = {key: state[key] for key in RUN_SYNC_FIELDS}
         snapshot['mode'] = int(snapshot['mode'])
         snapshot['grade'] = int(snapshot['grade'])
@@ -263,6 +267,8 @@ class ArcadeClient(BaseClient):
         """
         if state['id'] == self.active:
             self._sync_keymap()
+        if 'run_stats' in state:
+            state = {key: value for key, value in state.items() if key != 'run_stats'}
         self.BroadcastEvent(ClientEvent.AdrbRenderScreen, {
             'state': state, 'now': now, 'start': start, 'origin': origin,
             'center': view.center, 'yaw': view.yaw, 'menu_at': view.menu_at, 'transition': view.transition,
@@ -285,6 +291,8 @@ class ArcadeClient(BaseClient):
             self._publish_run(view, now)
             return
 
+        if auto_play or state['chart'] != path:
+            state.pop('no_fail', None)
         # 续玩先按本机存档恢复检查点，普通开局和重试沿用各自的起点。
         if saved_run:
             checkpoint_statistics = saved_run.get('checkpoint_statistics', (-1, ()))
@@ -308,7 +316,10 @@ class ArcadeClient(BaseClient):
         """
         state = dict(view.state, mode=ScreenMode.PLAY, elapsed=-START_LEAD)
         view.apply(state, view.chart, now, clock_sync=True)
-        self.local_run = RhythmRun(view.chart, state['first_step'], self.input_offset_ms / 1000.0, state['auto_play'])
+        self.local_run = RhythmRun(
+            view.chart, state['first_step'], self.input_offset_ms / 1000.0,
+            auto_play=state['auto_play'], no_fail=state.get('no_fail', False),
+        )
         self._publish_run(view, now, clock_sync=True)
 
     def _save_run(self, view):
@@ -689,7 +700,7 @@ class ArcadeClient(BaseClient):
             view = self.screens.get(self.active)
             if (
                 view and view.transition and view.state['mode'] == ScreenMode.READY
-                and view.state['auto_play'] and not self.menu_open and dimension == view.state['dimension']
+                and view.state.get('auto_play') and not self.menu_open and dimension == view.state['dimension']
                 and page_progress(view.transition, now) == 1.0
             ):
                 self._start_play(view, self.clock())
@@ -756,19 +767,21 @@ class ArcadeClient(BaseClient):
         elif action == "exit":
             self.menu_open = False
             self._send("exit")
-        elif action in ("restart", "restart_checkpoint", "start_auto"):
+        elif action in ("restart", "restart_checkpoint", "start_auto", "stop_auto", "start_no_fail", "stop_no_fail"):
             self.menu_open = False
+            state = dict(view.state)
+            auto_play = state['auto_play']
+            if action == "start_auto":
+                auto_play = True
+            elif action in ("stop_auto", "start_no_fail", "stop_no_fail"):
+                auto_play = self.auto_play = False
+                state['no_fail'] = action == "start_no_fail"
             self._prepare_song(
-                view, dict(view.state), view.chart.path, args.now,
-                from_beginning=action != "restart_checkpoint",
-                auto_play=action == "start_auto" or view.state['auto_play'],
+                view, state, view.chart.path, args.now,
+                from_beginning=action != "restart_checkpoint", auto_play=auto_play,
             )
         elif action == "auto_play":
             self.auto_play = not self.auto_play
-        elif action == "stop_auto":
-            self.menu_open = False
-            self.auto_play = False
-            self._prepare_song(view, dict(view.state), view.chart.path, args.now)
         elif action == "song":
             path = WORLD_CHARTS[view.state['world']][args.value][1]
             self._prepare_song(view, dict(view.state), path, args.now, auto_play=self.auto_play)

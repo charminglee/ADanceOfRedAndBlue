@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-12-01
+#   Date  : 2026-12-04
 #  ⠀
 # =================================================
 
@@ -19,7 +19,7 @@ import mod.client.extraClientApi as client_api
 
 from ...lib.chart import load_chart
 from ...common.config import SCREEN_RANGE
-from ...common.constant import BeatGrade, BlockId, ClientEvent, ClientModule, ScreenMode
+from ...common.constant import BeatGrade, BlockId, ClientEvent, ClientModule, FAILED_GRADES, ScreenMode
 from ...nuoyanlib import client as nyl
 from ...nuoyanlib.client import LvComp
 from .._base.client import BaseClient
@@ -100,7 +100,10 @@ class RendererClient(BaseClient):
             previous, step, grade, elapsed = args.result
             view.judgment(previous, step, args.now)
             if view.camera_track:
-                view.camera.judgment(previous, step, CAMERA_CONDITIONS.get(grade, -1), elapsed + view.origin)
+                condition = CAMERA_CONDITIONS.get(grade, -1)
+                if grade in FAILED_GRADES and view.state['mode'] != ScreenMode.FAIL:
+                    condition = -1
+                view.camera.judgment(previous, step, condition, elapsed + view.origin)
 
     def ready(self, view, player_pos, dimension):
         """

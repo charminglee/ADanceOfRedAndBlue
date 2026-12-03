@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-12-03
+#   Date  : 2026-12-04
 #  ⠀
 # =================================================
 
@@ -13,11 +13,11 @@
 """
 
 
-from ...common.constant import BeatGrade, FAILED_GRADES, ScreenMode
+from ...common.constant import BeatGrade, ScreenMode
 from ...common.worlds import WORLD_IDS
 from ...lib.chart import START_LEAD
 from .menu import MENU_SPAWN
-from .rhythm import is_hit, x_score
+from .rhythm import x_score
 
 
 # region Shared Session State ==================================================
@@ -91,10 +91,12 @@ def start_run(screen, chart, from_beginning, now, checkpoint_statistics=()):
             checkpoint_statistics = (stats['checkpoints_used'], stats['checkpoint_counts'])
         checkpoints_used, counts = checkpoint_statistics
         counts = tuple(counts)
+        if len(counts) == int(BeatGrade.TOO_LATE):
+            counts += (0,)  # 旧检查点没有漏拍统计。
         if checkpoints_used >= 0:
             checkpoints_used += 1
     else:
-        checkpoints_used, counts = 0, (0,) * int(BeatGrade.TOO_LATE)
+        checkpoints_used, counts = 0, (0,) * int(BeatGrade.MISS)
     screen['run_stats'] = {
         'counts': counts, 'checkpoints_used': checkpoints_used, 'checkpoint_counts': counts,
         'by_step': {first_step: (screen['x_score'], counts)},
@@ -131,14 +133,17 @@ def _clear_result(counts, checkpoints_used):
     # 旧存档只保存 X-Score，无法从分数还原检查点前的判定分布。
     if not counts:
         return (0, 0, 0, 0, 0, 0, -1, -1)
-    too_early, very_early, slight_early, minus, perfect, plus, slight_late, very_late, too_late = counts
+    too_early, very_early, slight_early, minus, perfect, plus, slight_late, very_late, too_late, missed = counts
     centered = minus + perfect + plus
     weight = (
         100 * centered + 75 * (slight_early + slight_late)
         + 40 * (very_early + very_late) + 20 * (too_early + too_late)
     )
     accuracy = int(round(weight * 100.0 / sum(counts) * 0.9875 ** checkpoints_used))
-    return (slight_early, centered, slight_late, too_early, very_early, very_late + too_late, accuracy, checkpoints_used)
+    return (
+        slight_early, centered, slight_late, too_early, very_early, very_late + too_late + missed,
+        accuracy, checkpoints_used,
+    )
 
 
 def apply_judgment(screen, run, grade):
@@ -147,12 +152,12 @@ def apply_judgment(screen, run, grade):
     """
     stats = screen['run_stats']
     counts = stats['counts']
-    if counts and BeatGrade.TOO_EARLY <= grade <= BeatGrade.TOO_LATE:
+    if counts and BeatGrade.TOO_EARLY <= grade <= BeatGrade.MISS:
         index = int(grade) - 1
         counts = counts[:index] + (counts[index] + 1,) + counts[index + 1:]
         stats['counts'] = counts
-    if is_hit(grade):
-        previous = screen['step']
+    previous = screen['step']
+    if run.step > previous:
         screen['step'] = run.step
         screen['x_score'] += x_score(grade)
         for floor in range(previous + 1, run.step + 1):
@@ -168,7 +173,7 @@ def apply_judgment(screen, run, grade):
     screen['grade'] = run.feedback_grade
     screen['wrong_input'] = run.wrong_input
     if run.finished:
-        screen['mode'] = ScreenMode.FAIL if grade in FAILED_GRADES else ScreenMode.CLEAR
+        screen['mode'] = ScreenMode.CLEAR if run.step == run.chart.length else ScreenMode.FAIL
         screen['elapsed'] = run.last_feedback_at
         if screen['mode'] == ScreenMode.CLEAR:
             screen['result'] = _clear_result(counts, stats['checkpoints_used'])

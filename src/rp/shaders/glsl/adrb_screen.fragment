@@ -255,7 +255,7 @@ void main() {
     highp vec4 motion = EXTRA_ACTOR_UNIFORM4;
     bool domino = mode == 2.0 && session.z >= 2.0;
     bool mapTail = mode == 2.0 && session.z < 0.0;
-    bool boardTail = mode == 3.0 && scene.z < 0.0;
+    bool boardTail = mode == 3.0 && scene.z <= -1.0;
     highp float flightClock = mapTail ? session.z : session.y;
     bool packedFlight = flightClock < 0.0 && flightClock > -1.0;
     bool hasFlight = packedFlight || boardTail;
@@ -330,11 +330,19 @@ void main() {
             float flash = 1.0 - smoothstep(0.0, 0.14, failAge - FAIL_COLLISION_TIME);
             color = mix(color, vec3(0.91, 0.91, 1.0), 0.55 * flash * flash);
         }
-        if (playing && !hasFlight && view.zoom > 0.0 && scene.z > 0.0) {
-            highp float code = floor(scene.z / 256.0);
-            vec2 center = vec2(mod(scene.z, 256.0), mod(code, 256.0)) * (12.0 / 255.0) - 6.0;
+        bool failureMarker = scene.z > -1.0 && scene.z < 0.0;
+        if (!hasFlight && view.zoom > 0.0 && (playing || (mode == 4.0 && failureMarker)) && scene.z != 0.0) {
+            highp float marker = failureMarker ? -scene.z * 16777216.0 : scene.z;
+            highp float code = floor(marker / 256.0);
+            vec2 center = vec2(mod(marker, 256.0), mod(code, 256.0)) * (12.0 / 255.0) - 6.0;
             float opacity = floor(code / 256.0) / 255.0;
-            color = drawWrongInput(color, boardPoint(p, view) / view.tileSize, center, opacity);
+            highp vec2 point = boardPoint(p, view) / view.tileSize - center;
+            if (failureMarker) {
+                vec2 upright = vec2(dot(point, view.axis), dot(point, vec2(-view.axis.y, view.axis.x)));
+                color = drawNoFailMarker(color, upright, opacity);
+            } else {
+                color = drawWrongInput(color, point, opacity);
+            }
         }
         if (!boardTail && view.zoom > 0.0 && labels.x != 0.0) {
             color = drawJudgments(color, boardPixel, view, track, labels, lastLabel);

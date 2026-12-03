@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-12-03
+#   Date  : 2026-12-04
 #  ⠀
 # =================================================
 
@@ -212,7 +212,7 @@ def _board_frame(
         screen = _pack_circular_planets(mode, dash_phase, color, *clear_orbit)
     return (
         (screen, 0.0, camera_word, 0.0),
-        (tempo, 0.0, 0.0, 0.0),
+        (tempo, 0.0, min(0.0, board.wrong), 0.0),
         board.track,
         pose,
     ), balls

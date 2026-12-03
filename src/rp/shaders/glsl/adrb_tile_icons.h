@@ -71,12 +71,22 @@ vec3 drawDiamondIcon(vec3 color, vec2 point, float scale, vec3 tint) {
     return mix(color, tint, 1.0 - smoothstep(0.021, 0.05, abs(diamond - 0.23)));
 }
 
-vec3 drawWrongInput(vec3 color, vec2 gridPoint, vec2 center, float opacity) {
-    vec2 local = abs(gridPoint - center) / 0.18;
+vec3 drawWrongInput(vec3 color, highp vec2 point, float opacity) {
+    vec2 local = abs(point) / 0.18;
     float disk = 1.0 - smoothstep(0.90, 1.06, length(local));
     float diagonal = min(0.36, (local.x + local.y) * 0.5);
     float crossInk = 1.0 - smoothstep(0.10, 0.18, length(local - vec2(diagonal)));
     return mix(color, mix(INK, RED, crossInk), disk * opacity);
+}
+
+vec3 drawNoFailMarker(vec3 color, highp vec2 point, float opacity) {
+    const float size = 0.44;
+    if (max(abs(point.x), abs(point.y)) >= size * 0.5) {
+        return color;
+    }
+    vec2 local = point * vec2(1.0, -1.0) / size + 0.5;
+    vec4 icon = graphicsSample(NO_FAIL_SPRITE, vec2(64.0), local);
+    return mix(color, icon.rgb, opacity * icon.a);
 }
 
 #endif

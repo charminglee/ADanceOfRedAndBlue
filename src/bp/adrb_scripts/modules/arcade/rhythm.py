@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-12-02
+#   Date  : 2026-12-04
 #  ⠀
 # =================================================
 
@@ -87,13 +87,14 @@ class RhythmRun(object):
     """
     以谱面的绝对时刻判定单局，不累积实际按键带来的时钟偏移。
     """
-    def __init__(self, chart, first_step, input_offset=0.0, auto_play=False):
+    def __init__(self, chart, first_step, input_offset=0.0, auto_play=False, no_fail=False):
         self.first_step = first_step
         self.step = first_step
         self.chart = chart
         self.origin = chart.song_origin(first_step)
         self.judgment_origin = self.origin - input_offset
         self.auto_play = auto_play
+        self.no_fail = no_fail
         self.last_grade = BeatGrade.NONE
         self.feedback_grade = BeatGrade.NONE
         self.last_feedback_at = 0.0
@@ -118,6 +119,15 @@ class RhythmRun(object):
         返回当前落点在校准后对应的按键时刻。
         """
         return self.chart.arcs[self.step].target - self.judgment_origin
+
+    def is_overdue(self, elapsed):
+        """
+        检查当前节拍是否超时，不死模式在有效窗口结束后即可前进。
+        """
+        beat = self.chart.arcs[self.step].beat
+        counted = max(0.065, beat / 3.0)
+        limit = counted if self.no_fail else max(beat, 2.0 * counted)
+        return elapsed - self.target_elapsed > limit
 
     def _apply_multipress(self, elapsed, arc):
         """
@@ -178,7 +188,7 @@ class RhythmRun(object):
             return BeatGrade.NONE
         elif opening_hold and error >= 0.0 and not (pressed and next_is_hold and error <= counted):
             grade = BeatGrade.X_PERFECT
-        elif error > max(arc.beat, 2.0 * counted) or (hold_release and error <= -counted):
+        elif self.is_overdue(elapsed) or (hold_release and error <= -counted):
             grade = BeatGrade.MISS
         elif arc.motion_start > arc.start and elapsed < arc.motion_start - self.judgment_origin:
             return BeatGrade.NONE
@@ -200,6 +210,10 @@ class RhythmRun(object):
             if self.overload > 1.0:
                 grade = BeatGrade.OVERLOAD
 
+        # 在地砖换位前记录失误发生时的球位。
+        failure_marker = self.no_fail and grade in FAILED_GRADES
+        if failure_marker or (pressed and grade in WRONG_INPUT_GRADES):
+            self.wrong_input = (self.step, elapsed, failure_marker)
         self.feedback_grade = grade
         if is_hit(grade):
             if (
@@ -216,9 +230,15 @@ class RhythmRun(object):
             self.multipress_pending = pressed and not next_is_hold and not self.auto_play
         else:
             self.multipress_pending = False
-        if pressed and grade in WRONG_INPUT_GRADES:
-            self.wrong_input = (self.step, elapsed)
+            if self.no_fail and grade == BeatGrade.MISS:
+                self.step = next_step
+                self.hold_keys.clear()
+            elif self.no_fail and grade == BeatGrade.OVERLOAD:
+                self.overload = 0.0
+                self.multipress_damage = 0.0
+                self.consecutive_multipresses = 0
+                self.multipress_failed = False
         self.last_grade = grade
         self.last_feedback_at = elapsed
-        self.finished = grade in FAILED_GRADES or self.step == self.chart.length
+        self.finished = self.step == self.chart.length or (grade in FAILED_GRADES and not self.no_fail)
         return grade

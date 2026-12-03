@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-12-01
+#   Date  : 2026-12-04
 #  ⠀
 # =================================================
 
@@ -212,7 +212,8 @@ class BoardLayer(object):
 
         wrong_marker = 0.0
         if wrong_input:
-            wrong_step, wrong_elapsed = wrong_input
+            wrong_step, wrong_elapsed = wrong_input[:2]
+            failure_marker = len(wrong_input) > 2 and wrong_input[2]
             age = max(0.0, now - start - wrong_elapsed) / WRONG_INPUT_DURATION
             if age < 1.0:
                 wrong_x, wrong_y = self.chart.layout.position(wrong_step, wrong_elapsed + origin, variant)
@@ -231,5 +232,8 @@ class BoardLayer(object):
                     encoded_y = int(round((local_y + 6.0) * 255.0 / 12.0))
                     opacity = max(1, int(round((1.0 - age) * 255.0)))
                     wrong_marker = float(encoded_x + 256 * (encoded_y + 256 * opacity))
+                    if failure_marker:
+                        # (-1, 0) 区分失败图标，保留原来的 24 位坐标和透明度。
+                        wrong_marker /= -(1 << 24)
         orbit = (round(cosine * moving_extent, 4), round(sine * moving_extent, 4))
         return BoardFrame((x, y, render_word, track[3]), orbit, anchor_color, trail, wrong_marker)

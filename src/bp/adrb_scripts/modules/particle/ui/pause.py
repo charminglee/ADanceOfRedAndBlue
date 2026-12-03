@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-12-02
+#   Date  : 2026-12-04
 #  ⠀
 # =================================================
 
@@ -41,11 +41,15 @@ ICONS = {
     for row, key in enumerate(ICON_ROWS)
 }
 ICONS['stop_auto'] = ICONS['start_auto']
+ICONS['start_no_fail'] = tuple(_region(frame * 34, 748, 32, 32) for frame in range(ICON_FRAME_COUNT))
+ICONS['stop_no_fail'] = ICONS['start_no_fail']
 LOCK = _region(232, 424, 14, 16)
 CARD_LABELS = {
     'map': label("back", 96, 22, BODY_SIZE),
     'start_auto': label("automatic", 96, 22, BODY_SIZE),
     'stop_auto': label("stop_auto", 112, 22, BODY_SIZE),
+    'start_no_fail': label("no_fail", 96, 22, BODY_SIZE),
+    'stop_no_fail': label("stop_no_fail", 112, 22, BODY_SIZE),
     'restart': label("restart", 96, 22, BODY_SIZE),
     'details': label("settings", 96, 22, BODY_SIZE),
     'exit': label("exit", 96, 22, BODY_SIZE),
@@ -74,7 +78,7 @@ WHITE = (1.0, 1.0, 1.0)
 PERSPECTIVE_SCALE = 0.973
 CLOSE_DURATION = 0.36
 SHAKE_DURATION = 0.28
-PAUSE_KEYS = ("restart", "restart_checkpoint", "start_auto", "details", "exit")
+PAUSE_KEYS = ("restart", "restart_checkpoint", "start_auto", "start_no_fail", "details", "exit")
 MENU_KEYS = ("map", "details", "exit")
 
 
@@ -109,12 +113,15 @@ class PauseCard(Button):
         x = (left + right) * WIDTH * 0.5 + shift
         y = (top + bottom) * HEIGHT * 0.5 + offset - 4.0 * focus
         width, height = (right - left) * WIDTH * scale, (bottom - top) * HEIGHT * scale
-        shadow_x = x - width * 0.5 - 12.0 * scale + self.surfaces[0].width * 0.25 * scale
+        face_width = (right - left) * WIDTH + 24.0
         shadow_y = y - height * 0.5 - 12.0 * scale + self.surfaces[0].height * 0.25 * scale
         for index, opacity in enumerate((1.0, focus, flash)):
             if opacity:
-                _image(canvas, (self.key, "face", index), self.surfaces[index],
-                       shadow_x, shadow_y, alpha * opacity, 9 + index, scale)
+                surface = self.surfaces[index]
+                _image(
+                    canvas, (self.key, "face", index), surface, x, shadow_y, alpha * opacity,
+                    9 + index, scale, (face_width, surface.height * 0.5),
+                )
 
         if not self.icon_frames:
             _image(canvas, (self.key, "label"), self.label, x, y, alpha, 12, scale)
@@ -139,7 +146,8 @@ def _card(index, count, key, action=None, enabled=True):
     根据当前页的卡片数量居中排布，按顺序交替配色。
     """
     accent = index % 2
-    bounds = centered(0.5 + (index - (count - 1) * 0.5) * 0.177, 0.53, 0.158, 0.221)
+    spacing = min(0.177, 0.725 / max(1, count - 1))
+    bounds = centered(0.5 + (index - (count - 1) * 0.5) * spacing, 0.53, spacing - 0.019, 0.221)
     surfaces = (CARD_ART[accent], CARD_ART[4 + accent], CARD_ART[6 + accent])
     if not enabled:
         surfaces = (CARD_ART[2 + accent],)
@@ -152,6 +160,7 @@ PAUSE_CARDS = tuple(
 )
 LOCKED_CHECKPOINT = _card(1, len(PAUSE_KEYS), "restart_checkpoint", enabled=False)
 STOP_AUTO = _card(2, len(PAUSE_KEYS), "stop_auto")
+STOP_NO_FAIL = _card(3, len(PAUSE_KEYS), "stop_no_fail")
 MENU_CARDS = tuple(_card(index, len(MENU_KEYS), key) for index, key in enumerate(MENU_KEYS))
 BACK = PauseCard("settings_back", centered(0.5, 0.61, 0.16, 0.15), BACK_LABEL, BACK_ART, action="back")
 
@@ -165,14 +174,18 @@ def is_pause_page(state):
 
 def main_cards(state):
     """
-    为绘制和输入选取同一组卡片，同步本轮的检查点和自动模式。
+    为绘制和输入选取同一组卡片，同步检查点和游玩模式。
     """
     if not is_pause_page(state):
         return MENU_CARDS
-    restart, checkpoint, auto, details, exit_card = PAUSE_CARDS
+    restart, checkpoint, auto, no_fail, details, exit_card = PAUSE_CARDS
     if state['mode'] == ScreenMode.CLEAR or state['checkpoint'] < 0:
         checkpoint = LOCKED_CHECKPOINT
-    return restart, checkpoint, STOP_AUTO if state['auto_play'] else auto, details, exit_card
+    if state['auto_play']:
+        auto = STOP_AUTO
+    if state.get('no_fail'):
+        no_fail = STOP_NO_FAIL
+    return restart, checkpoint, auto, no_fail, details, exit_card
 
 
 def card_pose(index, count, opened, closing):
@@ -180,7 +193,9 @@ def card_pose(index, count, opened, closing):
     入场按从左到右的顺序上浮，退场从右到左下沉。
     """
     arrival = smooth((opened - 0.06 - index * 0.08) / 0.26)
-    departure = smooth((closing - (count - 1 - index) * 0.04) / 0.20)
+    fade = 0.20
+    stagger = min(0.04, (CLOSE_DURATION - fade) / max(1, count - 1))
+    departure = smooth((closing - (count - 1 - index) * stagger) / fade)
     return (
         arrival * (1.0 - departure),
         16.0 * (1.0 - arrival) + 12.0 * departure,
