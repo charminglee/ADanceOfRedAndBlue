@@ -3,14 +3,41 @@
 
 struct PlanetFlight {
     highp vec3 timing; // 飞行或余尾进度、飞行时长（秒）、方向和支点标记。
-    highp vec4 path;   // 绕行参数、起点、终点和引导点的编码。
+    highp vec3 orbit;
+    highp vec3 start;
+    highp vec3 finish;
+    highp vec2 guide;
     highp vec3 view;   // 镜头轴向和一砖距的屏幕比例。
     highp vec2 uv;
 };
 
 const float PLANET_FLIGHT_LANDED = 4.0;
 // 零时长使用当前页面的轨道和历史采样。
-const PlanetFlight NO_PLANET_FLIGHT = PlanetFlight(vec3(0.0), vec4(0.0), vec3(0.0), vec2(0.0));
+const PlanetFlight NO_PLANET_FLIGHT = PlanetFlight(
+    vec3(0.0), vec3(0.0), vec3(0.0), vec3(0.0), vec2(0.0), vec3(0.0), vec2(0.0)
+);
+
+PlanetFlight decodePlanetFlight(highp vec3 timing, highp vec4 path, highp vec2 uv) {
+    return PlanetFlight(
+        timing, decodeRenderWord(path.x), decodeRenderWord(path.y), decodeRenderWord(path.z),
+        decodeRenderWord(path.w).xy, vec3(1.0, 0.0, 1.0), uv
+    );
+}
+
+PlanetFlight decodeBoardFlightTail(
+    highp float start, highp float duration, highp vec4 labels, highp float lastLabel, highp vec2 uv
+) {
+    highp vec4 points = vec4(labels.yzw, lastLabel);
+    highp float age = dot(floor(points / 1024.0), vec4(1.0, 8.0, 64.0, 512.0)) / 1023.0;
+    highp float flags = floor(labels.x / 1024.0);
+    points = mod(points, 1024.0);
+    // 飞往棋盘统一转 0.85 圈。从地图起飞时沿用地图一秒一圈的初速度。
+    highp vec3 orbit = vec3(mod(labels.x, 1024.0), floor(0.85 * 512.0 + 0.5), mod(flags, 2.0) * duration);
+    return PlanetFlight(
+        vec3(age, duration / 500.0, flags), orbit, decodeRenderWord(start), vec3(points.xy, 0.0),
+        points.zw, vec3(1.0, 0.0, 1.0), uv
+    );
+}
 
 const float ORBIT_DASH_COUNT = 20.0;
 const float BALL_SCALE = 1.2;
@@ -544,14 +571,16 @@ vec3 drawFlightTrails(
     return smoke * (1.0 - sparks.a) + sparks.rgb;
 }
 
-vec3 drawFlightPlanets(vec3 color, highp vec3 screen, PlanetFlight flight, bool landed) {
+vec3 drawFlightPlanets(
+    vec3 color, highp vec3 screen, PlanetFlight flight, bool landed, highp vec2 point, vec2 nativeOrbit
+) {
     highp float time = landed ? 1.0 : flight.timing.x;
     highp float duration = flight.timing.y;
     highp float elapsed = landed ? duration + flight.timing.x * SMOKE_LIFETIME : time * duration;
-    highp vec3 start = decodeRenderWord(flight.path.y) / 512.0;
-    highp vec3 finish = decodeRenderWord(flight.path.z) / 512.0;
-    highp vec2 guide = decodeRenderWord(flight.path.w).xy / 512.0;
-    highp vec3 orbit = decodeRenderWord(flight.path.x) * (6.283185307179586 / vec3(1024.0, 512.0, 500.0));
+    highp vec3 start = flight.start / 512.0;
+    highp vec3 finish = flight.finish / 512.0;
+    highp vec2 guide = flight.guide / 512.0;
+    highp vec3 orbit = flight.orbit * (6.283185307179586 / vec3(1024.0, 512.0, 500.0));
     highp float total = start.z + finish.z;
     highp float difference = start.z - finish.z;
     highp float guideRadius = 0.25 * total + 0.65 * difference * difference / max(0.001, total);
@@ -561,7 +590,8 @@ vec3 drawFlightPlanets(vec3 color, highp vec3 screen, PlanetFlight flight, bool 
     // 根据当前页镜头还原原有球体的屏幕比例与光照方向。
     float edge = abs(2.0 * time - 1.0);
     float viewWeight = smoothstep(0.0, 1.0, edge);
-    highp vec2 scale = BOARD_GRID_SCALE * mix(1.0, flight.view.z, viewWeight);
+    highp float viewScale = mix(1.0, flight.view.z, viewWeight);
+    highp vec2 scale = BOARD_GRID_SCALE * viewScale;
     highp vec2 pixel = flight.uv + 0.5;
     BallFlightPath path;
     path.start = (start.xy - pixel) / scale;
@@ -588,6 +618,15 @@ vec3 drawFlightPlanets(vec3 color, highp vec3 screen, PlanetFlight flight, bool 
     if (landed) return color;
     float anchorWeight = smoothstep(0.6, 1.0, edge);
     bool redAnchor = anchorWeight == 0.0 || mod(floor(screen.z / 8.0), 2.0) < 0.5;
+    if (time > 0.85) {
+        // 末段对齐接手页面的实际投影，消除打包坐标与原生公转之间的像素偏差。
+        highp mat2 inverse = mat2(flight.view.x, -flight.view.y, flight.view.y, flight.view.x);
+        highp float ratio = flight.view.z / viewScale;
+        highp vec2 pivot = inverse * -point * ratio;
+        highp vec2 moving = pivot + inverse * (nativeOrbit / max(1.0, length(nativeOrbit))) * ratio;
+        highp vec4 target = redAnchor ? vec4(pivot, moving) : vec4(moving, pivot);
+        balls = mix(balls, target, smoothstep(0.85, 1.0, time));
+    }
     highp float rotation = atan(flight.view.y, flight.view.x) * viewWeight;
     highp vec2 axis = vec2(cos(rotation), sin(rotation));
     highp mat2 lightAxes = mat2(axis, vec2(-axis.y, axis.x));
@@ -597,10 +636,10 @@ vec3 drawFlightPlanets(vec3 color, highp vec3 screen, PlanetFlight flight, bool 
 }
 
 // 页面传入一砖距坐标、轨道和拖尾历史，flight 携带飞行或落位后的屏面历史。
-vec3 drawPlanets(vec3 color, vec2 point, vec2 orbit, highp vec3 screen, highp vec4 history, PlanetFlight flight) {
+vec3 drawPlanets(vec3 color, highp vec2 point, vec2 orbit, highp vec3 screen, highp vec4 history, PlanetFlight flight) {
     bool landed = flight.timing.z >= PLANET_FLIGHT_LANDED;
     if (flight.timing.y > 0.0) {
-        color = drawFlightPlanets(color, screen, flight, landed);
+        color = drawFlightPlanets(color, screen, flight, landed, point, orbit);
         if (!landed) return color;
     }
 

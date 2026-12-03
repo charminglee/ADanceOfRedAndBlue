@@ -32,6 +32,16 @@ def pack_render_word(values, base=WORD_BASE):
     return math.ldexp(1.0 + float(mantissa) / MANTISSA_SIZE, exponent)
 
 
+def replace_render_bits(word, offset, width, value):
+    """
+    替换浮点字中指定的整数位，保留其他字段和符号。
+    """
+    fraction, exponent = math.frexp(abs(word))
+    number = (exponent - 1) * MANTISSA_SIZE + int((2.0 * fraction - 1.0) * MANTISSA_SIZE)
+    mask = ((1 << width) - 1) << offset
+    return math.copysign(pack_render_word(((number & ~mask) | (value << offset),)), word)
+
+
 def pack_screen_word(mode, dash_phase=0.0, color=0, phase=0.0, smoke_clock=0, smoke_link=0):
     """
     用负值标记启用的屏幕，并编码模式、球色、轨道相位和粒子时钟。

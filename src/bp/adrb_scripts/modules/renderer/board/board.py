@@ -29,12 +29,16 @@ TEMPO_ICON_LOOP_FRAMES = 20
 BoardFrame = namedtuple("BoardFrame", "track orbit color trail wrong")
 
 
-def _opening_radius(elapsed, duration):
+def _opening_radius(elapsed, duration, from_flight=False):
     """
-    按 OnMusicScheduled 使用的 DOTween 默认 OutQuad 展开半径。
+    按 OnMusicScheduled 的 OutQuad 展开半径，接续飞行时先平滑起步。
     """
     progress = min(1.0, max(0.0, elapsed / duration))
-    return progress * (2.0 - progress)
+    radius = progress * (2.0 - progress)
+    if from_flight:
+        release = min(1.0, progress * 5.0)
+        radius *= release * (2.0 - release)
+    return radius
 
 
 def _orbit_heading(arc, song_time, opening):
@@ -94,6 +98,7 @@ class BoardLayer(object):
         self.chart = chart
         self.planets = PlanetMotion()
         self.launch_sync = ()
+        self.launch_from_flight = False
 
     def _heading_at(self, arc, elapsed, origin, opening, launch_lead):
         """
@@ -151,7 +156,7 @@ class BoardLayer(object):
             arc = self.chart.arcs[step]
             heading = self._heading_at(arc, elapsed, origin, opening, launch_lead)
             if opening:
-                moving_radius *= _opening_radius(launch_elapsed, launch_duration)
+                moving_radius *= _opening_radius(launch_elapsed, launch_duration, self.launch_from_flight)
             if fail_age is not None:
                 velocity = -arc.clockwise * _orbit_speed(arc, song_time)
                 heading, moving_radius = failure_orbit(heading, moving_radius, velocity, fail_age, orbit_radius)
@@ -178,7 +183,7 @@ class BoardLayer(object):
                 """
                 radius = orbit_radius
                 if opening:
-                    radius *= _opening_radius(launch_elapsed - duration, launch_duration)
+                    radius *= _opening_radius(launch_elapsed - duration, launch_duration, self.launch_from_flight)
                 heading = self._heading_at(arc, elapsed - duration, origin, opening, launch_lead)
                 return heading, radius
 
@@ -190,7 +195,9 @@ class BoardLayer(object):
                 age = fail_age - duration
                 radius = orbit_radius
                 if opening:
-                    radius *= _opening_radius(launch_elapsed + min(0.0, age), launch_duration)
+                    radius *= _opening_radius(
+                        launch_elapsed + min(0.0, age), launch_duration, self.launch_from_flight,
+                    )
                 heading = self._heading_at(arc, elapsed + min(0.0, age), origin, opening, launch_lead)
                 return failure_orbit(heading, radius, velocity, age, orbit_radius)
 
@@ -214,7 +221,9 @@ class BoardLayer(object):
                 wrong_heading = self._heading_at(wrong_arc, wrong_elapsed, origin, wrong_opening, launch_lead)
                 wrong_radius = orbit_radius
                 if wrong_opening:
-                    wrong_radius *= _opening_radius(wrong_elapsed + launch_lead, launch_duration)
+                    wrong_radius *= _opening_radius(
+                        wrong_elapsed + launch_lead, launch_duration, self.launch_from_flight,
+                    )
                 local_x = (wrong_x * orbit_radius - x + math.cos(wrong_heading) * wrong_radius) / orbit_radius
                 local_y = (wrong_y * orbit_radius - y + math.sin(wrong_heading) * wrong_radius) / orbit_radius
                 if abs(local_x) <= 6.0 and abs(local_y) <= 6.0:

@@ -26,6 +26,7 @@ class PageMotion(object):
         self.timing = timing
         self.departure, self.departure_balls = departure
         self.from_map = previous['mode'] == ScreenMode.SELECT
+        self.destination_balls = ()
         if timing[0] == TILE_DOMINO:
             return
 
@@ -45,10 +46,13 @@ class PageMotion(object):
             _, started, duration = timing
             self.landing = (tuple(state['menu']), state['menu_elapsed'] + duration, started + duration)
 
-    def compose(self, frame, balls, progress, tail_age=None):
+    def compose(self, frame, balls, progress, tail_age=None, playing=False):
         """
         多米诺按地砖选择画面。双球引路在背景最暗时交接两页。
         """
+        # 游玩开始后继续使用准备页的落点，让旧拖尾留在原处。
+        if not playing:
+            self.destination_balls = balls
         if progress <= 0.0:
             return self.departure
         if self.timing[0] == TILE_DOMINO:
@@ -61,7 +65,7 @@ class PageMotion(object):
 
         visible = self.departure if progress < 0.5 else frame
         return draw_planets(
-            flight_frame=visible, origin=self.departure_balls, target=balls, portal=self.portal,
+            flight_frame=visible, origin=self.departure_balls, target=self.destination_balls, portal=self.portal,
             map_offset=self.map_offset, map_color=self.map_color, landing=self.landing,
-            progress=progress, duration=self.timing[2], tail_age=tail_age,
+            progress=progress, duration=self.timing[2], tail_age=tail_age, board_tail=playing and tail_age is not None,
         )[0]

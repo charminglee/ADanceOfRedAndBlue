@@ -255,15 +255,17 @@ void main() {
     highp vec4 motion = EXTRA_ACTOR_UNIFORM4;
     bool domino = mode == 2.0 && session.z >= 2.0;
     bool mapTail = mode == 2.0 && session.z < 0.0;
+    bool boardTail = mode == 3.0 && scene.z < 0.0;
     highp float flightClock = mapTail ? session.z : session.y;
-    bool hasFlight = flightClock < 0.0 && flightClock > -1.0;
+    bool packedFlight = flightClock < 0.0 && flightClock > -1.0;
+    bool hasFlight = packedFlight || boardTail;
     PlanetFlight flight = NO_PLANET_FLIGHT;
-    if (hasFlight) {
+    if (packedFlight) {
         highp vec3 timing = decodeRenderWord(flightClock * 2.0) / vec3(1023.0, 500.0, 1.0);
         highp vec4 path = mapTail ? motion : vec4(session.w, scene.yzw);
-        flight = PlanetFlight(timing, path, vec3(1.0, 0.0, 1.0), p);
+        flight = decodePlanetFlight(timing, path, p);
     }
-    bool flying = hasFlight && flight.timing.z < PLANET_FLIGHT_LANDED;
+    bool flying = packedFlight && flight.timing.z < PLANET_FLIGHT_LANDED;
     if (mapTail) session.z = 1.0;
     highp vec2 flightPoint = vec2(5.0);
     vec2 flightOrbit = vec2(0.0);
@@ -278,8 +280,10 @@ void main() {
         color = drawTitleScreen(p, session, screen, scene.zw);
     } else if (mode == 2.0 && face.side == 1.0) {
         color = drawMenuMap(face.point, session, screen, scene, EXTRA_ACTOR_UNIFORM3, !hasFlight, flightPoint);
+        if (hasFlight) {
+            flightOrbit = planetOrbit(screen.y, mapTail ? scene.w : 1.0);
+        }
         if (mapTail) {
-            flightOrbit = planetOrbit(screen.y, scene.w);
             flightHistory = vec4(session.y, session.w, scene.yz);
         }
     } else if (mode == 2.0 || mode == 7.0) {
@@ -302,18 +306,20 @@ void main() {
         highp float backgroundTick;
         highp vec3 camera = decodeRenderWord(session.z);
         decodeBoardFields(session.z, camera, scene, track, orbit, labels, lastLabel, backgroundTick);
+        if (boardTail) {
+            flight = decodeBoardFlightTail(scene.z, screen.y, labels, lastLabel, p);
+        }
         BoardView view = decodeBoardView(camera, orbit.zw, trackTileSize(track.z));
         if (hasFlight && view.zoom > 0.0) {
             flight.view = vec3(view.axis, view.tileSize / (TRACK_WORLD_REFERENCE_SIZE * view.zoom));
-            if (!flying) {
-                flightPoint = boardPoint(p, view) / view.tileSize;
-                flightOrbit = orbit.xy / view.tileSize;
-            }
+            flightPoint = boardPoint(p, view) / view.tileSize;
+            flightOrbit = orbit.xy / view.tileSize;
         }
         color = drawSongBackground(color, mod(track.z, TRACK_CHART_BASE), backgroundTick, p,
                                    boardPoint(p, view) + track.xy);
         highp vec4 history = vec4(1.0);
         if (playing) history = vec4(session.y, session.w, scene.w, scene.y);
+        if (boardTail) flightHistory = history;
         if (failed) {
             history = vec4(session.y, session.w, scene.z, scene.w);
             color = mix(color, failureBackdrop(p), failureReveal(failAge));
@@ -330,7 +336,7 @@ void main() {
             float opacity = floor(code / 256.0) / 255.0;
             color = drawWrongInput(color, boardPoint(p, view) / view.tileSize, center, opacity);
         }
-        if (view.zoom > 0.0 && labels.x != 0.0) {
+        if (!boardTail && view.zoom > 0.0 && labels.x != 0.0) {
             color = drawJudgments(color, boardPixel, view, track, labels, lastLabel);
         }
     }

@@ -16,7 +16,7 @@
 from math import ldexp
 
 from .board.track import TRACK_FLOOR_BASE
-from .packing import WORD_BASE, pack_render_word
+from .packing import WORD_BASE, pack_render_word, replace_render_bits
 
 
 JUDGMENT_LIMIT = 5
@@ -62,4 +62,36 @@ def pack_board_frame(frame, layout, step, judgments, now, background_tick):
         (tempo,) + feedback[1:],
         track[:2] + (clock, floor),
         (x, y) + orbit[2:],
+    )
+
+
+def pack_board_flight_tail(frame, path, timing):
+    """
+    借用开局时空闲的判定和误触字段，保留完整的公转拖尾和飞行余尾。
+    """
+    session, feedback, track, orbit = frame
+    heading, start, finish, guide = path
+    age, duration, flags = timing
+
+    # 五个判定字段各有十三位，余尾时钟分布在落点和引导点字段的高位。
+    first = heading[0] + WORD_BASE * flags
+    second = finish[0] + WORD_BASE * (age % 8)
+    third = finish[1] + WORD_BASE * (age // 8 % 8)
+    fourth = guide[0] + WORD_BASE * (age // 64 % 8)
+    fifth = guide[1] + WORD_BASE * (age // 512)
+
+    return (
+        (replace_render_bits(session[0], 10, 10, duration),) + session[1:],
+        (
+            replace_render_bits(feedback[0], 10, 20, third + _LABEL_BASE * (fifth % 128)),
+            feedback[1], -pack_render_word(start), feedback[3],
+        ),
+        track[:2] + (
+            replace_render_bits(track[2], 24, 6, fifth // 128),
+            replace_render_bits(track[3], TRACK_FLOOR_BASE.bit_length() - 1, 12, fourth % 4096),
+        ),
+        (
+            replace_render_bits(orbit[0], 16, 13, first),
+            replace_render_bits(orbit[1], 16, 14, second + _LABEL_BASE * (fourth // 4096)),
+        ) + orbit[2:],
     )

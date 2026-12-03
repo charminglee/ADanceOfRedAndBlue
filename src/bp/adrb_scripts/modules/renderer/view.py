@@ -61,6 +61,7 @@ class ScreenView(object):
         生成当前画面，写入底板并缓存成功提交的值。
         """
         self.page_phase = ()
+        playing = self.state['mode'] == ScreenMode.PLAY
         landing = ()
         tail_age = None
         if self.page_motion:
@@ -71,7 +72,10 @@ class ScreenView(object):
                 self.page_phase = (effect, progress)
             else:
                 arrived_at = started + duration
-                if effect != BALL_FLIGHT or now >= arrived_at + SMOKE_LIFETIME:
+                if (
+                    effect != BALL_FLIGHT or now >= arrived_at + SMOKE_LIFETIME
+                    or (playing and (self.judgments or self.state['wrong_input']))
+                ):
                     self.page_motion = None
                 else:
                     tail_age = now - arrived_at
@@ -86,7 +90,7 @@ class ScreenView(object):
             frame = pack_board_frame(frame, self.board.chart.layout, self.state['step'], self.judgments, now, tick)
         scene_frame = (frame, self.ball_positions)
         if self.page_motion:
-            frame = self.page_motion.compose(frame, self.ball_positions, progress, tail_age)
+            frame = self.page_motion.compose(frame, self.ball_positions, progress, tail_age, playing)
         block_info = LvComp.BlockInfo
         accepted = True
         for index, values in enumerate(frame):
@@ -120,11 +124,16 @@ class ScreenView(object):
         mode = state['mode']
         previous_mode = self.state['mode']
         new_run = state['run'] != self.state['run']
+        continues_flight = (
+            (previous_mode, mode) == (ScreenMode.READY, ScreenMode.PLAY) and not new_run
+            and self.page_motion and bool(self.page_motion.destination_balls)
+        )
         if mode != previous_mode or new_run:
             timing = screen.get('transition', ())
-            self.page_motion = None
-            if timing and self.scene_frame and (timing[0] != BALL_FLIGHT or self.scene_frame[1]):
-                self.page_motion = PageMotion(timing, self.state, state, self.scene_frame)
+            if not continues_flight:
+                self.page_motion = None
+                if timing and self.scene_frame and (timing[0] != BALL_FLIGHT or self.scene_frame[1]):
+                    self.page_motion = PageMotion(timing, self.state, state, self.scene_frame)
             # 连续切页时，只能用实际显示过的页面作离场帧。
             self.scene_frame = ()
         if (
@@ -135,6 +144,8 @@ class ScreenView(object):
         ):
             self._start_scene(chart, camera_track, state)
             self.launch_at = screen['start'] - START_LEAD
+            if continues_flight:
+                self.board.launch_from_flight = True
         elif mode == ScreenMode.PLAY and screen['start'] != self.start:
             # 实际开播后对齐歌曲时间，保持开场发射和公转连续。
             self.board.launch_sync = (now - screen['start'], screen['start'] - self.start)
@@ -189,9 +200,9 @@ class ScreenView(object):
         clear = mode == ScreenMode.CLEAR
         failed = mode == ScreenMode.FAIL
         if ready:
+            # 定格在开局时刻。镜头沿用游玩时的校准偏移，使落点在按键时保持一致。
             ready_age = max(0.0, now - self.launch_at)
             now = self.start
-            input_offset = 0.0
         if playing and state['interrupted']:
             now = self.start + state['elapsed']
         elapsed = now - self.start if playing else state['elapsed']

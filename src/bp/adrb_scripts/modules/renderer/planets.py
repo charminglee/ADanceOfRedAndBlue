@@ -21,6 +21,7 @@ from ..arcade.config import FAIL_ANIMATION_DURATION, FAIL_COLLISION_TIME
 from ..arcade.menu import ORBIT_PERIOD, orbit_heading, title_heading
 from .board.planets import REVOLUTION, SMOKE_LIFETIME, SMOKE_MIN_TRAVEL, SMOKE_PERIOD, SMOKE_SAMPLES, opening_radius
 from .camera.motion import menu_camera_offset
+from .judgments import pack_board_flight_tail
 from .packing import WORD_BASE, pack_camera_word, pack_render_word, pack_screen_word
 
 
@@ -107,7 +108,7 @@ def _pair_pose(balls):
     return ((rx + bx) * 0.5, (ry + by) * 0.5), hypot(dx, dy), atan2(dy, dx)
 
 
-def _pack_flight_point(point, radius=0.0):
+def _flight_point_fields(point, radius=0.0):
     """
     编码双球中心和屏高半径，坐标范围向屏幕外扩展半屏。
     """
@@ -116,7 +117,7 @@ def _pack_flight_point(point, radius=0.0):
         for value in point
     )
     extent = min(WORD_BASE - 1, int(round(radius * _FLIGHT_COORD_SCALE)))
-    return pack_render_word((x, y, extent))
+    return x, y, extent
 
 
 def _menu_frame(mode, now, elapsed, menu, launch, motion, map_view, landing):
@@ -188,7 +189,7 @@ def _board_frame(
 
     ready = mode == ScreenMode.READY
     failed = mode == ScreenMode.FAIL
-    color = 0 if ready else board.color
+    color = board.color
     collapsed = ready or (failed and fail_age >= FAIL_COLLISION_TIME)
     pose = (0.0, 0.0) + orbit[2:] if collapsed else orbit
     balls = _board_balls(pose, tile_size, color, *camera)
@@ -206,7 +207,7 @@ def _board_frame(
             orbit,
         ), balls
     if ready:
-        screen = pack_screen_word(mode, dash_phase)
+        screen = pack_screen_word(mode, dash_phase, color)
     else:
         screen = _pack_circular_planets(mode, dash_phase, color, *clear_orbit)
     return (
@@ -217,7 +218,9 @@ def _board_frame(
     ), balls
 
 
-def _flight_frame(visible, origin, target, portal, map_offset, map_color, landing, progress, duration, tail_age):
+def _flight_frame(
+    visible, origin, target, portal, map_offset, map_color, landing, progress, duration, tail_age, board_tail=False,
+):
     """
     用两页的红蓝球位生成双球引路路径，落位后继续传递尚未消散的历史。
     """
@@ -242,28 +245,33 @@ def _flight_frame(visible, origin, target, portal, map_offset, map_color, landin
     height = min(0.26, 0.12 + 0.17 * hypot((ex - sx) * _SCREEN_ASPECT, ey - sy))
     guide = (0.64 * guide_point[0] + 0.36 * middle[0], 0.64 * guide_point[1] + 0.36 * middle[1] - height)
     map_orbit_time = duration / ORBIT_PERIOD if portal else 0.0
-    orbit = pack_render_word((
+    orbit = (
         int(round(angle / REVOLUTION * WORD_BASE)) % WORD_BASE,
         int(round(sweep / REVOLUTION * _FLIGHT_COORD_SCALE)),
         int(round(map_orbit_time * _FLIGHT_TIME_SCALE)),
-    ))
+    )
 
     path = (
-        orbit, _pack_flight_point((sx, sy), radius), _pack_flight_point((ex, ey), target_radius), _pack_flight_point(guide),
+        orbit, _flight_point_fields((sx, sy), radius), _flight_point_fields((ex, ey), target_radius),
+        _flight_point_fields(guide),
     )
     flags = int(bool(portal) and not landing) + 2 * map_color
     if tail_age is not None:
         flags += _FLIGHT_LANDED_FLAG
         progress = tail_age / SMOKE_LIFETIME
-    # (-1, 0) 是转场专用区间，避开原有拖尾用负号编码的高精度采样字。
-    clock = -0.5 * pack_render_word((
+    timing = (
         int(round(progress * (WORD_BASE - 1))), int(round(duration * _FLIGHT_TIME_SCALE)), flags,
-    ))
+    )
+    if board_tail:
+        return pack_board_flight_tail(visible, path, timing)
+    # (-1, 0) 是转场专用区间，避开原有拖尾用负号编码的高精度采样字。
+    clock = -0.5 * pack_render_word(timing)
+    path = tuple(pack_render_word(fields) for fields in path)
     session, scene = visible[:2]
     if tail_age is not None and landing:
         # 地图已展开，用展开字标记余尾，第四组保留飞行路径，原公转和拖尾数据照常提交。
         return ((session[0], session[1], clock, session[3]),) + visible[1:3] + (path,)
-    return ((session[0], clock, session[2], orbit), (scene[0],) + path[1:]) + visible[2:]
+    return ((session[0], clock, session[2], path[0]), (scene[0],) + path[1:]) + visible[2:]
 
 
 def draw_planets(mode=None, flight_frame=None, **scene):
