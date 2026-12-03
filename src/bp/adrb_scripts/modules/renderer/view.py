@@ -18,13 +18,13 @@ from collections import deque
 from ...common.constant import ScreenMode
 from ...lib.chart import START_LEAD
 from ...nuoyanlib.client import LvComp
-from ..arcade.menu import DIRECTIONS, INTRO_DURATION
-from ..arcade.page_transition import page_progress
+from ..arcade.menu import INTRO_DURATION
+from ..arcade.page_transition import BALL_FLIGHT, page_progress
 from .background.background import background_tick
 from .background.config import SONG_BACKGROUNDS
 from .board.board import BoardLayer, TEMPO_ICON_FPS, TEMPO_ICON_LOOP_FRAMES
-from .board.planets import ORBIT_DASHES_PER_SECOND, PlanetMotion
-from .camera.motion import CameraMotion, FollowCamera
+from .board.planets import ORBIT_DASHES_PER_SECOND, SMOKE_LIFETIME, PlanetMotion
+from .camera.motion import CameraMotion, FollowCamera, menu_camera_offset
 from .judgments import JUDGMENT_LIMIT, pack_board_frame
 from .page_transition import PageMotion
 from .planets import draw_planets
@@ -60,20 +60,33 @@ class ScreenView(object):
         """
         生成当前画面，写入底板并缓存成功提交的值。
         """
-        frame = self.frame(now, input_offset, calibration_heading)
+        self.page_phase = ()
+        landing = ()
+        tail_age = None
+        if self.page_motion:
+            motion = self.page_motion
+            effect, started, duration = motion.timing
+            progress = page_progress(motion.timing, now)
+            if progress < 1.0:
+                self.page_phase = (effect, progress)
+            else:
+                arrived_at = started + duration
+                if effect != BALL_FLIGHT or now >= arrived_at + SMOKE_LIFETIME:
+                    self.page_motion = None
+                else:
+                    tail_age = now - arrived_at
+                    if not motion.landed:
+                        landing = motion.landing
+                        motion.landed = True
+
+        frame = self.frame(now, input_offset, calibration_heading, landing)
         if self.state['mode'] in (ScreenMode.READY, ScreenMode.PLAY, ScreenMode.FAIL, ScreenMode.CLEAR):
             background = self.background
             tick = background_tick(background[1], self.state, now, self.start, self.origin) if background else 0
             frame = pack_board_frame(frame, self.board.chart.layout, self.state['step'], self.judgments, now, tick)
         scene_frame = (frame, self.ball_positions)
-        self.page_phase = ()
         if self.page_motion:
-            progress = page_progress(self.page_motion.timing, now)
-            if progress < 1.0:
-                frame = self.page_motion.compose(frame, self.ball_positions, progress)
-                self.page_phase = (self.page_motion.timing[0], progress)
-            else:
-                self.page_motion = None
+            frame = self.page_motion.compose(frame, self.ball_positions, progress, tail_age)
         block_info = LvComp.BlockInfo
         accepted = True
         for index, values in enumerate(frame):
@@ -82,7 +95,7 @@ class ScreenView(object):
             accepted = block_info.SetBlockEntityExtraUniforms(self.anchor, index + 1, values) and accepted
         if accepted:
             self.uniforms = frame
-            if not self.page_motion:
+            if not self.page_phase:
                 self.scene_frame = scene_frame
 
     def _start_scene(self, chart, camera_track, state):
@@ -155,7 +168,7 @@ class ScreenView(object):
                 self.camera.reset()
             self.board.planets.clear()
 
-    def frame(self, now, input_offset, calibration_heading):
+    def frame(self, now, input_offset, calibration_heading, landing=()):
         """
         组装棋盘、开始地图和双球的渲染参数。
         """
@@ -165,7 +178,7 @@ class ScreenView(object):
         if mode in (ScreenMode.CALIBRATION, ScreenMode.SONGS):
             return draw_planets(mode, now=now, heading=calibration_heading)[0]
         if mode in (ScreenMode.IDLE, ScreenMode.SELECT):
-            return self._menu_frame(now)
+            return self._menu_frame(now, landing)
 
         step = state['step']
         wrong_input = state['wrong_input']
@@ -211,7 +224,7 @@ class ScreenView(object):
         )
         return frame
 
-    def _menu_frame(self, now):
+    def _menu_frame(self, now, landing):
         """
         更新开始地图的镜头与展开进度，并提交标题或地图的小球运动数据。
         """
@@ -222,23 +235,13 @@ class ScreenView(object):
         if mode == ScreenMode.IDLE:
             self.map_reveal = 0.0
         else:
-            x, y, direction, turn = state['menu']
             reveal = min(1.0, elapsed / INTRO_DURATION) if state['menu_intro'] else 1.0
-            # 两轴共用落砖缓动，保留各自原有的镜头跟随范围。
-            travel = min(1.0, elapsed / 0.18)
-            easing = travel * travel * (3.0 - 2.0 * travel)
-            dx, dy = DIRECTIONS[direction]
-            remaining = 1.0 - easing if turn else 0.0
-            horizontal = x - remaining * dx
-            vertical = y - remaining * dy
-            camera_x = round(horizontal - min(1.0, max(-3.0, horizontal)), 4)
-            camera_y = round(vertical - min(2.0, max(0.0, vertical)), 4)
-            self.map_offset = (camera_x, camera_y)
+            self.map_offset = menu_camera_offset(state['menu'], elapsed)
             self.map_reveal = reveal * reveal * (3.0 - 2.0 * reveal)
             map_view = (self.map_offset, reveal, state['resume_world'])
 
         frame, self.ball_positions = draw_planets(
             mode, now=now, elapsed=elapsed, menu=state['menu'], launch=self.menu_launch,
-            motion=self.menu_planets, map_view=map_view,
+            motion=self.menu_planets, map_view=map_view, landing=landing,
         )
         return frame

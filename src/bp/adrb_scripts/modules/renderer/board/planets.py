@@ -108,6 +108,17 @@ class SmokeTrail(object):
         self.samples = [()] * SMOKE_SAMPLES
         self.last_frame = ()
 
+    def seed(self, step, at, pivot, color, heading, radius):
+        """
+        从转场落点接续发射，使首个采样随绕行球连续延伸。
+        """
+        self.clear()
+        self.clock_start = self.step_start = at
+        self.last_frame = (step, 0, at)
+        x = pivot[0] + math.cos(heading) * radius
+        y = pivot[1] + math.sin(heading) * radius
+        self.samples[0] = (0, step, heading, radius, x, y, color, 0)
+
     def frame(self, step, now, pivot, color, position_before, launch=False, orbit_radius=1.0, shrinking=False):
         """
         返回从旧到新的粒子数据、寿命时钟和最新一段的曲线类型。

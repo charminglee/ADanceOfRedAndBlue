@@ -20,6 +20,7 @@ from ..arcade.calibration import BEAT, PI
 from ..arcade.config import FAIL_ANIMATION_DURATION, FAIL_COLLISION_TIME
 from ..arcade.menu import ORBIT_PERIOD, orbit_heading, title_heading
 from .board.planets import REVOLUTION, SMOKE_LIFETIME, SMOKE_MIN_TRAVEL, SMOKE_PERIOD, SMOKE_SAMPLES, opening_radius
+from .camera.motion import menu_camera_offset
 from .packing import WORD_BASE, pack_camera_word, pack_render_word, pack_screen_word
 
 
@@ -32,6 +33,7 @@ _GRID_SCALE = (0.112 / _SCREEN_ASPECT, -0.112)
 _WORLD_TILE_SIZE = 1.5
 _FLIGHT_COORD_SCALE = WORD_BASE / 2.0
 _FLIGHT_TIME_SCALE = 500.0
+_FLIGHT_LANDED_FLAG = 4
 
 
 def _pack_circular_planets(mode, dash_phase, color, velocity, age):
@@ -116,7 +118,7 @@ def _pack_flight_point(point, radius=0.0):
     return pack_render_word((x, y, extent))
 
 
-def _menu_frame(mode, now, elapsed, menu, launch, motion, map_view):
+def _menu_frame(mode, now, elapsed, menu, launch, motion, map_view, landing):
     """
     编码标题和开始地图共用的公转、虚线交接与拖尾。
     """
@@ -140,6 +142,13 @@ def _menu_frame(mode, now, elapsed, menu, launch, motion, map_view):
         """
         radius = opening_radius(launch_elapsed - age, duration) if turn == launch_turn else 1.0
         return heading + speed * age, radius
+
+    if landing:
+        (land_x, land_y, land_direction, land_turn), land_elapsed, at = landing
+        land_heading = orbit_heading(land_direction, 0.0) - speed * land_elapsed
+        motion.smoke.seed(
+            land_turn, at, (land_x, land_y), 1 - land_turn % 2, land_heading, opening_radius(land_elapsed, duration),
+        )
 
     _, radius = position_before(0.0)
     extent, (smoke, clock, link) = motion.sample(turn, now, (x, y), color, radius, 1, position_before)
@@ -204,24 +213,27 @@ def _board_frame(mode, board, focus, tile_size, camera, tempo_frame, dash_phase,
     ), balls
 
 
-def _flight_frame(visible, origin, target, portal, map_frame, progress, duration, map_color, arrival_angle):
+def _flight_frame(visible, origin, target, portal, map_offset, map_color, landing, progress, duration, tail_age):
     """
-    用两页的实际红蓝球位生成双球引路的路径和拖尾时钟。
+    用两页的红蓝球位生成双球引路路径，落位后继续传递尚未消散的历史。
     """
     (sx, sy), radius, angle = _pair_pose(origin)
-    (ex, ey), target_radius, _ = _pair_pose(target)
     sweep = REVOLUTION * 0.85
-    flags = 0
-    if arrival_angle is None:
-        flags = 1 + 2 * map_color
-    elif radius < 0.001:
-        angle = arrival_angle - sweep
-    else:
-        sweep = (arrival_angle - angle) % REVOLUTION
-        if sweep < REVOLUTION * 0.35:
-            sweep += REVOLUTION
-
-    portal = _map_point(portal, (map_frame[1][0], map_frame[2][2]))
+    if landing:
+        # 落点取转场结束时刻的公转相位和镜头，飞行历史使用同一条轨迹。
+        menu, elapsed, _ = landing
+        map_offset = menu_camera_offset(menu, elapsed)
+        heading = orbit_heading(menu[2], 0.0) - REVOLUTION / ORBIT_PERIOD * elapsed
+        target = _map_balls(menu[:2], map_offset, heading, opening_radius(elapsed, ORBIT_PERIOD * 0.25), map_color)
+        arrival_angle = -heading + (0.0 if map_color else pi)
+        if radius < 0.001:
+            angle = arrival_angle - sweep
+        else:
+            sweep = (arrival_angle - angle) % REVOLUTION
+            if sweep < REVOLUTION * 0.35:
+                sweep += REVOLUTION
+    (ex, ey), target_radius, _ = _pair_pose(target)
+    portal = _map_point(portal, map_offset)
     height = min(0.26, 0.12 + 0.17 * hypot((ex - sx) * _SCREEN_ASPECT, ey - sy))
     guide = (0.64 * portal[0] + 0.18 * (sx + ex), 0.64 * portal[1] + 0.18 * (sy + ey) - height)
     orbit = pack_render_word((
@@ -230,18 +242,22 @@ def _flight_frame(visible, origin, target, portal, map_frame, progress, duration
         int(round(duration / ORBIT_PERIOD * _FLIGHT_TIME_SCALE)),
     ))
 
+    path = (
+        orbit, _pack_flight_point((sx, sy), radius), _pack_flight_point((ex, ey), target_radius), _pack_flight_point(guide),
+    )
+    flags = int(not landing) + 2 * map_color
+    if tail_age is not None:
+        flags += _FLIGHT_LANDED_FLAG
+        progress = tail_age / SMOKE_LIFETIME
     # (-1, 0) 是转场专用区间，避开原有拖尾用负号编码的高精度采样字。
     clock = -0.5 * pack_render_word((
         int(round(progress * (WORD_BASE - 1))), int(round(duration * _FLIGHT_TIME_SCALE)), flags,
     ))
     session, scene = visible[:2]
-    return (
-        (session[0], clock, session[2], orbit),
-        (
-            scene[0], _pack_flight_point((sx, sy), radius), _pack_flight_point((ex, ey), target_radius),
-            _pack_flight_point(guide),
-        ),
-    ) + visible[2:]
+    if tail_age is not None and landing:
+        # 地图已展开，用展开字标记余尾，第四组保留飞行路径，原公转和拖尾数据照常提交。
+        return ((session[0], session[1], clock, session[3]),) + visible[1:3] + (path,)
+    return ((session[0], clock, session[2], orbit), (scene[0],) + path[1:]) + visible[2:]
 
 
 def draw_planets(mode=None, flight_frame=None, **scene):

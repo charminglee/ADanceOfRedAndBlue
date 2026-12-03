@@ -18,6 +18,7 @@ from heapq import heappop, heappush
 import math
 import random
 
+from ...arcade.menu import DIRECTIONS
 from .cues import LAST_REFERENCES, CameraCue
 from .easing import ease_value
 
@@ -27,6 +28,22 @@ PULSE_DURATION = 1.0
 FLOOR_ROTATION_DURATION = 5.0
 ZERO = (0.0, 0.0)
 NO_TIME = float("-inf")
+
+
+def menu_camera_offset(menu, elapsed):
+    """
+    取开始地图的镜头位置，供页面和双球的落点共用。
+    """
+    x, y, direction, turn = menu
+    travel = min(1.0, elapsed / 0.18)
+    remaining = 1.0 - travel * travel * (3.0 - 2.0 * travel) if turn else 0.0
+    dx, dy = DIRECTIONS[direction]
+    horizontal = x - remaining * dx
+    vertical = y - remaining * dy
+    return (
+        round(horizontal - min(1.0, max(-3.0, horizontal)), 4),
+        round(vertical - min(2.0, max(0.0, vertical)), 4),
+    )
 
 
 def _lerp(start, end, ratio):
