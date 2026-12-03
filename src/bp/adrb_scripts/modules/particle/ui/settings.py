@@ -16,18 +16,24 @@
 from ....common.constant import ScreenMode
 from .atlas import GEAR
 from .pause import (
-    BACK, CLOSE_DURATION, ICON_FRAME_COUNT, ICON_FRAME_DURATION, card_pose, draw_context,
-    draw_interrupt_notice, draw_heading, draw_mask, is_pause_page, main_cards, shake_offset,
+    BACK, CLOSE_DURATION, HEIGHT, ICON_FRAME_COUNT, ICON_FRAME_DURATION, WIDTH, OffsetAdjustment, OffsetButton,
+    card_pose, draw_context, draw_heading, draw_interrupt_notice, draw_mask, is_pause_page, main_cards, shake_offset,
 )
 from .song_select_art import SONG_ENTRY, image as song_image
 from .timeline import PRESS_DURATION, Transition, press_scale, smooth, unit
-from .widgets import Button
+from .widgets import BODY_SIZE, Button, centered
 
 
 ENTRY = Button("settings_entry", (0.885, 0.04, 0.972, 0.17), (GEAR, 0.044, 0.069), "menu")
 ICON_DURATION = ICON_FRAME_COUNT * ICON_FRAME_DURATION
 FOOTER_ENTER_DELAY = 0.50
 FOOTER_FADE_DURATION = 0.26
+PAUSE_OFFSET_BUTTONS = tuple(
+    OffsetButton(
+        ("pause_offset", delta), centered(x / WIDTH, 382.0 / HEIGHT, 34.0 / WIDTH, 34.0 / HEIGHT), delta, BODY_SIZE,
+    )
+    for delta, x in ((-10, 290.0), (-1, 332.0), (1, 436.0), (10, 478.0))
+)
 
 
 class SettingsMenu(object):
@@ -35,7 +41,8 @@ class SettingsMenu(object):
     管理本地设置菜单、详情页和所有控件的入场、焦点及按压动画。
     """
     def __init__(self):
-        self.index = 0
+        self.row = 0
+        self.indices = [0, 0]
         self.page = ""
         self.opened_at = None
         self.closed_at = None
@@ -45,6 +52,7 @@ class SettingsMenu(object):
         self.pressed = (None, 0.0)
         self.footer_at = None
         self.pending = None
+        self.adjustment = OffsetAdjustment(PAUSE_OFFSET_BUTTONS, compact=True)
 
     def toggle(self, state, now):
         """
@@ -53,7 +61,8 @@ class SettingsMenu(object):
         if self.pending:
             return ()
         if self.page == "details":
-            self.index = 0
+            self.row = 0
+            self.indices = [0, 0]
             self.page = "main"
             self.details.set(0.0, now)
             return ()
@@ -63,7 +72,8 @@ class SettingsMenu(object):
         if self.page:
             self.close(now)
         else:
-            self.index = 0
+            self.row = 0
+            self.indices = [0, 0]
             self.page = "main"
             self.opened_at = now
             self.closed_at = None
@@ -71,6 +81,7 @@ class SettingsMenu(object):
             self.focus.clear()
             self.hovered_at.clear()
             self.footer_at = None
+            self.adjustment = OffsetAdjustment(PAUSE_OFFSET_BUTTONS, compact=True)
         return "menu", bool(self.page)
 
     def close(self, now):
@@ -91,13 +102,15 @@ class SettingsMenu(object):
             return True, self.toggle(state, now)
         if not self.page:
             return False, ()
-        buttons = (BACK,) if self.page == "details" else main_cards(state)
-        for index, button in enumerate(buttons):
-            if not button.hit(point) or not self.can_press(index, buttons, now):
-                continue
-            self.pressed = (button.key, now)
-            self.pending = (button.action, now + PRESS_DURATION)
-            break
+        for buttons in self.rows(state):
+            for index, button in enumerate(buttons):
+                if not button.hit(point) or not self.can_press(index, buttons, now):
+                    continue
+                self.pressed = (button.key, now)
+                if buttons is PAUSE_OFFSET_BUTTONS:
+                    return True, (button.action, button.value)
+                self.pending = (button.action, now + PRESS_DURATION)
+                return True, ()
         return True, ()
 
     def can_press(self, index, buttons, now):
@@ -110,7 +123,11 @@ class SettingsMenu(object):
         detail = self.details.value(now)
         if self.page == "details":
             return detail >= 0.55
-        return detail <= 0.45 and card_pose(index, len(buttons), age, 0.0)[0] >= 0.5
+        if detail > 0.45:
+            return False
+        if buttons is PAUSE_OFFSET_BUTTONS:
+            return age >= FOOTER_ENTER_DELAY + FOOTER_FADE_DURATION * 0.5
+        return card_pose(index, len(buttons), age, 0.0)[0] >= 0.5
 
     def is_visible(self, now):
         """
@@ -120,14 +137,35 @@ class SettingsMenu(object):
             self.closed_at is None or now - self.closed_at < CLOSE_DURATION
         )
 
-    def selected(self, state, step=0):
+    def rows(self, state):
         """
-        按显示顺序移动焦点，跳过不可用的检查点操作。
+        提供当前菜单页的控件行，供触屏、键盘和快捷键提示共用。
         """
-        buttons = (BACK,) if self.page == "details" else main_cards(state)
-        enabled = [button for button in buttons if button.enabled]
-        self.index = (self.index + step) % len(enabled)
-        return enabled[self.index]
+        if self.page == "details":
+            return ((BACK,),)
+        cards = (main_cards(state),)
+        return cards + (PAUSE_OFFSET_BUTTONS,) if is_pause_page(state) else cards
+
+    def selected(self, state, step=0, row_step=0):
+        """
+        换行时按横向距离选中最近的可用按钮，行内按显示顺序移动焦点。
+        """
+        rows = self.rows(state)
+        last_row = len(rows) - 1
+        current_row = min(self.row, last_row)
+        target_row = max(0, min(last_row, current_row + row_step))
+        enabled = [button for button in rows[current_row] if button.enabled]
+        index = self.indices[current_row] % len(enabled)
+        if target_row != current_row:
+            x = enabled[index].center[0]
+            enabled = [button for button in rows[target_row] if button.enabled]
+            index = min(range(len(enabled)), key=lambda candidate: abs(enabled[candidate].center[0] - x))
+        elif last_row == 0:
+            step += row_step
+        self.row = target_row
+        index = (index + step) % len(enabled)
+        self.indices[self.row] = index
+        return enabled[index]
 
     def advance(self, now):
         """
@@ -138,7 +176,8 @@ class SettingsMenu(object):
         action, _ = self.pending
         if action in ("details", "back"):
             self.pending = None
-            self.index = 0
+            self.row = 0
+            self.indices = [0, 0]
             self.page = "details" if action == "details" else "main"
             self.details.set(float(self.page == "details"), now)
             return ()
@@ -177,7 +216,7 @@ class SettingsMenu(object):
             flash = min(smooth(age / 0.06), 1.0 - smooth((age - 0.06) / 0.14))
         button.draw(canvas, alpha, shift, offset, scale, focus if button.enabled else 0.0, flash, frame)
 
-    def _draw_main(self, canvas, state, chart, point, now, opened, closing, detail):
+    def _draw_main(self, canvas, state, chart, point, now, opened, closing, detail, offset_ms):
         """
         合成暂停首页及其入场、退场和切页动画。
         """
@@ -201,7 +240,12 @@ class SettingsMenu(object):
                 self._draw_card(canvas, button, alpha * opacity, shift, offset, scale,
                                 hover if alpha > 0.5 else None, now)
 
-        if not pause_page or not show_interrupt_notice:
+        if not pause_page:
+            return
+        footer = smooth((opened - FOOTER_ENTER_DELAY) / FOOTER_FADE_DURATION)
+        alpha = text_alpha * footer
+        self.adjustment.draw(canvas, offset_ms, now, hover if footer >= 0.5 else None, self.pressed, alpha, shift)
+        if not show_interrupt_notice:
             return
         footer_flash = 0.0
         if self.footer_at is not None:
@@ -209,10 +253,9 @@ class SettingsMenu(object):
             age = now - max(self.footer_at, self.opened_at + FOOTER_ENTER_DELAY + FOOTER_FADE_DURATION)
             shift += shake_offset(age)
             footer_flash = 1.0 - abs(2.0 * unit(age / 0.50) - 1.0)
-        alpha = text_alpha * smooth((opened - FOOTER_ENTER_DELAY) / FOOTER_FADE_DURATION)
         draw_interrupt_notice(canvas, alpha, shift, footer_flash)
 
-    def draw(self, canvas, state, chart, point, mobile, now):
+    def draw(self, canvas, state, chart, point, mobile, now, offset_ms=0):
         """
         绘制屏内遮罩、菜单页与现有移动端入口。
         """
@@ -223,7 +266,7 @@ class SettingsMenu(object):
             draw_mask(canvas, opened, closing)
             # 两页共用粒子深度，先淡出旧页，再淡入新页。
             if detail < 0.5:
-                self._draw_main(canvas, state, chart, point, now, opened, closing, detail)
+                self._draw_main(canvas, state, chart, point, now, opened, closing, detail, offset_ms)
             elif detail > 0.5:
                 opacity = 2.0 * detail - 1.0
                 shift = 40.0 * (1.0 - detail)

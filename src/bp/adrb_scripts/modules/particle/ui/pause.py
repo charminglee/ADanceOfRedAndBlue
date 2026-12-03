@@ -9,15 +9,18 @@
 
 
 """
-实现暂停和菜单覆盖层，管理主卡片、设置子页、图标序列帧、焦点、入场退场与移动端入口交互。
+绘制暂停菜单覆盖层，以及暂停页和校准页共用的偏移控件。
 """
 
 
 from ....common.constant import ScreenMode
 from ....common.worlds import WORLD_CHARTS
 from .atlas import Atlas, Region, glow
-from .timeline import smooth, unit
-from .widgets import BODY_SIZE, TITLE_SIZE, Button, Label, SONG_SUBTITLES, centered, label
+from .font_layout import FONT_SIZE
+from .timeline import Transition, press_scale, smooth, unit
+from .widgets import (
+    BODY_SIZE, GLYPHS, MUTED, SMALL_BODY_SIZE, TITLE_SIZE, Button, Label, SONG_SUBTITLES, centered, label,
+)
 
 
 ATLAS = Atlas("nuoyan:adrb_ui_pause", 1024, 2048)
@@ -60,7 +63,7 @@ TITLES = tuple(label(key, 104, 48, TITLE_SIZE, shadow=True) for key in ("pause",
 DIVIDER = _region(0, 652, 224, 2)
 LIGHTS = tuple(glow(_region(232 + index * 36, 638, 32, 32)) for index in range(3))
 MASK = _region(0, 680, 364, 6)
-INTERRUPT_NOTICE = label("pause_blocked", 384, 22, BODY_SIZE)
+INTERRUPT_NOTICE = label("pause_blocked", 384, 22, SMALL_BODY_SIZE)
 MAP_CONTEXT = label("pause_map", 256, 22, BODY_SIZE)
 PAGE_CONTEXTS = {
     ScreenMode.SONGS: label("pause_songs", 256, 22, BODY_SIZE),
@@ -267,4 +270,123 @@ def draw_interrupt_notice(canvas, alpha, shift, flash):
     展示歌曲中断后无法继续的状态说明。
     """
     tint = (1.0, 1.0 - 0.42 * flash, 1.0 - 0.35 * flash)
-    _image(canvas, "pause_interrupt_notice", INTERRUPT_NOTICE, 384.0 + shift, 407.0, alpha, tint=tint)
+    _image(canvas, "pause_interrupt_notice", INTERRUPT_NOTICE, 384.0 + shift, 462.0, alpha, tint=tint)
+
+
+# region Input Offset ==================================================
+
+
+CALIBRATION_ATLAS = Atlas("nuoyan:adrb_ui_calibration", 1024, 512)
+
+
+def calibration_region(x, y, width, height):
+    """
+    从校准图集读取两倍分辨率的区域。
+    """
+    return Region(CALIBRATION_ATLAS, x * 2, y * 2, width * 2, height * 2)
+
+
+BUTTON_FACE = calibration_region(108, 0, 68, 68)
+BUTTON_FOCUS = tuple(glow(calibration_region(x, 0, 68, 68)) for x in (180, 252))
+BUTTON_FLASH = tuple(glow(calibration_region(x, 0, 68, 68)) for x in (324, 396))
+OFFSET_GLYPHS = {char: Label(char, 40, 44, TITLE_SIZE, align=0.0) for char in u"+-0123456789—"}
+SMALL_OFFSET_GLYPHS = {char: Label(char, 40, 44, BODY_SIZE, align=0.0) for char in OFFSET_GLYPHS}
+UNIT = label("milliseconds", 26, 44, BODY_SIZE, align=0.0)
+SMALL_UNIT = label("milliseconds", 26, 44, SMALL_BODY_SIZE, align=0.0)
+UNIT_GAP = 4.0
+
+
+class OffsetButton(Button):
+    """
+    绑定步长、命中区域和刻角按键反馈。
+    """
+    def __init__(self, key, bounds, delta, size):
+        sign = Label("-10" if delta == 10 else "%+d" % delta, 44, 44, size)
+        if delta == 10:
+            # 十毫秒按钮共用数字位置，对齐加减号的可见左缘。
+            _, left, top, right, bottom = sign.placements[0]
+            bearing = 3.0 * size / FONT_SIZE
+            sign.placements[0] = (GLYPHS[u"+"], left - bearing, top, right - bearing, bottom)
+        super(OffsetButton, self).__init__(key, bounds, sign, "calibration_offset", delta)
+        # 图集中的 68 像素包含四周留白，实际按钮面为 44 像素。
+        face_size = (bounds[2] - bounds[0]) * WIDTH * (68.0 / 44.0)
+        self.face_size = (face_size, face_size)
+
+    def draw(self, canvas, alpha, shift, focus, pressed, now):
+        """
+        绘制按钮面、焦点光与按压反馈，文字沿用各页面的字号。
+        """
+        x, y = self.center
+        x = x * WIDTH + shift
+        y = y * HEIGHT - 4.0 * focus
+        pressed_key, pressed_at = pressed
+        scale = press_scale(now, pressed_at) if pressed_key == self.key else 1.0
+        accent = int(self.value > 0)
+        _image(canvas, (self.key, "face"), BUTTON_FACE, x, y, alpha, 9, scale, self.face_size)
+        if focus:
+            _image(canvas, (self.key, "focus"), BUTTON_FOCUS[accent], x, y, alpha * focus, 10, scale, self.face_size)
+        elapsed = now - pressed_at
+        if pressed_key == self.key and elapsed < 0.20:
+            flash = smooth(elapsed / 0.06) * (1.0 - smooth((elapsed - 0.06) / 0.14))
+            _image(canvas, (self.key, "flash"), BUTTON_FLASH[accent], x, y, alpha * flash, 11, scale, self.face_size)
+        _image(canvas, (self.key, "sign"), self.label, x, y, alpha, 12, scale)
+
+
+def draw_milliseconds(canvas, value, x, y, alpha, roll=(0.0, 1.0), compact=False):
+    """
+    将带符号的偏移值和毫秒单位作为一组居中，并对齐文字基线。
+    """
+    if value is None:
+        text = u"—"
+    else:
+        text = u"%+d" % value if value > 0 else u"%d" % value
+    number_glyphs, suffix = (SMALL_OFFSET_GLYPHS, SMALL_UNIT) if compact else (OFFSET_GLYPHS, UNIT)
+    glyphs = [number_glyphs[char] for char in text]
+    width = sum(glyph.advance for glyph in glyphs) + UNIT_GAP + suffix.advance
+    left = x - width * 0.5
+    key = "pause_milliseconds" if compact else "milliseconds"
+    for index, glyph in enumerate(glyphs):
+        _image(canvas, (key, index), glyph, left + glyph.width * 0.25, y + roll[0], alpha * roll[1])
+        left += glyph.advance
+    unit_y = y + (1.25 if compact else 7.0)
+    _image(canvas, key + "_unit", suffix, left + UNIT_GAP + suffix.width * 0.25, unit_y, alpha, tint=MUTED)
+
+
+class OffsetAdjustment(object):
+    """
+    让偏移控件共用焦点过渡和数值变动动画。
+    """
+    def __init__(self, buttons, compact=False):
+        self.buttons = buttons
+        self.compact = compact
+        self.focus = tuple(Transition(0.12) for _ in buttons)
+        self.reset_value()
+
+    def reset_value(self):
+        """
+        切换面板时从当前偏移值开始，清除上一面板的滚动状态。
+        """
+        self.last_value = None
+        self.roll = (0, 0.0)
+
+    def draw(self, canvas, value, now, point, pressed, alpha, shift):
+        """
+        以按钮高度为基准居中排版，并在数值变化时播放滚动。
+        """
+        if self.last_value is not None and value != self.last_value:
+            self.roll = (1 if value > self.last_value else -1, now)
+        self.last_value = value
+        direction, at = self.roll
+        progress = 1.0 - (1.0 - unit((now - at) / 0.15)) ** 3 if direction else 1.0
+        distance = 5.0 if self.compact else 10.0
+        roll = (direction * distance * (1.0 - progress), progress)
+        draw_milliseconds(
+            canvas, value, WIDTH * 0.5 + shift, self.buttons[0].center[1] * HEIGHT, alpha, roll, self.compact,
+        )
+
+        for button, focus in zip(self.buttons, self.focus):
+            focus.set(float(button.hit(point)), now)
+            button.draw(canvas, alpha, shift, focus.value(now), pressed, now)
+
+
+# endregion

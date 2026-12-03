@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-12-01
+#   Date  : 2026-12-04
 #  ⠀
 # =================================================
 
@@ -29,6 +29,7 @@ COPPER = (0.78, 0.54, 0.36)
 TITLE_SIZE = 40
 SUBTITLE_SIZE = 24
 BODY_SIZE = 18
+SMALL_BODY_SIZE = 14
 FONT = Atlas("nuoyan:adrb_ui_font", *ATLAS_SIZE)
 GLYPHS = {
     char: Region(FONT, int(u * FONT.width), int(v * FONT.height), CELL_SIZE, CELL_SIZE)

@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-12-02
+#   Date  : 2026-12-04
 #  ⠀
 # =================================================
 
@@ -17,7 +17,6 @@ import mod.client.extraClientApi as client_api
 
 from ..common.constant import ScreenMode
 from ..modules.arcade.calibration import CalibrationPhase
-from ..modules.particle.ui.pause import BACK as BACK_BUTTON, main_cards
 
 
 CONTENT = (
@@ -36,13 +35,17 @@ def page_hints(view, frame):
     mode = state['mode']
     if menu.pending or songs and songs.busy:
         return None
-    if menu.page == "details":
-        return (("空格", "返回"), BACK) if menu.can_press(0, (BACK_BUTTON,), frame.now) else (BACK,)
     if menu.page:
-        buttons = main_cards(state)
-        index = buttons.index(menu.selected(state))
-        rows = (CONFIRM,) if menu.can_press(index, buttons, frame.now) else ()
+        selected = menu.selected(state)
+        button_rows = menu.rows(state)
+        buttons = button_rows[menu.row]
+        confirm = menu.can_press(buttons.index(selected), buttons, frame.now)
+        if menu.page == "details":
+            return (("空格", "返回"), BACK) if confirm else (BACK,)
+        rows = (CONFIRM,) if confirm else ()
         rows += ((("A", "D"), "切换"),)
+        if len(button_rows) > 1:
+            rows += ((("W", "S"), "切换行"),)
         return rows if state['interrupted'] else rows + (("Esc", "关闭"),)
     if mode == ScreenMode.SONGS:
         if not songs:

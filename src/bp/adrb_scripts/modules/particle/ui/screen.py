@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-12-02
+#   Date  : 2026-12-04
 #  ⠀
 # =================================================
 
@@ -169,8 +169,9 @@ class ScreenUI(object):
 
         if self.menu.page:
             if not self.menu.pending:
-                step = {"up": -1, "decrease": -1, "down": 1, "increase": 1}.get(kind, 0)
-                button = self.menu.selected(self.state, step)
+                step = {"decrease": -1, "increase": 1}.get(kind, 0)
+                row_step = {"up": -1, "down": 1}.get(kind, 0)
+                button = self.menu.selected(self.state, step, row_step)
                 if kind == "confirm":
                     return self.menu.press(self.state, button.center, False, now)
             return True, ()
@@ -240,7 +241,8 @@ class ScreenUI(object):
 
         if local:
             reload_notice(canvas, local.reload_status)
-            self._draw_menu(canvas, point, local.mobile, now)
+            offset_ms = int(round(local.input_offset * 1000.0))
+            self._draw_menu(canvas, point, local.mobile, now, offset_ms)
         self.sprites = canvas.sprites
         transition = args.get('transition')
         if not transition:
@@ -264,12 +266,12 @@ class ScreenUI(object):
             for key, sprite in sprites.iteritems()
         } if alpha > 0.0 else {})
 
-    def _draw_menu(self, canvas, point, mobile, now):
+    def _draw_menu(self, canvas, point, mobile, now, offset_ms):
         """
         将设置菜单整组放到基础页面之前，保留组内层级和正面投影尺寸。
         """
         overlay = Canvas()
-        self.menu.draw(overlay, self.state, self.chart, point, mobile, now)
+        self.menu.draw(overlay, self.state, self.chart, point, mobile, now, offset_ms)
         if not overlay.sprites:
             return
 

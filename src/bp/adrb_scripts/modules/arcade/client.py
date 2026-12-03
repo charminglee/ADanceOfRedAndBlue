@@ -73,6 +73,7 @@ class ArcadeClient(BaseClient):
         self.calibration_inputs = []
         self.calibration_audio = ""
         self.input_offset_ms = 0
+        self.run_input_offset = 0.0
         self.last_run = {}
         self.player_hidden = False
         self.input_context = ("", None, False)
@@ -103,6 +104,7 @@ class ArcadeClient(BaseClient):
         self.input_offset_ms = 0
         if 'version' in saved_offsets and saved_offsets['version'] == CALIBRATION_VERSION:
             self.input_offset_ms = saved_offsets['input']
+        self.run_input_offset = self.input_offset_ms / 1000.0
         self.last_run = nyl.read_setting(Data.LAST_RUN_STORE, {}, True)
         if not self.last_run:
             progress = nyl.read_setting(Data.PROGRESS_STORE, {}, True)
@@ -316,8 +318,9 @@ class ArcadeClient(BaseClient):
         """
         state = dict(view.state, mode=ScreenMode.PLAY, elapsed=-START_LEAD)
         view.apply(state, view.chart, now, clock_sync=True)
+        self.run_input_offset = self.input_offset_ms / 1000.0
         self.local_run = RhythmRun(
-            view.chart, state['first_step'], self.input_offset_ms / 1000.0,
+            view.chart, state['first_step'], self.run_input_offset,
             auto_play=state['auto_play'], no_fail=state.get('no_fail', False),
         )
         self._publish_run(view, now, clock_sync=True)
@@ -682,6 +685,7 @@ class ArcadeClient(BaseClient):
                 return
         if pos:
             # 听拍校准同时对齐公转与判定。
+            input_offset = self.input_offset_ms / 1000.0
             reload_status, notice_until = self.shader_reload_notice
             if now >= notice_until:
                 reload_status = 0
@@ -689,11 +693,15 @@ class ArcadeClient(BaseClient):
                 'active': self.active, 'mobile': self.is_mobile, 'keyboard': self.is_windows,
                 'reload_status': reload_status,
                 'page_input_ready': page_input_ready, 'transitioning': transitioning, 'now': now,
-                'input_offset': self.input_offset_ms / 1000.0, 'auto_play': self.auto_play, 'calibration': calibration,
+                'input_offset': input_offset, 'auto_play': self.auto_play, 'calibration': calibration,
             })
+            # 本局画面沿用开局偏移，暂停调节后的新值随下次开局生效。
+            render_offset = input_offset
+            if self.active and mode in (ScreenMode.PLAY, ScreenMode.FAIL, ScreenMode.CLEAR):
+                render_offset = self.run_input_offset
             self.BroadcastEvent(ClientEvent.AdrbRenderFrame, {
                 'pos': pos, 'dimension': dimension, 'now': now, 'active': self.active,
-                'input_offset': self.input_offset_ms / 1000.0,
+                'input_offset': render_offset,
                 'calibration_heading': calibration[3] if calibration and calibration[0] != CalibrationPhase.READY else None,
             })
             # 先画出转场落点，再用新的歌曲时钟启动自动游玩。

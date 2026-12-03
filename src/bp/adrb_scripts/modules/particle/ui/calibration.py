@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-12-02
+#   Date  : 2026-12-04
 #  ⠀
 # =================================================
 
@@ -17,15 +17,15 @@ import math
 
 from ...arcade.calibration import CalibrationPhase
 from ...arcade.config import CALIBRATION_OFFSET_BUTTONS, CALIBRATION_ORBIT_CENTER
-from .atlas import Atlas, Region, SOLID, glow
-from .font_layout import FONT_SIZE
-from .pause import DIVIDER, LIGHTS, WHITE, _image, shake_offset
+from .atlas import SOLID
+from .pause import (
+    DIVIDER, LIGHTS, WHITE, OffsetAdjustment, OffsetButton, _image, calibration_region, draw_milliseconds, shake_offset,
+)
 from .texts import CALIBRATION_RANKS
-from .timeline import Transition, press_scale, smooth, unit
-from .widgets import BODY_SIZE, GLYPHS, SUBTITLE_SIZE, TITLE_SIZE, Button, Label, label
+from .timeline import smooth, unit
+from .widgets import BODY_SIZE, MUTED, SUBTITLE_SIZE, TITLE_SIZE, Label, label
 
 
-ATLAS = Atlas("nuoyan:adrb_ui_calibration", 1024, 512)
 PANEL_LEFT = 388.0
 PANEL_TOP = 156.0
 PANEL_CENTER = 491.0
@@ -40,23 +40,13 @@ EXIT_DURATION = 0.12
 ENTER_DURATION = 0.20
 
 
-def _region(x, y, width, height):
-    """
-    按设计像素读取 2 倍分辨率的透明字图。
-    """
-    return Region(ATLAS, x * 2, y * 2, width * 2, height * 2)
-
-
 TITLE = label("calibration", 104, 48, TITLE_SIZE, shadow=True)
 START_PREFIX = label("press_key", 40, 28, BODY_SIZE, align=1.0)
 SPACE_KEY = label("space_key", 40, 24, BODY_SIZE)
 START_ACTION = label("calibration_start", 80, 28, BODY_SIZE, align=0.0)
 MOBILE_START = label("calibration_start_mobile", 120, 28, BODY_SIZE)
-BUTTON_FACE = _region(108, 0, 68, 68)
-BUTTON_FOCUS = tuple(glow(_region(x, 0, 68, 68)) for x in (180, 252))
-BUTTON_FLASH = tuple(glow(_region(x, 0, 68, 68)) for x in (324, 396))
-MARKS = (_region(468, 20, 9, 9), _region(484, 20, 9, 9))
-OUTLIER_PIP = _region(500, 20, 10, 10)
+MARKS = (calibration_region(468, 20, 9, 9), calibration_region(484, 20, 9, 9))
+OUTLIER_PIP = calibration_region(500, 20, 10, 10)
 HEADS = {
     CalibrationPhase.SAMPLING: (label("calibration_sampling", 206, 30, SUBTITLE_SIZE, align=0.0), INK),
     CalibrationPhase.COMPLETE: (label("calibration_complete", 206, 30, SUBTITLE_SIZE, align=0.0), TEAL),
@@ -74,29 +64,8 @@ COUNT_SUFFIX = label("sample_limit", 40, 22, BODY_SIZE, align=0.0)
 COUNT_DIGITS = tuple(Label(str(index), 12, 22, BODY_SIZE, align=0.0) for index in range(10))
 RANKS = tuple(Label(rank, 32, 36, SUBTITLE_SIZE, align=1.0) for rank in CALIBRATION_RANKS)
 RANK_TINTS = ((0.62, 0.69, 0.75),) * 3 + (INK, (0.50, 0.74, 0.92), INK, (0.62, 0.69, 0.75))
-OFFSET_GLYPHS = {glyph: Label(glyph, 40, 44, TITLE_SIZE, align=0.0) for glyph in u"+-0123456789—"}
-UNIT = label("milliseconds", 26, 44, BODY_SIZE, align=0.0)
-UNIT_GAP = 4.0
-MUTED = (0.62, 0.69, 0.75)
-
-
-def _offset_label(delta):
-    """
-    两个十毫秒按钮共用数字位置，并对齐符号的可见左缘。
-    """
-    if delta != 10:
-        return Label("%+d" % delta, 44, 44, SUBTITLE_SIZE)
-    text = Label("-10", 44, 44, SUBTITLE_SIZE)
-    _, left, top, right, bottom = text.placements[0]
-    # 字体图集中，加号的首列笔画比减号靠右 3 像素。
-    bearing = 3.0 * SUBTITLE_SIZE / FONT_SIZE
-    text.placements[0] = (GLYPHS[u"+"], left - bearing, top, right - bearing, bottom)
-    return text
-
-
 OFFSET_BUTTONS = tuple(
-    Button(("offset", delta), bounds, (_offset_label(delta), 44.0 / 768.0, 44.0 / 512.0),
-           "calibration_offset", delta)
+    OffsetButton(("offset", delta), bounds, delta, SUBTITLE_SIZE)
     for delta, bounds in CALIBRATION_OFFSET_BUTTONS
 )
 
@@ -113,23 +82,6 @@ def _ease_out(value):
     在停止前衰减入场位移。
     """
     return 1.0 - (1.0 - unit(value)) ** 3
-
-
-def _milliseconds(canvas, value, x, y, alpha, roll=(0.0, 1.0)):
-    """
-    用字形的实际进位将偏移值和毫秒单位作为一组居中。
-    """
-    if value is None:
-        text = u"—"
-    else:
-        text = u"%+d" % value if value > 0 else u"%d" % value
-    glyphs = [OFFSET_GLYPHS[char] for char in text]
-    width = sum(glyph.advance for glyph in glyphs) + UNIT_GAP + UNIT.advance
-    left = x - width * 0.5
-    for index, glyph in enumerate(glyphs):
-        _place(canvas, ("milliseconds", index), glyph, left, y + roll[0], alpha * roll[1])
-        left += glyph.advance
-    _place(canvas, "milliseconds_unit", UNIT, left + UNIT_GAP, y + 7.0, alpha, MUTED)
 
 
 def _draw_header(canvas, age, alpha):
@@ -160,8 +112,7 @@ class CalibrationUI(object):
         self.drawn_at = 0.0
         self.sample_at = 0.0
         self.axis_angle = 0.0
-        self.offset_roll = (0, 0.0)
-        self.focus = tuple(Transition(0.12) for _ in OFFSET_BUTTONS)
+        self.adjustment = OffsetAdjustment(OFFSET_BUTTONS)
 
     def draw(self, canvas, calibration, now, point, pressed, keyboard=True, mobile=False):
         """
@@ -173,9 +124,7 @@ class CalibrationUI(object):
             self.phase = phase
             self.changed_at = now
             self.enter_at = now if self.previous is None else now + EXIT_DURATION
-            self.offset_roll = (0, now)
-        elif phase == CalibrationPhase.READY and calibration[1] != self.current[1]:
-            self.offset_roll = (1 if calibration[1] > self.current[1] else -1, now)
+            self.adjustment.reset_value()
         elif phase == CalibrationPhase.SAMPLING and calibration[5] != self.current[5]:
             self.sample_at = now
 
@@ -202,10 +151,7 @@ class CalibrationUI(object):
         phase = calibration[0] if calibration else CalibrationPhase.OBSERVING
         if phase == CalibrationPhase.READY:
             _draw_header(canvas, age, alpha)
-            direction, at = self.offset_roll
-            roll = _ease_out((now - at) / 0.15) if direction else 1.0
-            _milliseconds(canvas, calibration[1], 384.0 + shift, 224.0, alpha, (direction * 10.0 * (1.0 - roll), roll))
-            self._draw_buttons(canvas, point, pressed, now, alpha, shift)
+            self.adjustment.draw(canvas, calibration[1], now, point, pressed, alpha, shift)
             y = 344.0
             if keyboard:
                 # 两侧文字按实际字宽居中，键帽沿用快捷键提示的灰蓝边框和加厚底边。
@@ -231,7 +177,7 @@ class CalibrationUI(object):
             complete = phase == CalibrationPhase.COMPLETE
             measured = complete or len(calibration[5]) >= 4
             _place(canvas, "calibration_offset", OFFSET_LABELS[complete], left, 245.0, alpha, MUTED)
-            _milliseconds(canvas, calibration[1] if measured else None, PANEL_CENTER + shift, 271.0, alpha)
+            draw_milliseconds(canvas, calibration[1] if measured else None, PANEL_CENTER + shift, 293.0, alpha)
             _place(canvas, "calibration_stability", STABILITY, left, 332.0, alpha, MUTED)
             rank = calibration[2] if measured else 6
             _place(canvas, "rank_value", RANKS[rank], PANEL_RIGHT + shift - 32.0, 325.0, alpha, RANK_TINTS[rank])
@@ -289,26 +235,3 @@ class CalibrationUI(object):
                     else 1.35 - 0.35 * smooth((progress - 0.60) / 0.40)
                 )
             _image(canvas, ("mark", index), MARKS[outlier], x, y, alpha, 10, scale)
-
-    def _draw_buttons(self, canvas, point, pressed, now, alpha, shift):
-        """
-        加减按钮共用刻角边框，绘制选中时的浮起和高亮，以及按压反馈。
-        """
-        pressed_key, pressed_at = pressed
-        for index, button in enumerate(OFFSET_BUTTONS):
-            focus = self.focus[index]
-            accent = int(button.value > 0)
-            focus.set(float(button.hit(point)), now)
-            lit = focus.value(now)
-            left, top, right, bottom = button.bounds
-            x = (left + right) * 384.0 + shift
-            y = (top + bottom) * 256.0 - 4.0 * lit
-            elapsed = now - pressed_at
-            scale = press_scale(now, pressed_at) if pressed_key == button.key else 1.0
-            _image(canvas, (button.key, "face"), BUTTON_FACE, x, y, alpha, 9, scale)
-            if lit:
-                _image(canvas, (button.key, "focus"), BUTTON_FOCUS[accent], x, y, alpha * lit, 10, scale)
-            if pressed_key == button.key and elapsed < 0.20:
-                flash = smooth(elapsed / 0.06) * (1.0 - smooth((elapsed - 0.06) / 0.14))
-                _image(canvas, (button.key, "flash"), BUTTON_FLASH[accent], x, y, alpha * flash, 11, scale)
-            _image(canvas, (button.key, "sign"), button.label[0], x, y, alpha, 12, scale)
