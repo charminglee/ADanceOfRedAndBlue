@@ -18,13 +18,12 @@ from math import cos
 from ....common.worlds import WORLD_CHARTS
 from ...arcade.config import SONG_PAGE_SIZE
 from .atlas import SOLID
-from .pause import shake_offset
+from .pause import ICONS, shake_offset
 from .song_select_art import (
     AUTO_NOTE, BEST_LABEL, CLEARED, COVER_FRAME, DIM, EMPTY, EMPTY_COVER, EMPTY_DETAILS, EMPTY_HINT, EMPTY_LABEL,
-    FEATURE, INK, LAST_PLAYED, MINI_FRAME, MUTED, NEW, NEW_INK, PAGER, PAGER_ARROWS, PAGER_LABELS,
-    ROW, ROW_AUTO, ROW_CLEARED, ROW_NEW, SKY, SKY_PULSE, SWITCH, SWITCH_LABELS, SWITCH_STATE_LABELS,
-    SWITCH_STATES, TOAST_LABELS, TOASTS, WHITE, WORLD_TITLES, CardPose, SongButton, cover, digits, glyph_advance, image,
-    song_details,
+    FEATURE, INK, LAST_PLAYED, MINI_FRAME, MODE_ACTIVE, MODE_BUTTON, MODE_TOASTS, MUTED, NEW, PAGER, PAGER_ARROWS,
+    PAGER_LABELS, ROW, ROW_AUTO, ROW_CLEARED, ROW_NEW, SKY, SKY_PULSE, TOASTS, WHITE, WORLD_TITLES,
+    CardPose, SongButton, cover, digits, glyph_advance, image, song_details,
 )
 from .timeline import Transition, press_scale, smooth, unit
 
@@ -32,8 +31,12 @@ from .timeline import Transition, press_scale, smooth, unit
 LOAD_ERROR, NO_SONGS, FIRST_PAGE, LAST_PAGE = range(4)
 PAGE_EXIT = 0.24
 SONG_EXIT = 0.46
+ROW_LEFT, ROW_RIGHT = 296, 732
 ROW_HEIGHT = 76.5
 ROW_GAP = 10
+BUTTON_HEIGHT = 40
+MODE_BUTTON_WIDTH = 52
+MODE_BUTTON_GAP = 12
 
 
 def _format_accuracy(value):
@@ -49,7 +52,7 @@ class SongSelect(object):
     """
     保存一块屏幕的选曲预览、控件动画和本机成绩。
     """
-    def __init__(self, state, now, progress, last_chart):
+    def __init__(self, state, now, progress, last_chart, song_mode=""):
         self.world = state['world']
         charts = WORLD_CHARTS[self.world]
         chart_ids = tuple(path.rsplit(".", 1)[-1] for _, path in charts)
@@ -69,14 +72,21 @@ class SongSelect(object):
         self.pending = ()
         self.focus = {}
         self.auto = Transition(0.16)
+        self.song_mode = song_mode
         self.pressed = (None, 0.0)
         self.rejected = (None, 0.0)
         self.error = state['song_error']
-        self.toast = (LOAD_ERROR, now + 0.7) if self.error else (None, 0.0)
+        self.toast = ((TOASTS[LOAD_ERROR],), now + 0.7, 2.6) if self.error else ((), now, 1.6)
         self.feature_button = SongButton("feature", (36, 96, 240, 386), FEATURE, "song", enabled=bool(charts))
+        no_fail_x = ROW_RIGHT - MODE_BUTTON_WIDTH
+        auto_x = no_fail_x - MODE_BUTTON_WIDTH - MODE_BUTTON_GAP
         self.switches = (
-            SongButton("auto", (452, 38, 136, 40), SWITCH, "auto_play"),
-            SongButton("no_fail", (600, 38, 136, 40), SWITCH, "no_fail"),
+            SongButton(
+                "auto", (auto_x, 38, MODE_BUTTON_WIDTH, BUTTON_HEIGHT), MODE_BUTTON, "auto_play", frame_cap=24,
+            ),
+            SongButton(
+                "no_fail", (no_fail_x, 38, MODE_BUTTON_WIDTH, BUTTON_HEIGHT), MODE_BUTTON, "no_fail", frame_cap=24,
+            ),
         )
         self._layout(state['song_page'])
 
@@ -95,13 +105,13 @@ class SongSelect(object):
         self.page = page
         first = page * SONG_PAGE_SIZE
         self.rows = tuple(
-            SongButton(("row", slot), (296, 96 + slot * (ROW_HEIGHT + ROW_GAP), 436, ROW_HEIGHT),
+            SongButton(("row", slot), (ROW_LEFT, 96 + slot * (ROW_HEIGHT + ROW_GAP), ROW_RIGHT - ROW_LEFT, ROW_HEIGHT),
                        ROW[slot % 2], "song", index)
             for slot, index in enumerate(range(first, min(first + SONG_PAGE_SIZE, self.count)))
         )
         self.pager = (
-            SongButton("previous", (370, 442, 92, 40), PAGER, "song_page", page - 1, page > 0),
-            SongButton("next", (566, 442, 92, 40), PAGER, "song_page", page + 1, page + 1 < self.pages),
+            SongButton("previous", (370, 442, 92, BUTTON_HEIGHT), PAGER, "song_page", page - 1, page > 0),
+            SongButton("next", (566, 442, 92, BUTTON_HEIGHT), PAGER, "song_page", page + 1, page + 1 < self.pages),
         )
         self.buttons = (self.feature_button,) + self.rows + self.pager + self.switches
 
@@ -117,7 +127,7 @@ class SongSelect(object):
         failed_launch = self.launching_at is not None and not self.pending
         if state['song_error'] and (not self.error or failed_launch):
             self.launching_at = None
-            self.toast = (LOAD_ERROR, now)
+            self.toast = ((TOASTS[LOAD_ERROR],), now, 2.6)
         self.error = state['song_error']
 
     def selected(self, step=0):
@@ -139,7 +149,7 @@ class SongSelect(object):
             if not button.enabled:
                 notice = {"feature": NO_SONGS, "previous": FIRST_PAGE, "next": LAST_PAGE}
                 self.rejected = (button.key, now)
-                self.toast = (notice[button.key], now)
+                self.toast = ((TOASTS[notice[button.key]],), now, 1.6)
                 return True, ()
             self.pressed = (button.key, now)
             if button.action == "song":
@@ -302,19 +312,19 @@ class SongSelect(object):
 
         digits(place, "song_page", text, 514.0 - width * 0.5, 451, WHITE)
 
-    def _draw_switches(self, canvas, point, now, song_mode, alpha):
+    def _draw_switches(self, canvas, point, now, alpha):
         """
-        在标题右侧绘制两个模式开关，亮起当前选项的开或关。
+        在标题右侧绘制模式图标，给启用的模式加亮底板。
         """
-        for button, name in zip(self.switches, SWITCH_LABELS):
+        icons = (ICONS['start_auto'][0], ICONS['start_no_fail'][0])
+        for button, icon in zip(self.switches, icons):
             card = self._card(canvas, button, point, now, alpha)
-            enabled = int(button.action == song_mode)
-            card.image("label", name, (0, 0, 72, 40), tint=INK)
-            card.image("state", SWITCH_STATES[0], (70, 8, 56, 24))
-            card.image("state_on", SWITCH_STATES[1], (70, 8, 56, 24), enabled, depth=6)
-            for index, text in enumerate(SWITCH_STATE_LABELS):
-                tint = INK if index == enabled else DIM
-                card.image(("state_text", index), text, (71 + index * 27, 8, 27, 24), depth=7, tint=tint)
+            enabled = button.action == self.song_mode
+            card.frame("active", MODE_ACTIVE, float(enabled), depth=2.5)
+            size = 25
+            _, _, width, height = button.rect
+            rect = ((width - size) * 0.5, (height - size) * 0.5, size, size)
+            card.image("icon", icon, rect, 1.0 if enabled else 0.62, depth=6)
 
     def draw(self, canvas, point, now, song_mode):
         """
@@ -327,6 +337,14 @@ class SongSelect(object):
                     break
         else:
             point = None
+        if song_mode != self.song_mode:
+            notices = ()
+            if self.song_mode:
+                notices += (MODE_TOASTS[self.song_mode][0],)
+            if song_mode:
+                notices += (MODE_TOASTS[song_mode][1],)
+            self.toast = (notices, now, 1.6)
+            self.song_mode = song_mode
         self.auto.set(float(song_mode == "auto_play"), now)
         auto = self.auto.value(now)
         image(canvas, "songs_sky", SKY, (20, 20, 728, 472), depth=0)
@@ -341,13 +359,13 @@ class SongSelect(object):
               (36, 34 - 12.0 * (1 - title), 512, 44), fade * title, depth=6, tint=INK)
         self._draw_feature(canvas, point, now, auto, cover_fade, 1.0 + 0.06 * (1.0 - cover_fade))
         self._draw_rows(canvas, point, now, auto, fade)
-        self._draw_switches(canvas, point, now, song_mode, fade * title)
+        self._draw_switches(canvas, point, now, fade * title)
         self._draw_footer(canvas, point, now, fade)
-        notice, started = self.toast
-        if notice is not None:
+        notices, started, duration = self.toast
+        if notices:
             age = now - started
-            duration = 2.6 if notice == LOAD_ERROR else 1.6
             opacity = min(smooth(age / 0.18), 1.0 - smooth((age - duration) / 0.18))
-            rect = (252, 404 + 8.0 * (1 - opacity), 264, 29)
-            image(canvas, "song_toast", TOASTS[notice], rect, opacity * fade, depth=9)
-            image(canvas, "song_toast_text", TOAST_LABELS[notice], rect, opacity * fade, depth=10, tint=NEW_INK)
+            for index, notice in enumerate(reversed(notices)):
+                rect = (252, 404 - 32 * index + 8.0 * (1 - opacity), 264, 29)
+                image(canvas, ("song_toast", index), notice.region, rect, opacity * fade, depth=9)
+                image(canvas, ("song_toast_text", index), notice.label, rect, opacity * fade, depth=10, tint=notice.tint)

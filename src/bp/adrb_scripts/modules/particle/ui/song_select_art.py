@@ -44,15 +44,13 @@ ROW = tuple(
     for color in range(2)
 )
 PAGER = tuple(Region(ART, 736 + variant * 120, 716, 116, 64) for variant in range(4))
-SWITCH = tuple(Region(ART, 1220 + variant * 164, 716, 160, 64) for variant in range(3))
+MODE_BUTTON = (PAGER[3], PAGER[1], PAGER[2])
+MODE_ACTIVE = PAGER[0]
 PAGER_ARROWS = (Region(ART, 1544, 0, 184, 80), Region(ART, 1732, 0, 184, 80))
 PAGER_LABELS = tuple(label(key, 92, 40, BODY_SIZE) for key in ("previous_page", "next_page"))
-SWITCH_LABELS = tuple(label(key, 72, 40, BODY_SIZE) for key in ("automatic", "no_fail"))
 ROW_NEW = Badge(Region(ART, 1692, 92, 60, 32), label("new_song", 36, 22, BODY_SIZE), NEW_INK)
 ROW_CLEARED = Badge(Region(ART, 1756, 92, 76, 32), label("cleared_song", 52, 22, BODY_SIZE), CLEARED_INK)
 ROW_AUTO = Badge(Region(ART, 1836, 92, 64, 32), label("auto_badge", 44, 22, BODY_SIZE), AUTO_INK)
-SWITCH_STATES = (Region(ART, 1544, 168, 112, 48), Region(ART, 1660, 168, 112, 48))
-SWITCH_STATE_LABELS = tuple(label(key, 27, 24, BODY_SIZE) for key in ("off", "on"))
 AUTO_NOTE = Badge(Region(ART, 1544, 220, 424, 44), label("auto_note", 212, 26, BODY_SIZE), AUTO_INK)
 NEW = Badge(Region(ART, 1544, 268, 68, 38), label("new_song", 42, 24, BODY_SIZE), NEW_INK)
 CLEARED = Badge(Region(ART, 1616, 268, 88, 38), label("cleared_song", 56, 24, BODY_SIZE), CLEARED_INK)
@@ -63,11 +61,18 @@ EMPTY_LABEL = label("empty_songs", 208, 28, SUBTITLE_SIZE)
 EMPTY_HINT = label("empty_songs_hint", 208, 22, BODY_SIZE)
 EMPTY_DETAILS = (Label(u"—", 84, 28, SUBTITLE_SIZE), label("empty_song", 84, 24, BODY_SIZE))
 BEST_LABEL = label("best_accuracy", 64, 24, BODY_SIZE)
-TOASTS = tuple(Region(ART, 1372, 788 + index * 59, 448, 58) for index in range(4))
-TOAST_LABELS = tuple(
-    label(key, 264, 29, BODY_SIZE)
-    for key in ("song_error", "empty_songs", "first_page", "last_page")
+TOASTS = tuple(
+    Badge(Region(ART, 1372, 788 + index * 59, 448, 58), label(key, 264, 29, BODY_SIZE), NEW_INK)
+    for index, key in enumerate(("song_error", "empty_songs", "first_page", "last_page"))
 )
+MODE_TOASTS = {
+    'auto_play': tuple(
+        Badge(TOASTS[-1].region, label(key, 264, 29, BODY_SIZE), NEW_INK) for key in ("auto_off", "auto_on")
+    ),
+    'no_fail': tuple(
+        Badge(TOASTS[-1].region, label(key, 264, 29, BODY_SIZE), NEW_INK) for key in ("no_fail_off", "no_fail_on")
+    ),
+}
 COVER_FRAME = Region(ART, 1832, 788, 214, 214)
 GLYPHS = u"0123456789/.%—"
 WORLD_TITLES = {world['id']: Label(world['name'], 512, 44, TITLE_SIZE, align=0.0, shadow=True) for world in WORLDS}
@@ -157,11 +162,12 @@ class SongButton(Button):
     """
     以同一份设计矩形定位控件的命中区域和卡面。
     """
-    def __init__(self, key, rect, skin, action, value=None, enabled=True):
+    def __init__(self, key, rect, skin, action, value=None, enabled=True, frame_cap=0):
         x, y, width, height = rect
         bounds = x / WIDTH, y / HEIGHT, (x + width) / WIDTH, (y + height) / HEIGHT
         super(SongButton, self).__init__(key, bounds, None, action, value, enabled=enabled)
         self.rect = rect
+        self.frame_cap = frame_cap
         self.skin = (skin[0], glow(skin[1]), glow(skin[2])) + skin[3:]
 
 
@@ -179,11 +185,33 @@ class CardPose(object):
         self.top = top - 4.0 * focus + height * (1.0 - scale) * 0.5
 
         skin = button.skin
-        face = (-12, -12, width + 24, height + 24)
+        self.frame_rect = (-12, -12, width + 24, height + 24)
+        self.frame_cap = button.frame_cap
         variant = 3 if not button.enabled and button.action == "song_page" else 0
-        self.image("face", skin[variant], face, depth=2)
-        self.image("hover", skin[1], face, focus, depth=3)
-        self.image("flash", skin[2], face, flash, depth=4)
+        self.frame("face", skin[variant], depth=2)
+        self.frame("hover", skin[1], focus, depth=3)
+        self.frame("flash", skin[2], flash, depth=4)
+
+    def frame(self, key, region, alpha=1.0, depth=2):
+        """
+        按图集原高绘制时保留两端切角，只拉伸九宫格中间的列。
+        """
+        if alpha * self.alpha <= 0.0:
+            return
+        cap = self.frame_cap
+        if not cap:
+            self.image(key, region, self.frame_rect, alpha, depth)
+            return
+        x, y, width, height = self.frame_rect
+        # 粒子 UV 从像素中心开始采样，相邻切片共享一列像素的中心。
+        columns = (
+            (0, cap + 1, 0, cap),
+            (cap, region.width - 2 * cap, cap, width - 2 * cap),
+            (region.width - cap - 1, cap + 1, width - cap, cap),
+        )
+        for index, (source_x, source_width, target_x, target_width) in enumerate(columns):
+            patch = region._replace(x=region.x + source_x, width=source_width)
+            self.image((key, index), patch, (x + target_x, y, target_width, height), alpha, depth)
 
     def image(self, key, region, rect, alpha=1.0, depth=5, tint=WHITE):
         """

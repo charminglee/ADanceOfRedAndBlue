@@ -26,7 +26,7 @@ from .widgets import BODY_SIZE, Button, centered
 
 ENTRY = Button("settings_entry", (0.885, 0.04, 0.972, 0.17), (GEAR, 0.044, 0.069), "menu")
 SONG_MENU_ENTRY = Button(
-    ENTRY.key, centered(410.0 / WIDTH, 58.0 / HEIGHT, 53.0 / WIDTH, 53.0 / HEIGHT), None, "menu",
+    ENTRY.key, centered(580.0 / WIDTH, 58.0 / HEIGHT, 53.0 / WIDTH, 53.0 / HEIGHT), None, "menu",
 )
 ICON_DURATION = ICON_FRAME_COUNT * ICON_FRAME_DURATION
 FOOTER_ENTER_DELAY = 0.50

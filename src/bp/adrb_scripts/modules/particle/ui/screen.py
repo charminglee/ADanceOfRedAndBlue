@@ -230,7 +230,7 @@ class ScreenUI(object):
                     progress = nyl.read_setting(Data.PROGRESS_STORE, {}, True)
                     last = nyl.read_setting(Data.LAST_RUN_STORE, {}, True)
                     last_chart = last.get('chart', "").rsplit(".", 1)[-1]
-                self.songs = SongSelect(state, now, progress, last_chart)
+                self.songs = SongSelect(state, now, progress, last_chart, song_mode)
             song_point = self.songs.selected().center if keyboard and not self.menu.page else None
             self.songs.draw(canvas, song_point, now, song_mode)
         elif mode == ScreenMode.CALIBRATION:
