@@ -62,7 +62,7 @@ def page_hints(view, frame):
             rows.append(("Q", "上一页"))
         elif following.enabled:
             rows.append(("E", "下一页"))
-        rows.extend((("X", "自动模式"), ("C", "不死模式")))
+        rows.extend((("Z", "自动模式"), ("X", "不死模式")))
         return tuple(rows) + (BACK,)
     if mode == ScreenMode.CALIBRATION:
         phase = frame.calibration[0]
