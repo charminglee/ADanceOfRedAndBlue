@@ -3,13 +3,13 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-12-01
+#   Date  : 2026-12-04
 #  ⠀
 # =================================================
 
 
 """
-绘制局内 HUD，包括歌曲名、就绪与倒数提示、失败完成度、通关结算和着色器热更反馈。
+绘制局内 HUD，包括歌曲名、就绪与倒数提示、连击数、失败完成度、通关结算和着色器热更反馈。
 """
 
 
@@ -57,14 +57,16 @@ def countdown_stage(song_time, opening, count_in, arc):
     return stage
 
 
-def song_hud(canvas, state, chart, now, start, origin, input_offset):
+def song_hud(canvas, state, chart, now, start, origin, input_offset, combo=None):
     """
-    绘制歌曲名、就绪、倒数和结算界面。
+    绘制歌曲名、就绪、倒数、连击和结算界面。
     """
     mode = state['mode']
     if mode == ScreenMode.PLAY:
         if state['interrupted']:
             return
+        if combo:
+            combo.draw(canvas, now)
         step = state['step']
         arc = chart.arcs[step] if step < chart.length else None
         opening = arc if step == state['first_step'] else None

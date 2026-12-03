@@ -24,6 +24,7 @@ TEXTS = {
     'start': u"开始！",
     'prepare': u"预备",
     'ready': u"按任意键开始",
+    'combo': u"COMBO",
     'completion': u"完成度",
     'reload_ok': u"着色器热更成功",
     'reload_unchanged': u"着色器未更新",

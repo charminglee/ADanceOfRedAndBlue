@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-12-01
+#   Date  : 2026-12-04
 #  ⠀
 # =================================================
 
@@ -24,6 +24,7 @@ Sprite = namedtuple("Sprite", "region bounds color depth")
 
 # 与着色器共用 graphics_atlas.png，按整张贴图的尺寸换算 UV。
 GRAPHICS = Atlas("nuoyan:adrb_ui_graphics", 2048, 1024)
+GRAPHICS_GLOW = Atlas("nuoyan:adrb_ui_graphics_glow", 2048, 1024)
 GEAR = Region(GRAPHICS, 448, 0, 54, 48)
 SOLID = Region(GRAPHICS, 511, 511, 1, 1)
 

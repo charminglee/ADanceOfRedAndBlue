@@ -18,6 +18,7 @@ from ....nuoyanlib import client as nyl
 from ...arcade.layout import ORIENTATIONS
 from ...arcade.page_transition import TILE_DOMINO
 from .calibration import CalibrationUI
+from .combo import ComboHUD
 from .domino import domino_sprites
 from .hud import reload_notice, song_hud
 from .pages import map_numbers, page_buttons
@@ -111,6 +112,7 @@ class ScreenUI(object):
         self.menu = SettingsMenu()
         self.pressed = (None, 0.0)
         self.calibration = None
+        self.combo = ComboHUD()
         self.songs = None
         self.songs_local = False
         self.state = args.state
@@ -123,8 +125,10 @@ class ScreenUI(object):
         同步页面、谱面和时钟。
         """
         state = args.state
-        if state['mode'] != self.state['mode'] or state['run'] != self.state['run']:
+        new_run = state['run'] != self.state['run']
+        if state['mode'] != self.state['mode'] or new_run:
             self.departure = self.sprites if args.get('transition') else {}
+        self.combo.sync(state, args.now, new_run)
         self.state = state
         if self.state['mode'] != ScreenMode.CALIBRATION:
             self.calibration = None
@@ -237,7 +241,10 @@ class ScreenUI(object):
         elif self.chart and not (
             mode in (ScreenMode.READY, ScreenMode.CLEAR) and local and self.menu.is_visible(now)
         ):
-            song_hud(canvas, state, self.chart, now, self.start, self.origin, local.input_offset if local else 0.0)
+            song_hud(
+                canvas, state, self.chart, now, self.start, self.origin,
+                local.input_offset if local else 0.0, self.combo,
+            )
 
         if local:
             reload_notice(canvas, local.reload_status)
@@ -293,5 +300,6 @@ class ScreenUI(object):
         """
         回收离开可见范围或被拆除的屏幕的所有粒子。
         """
+        self.combo.reset()
         self.sprites = self.departure = {}
         self.surface.draw({})
