@@ -81,6 +81,7 @@ TEXTS = {
     'result_too_early': u"提前",
     'result_very_early': u"太快",
     'result_very_late': u"太慢",
+    'result_miss': u"失误",
     'result_checkpoints': u"已用检查点",
     'previous_page': u"上一页",
     'next_page': u"下一页",

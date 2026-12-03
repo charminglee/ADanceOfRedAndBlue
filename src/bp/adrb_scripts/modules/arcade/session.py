@@ -126,13 +126,14 @@ def start_saved_run(screen, chart, checkpoint, score, now, checkpoint_statistics
         start_run(screen, chart, from_beginning=True, now=now)
 
 
-def _clear_result(counts, checkpoints_used):
+def _clear_result(counts, checkpoints_used, no_fail=False):
     """
-    汇总六项判定，并将 X-Accuracy 四舍五入到百分比小数点后两位。
+    汇总判定与精准度，不死模式额外提供失误数。
     """
     # 旧存档只保存 X-Score，无法从分数还原检查点前的判定分布。
     if not counts:
-        return (0, 0, 0, 0, 0, 0, -1, -1)
+        result = (0, 0, 0, 0, 0, 0, -1, -1)
+        return result + (-1,) if no_fail else result
     too_early, very_early, slight_early, minus, perfect, plus, slight_late, very_late, too_late, missed = counts
     centered = minus + perfect + plus
     weight = (
@@ -140,10 +141,9 @@ def _clear_result(counts, checkpoints_used):
         + 40 * (very_early + very_late) + 20 * (too_early + too_late)
     )
     accuracy = int(round(weight * 100.0 / sum(counts) * 0.9875 ** checkpoints_used))
-    return (
-        slight_early, centered, slight_late, too_early, very_early, very_late + too_late + missed,
-        accuracy, checkpoints_used,
-    )
+    late = very_late + too_late + (0 if no_fail else missed)
+    result = (slight_early, centered, slight_late, too_early, very_early, late, accuracy, checkpoints_used)
+    return result + (missed,) if no_fail else result
 
 
 def apply_judgment(screen, run, grade):
@@ -176,7 +176,7 @@ def apply_judgment(screen, run, grade):
         screen['mode'] = ScreenMode.CLEAR if run.step == run.chart.length else ScreenMode.FAIL
         screen['elapsed'] = run.last_feedback_at
         if screen['mode'] == ScreenMode.CLEAR:
-            screen['result'] = _clear_result(counts, stats['checkpoints_used'])
+            screen['result'] = _clear_result(counts, stats['checkpoints_used'], run.no_fail)
 
 
 # endregion

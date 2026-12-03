@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-12-01
+#   Date  : 2026-12-04
 #  ⠀
 # =================================================
 
@@ -28,6 +28,7 @@ WHITE = (1.0, 1.0, 1.0)
 INK = (242 / 255.0, 242 / 255.0, 235 / 255.0)
 MUTED = (158 / 255.0, 176 / 255.0, 191 / 255.0)
 CAPTION_INK = (94 / 255.0, 107 / 255.0, 125 / 255.0)
+MISS_INK = (217 / 255.0, 88 / 255.0, 1.0)
 JUDGMENT_COLORS = tuple(
     tuple(channel / 255.0 for channel in color)
     for color in ((252, 255, 77), (96, 255, 78), (252, 255, 77), (255, 0, 0), (255, 111, 78), (255, 111, 78))
@@ -66,6 +67,7 @@ JUDGMENT_LABELS = tuple(
     label("result_" + key, 96, 26, BODY_SIZE)
     for key in ("early", "perfect", "late", "too_early", "very_early", "very_late", "checkpoints")
 )
+MISS_LABEL = label("result_miss", 96, 26, BODY_SIZE)
 LARGE_DIGITS = {glyph: Label(glyph, 36, 46, TITLE_SIZE) for glyph in GLYPHS}
 SMALL_DIGITS = {glyph: Label(glyph, 24, 26, BODY_SIZE) for glyph in GLYPHS}
 
@@ -187,7 +189,7 @@ def _accuracy(canvas, accuracy, age):
 
 def _judgments(canvas, result, age):
     """
-    按中文标签居中绘制两行判定和一行检查点，计数依附在标签右侧。
+    按行绘制判定、检查点以及不死模式的失误次数。
     """
     for index, tint in enumerate(JUDGMENT_COLORS):
         delay = 0.70 + index * 0.06
@@ -205,6 +207,10 @@ def _judgments(canvas, result, age):
            alpha, scale=scale, tint=INK)
     text = str(result[7]) if result[7] >= 0 else "-"
     _number(canvas, "clear_checkpoint_value", text, CENTER + 44.0 * scale, baseline, BODY_SIZE, INK, alpha, scale)
+    if len(result) > 8:
+        text = str(result[8]) if result[8] >= 0 else "-"
+        _image(canvas, "clear_miss_label", MISS_LABEL, 256.0, baseline - 6.0 * scale, alpha, scale=scale, tint=MISS_INK)
+        _number(canvas, "clear_miss_value", text, 256.0 + 24.8 * scale, baseline, BODY_SIZE, MISS_INK, alpha, scale)
 
 
 def clear_result(canvas, name, result, age):
