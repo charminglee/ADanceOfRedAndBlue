@@ -181,7 +181,9 @@ class ScreenUI(object):
             return True, ()
         if mode == ScreenMode.SONGS:
             if self.songs:
-                button = self.songs.selected({"up": -1, "down": 1}.get(kind, 0))
+                row_step = {"up": -1, "down": 1}.get(kind, 0)
+                switch_step = {"decrease": -1, "increase": 1}.get(kind, 0)
+                button = self.songs.selected(row_step, switch_step)
                 if kind in ("previous", "next"):
                     button = self.songs.pager[int(kind == "next")]
                 elif kind in ("auto", "no_fail"):

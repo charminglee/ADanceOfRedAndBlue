@@ -50,18 +50,19 @@ def page_hints(view, frame):
     if mode == ScreenMode.SONGS:
         if not songs:
             return None
-        rows = []
-        if songs.rows:
-            rows.append(("空格", "开始"))
-        if len(songs.rows) > 1:
-            rows.append((("W", "S"), "切换"))
-        previous, following = songs.pager
-        if previous.enabled and following.enabled:
-            rows.append((("Q", "E"), "翻页"))
-        elif previous.enabled:
-            rows.append(("Q", "上一页"))
-        elif following.enabled:
-            rows.append(("E", "下一页"))
+        if songs.selected() in songs.switches:
+            rows = [("空格", "切换模式"), (("A", "D"), "切换按钮")]
+            if songs.rows:
+                rows.append((("W", "S"), "切换行"))
+        else:
+            rows = [("空格", "开始"), (("W", "S"), "切换行")]
+            previous, following = songs.pager
+            if previous.enabled and following.enabled:
+                rows.append((("Q", "E"), "翻页"))
+            elif previous.enabled:
+                rows.append(("Q", "上一页"))
+            elif following.enabled:
+                rows.append(("E", "下一页"))
         rows.extend((("Z", "自动模式"), ("X", "不死模式")))
         return tuple(rows) + (BACK,)
     if mode == ScreenMode.CALIBRATION:
