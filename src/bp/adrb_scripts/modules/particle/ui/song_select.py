@@ -23,7 +23,7 @@ from .song_select_art import (
     AUTO_NOTE, BEST_LABEL, CLEARED, COVER_FRAME, DIM, EMPTY, EMPTY_COVER, EMPTY_DETAILS, EMPTY_HINT, EMPTY_LABEL,
     FEATURE, INK, LAST_PLAYED, MINI_FRAME, MUTED, NEW, NEW_INK, PAGER, PAGER_ARROWS, PAGER_LABELS,
     ROW, ROW_AUTO, ROW_CLEARED, ROW_NEW, SKY, SKY_PULSE, SWITCH, SWITCH_LABELS, SWITCH_STATE_LABELS,
-    SWITCH_STATES, TOAST_LABELS, TOASTS, WORLD_TITLES, CardPose, SongButton, cover, digits, glyph_advance, image,
+    SWITCH_STATES, TOAST_LABELS, TOASTS, WHITE, WORLD_TITLES, CardPose, SongButton, cover, digits, glyph_advance, image,
     song_details,
 )
 from .timeline import Transition, press_scale, smooth, unit
@@ -300,7 +300,7 @@ class SongSelect(object):
         def place(key, region, rect, tint):
             image(canvas, key, region, rect, footer, tint=tint)
 
-        digits(place, "song_page", text, 514.0 - width * 0.5, 451, MUTED)
+        digits(place, "song_page", text, 514.0 - width * 0.5, 451, WHITE)
 
     def _draw_switches(self, canvas, point, now, song_mode, alpha):
         """
