@@ -194,15 +194,13 @@ class BoardLayer(object):
                 heading = self._heading_at(arc, elapsed + min(0.0, age), origin, opening, launch_lead)
                 return failure_orbit(heading, radius, velocity, age, orbit_radius)
 
-        launch_trail = opening and launch_elapsed < launch_duration + SMOKE_LIFETIME
-        trail = self.planets.smoke.frame(
-            step, now, (x, y), 1 - anchor_color, position_before, launch_trail, orbit_radius,
-            shrinking=fail_age is not None,
-        )
-
         if orbiting and (opening or song_time >= arc.motion_start or arc.start == arc.motion_start):
             dash_direction = arc.clockwise
-        moving_extent = self.planets.extent(anchor_color, now, moving_radius, dash_direction, orbit_radius)
+        launch_trail = opening and launch_elapsed < launch_duration + SMOKE_LIFETIME
+        moving_extent, trail = self.planets.sample(
+            step, now, (x, y), anchor_color, moving_radius, dash_direction, position_before,
+            launch=launch_trail, orbit_radius=orbit_radius, shrinking=fail_age is not None,
+        )
         cosine, sine = math.cos(heading), math.sin(heading)
 
         wrong_marker = 0.0

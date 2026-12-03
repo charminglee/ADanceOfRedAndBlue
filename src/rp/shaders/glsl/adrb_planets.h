@@ -1,6 +1,22 @@
 #ifndef ADRB_PLANETS_H
 #define ADRB_PLANETS_H
 
+struct PlanetFlight {
+    highp vec3 timing; // 归一化进度、时长（秒）、起点方向与支点颜色标记。
+    highp vec4 path;   // 绕行参数、起点、终点和引导点的编码。
+    highp vec3 view;   // 镜头轴向和一砖距的屏幕比例。
+};
+
+// 零时长使用当前页面的轨道和历史采样。
+const PlanetFlight NO_PLANET_FLIGHT = PlanetFlight(vec3(0.0), vec4(0.0), vec3(0.0));
+
+// 常规页面传入一砖距坐标、轨道和拖尾历史，飞行时传入屏面坐标和 flight。
+vec3 drawPlanets(vec3 color, vec2 point, vec2 orbit, highp vec3 screen, highp vec4 history, PlanetFlight flight);
+
+#endif
+
+#ifdef ADRB_PLANETS_IMPLEMENTATION
+
 const float ORBIT_DASH_COUNT = 20.0;
 const float BALL_SCALE = 1.2;
 const float ANCHOR_BALL_RADIUS = 0.218 * BALL_SCALE;
@@ -426,20 +442,166 @@ vec3 drawOrbitGuides(vec3 color, vec2 point, vec2 movingCenter, vec3 anchor, vec
     return mix(color, anchor, orbitGuide(point, radius * (1.0 - departing), phase) * opacity);
 }
 
-vec2 planetOrbit(float angleCode, float extent) {
-    float heading = angleCode * (6.2831853 / 1023.0);
-    return vec2(cos(heading), sin(heading)) * extent;
+vec3 drawFailureBurst(vec3 color, vec2 point, highp vec3 screen) {
+    float age = failureAge(screen) - FAIL_COLLISION_TIME;
+    if (age < 0.0 || age >= 0.72 || dot(point, point) > 20.25) return color;
+
+    float fade = 1.0 - smoothstep(0.12, 0.72, age);
+    float ringRadius = 0.26 + 5.64 * age;
+    float ringDistance = length(point) - ringRadius;
+    float ring = smoothstep(-0.36, 0.028, ringDistance)
+        * (1.0 - smoothstep(0.028, 0.104, ringDistance));
+    color = mix(color, vec3(0.87, 0.81, 1.0), ring * fade * 0.65);
+
+    for (int i = 0; i < 36; ++i) {
+        float seed = fract(sin(float(i) * 127.1 + 31.7) * 437.585);
+        float heading = float(i) * 2.399963 + seed * 0.65;
+        float life = 0.44 + 0.28 * seed;
+        float progress = age / life;
+        if (progress >= 1.0) continue;
+        float travel = (2.66 + 6.28 * seed) * age * (1.0 - 0.4 * progress);
+        vec2 center = vec2(cos(heading), sin(heading)) * travel - vec2(0.0, 0.48 * age * age);
+        float radius = (0.048 + 0.080 * fract(seed * 13.7)) * pow(1.0 - progress, 0.65);
+        float distanceToParticle = length(point - center);
+        float core = 1.0 - smoothstep(radius * 0.45, radius, distanceToParticle);
+        float glow = 1.0 - smoothstep(radius, radius * 3.5, distanceToParticle);
+        vec3 accent = mod(float(i), 2.0) < 0.5 ? RED : BLUE;
+        color += accent * glow * (1.0 - progress) * 0.15;
+        color = mix(color, accent, core * (1.0 - progress));
+    }
+
+    float flash = 1.0 - smoothstep(0.0, 0.14, age);
+    float centerFlash = (1.0 - smoothstep(0.0, 0.56, length(point))) * flash;
+    return mix(color, vec3(1.0, 0.97, 1.0), centerFlash);
 }
 
-vec3 drawPlanets(vec3 color, vec2 point, vec2 orbit, highp vec3 screen, highp vec4 history) {
+struct BallFlightPath {
+    highp vec2 start;
+    highp vec2 guide;
+    highp vec2 finish;
+    highp vec2 drift;
+    highp vec3 radii;
+    highp vec2 angles;
+    highp vec2 speeds;
+};
+
+highp vec4 flightPlanetsAt(BallFlightPath path, highp float time) {
+    // 球体和历史采样使用同一条双星轨迹，坐标以屏面上的一砖距为单位。
+    highp float t = clamp(time, 0.0, 1.0);
+    highp float travel = t * t * t * (t * (6.0 * t - 15.0) + 10.0);
+    highp float rest = 1.0 - travel;
+    highp vec3 weights = vec3(rest * rest, 2.0 * rest * travel, travel * travel);
+    highp float carry = t * (1.0 - t) * (1.0 - t);
+    highp vec2 center = path.start * weights.x + path.guide * weights.y + path.finish * weights.z + path.drift * carry;
+    highp float radius = dot(path.radii, weights);
+    highp float angle = path.angles.x + path.angles.y * t * t * (3.0 - 2.0 * t)
+        + path.speeds.x * carry - path.speeds.y * t * t * (1.0 - t);
+    highp vec2 swing = vec2(cos(angle), -sin(angle)) * radius;
+    return vec4(center + swing, center - swing);
+}
+
+vec3 drawFlightTrails(
+    vec3 color, BallFlightPath path, highp vec4 head, highp float elapsed, highp float duration
+) {
+    highp float firstTick = max(0.0, floor(elapsed / SMOKE_SAMPLE_SECONDS) - 7.0);
+    highp float phaseStep = SMOKE_SAMPLE_SECONDS / duration;
+    highp vec4 from = flightPlanetsAt(path, firstTick * phaseStep);
+    highp vec4 next = flightPlanetsAt(path, (firstTick + 1.0) * phaseStep);
+    highp vec4 before = firstTick > 0.0 ? flightPlanetsAt(path, (firstTick - 1.0) * phaseStep) : 2.0 * from - next;
+    float clock = elapsed / SMOKE_LIFETIME;
+    vec2 redSmoke = vec2(0.0);
+    vec2 blueSmoke = vec2(0.0);
+    vec4 sparks = vec4(0.0);
+
+    for (int i = 0; i < 8; ++i) {
+        highp float tick = firstTick + float(i);
+        float age = elapsed - tick * SMOKE_SAMPLE_SECONDS;
+        if (age <= 0.0) break;
+        float interval = min(age, SMOKE_SAMPLE_SECONDS);
+        bool partial = age < SMOKE_SAMPLE_SECONDS;
+        highp vec4 to = partial ? head : next;
+        highp vec4 after = partial ? 2.0 * to - from : flightPlanetsAt(path, (tick + 2.0) * phaseStep);
+        highp vec4 lead = partial ? mix(2.0 * from - to, before, interval / SMOKE_SAMPLE_SECONDS) : before;
+        float segmentAge = (age - interval) / SMOKE_LIFETIME;
+        float ageStep = interval / SMOKE_LIFETIME;
+        redSmoke = max(redSmoke, smokeCurveSegment(vec2(0.0), lead.xy, from.xy, to.xy, after.xy, segmentAge, ageStep, clock));
+        blueSmoke = max(blueSmoke, smokeCurveSegment(vec2(0.0), lead.zw, from.zw, to.zw, after.zw, segmentAge, ageStep, clock));
+
+        float slot = mod(tick + 1.0, 8.0);
+        vec2 radial = from.xy - from.zw;
+        sparks = trailSparks(sparks, -from.xy, from.xy - before.xy, radial, age, slot, 0.0);
+        sparks = trailSparks(sparks, -from.zw, from.zw - before.zw, -radial, age, slot, 1.0);
+        before = from;
+        from = next;
+        next = after;
+    }
+
+    vec3 smoke = smokeColor(smokeColor(color, RED, redSmoke), BLUE, blueSmoke);
+    vec3 trail = smoke * (1.0 - sparks.a) + sparks.rgb;
+    // 落位时用一个采样间隔交给目标页原有的球和拖尾。
+    return mix(color, trail, smoothstep(0.0, SMOKE_SAMPLE_SECONDS, duration - elapsed));
+}
+
+vec3 drawFlightPlanets(vec3 color, vec2 p, highp vec3 screen, PlanetFlight flight) {
+    highp float time = flight.timing.x;
+    highp float duration = flight.timing.y;
+    highp vec3 start = decodeRenderWord(flight.path.y) / 512.0;
+    highp vec3 finish = decodeRenderWord(flight.path.z) / 512.0;
+    highp vec2 guide = decodeRenderWord(flight.path.w).xy / 512.0;
+    highp vec3 orbit = decodeRenderWord(flight.path.x) * (6.283185307179586 / vec3(1024.0, 512.0, 500.0));
+    highp float total = start.z + finish.z;
+    highp float difference = start.z - finish.z;
+    highp float guideRadius = 0.25 * total + 0.65 * difference * difference / max(0.001, total);
+
+    // 根据当前页镜头还原原有球体的屏幕比例与光照方向。
+    float edge = abs(2.0 * time - 1.0);
+    float viewWeight = smoothstep(0.0, 1.0, edge);
+    highp vec2 scale = BOARD_GRID_SCALE * mix(1.0, flight.view.z, viewWeight);
+    highp vec2 pixel = p + 0.5;
+    BallFlightPath path;
+    path.start = (start.xy - pixel) / scale;
+    path.finish = (finish.xy - pixel) / scale;
+    path.guide = (guide - pixel) / scale;
+    path.radii = vec3(start.z, guideRadius, finish.z) / abs(scale.y);
+    path.angles = orbit.xy;
+    bool fromMap = mod(flight.timing.z, 2.0) > 0.5;
+    float driftSign = flight.timing.z >= 2.0 ? -1.0 : 1.0;
+    path.speeds = fromMap ? vec2(orbit.z, 0.0) : vec2(0.0, orbit.z);
+    path.drift = driftSign * path.radii.x * path.speeds.x * vec2(sin(orbit.x), cos(orbit.x));
+
+    highp vec2 padding = vec2(max(path.radii.x, path.radii.z) + 1.0) + abs(path.drift) * (4.0 / 27.0);
+    highp vec2 lower = min(min(path.start, path.finish), path.guide);
+    highp vec2 upper = max(max(path.start, path.finish), path.guide);
+    if (any(greaterThan(lower, padding)) || any(lessThan(upper, -padding))) return color;
+
+    highp vec4 balls = flightPlanetsAt(path, time);
+    color = drawFlightTrails(color, path, balls, time * duration, duration);
+    float anchorWeight = smoothstep(0.6, 1.0, edge);
+    bool redAnchor = anchorWeight == 0.0 || mod(floor(screen.z / 8.0), 2.0) < 0.5;
+    highp float rotation = atan(flight.view.y, flight.view.x) * viewWeight;
+    highp vec2 axis = vec2(cos(rotation), sin(rotation));
+    highp mat2 lightAxes = mat2(axis, vec2(-axis.y, axis.x));
+    vec2 anchor = lightAxes * (redAnchor ? balls.xy : balls.zw);
+    vec2 moving = lightAxes * (redAnchor ? balls.zw : balls.xy);
+    return drawPlanetPair(color, vec2(0.0), anchor, moving, redAnchor ? RED : BLUE, redAnchor ? BLUE : RED, true, anchorWeight);
+}
+
+vec3 drawPlanets(vec3 color, vec2 point, vec2 orbit, highp vec3 screen, highp vec4 history, PlanetFlight flight) {
+    if (flight.timing.y > 0.0) {
+        return drawFlightPlanets(color, point, screen, flight);
+    }
+
+    float mode = mod(screen.z, 8.0);
+    bool failing = mode == 5.0;
+    if (failing && failureAge(screen) >= FAIL_COLLISION_TIME) {
+        return drawFailureBurst(color, point, screen);
+    }
     if (max(abs(point.x), abs(point.y)) > 4.5) {
         return color;
     }
 
-    float mode = mod(screen.z, 8.0);
     float dashPhase = mod(screen.x, 256.0) / 256.0;
     bool ready = mode == 0.0;
-    bool failing = mode == 5.0;
     bool redAtCenter = mod(floor(screen.z / 8.0), 2.0) < 0.5;
     vec3 anchor = redAtCenter ? RED : BLUE;
     vec3 moving = redAtCenter ? BLUE : RED;

@@ -18,20 +18,16 @@ from collections import deque
 from ...common.constant import ScreenMode
 from ...lib.chart import START_LEAD
 from ...nuoyanlib.client import LvComp
-from ..arcade.calibration import BEAT, PI
-from ..arcade.config import FAIL_ANIMATION_DURATION, FAIL_COLLISION_TIME
-from ..arcade.menu import DIRECTIONS, INTRO_DURATION, ORBIT_PERIOD, orbit_heading, title_heading
+from ..arcade.menu import DIRECTIONS, INTRO_DURATION
 from ..arcade.page_transition import page_progress
 from .background.background import background_tick
 from .background.config import SONG_BACKGROUNDS
 from .board.board import BoardLayer, TEMPO_ICON_FPS, TEMPO_ICON_LOOP_FRAMES
-from .board.planets import (
-    ORBIT_DASHES_PER_SECOND, PlanetMotion, REVOLUTION, SMOKE_LIFETIME, opening_radius, pack_circular_planets,
-)
+from .board.planets import ORBIT_DASHES_PER_SECOND, PlanetMotion
 from .camera.motion import CameraMotion, FollowCamera
 from .judgments import JUDGMENT_LIMIT, pack_board_frame
-from .packing import pack_camera_word, pack_screen_word
-from .page_transition import PageMotion, board_balls, map_balls
+from .page_transition import PageMotion
+from .planets import draw_planets
 
 
 class ScreenView(object):
@@ -166,16 +162,10 @@ class ScreenView(object):
         state = self.state
         mode = state['mode']
         self.ball_positions = ()
-        if mode == ScreenMode.CALIBRATION:
-            if calibration_heading is None:
-                return ((pack_screen_word(mode), 0.0, 0.0, 0.0),)
-            age = SMOKE_LIFETIME + now % SMOKE_LIFETIME
-            screen = pack_circular_planets(mode, 0.0, 0, -PI / BEAT, age)
-            return ((screen, 0.0, 1.0, calibration_heading),)
+        if mode in (ScreenMode.CALIBRATION, ScreenMode.SONGS):
+            return draw_planets(mode, now=now, heading=calibration_heading)[0]
         if mode in (ScreenMode.IDLE, ScreenMode.SELECT):
             return self._menu_frame(now)
-        if mode == ScreenMode.SONGS:
-            return ((pack_screen_word(mode), 0.0, 0.0, 0.0),)
 
         step = state['step']
         wrong_input = state['wrong_input']
@@ -210,100 +200,45 @@ class ScreenView(object):
             camera_time = self.start + elapsed if failed else now
             focus = self.camera.frame(camera_time, grid_pivot, chart.tiles[min(step + 1, chart.length)])
             rotation, zoom = 0.0, 1.0
-        orbit = board.orbit + tuple(round(value * tile_size - axis, 4) for value, axis in zip(focus, pivot))
-        authored = bool(self.camera_track)
-        camera = pack_camera_word(rotation, zoom, authored)
-        if not playing:
-            collapsed = ready or (failed and fail_age >= FAIL_COLLISION_TIME)
-            positions = (0.0, 0.0) + orbit[2:] if collapsed else orbit
-            self.ball_positions = board_balls(positions, tile_size, rotation, zoom, authored, 0 if ready else board.color)
         tempo_frame = int(max(0.0, elapsed - input_offset) * TEMPO_ICON_FPS) % TEMPO_ICON_LOOP_FRAMES
+        dash_phase = self.board.planets.dash_phase
         if ready:
             dash_phase = -ready_age * ORBIT_DASHES_PER_SECOND * chart.arcs[step].clockwise
-            return (
-                (pack_screen_word(mode, dash_phase), 0.0, camera, 0.0),
-                (float(tempo_frame), 0.0, 0.0, 0.0),
-                board.track,
-                (0.0, 0.0) + orbit[2:],
-            )
-        if clear:
-            screen = pack_circular_planets(
-                mode, self.board.planets.dash_phase, board.color, chart.clear_velocity, clear_age,
-            )
-            return (screen, 0.0, camera, 0.0), (float(tempo_frame), 0.0, 0.0, 0.0), board.track, orbit
-
-        if not playing:
-            smoke, clock, link = board.trail
-            # 向下量化失败时钟，爆炸只能在球位真正到达支点之后触发。
-            phase_code = min(1023, int(fail_age * 1023 / FAIL_ANIMATION_DURATION))
-            phase = phase_code / 1023.0
-            screen = pack_screen_word(mode, self.board.planets.dash_phase, board.color, phase, clock, link)
-            history = smoke if fail_age < FAIL_COLLISION_TIME else (0.0,) * 4
-            return (screen, history[0], camera, history[1]), (float(tempo_frame), 0.0) + history[2:], board.track, orbit
-
-        smoke, clock, link = board.trail
-        screen = pack_screen_word(mode, self.board.planets.dash_phase, board.color, smoke_clock=clock, smoke_link=link)
-        return (
-            (screen, smoke[0], camera, smoke[1]),
-            (float(tempo_frame), smoke[3], board.wrong, smoke[2]),
-            board.track,
-            orbit,
+        frame, self.ball_positions = draw_planets(
+            mode, board=board, focus=focus, tile_size=tile_size, camera=(rotation, zoom, bool(self.camera_track)),
+            tempo_frame=tempo_frame, dash_phase=dash_phase, fail_age=fail_age,
+            clear_orbit=(chart.clear_velocity, clear_age) if clear else None,
         )
+        return frame
 
     def _menu_frame(self, now):
         """
-        组装标题与开始地图的公转效果、镜头和落脚点坐标。
+        更新开始地图的镜头与展开进度，并提交标题或地图的小球运动数据。
         """
         state = self.state
         mode = state['mode']
-        x, y, direction, turn = state['menu']
-        idle = mode == ScreenMode.IDLE
         elapsed = max(0.0, now - self.menu_at)
-        color = turn % 2
-
-        # 保留未取模的转角，采样跨过零度时仍可比较转动方向。
-        launch_turn, launch_at = self.menu_launch
-        speed = REVOLUTION / ORBIT_PERIOD
-        heading = (
-            title_heading(launch_at) - speed * (now - launch_at)
-            if idle else orbit_heading(direction, 0.0) - speed * elapsed
-        )
-        launch_elapsed = now - launch_at
-        duration = ORBIT_PERIOD * 0.25
-
-        def position_before(age):
-            """
-            回溯菜单球位的转角和展开半径。
-            """
-            radius = opening_radius(launch_elapsed - age, duration) if turn == launch_turn else 1.0
-            return heading + speed * age, radius
-
-        _, radius = position_before(0.0)
-        extent = self.menu_planets.extent(color, now, radius, 1)
-        smoke, clock, link = self.menu_planets.smoke.frame(turn, now, (x, y), 1 - color, position_before)
-        screen = pack_screen_word(
-            mode, self.menu_planets.dash_phase, color, heading % REVOLUTION / REVOLUTION, clock, link,
-        )
-        if idle:
+        map_view = None
+        if mode == ScreenMode.IDLE:
             self.map_reveal = 0.0
-            return (screen, smoke[0], extent, smoke[1]), (0.0, 0.0, smoke[2], smoke[3])
-        reveal = min(1.0, elapsed / INTRO_DURATION) if state['menu_intro'] else 1.0
-        session = (screen, smoke[0], reveal, smoke[1])
+        else:
+            x, y, direction, turn = state['menu']
+            reveal = min(1.0, elapsed / INTRO_DURATION) if state['menu_intro'] else 1.0
+            # 两轴共用落砖缓动，保留各自原有的镜头跟随范围。
+            travel = min(1.0, elapsed / 0.18)
+            easing = travel * travel * (3.0 - 2.0 * travel)
+            dx, dy = DIRECTIONS[direction]
+            remaining = 1.0 - easing if turn else 0.0
+            horizontal = x - remaining * dx
+            vertical = y - remaining * dy
+            camera_x = round(horizontal - min(1.0, max(-3.0, horizontal)), 4)
+            camera_y = round(vertical - min(2.0, max(0.0, vertical)), 4)
+            self.map_offset = (camera_x, camera_y)
+            self.map_reveal = reveal * reveal * (3.0 - 2.0 * reveal)
+            map_view = (self.map_offset, reveal, state['resume_world'])
 
-        # 两轴共用落砖缓动，保留各自原有的镜头跟随范围。
-        travel = min(1.0, elapsed / 0.18)
-        easing = travel * travel * (3.0 - 2.0 * travel)
-        dx, dy = DIRECTIONS[direction]
-        remaining = 1.0 - easing if turn else 0.0
-        horizontal = x - remaining * dx
-        vertical = y - remaining * dy
-        camera_x = round(horizontal - min(1.0, max(-3.0, horizontal)), 4)
-        camera_y = round(vertical - min(2.0, max(0.0, vertical)), 4)
-        self.map_offset = (camera_x, camera_y)
-        self.map_reveal = reveal * reveal * (3.0 - 2.0 * reveal)
-        self.ball_positions = map_balls((x, y), self.map_offset, heading, extent, color)
-        return (
-            session,
-            (camera_x, smoke[2], smoke[3], extent),
-            (float(x), float(y), camera_y, float(state['resume_world'])),
+        frame, self.ball_positions = draw_planets(
+            mode, now=now, elapsed=elapsed, menu=state['menu'], launch=self.menu_launch,
+            motion=self.menu_planets, map_view=map_view,
         )
+        return frame

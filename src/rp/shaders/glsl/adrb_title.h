@@ -45,13 +45,18 @@ vec3 drawTitleWordmark(vec3 color, vec2 pixel, float opacity) {
     return mix(color, tint, mask * opacity);
 }
 
+vec2 planetOrbit(float angleCode, float extent) {
+    float heading = angleCode * (6.2831853 / 1023.0);
+    return vec2(cos(heading), sin(heading)) * extent;
+}
+
 vec3 drawTitleScreen(vec2 p, highp vec4 session, highp vec3 screen, highp vec2 smoke) {
     vec2 pixel = p * TITLE_SIZE;
     vec2 grid = (p - START_MAP_ORIGIN) / BOARD_GRID_SCALE;
     vec2 tile = floor(grid + 0.5);
     vec3 color = drawTitleFloor(pixel, tile, grid - tile, true);
     vec2 orbit = planetOrbit(screen.y, session.z);
-    color = drawPlanets(color, grid, orbit, screen, vec4(session.y, session.w, smoke));
+    color = drawPlanets(color, grid, orbit, screen, vec4(session.y, session.w, smoke), NO_PLANET_FLIGHT);
     return drawTitleWordmark(color, pixel, 1.0);
 }
 

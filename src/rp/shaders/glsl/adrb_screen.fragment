@@ -140,11 +140,7 @@ vec3 drawBoard(
     if (!planets) {
         return color;
     }
-    if (mod(screen.z, 8.0) == 5.0 && failureAge(screen) >= FAIL_COLLISION_TIME) {
-        return drawFailureBurst(color, worldPoint / view.tileSize, screen);
-    }
-    // 复用按一砖距编码的球体样式、虚线交接和烟尘采样。
-    return drawPlanets(color, worldPoint / view.tileSize, orbit / view.tileSize, screen, history);
+    return drawPlanets(color, worldPoint / view.tileSize, orbit / view.tileSize, screen, history, NO_PLANET_FLIGHT);
 }
 
 // 空格为 0，普通砖为 1，世界入口为世界编号加 1。
@@ -237,14 +233,9 @@ vec3 drawMenuMap(
     if (planets) {
         vec2 orbit = planetOrbit(screen.y, mapView.w);
         highp vec4 history = vec4(session.y, session.w, mapView.yz);
-        color = drawPlanets(color, grid - menuTile, orbit, screen, history);
+        color = drawPlanets(color, grid - menuTile, orbit, screen, history, NO_PLANET_FLIGHT);
     }
     return unfold < 1.0 ? drawTitleWordmark(color, pixel, 1.0 - unfold) : color;
-}
-
-vec3 drawCalibrationPlanets(vec3 color, vec2 p, highp vec3 screen, float heading) {
-    vec2 point = (p - vec2(261.0 / 768.0, 0.5)) * vec2(1.5, -1.0) / 0.168;
-    return drawPlanets(color, point, vec2(cos(heading), sin(heading)), screen, vec4(1.0));
 }
 
 #include "adrb_page_transition.h"
@@ -276,8 +267,11 @@ void main() {
     } else if (mode == 2.0 || mode == 7.0) {
         bool calibration = mode == 7.0 && session.z > 0.0;
         if (calibration || (domino && face.side == 2.0 && motion.z < 0.0)) {
-            highp vec3 planets = calibration ? screen : decodeRenderWord(motion.z);
-            color = drawCalibrationPlanets(color, face.point, planets, calibration ? session.w : motion.w);
+            highp vec3 calibrationScreen = calibration ? screen : decodeRenderWord(motion.z);
+            float heading = calibration ? session.w : motion.w;
+            vec2 point = (face.point - vec2(261.0 / 768.0, 0.5)) * vec2(1.5, -1.0) / 0.168;
+            vec2 orbit = vec2(cos(heading), sin(heading));
+            color = drawPlanets(color, point, orbit, calibrationScreen, vec4(1.0), NO_PLANET_FLIGHT);
         }
     } else if (mode < 6.0) {
         bool playing = mode == 3.0;
@@ -322,7 +316,12 @@ void main() {
     if (domino) {
         color = mix(color, mix(RED, BLUE, face.blue), face.highlight);
     } else if (flying) {
-        color = drawBallFlight(color, p, session, scene, screen, flightView);
+        highp vec3 timing = decodeRenderWord(session.y * 2.0) / vec3(1023.0, 500.0, 1.0);
+        highp float progress = timing.x;
+        float shade = smoothstep(0.04, 0.5, progress) * (1.0 - smoothstep(0.5, 0.97, progress));
+        color = mix(color, PANEL_BACKGROUND, 0.96 * shade);
+        PlanetFlight flight = PlanetFlight(timing, vec4(session.w, scene.yzw), flightView);
+        color = drawPlanets(color, p, vec2(0.0), screen, vec4(1.0), flight);
     }
     vec4 outputColor = vec4(drawFrame(color, p), 1.0);
     applyFog(outputColor, fogColor);
@@ -332,3 +331,8 @@ void main() {
     gl_FragDepth = gl_FragCoord.z - 0.0002 * gl_FragCoord.w;
 #endif
 }
+
+// 将小球绘制的内部函数放在全部页面调用之后。
+#define ADRB_PLANETS_IMPLEMENTATION
+#include "adrb_planets.h"
+#undef ADRB_PLANETS_IMPLEMENTATION

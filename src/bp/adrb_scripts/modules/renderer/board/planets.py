@@ -16,7 +16,7 @@
 import math
 
 from ...arcade.config import FAIL_COLLISION_TIME
-from ..packing import WORD_BASE, pack_render_word, pack_screen_word
+from ..packing import pack_render_word
 
 
 SHRINK_DELAY = 0.3
@@ -46,27 +46,6 @@ SMOKE_COORD_BASE = 64
 SMOKE_LAUNCH_SCALE = SMOKE_COORD_BASE // 2 - 1
 SMOKE_SAMPLE_BASE = 1 << 15
 SMOKE_MIN_TRAVEL = 0.015
-
-
-def pack_circular_planets(mode, dash_phase, color, velocity, age):
-    """
-    编码定半径公转的单次采样转角和发射时钟，供着色器重建粒子历史。
-    """
-    turn = velocity * SMOKE_PERIOD
-    separated = abs(turn) > math.pi
-    if separated:
-        # 快到无法连成短弧时，按八分之一采样间隔折叠转角，保留子帧内的球位。
-        turn = (turn / SMOKE_SAMPLES + math.pi) % REVOLUTION - math.pi
-    elif abs(turn) < SMOKE_MIN_TRAVEL:
-        turn = 0.0
-    half = WORD_BASE // 2
-    angle_code = min(WORD_BASE - 1, half + int(round(turn * WORD_BASE / REVOLUTION)))
-
-    # 采样环满后保留一位标记，时钟回绕时仍可画出存活的全部粒子。
-    cursor = age / SMOKE_PERIOD
-    clock = int(cursor * SMOKE_SAMPLES) % (SMOKE_SAMPLES ** 2)
-    flags = int(cursor >= SMOKE_SAMPLES) + 2 * separated
-    return pack_screen_word(mode, dash_phase, color, angle_code / float(WORD_BASE - 1), clock, flags)
 
 
 def opening_radius(elapsed, duration):
@@ -221,7 +200,18 @@ class PlanetMotion(object):
         self.dash_phase = 0.0
         self.smoke = SmokeTrail()
 
-    def extent(self, color, now, moving_radius, dash_direction, orbit_radius=1.0):
+    def sample(
+        self, step, now, pivot, color, radius, dash_direction, position_before,
+        launch=False, orbit_radius=1.0, shrinking=False,
+    ):
+        """
+        为当前支点推进虚线交接，并采样绕行球的拖尾。
+        """
+        extent = self._extent(color, now, radius, dash_direction, orbit_radius)
+        trail = self.smoke.frame(step, now, pivot, 1 - color, position_before, launch, orbit_radius, shrinking=shrinking)
+        return extent, trail
+
+    def _extent(self, color, now, moving_radius, dash_direction, orbit_radius):
         """
         推进虚线相位并将公转距离与交接半径编码到同一个距离值。
         """
