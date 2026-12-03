@@ -210,12 +210,12 @@ class CalibrationUI(object):
             if keyboard:
                 # 两侧文字按实际字宽居中，键帽沿用快捷键提示的灰蓝边框和加厚底边。
                 x = 384.0 + shift + (START_PREFIX.advance - START_ACTION.advance) * 0.5
-                _image(canvas, "start_prefix", START_PREFIX, x - 46.0, y, alpha, tint=MUTED)
+                _image(canvas, "start_prefix", START_PREFIX, x - 46.0, y, alpha)
                 _image(canvas, "space_key_edge", SOLID, x, y, alpha, size=(40.0, 24.0), tint=(0.396, 0.447, 0.529))
                 _image(canvas, "space_key_face", SOLID, x, y - 1.0, alpha, 10, size=(36.0, 18.0),
                        tint=(0.094, 0.118, 0.161))
-                _image(canvas, "space_key", SPACE_KEY, x, y - 1.0, alpha, 11, tint=INK)
-                _image(canvas, "start_action", START_ACTION, x + 66.0, y, alpha, tint=MUTED)
+                _image(canvas, "space_key", SPACE_KEY, x, y - 1.0, alpha, 11)
+                _image(canvas, "start_action", START_ACTION, x + 66.0, y, alpha)
             elif mobile:
                 _image(canvas, "mobile_start", MOBILE_START, 384.0 + shift, y, alpha, tint=MUTED)
             return
