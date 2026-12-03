@@ -62,7 +62,7 @@ def page_hints(view, frame):
             rows.append(("Q", "上一页"))
         elif following.enabled:
             rows.append(("E", "下一页"))
-        rows.append(("X", "自动模式"))
+        rows.extend((("X", "自动模式"), ("C", "不死模式")))
         return tuple(rows) + (BACK,)
     if mode == ScreenMode.CALIBRATION:
         phase = frame.calibration[0]
@@ -90,7 +90,7 @@ def page_hints(view, frame):
 
 class KeyHints(client_api.GetScreenNodeCls()):
     """
-    复用五行提示控件，仅在提示变化时更新文字与可见性。
+    复用六行提示控件，仅在提示变化时更新文字与可见性。
     """
     def __init__(self, namespace, name, params):
         super(KeyHints, self).__init__(namespace, name, params)
@@ -98,7 +98,7 @@ class KeyHints(client_api.GetScreenNodeCls()):
         self.controls = []
 
     def Create(self):
-        for index in range(5):
+        for index in range(6):
             path = CONTENT + "/row%d" % index
             caps = []
             for name in ("cap", "second_cap"):

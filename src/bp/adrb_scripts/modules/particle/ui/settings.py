@@ -25,6 +25,9 @@ from .widgets import BODY_SIZE, Button, centered
 
 
 ENTRY = Button("settings_entry", (0.885, 0.04, 0.972, 0.17), (GEAR, 0.044, 0.069), "menu")
+SONG_MENU_ENTRY = Button(
+    ENTRY.key, centered(410.0 / WIDTH, 58.0 / HEIGHT, 53.0 / WIDTH, 53.0 / HEIGHT), None, "menu",
+)
 ICON_DURATION = ICON_FRAME_COUNT * ICON_FRAME_DURATION
 FOOTER_ENTER_DELAY = 0.50
 FOOTER_FADE_DURATION = 0.26
@@ -97,8 +100,9 @@ class SettingsMenu(object):
         """
         优先处理角落入口与模态控件，返回是否消费点击以及即时操作。
         """
-        if mobile and not state['interrupted'] and ENTRY.hit(point):
-            self.pressed = (ENTRY.key, now)
+        entry = SONG_MENU_ENTRY if state['mode'] == ScreenMode.SONGS else ENTRY
+        if mobile and not state['interrupted'] and entry.hit(point):
+            self.pressed = (entry.key, now)
             return True, self.toggle(state, now)
         if not self.page:
             return False, ()
@@ -278,9 +282,9 @@ class SettingsMenu(object):
             pressed, at = self.pressed
             scale = press_scale(now, at) if pressed == ENTRY.key else 1.0
             if state['mode'] == ScreenMode.SONGS:
-                left, top, right, bottom = ENTRY.bounds
+                x, y = SONG_MENU_ENTRY.center
                 size = 53.0 * scale
-                rect = ((left + right) * 384.0 - size * 0.5, (top + bottom) * 256.0 - size * 0.5, size, size)
+                rect = (x * WIDTH - size * 0.5, y * HEIGHT - size * 0.5, size, size)
                 opened = self.opened_at is not None and closing < CLOSE_DURATION
                 song_image(canvas, ENTRY.key, SONG_ENTRY[int(opened)], rect, depth=13)
                 return

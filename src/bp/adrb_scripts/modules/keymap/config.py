@@ -24,6 +24,7 @@ UI_KEYS = {
     KeyBoardType.KEY_A: "decrease",
     KeyBoardType.KEY_D: "increase",
     KeyBoardType.KEY_X: "auto",
+    KeyBoardType.KEY_C: "no_fail",
     KeyBoardType.KEY_SPACE: "confirm",
     KeyBoardType.KEY_MOUSE_LEFT: "confirm",
     KeyBoardType.KEY_ESCAPE: "back",

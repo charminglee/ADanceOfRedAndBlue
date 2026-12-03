@@ -184,8 +184,8 @@ class ScreenUI(object):
                 button = self.songs.selected({"up": -1, "down": 1}.get(kind, 0))
                 if kind in ("previous", "next"):
                     button = self.songs.pager[int(kind == "next")]
-                elif kind == "auto":
-                    button = self.songs.switch
+                elif kind in ("auto", "no_fail"):
+                    button = self.songs.switches[int(kind == "no_fail")]
                 elif kind != "confirm":
                     return True, ()
                 return self.songs.press(button.center, now)
@@ -216,7 +216,7 @@ class ScreenUI(object):
         canvas = Canvas()
         mode = state['mode']
         calibration = local.calibration if local else ()
-        auto_play = local.auto_play if local else False
+        song_mode = local.song_mode if local else ""
         keyboard = local and local.keyboard
         point = self.menu.selected(state).center if keyboard and self.menu.page else None
 
@@ -232,7 +232,7 @@ class ScreenUI(object):
                     last_chart = last.get('chart', "").rsplit(".", 1)[-1]
                 self.songs = SongSelect(state, now, progress, last_chart)
             song_point = self.songs.selected().center if keyboard and not self.menu.page else None
-            self.songs.draw(canvas, song_point, now, auto_play)
+            self.songs.draw(canvas, song_point, now, song_mode)
         elif mode == ScreenMode.CALIBRATION:
             if not self.calibration:
                 self.calibration = CalibrationUI()

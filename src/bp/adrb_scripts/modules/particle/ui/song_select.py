@@ -22,7 +22,7 @@ from .pause import shake_offset
 from .song_select_art import (
     AUTO_NOTE, BEST_LABEL, CLEARED, COVER_FRAME, DIM, EMPTY, EMPTY_COVER, EMPTY_DETAILS, EMPTY_HINT, EMPTY_LABEL,
     FEATURE, INK, LAST_PLAYED, MINI_FRAME, MUTED, NEW, NEW_INK, PAGER, PAGER_ARROWS, PAGER_LABELS,
-    ROW, ROW_AUTO, ROW_CLEARED, ROW_NEW, SKY, SKY_PULSE, SWITCH, SWITCH_LABEL, SWITCH_STATE_LABELS,
+    ROW, ROW_AUTO, ROW_CLEARED, ROW_NEW, SKY, SKY_PULSE, SWITCH, SWITCH_LABELS, SWITCH_STATE_LABELS,
     SWITCH_STATES, TOAST_LABELS, TOASTS, WORLD_TITLES, CardPose, SongButton, cover, digits, glyph_advance, image,
     song_details,
 )
@@ -74,7 +74,10 @@ class SongSelect(object):
         self.error = state['song_error']
         self.toast = (LOAD_ERROR, now + 0.7) if self.error else (None, 0.0)
         self.feature_button = SongButton("feature", (36, 96, 240, 386), FEATURE, "song", enabled=bool(charts))
-        self.switch = SongButton("auto", (596, 442, 136, 40), SWITCH, "auto_play")
+        self.switches = (
+            SongButton("auto", (452, 38, 136, 40), SWITCH, "auto_play"),
+            SongButton("no_fail", (600, 38, 136, 40), SWITCH, "no_fail"),
+        )
         self._layout(state['song_page'])
 
     @property
@@ -97,10 +100,10 @@ class SongSelect(object):
             for slot, index in enumerate(range(first, min(first + SONG_PAGE_SIZE, self.count)))
         )
         self.pager = (
-            SongButton("previous", (296, 442, 92, 40), PAGER, "song_page", page - 1, page > 0),
-            SongButton("next", (492, 442, 92, 40), PAGER, "song_page", page + 1, page + 1 < self.pages),
+            SongButton("previous", (370, 442, 92, 40), PAGER, "song_page", page - 1, page > 0),
+            SongButton("next", (566, 442, 92, 40), PAGER, "song_page", page + 1, page + 1 < self.pages),
         )
-        self.buttons = (self.feature_button,) + self.rows + self.pager + (self.switch,)
+        self.buttons = (self.feature_button,) + self.rows + self.pager + self.switches
 
     def sync(self, state, now):
         """
@@ -122,7 +125,7 @@ class SongSelect(object):
         选中当前页的曲目，空列表保留自动模式开关。
         """
         if not self.rows:
-            return self.switch
+            return self.switches[0]
         self.index = (self.index + step) % len(self.rows)
         return self.rows[self.index]
 
@@ -280,9 +283,9 @@ class SongSelect(object):
             card.badge("status", status, (424 - width, center_y - 23, width, 22), 1.0 - auto, 6)
             card.badge("auto", ROW_AUTO, (380, center_y - 27 + 4 * auto, 44, 22), auto, 7)
 
-    def _draw_footer(self, canvas, point, now, auto, alpha):
+    def _draw_footer(self, canvas, point, now, alpha):
         """
-        绘制页码、置灰翻页按钮和双态开关。
+        绘制页码和翻页按钮。
         """
         age = now - self.opened_at
         footer = alpha * smooth((age - 0.35) / 0.26)
@@ -297,16 +300,23 @@ class SongSelect(object):
         def place(key, region, rect, tint):
             image(canvas, key, region, rect, footer, tint=tint)
 
-        digits(place, "song_page", text, 440.0 - width * 0.5, 451, MUTED)
-        card = self._card(canvas, self.switch, point, now, alpha * smooth((age - 0.40) / 0.26))
-        card.image("label", SWITCH_LABEL, (0, 0, 72, 40), tint=INK)
-        card.image("state", SWITCH_STATES[0], (70, 8, 56, 24))
-        card.image("state_on", SWITCH_STATES[1], (70, 8, 56, 24), auto, depth=6)
-        for index, (text, active) in enumerate(zip(SWITCH_STATE_LABELS, (1.0 - auto, auto))):
-            tint = tuple(a + (b - a) * active for a, b in zip(DIM, INK))
-            card.image(("state_text", index), text, (71 + index * 27, 8, 27, 24), depth=7, tint=tint)
+        digits(place, "song_page", text, 514.0 - width * 0.5, 451, MUTED)
 
-    def draw(self, canvas, point, now, auto_play):
+    def _draw_switches(self, canvas, point, now, song_mode, alpha):
+        """
+        在标题右侧绘制两个模式开关，亮起当前选项的开或关。
+        """
+        for button, name in zip(self.switches, SWITCH_LABELS):
+            card = self._card(canvas, button, point, now, alpha)
+            enabled = int(button.action == song_mode)
+            card.image("label", name, (0, 0, 72, 40), tint=INK)
+            card.image("state", SWITCH_STATES[0], (70, 8, 56, 24))
+            card.image("state_on", SWITCH_STATES[1], (70, 8, 56, 24), enabled, depth=6)
+            for index, text in enumerate(SWITCH_STATE_LABELS):
+                tint = INK if index == enabled else DIM
+                card.image(("state_text", index), text, (71 + index * 27, 8, 27, 24), depth=7, tint=tint)
+
+    def draw(self, canvas, point, now, song_mode):
         """
         只在屏幕内侧合成星空与选曲控件，退场期间保持背景。
         """
@@ -317,7 +327,7 @@ class SongSelect(object):
                     break
         else:
             point = None
-        self.auto.set(float(auto_play), now)
+        self.auto.set(float(song_mode == "auto_play"), now)
         auto = self.auto.value(now)
         image(canvas, "songs_sky", SKY, (20, 20, 728, 472), depth=0)
         image(canvas, "songs_stars", SKY_PULSE, (20, 20, 728, 472), (1.0 - cos(now * 1.8)) / 2.0, depth=1)
@@ -331,7 +341,8 @@ class SongSelect(object):
               (36, 34 - 12.0 * (1 - title), 512, 44), fade * title, depth=6, tint=INK)
         self._draw_feature(canvas, point, now, auto, cover_fade, 1.0 + 0.06 * (1.0 - cover_fade))
         self._draw_rows(canvas, point, now, auto, fade)
-        self._draw_footer(canvas, point, now, auto, fade)
+        self._draw_switches(canvas, point, now, song_mode, fade * title)
+        self._draw_footer(canvas, point, now, fade)
         notice, started = self.toast
         if notice is not None:
             age = now - started

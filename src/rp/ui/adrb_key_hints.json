@@ -90,6 +90,11 @@
                 "row4@adrb_key_hints.row": {
                     "offset": [-4, -54]
                 }
+            },
+            {
+                "row5@adrb_key_hints.row": {
+                    "offset": [-4, -67]
+                }
             }
         ]
     },

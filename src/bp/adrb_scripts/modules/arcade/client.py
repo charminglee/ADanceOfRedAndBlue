@@ -67,7 +67,7 @@ class ArcadeClient(BaseClient):
         self.inputs = []
         self.local_run = None
         self.menu_open = False
-        self.auto_play = False
+        self.song_mode = ""
         self.start_key = None
         self.calibration = None
         self.calibration_inputs = []
@@ -144,7 +144,7 @@ class ArcadeClient(BaseClient):
         self.active = ""
         self.local_run = None
         self.menu_open = False
-        self.auto_play = False
+        self.song_mode = ""
         self.start_key = None
         self._clear_calibration()
         del self.inputs[:]
@@ -280,7 +280,9 @@ class ArcadeClient(BaseClient):
                 'id': state['id'], 'run': state['run'], 'result': judgment, 'now': now,
             })
 
-    def _prepare_song(self, view, state, path, now, from_beginning=True, saved_run=(), auto_play=False):
+    def _prepare_song(
+        self, view, state, path, now, from_beginning=True, saved_run=(), auto_play=False, no_fail=None,
+    ):
         """
         加载谱面和起点，自动游玩在转场落位后开局。
         """
@@ -293,15 +295,18 @@ class ArcadeClient(BaseClient):
             self._publish_run(view, now)
             return
 
-        if auto_play or state['chart'] != path:
-            state.pop('no_fail', None)
+        if no_fail is None:
+            no_fail = state['chart'] == path and state.get('no_fail', False)
         # 续玩先按本机存档恢复检查点，普通开局和重试沿用各自的起点。
         if saved_run:
             checkpoint_statistics = saved_run.get('checkpoint_statistics', (-1, ()))
             start_saved_run(state, chart, saved_run['checkpoint'], saved_run['score'], now, checkpoint_statistics)
         else:
             start_run(state, chart, from_beginning, now)
-        state.update(mode=ScreenMode.READY, auto_play=auto_play, song_error=False, elapsed=now - state.pop('start'))
+        state.update(
+            mode=ScreenMode.READY, auto_play=auto_play, no_fail=no_fail and not auto_play,
+            song_error=False, elapsed=now - state.pop('start'),
+        )
         view.apply(state, chart, now)
         del self.inputs[:]
         self.local_run = None
@@ -451,7 +456,7 @@ class ArcadeClient(BaseClient):
         """
         data = {
             'id': self.active, 'kind': kind, 'point': point, 'now': now, 'mobile': mobile, 'handled': False,
-            'page_buttons': page_buttons, 'auto_play': self.auto_play,
+            'page_buttons': page_buttons,
             'calibration': self._calibration_frame(now) if view.state['mode'] == ScreenMode.CALIBRATION else (),
         }
         self.BroadcastEvent(ClientEvent.AdrbUIInput, data)
@@ -693,7 +698,7 @@ class ArcadeClient(BaseClient):
                 'active': self.active, 'mobile': self.is_mobile, 'keyboard': self.is_windows,
                 'reload_status': reload_status,
                 'page_input_ready': page_input_ready, 'transitioning': transitioning, 'now': now,
-                'input_offset': input_offset, 'auto_play': self.auto_play, 'calibration': calibration,
+                'input_offset': input_offset, 'song_mode': self.song_mode, 'calibration': calibration,
             })
             # 本局画面沿用开局偏移，暂停调节后的新值随下次开局生效。
             render_offset = input_offset
@@ -782,17 +787,21 @@ class ArcadeClient(BaseClient):
             if action == "start_auto":
                 auto_play = True
             elif action in ("stop_auto", "start_no_fail", "stop_no_fail"):
-                auto_play = self.auto_play = False
+                auto_play = False
+                self.song_mode = ""
                 state['no_fail'] = action == "start_no_fail"
             self._prepare_song(
                 view, state, view.chart.path, args.now,
                 from_beginning=action != "restart_checkpoint", auto_play=auto_play,
             )
-        elif action == "auto_play":
-            self.auto_play = not self.auto_play
+        elif action in ("auto_play", "no_fail") and view.state['mode'] == ScreenMode.SONGS:
+            self.song_mode = "" if self.song_mode == action else action
         elif action == "song":
             path = WORLD_CHARTS[view.state['world']][args.value][1]
-            self._prepare_song(view, dict(view.state), path, args.now, auto_play=self.auto_play)
+            self._prepare_song(
+                view, dict(view.state), path, args.now,
+                auto_play=self.song_mode == "auto_play", no_fail=self.song_mode == "no_fail",
+            )
         elif action == "song_page":
             self._send("song_page", page=args.value)
         elif action == "calibration_offset":
