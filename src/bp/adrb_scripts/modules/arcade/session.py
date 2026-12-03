@@ -17,7 +17,7 @@ from ...common.constant import BeatGrade, ScreenMode
 from ...common.worlds import WORLD_IDS
 from ...lib.chart import START_LEAD
 from .menu import MENU_SPAWN
-from .rhythm import x_score
+from .rhythm import is_hit, x_score
 
 
 # region Shared Session State ==================================================
@@ -25,8 +25,8 @@ from .rhythm import x_score
 
 RUN_SYNC_FIELDS = (
     'mode', 'world', 'chart', 'menu', 'menu_intro', 'song_page', 'song_error', 'run',
-    'step', 'first_step', 'grade', 'wrong_input', 'checkpoint', 'checkpoint_score', 'x_score', 'elapsed', 'result',
-    'interrupted',
+    'step', 'first_step', 'combo', 'grade', 'wrong_input', 'checkpoint', 'checkpoint_score', 'x_score', 'elapsed',
+    'result', 'interrupted',
 )
 
 
@@ -48,6 +48,7 @@ def initial_run():
         'run': 0,
         'step': 0,
         'first_step': 0,
+        'combo': 0,
         'grade': BeatGrade.NONE,
         'wrong_input': (),
         'checkpoint': -1,
@@ -84,6 +85,7 @@ def start_run(screen, chart, from_beginning, now, checkpoint_statistics=()):
     first_step = max(chart.first_step, screen['checkpoint'])
     screen['step'] = first_step
     screen['first_step'] = first_step
+    screen['combo'] = 0
     screen['x_score'] = screen['checkpoint_score']
     if first_step > chart.first_step:
         if not checkpoint_statistics:
@@ -148,7 +150,7 @@ def _clear_result(counts, checkpoints_used, no_fail=False):
 
 def apply_judgment(screen, run, grade):
     """
-    将本地判定写入进度，记录跨越的中旋砖和检查点分数。
+    将本地判定写入进度与连击，记录跨越的中旋砖和检查点分数。
     """
     stats = screen['run_stats']
     counts = stats['counts']
@@ -156,6 +158,11 @@ def apply_judgment(screen, run, grade):
         index = int(grade) - 1
         counts = counts[:index] + (counts[index] + 1,) + counts[index + 1:]
         stats['counts'] = counts
+    # 有效命中累加连击，空敲与漏拍等失误重置连击。
+    if is_hit(grade):
+        screen['combo'] += 1
+    else:
+        screen['combo'] = 0
     previous = screen['step']
     if run.step > previous:
         screen['step'] = run.step
