@@ -72,7 +72,7 @@ def page_hints(view, frame):
             if phase == CalibrationPhase.OVERLOAD:
                 return (("空格", "重试"), BACK)
         return (BACK,)
-    if mode == ScreenMode.PLAY:
+    if mode in (ScreenMode.READY, ScreenMode.PLAY):
         return (("Esc", "暂停"),)
     if mode == ScreenMode.SELECT:
         return (("Esc", "菜单"),)

@@ -161,8 +161,8 @@ class ScreenUI(object):
         """
         kind, now = args.kind, args.now
         mode = self.state['mode']
-        if kind == "back":
-            if self.menu.page or mode in (ScreenMode.SELECT, ScreenMode.PLAY):
+        if kind in ("back", "pause"):
+            if kind == "pause" or self.menu.page or mode in (ScreenMode.SELECT, ScreenMode.PLAY):
                 return True, self.menu.toggle(self.state, now)
             return True, ("back", None)
 
@@ -232,7 +232,9 @@ class ScreenUI(object):
                 self.calibration = CalibrationUI()
             self.calibration.draw(canvas, calibration, now, point if not self.menu.page else None,
                                   self.pressed, keyboard, local and local.mobile)
-        elif self.chart and not (mode == ScreenMode.CLEAR and local and self.menu.is_visible(now)):
+        elif self.chart and not (
+            mode in (ScreenMode.READY, ScreenMode.CLEAR) and local and self.menu.is_visible(now)
+        ):
             song_hud(canvas, state, self.chart, now, self.start, self.origin, local.input_offset if local else 0.0)
 
         if local:

@@ -485,6 +485,8 @@ class ArcadeClient(BaseClient):
         command = args.command
         hit = args.hit
         if command == "back":
+            if mode == ScreenMode.READY and args.source == "keyboard":
+                command = "pause"
             self._ui_input(view, command, None, now)
             return
         failure_animating = (
