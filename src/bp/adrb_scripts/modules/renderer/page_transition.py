@@ -29,11 +29,15 @@ class PageMotion(object):
         if timing[0] == TILE_DOMINO:
             return
 
-        self.portal = (state if self.from_map else previous)['menu'][:2]
+        self.portal = ()
         self.landed = False
         self.landing = ()
         self.map_offset = ()
+        self.map_color = 0
         map_state = previous if self.from_map else state
+        if map_state['mode'] != ScreenMode.SELECT:
+            return
+        self.portal = (state if self.from_map else previous)['menu'][:2]
         self.map_color = map_state['menu'][3] % 2
         if self.from_map:
             self.map_offset = (self.departure[1][0], self.departure[2][2])

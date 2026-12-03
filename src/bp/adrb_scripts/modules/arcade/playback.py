@@ -58,13 +58,14 @@ class ScreenPlayback(object):
         """
         新对局重置播放状态，同一局按实际开播时刻更新时钟。
         """
-        if chart != self.chart or state['run'] != self.state['run']:
+        new_run = state['run'] != self.state['run']
+        if chart != self.chart or new_run:
             self.stop_sound()
             self.chart = chart
             self._set_clock(state, now)
         elif clock_sync:
             self.start = now - state['elapsed']
-        if state['mode'] != self.state['mode']:
+        if state['mode'] != self.state['mode'] or new_run:
             self.transition = page_transition(self.state, state, now)
         if state['menu'] != self.state['menu'] or (
             state['mode'] == ScreenMode.SELECT and self.state['mode'] != ScreenMode.SELECT

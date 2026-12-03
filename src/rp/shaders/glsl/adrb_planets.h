@@ -555,6 +555,8 @@ vec3 drawFlightPlanets(vec3 color, highp vec3 screen, PlanetFlight flight, bool 
     highp float total = start.z + finish.z;
     highp float difference = start.z - finish.z;
     highp float guideRadius = 0.25 * total + 0.65 * difference * difference / max(0.001, total);
+    // 重开准备页时起落两端都重叠，飞行途中仍要分开。
+    if (total == 0.0) guideRadius = abs(BOARD_GRID_SCALE.y);
 
     // 根据当前页镜头还原原有球体的屏幕比例与光照方向。
     float edge = abs(2.0 * time - 1.0);

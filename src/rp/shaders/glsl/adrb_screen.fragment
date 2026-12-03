@@ -324,7 +324,7 @@ void main() {
             float flash = 1.0 - smoothstep(0.0, 0.14, failAge - FAIL_COLLISION_TIME);
             color = mix(color, vec3(0.91, 0.91, 1.0), 0.55 * flash * flash);
         }
-        if (playing && view.zoom > 0.0 && scene.z > 0.0) {
+        if (playing && !hasFlight && view.zoom > 0.0 && scene.z > 0.0) {
             highp float code = floor(scene.z / 256.0);
             vec2 center = vec2(mod(scene.z, 256.0), mod(code, 256.0)) * (12.0 / 255.0) - 6.0;
             float opacity = floor(code / 256.0) / 255.0;

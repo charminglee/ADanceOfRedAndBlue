@@ -119,15 +119,16 @@ class ScreenView(object):
         previous_chart = self.board.chart if self.board else None
         mode = state['mode']
         previous_mode = self.state['mode']
-        if mode != previous_mode:
+        new_run = state['run'] != self.state['run']
+        if mode != previous_mode or new_run:
             timing = screen.get('transition', ())
-            self.page_motion = (
-                PageMotion(timing, self.state, state, self.scene_frame) if timing and self.scene_frame else None
-            )
+            self.page_motion = None
+            if timing and self.scene_frame and (timing[0] != BALL_FLIGHT or self.scene_frame[1]):
+                self.page_motion = PageMotion(timing, self.state, state, self.scene_frame)
             # 连续切页时，只能用实际显示过的页面作离场帧。
             self.scene_frame = ()
         if (
-            state['run'] != self.state['run'] or chart != previous_chart or camera_track != self.camera_track
+            new_run or chart != previous_chart or camera_track != self.camera_track
             or (mode == ScreenMode.PLAY and (
                 previous_mode == ScreenMode.READY or state['first_step'] != self.state['first_step']
             ))
@@ -176,7 +177,8 @@ class ScreenView(object):
         mode = state['mode']
         self.ball_positions = ()
         if mode in (ScreenMode.CALIBRATION, ScreenMode.SONGS):
-            return draw_planets(mode, now=now, heading=calibration_heading)[0]
+            frame, self.ball_positions = draw_planets(mode, now=now, heading=calibration_heading)
+            return frame
         if mode in (ScreenMode.IDLE, ScreenMode.SELECT):
             return self._menu_frame(now, landing)
 
@@ -219,7 +221,7 @@ class ScreenView(object):
             dash_phase = -ready_age * ORBIT_DASHES_PER_SECOND * chart.arcs[step].clockwise
         frame, self.ball_positions = draw_planets(
             mode, board=board, focus=focus, tile_size=tile_size, camera=(rotation, zoom, bool(self.camera_track)),
-            tempo_frame=tempo_frame, dash_phase=dash_phase, fail_age=fail_age,
+            tempo_frame=tempo_frame, dash_phase=dash_phase, fail_age=fail_age, interrupted=state['interrupted'],
             clear_orbit=(chart.clear_velocity, clear_age) if clear else None,
         )
         return frame

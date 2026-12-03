@@ -30,6 +30,7 @@ __all__ = ("draw_planets",)
 _SCREEN_ASPECT = 1.5
 _MAP_ORIGIN = (0.5, 265.0 / 512.0)
 _GRID_SCALE = (0.112 / _SCREEN_ASPECT, -0.112)
+_SONG_COVER_CENTER = (156.0 / 768.0, 214.0 / 512.0)
 _WORLD_TILE_SIZE = 1.5
 _FLIGHT_COORD_SCALE = WORD_BASE / 2.0
 _FLIGHT_TIME_SCALE = 500.0
@@ -165,7 +166,9 @@ def _menu_frame(mode, now, elapsed, menu, launch, motion, map_view, landing):
     return frame, _map_balls((x, y), offset, heading, extent, color)
 
 
-def _board_frame(mode, board, focus, tile_size, camera, tempo_frame, dash_phase, fail_age, clear_orbit):
+def _board_frame(
+    mode, board, focus, tile_size, camera, tempo_frame, dash_phase, fail_age, clear_orbit, interrupted=False,
+):
     """
     编码棋盘小球并投影可作为双球引路端点的球位。
     """
@@ -175,12 +178,13 @@ def _board_frame(mode, board, focus, tile_size, camera, tempo_frame, dash_phase,
     if mode == ScreenMode.PLAY:
         smoke, clock, link = board.trail
         screen = pack_screen_word(mode, dash_phase, board.color, smoke_clock=clock, smoke_link=link)
+        balls = _board_balls(orbit, tile_size, board.color, *camera) if interrupted else ()
         return (
             (screen, smoke[0], camera_word, smoke[1]),
             (tempo, smoke[3], board.wrong, smoke[2]),
             board.track,
             orbit,
-        ), ()
+        ), balls
 
     ready = mode == ScreenMode.READY
     failed = mode == ScreenMode.FAIL
@@ -233,19 +237,21 @@ def _flight_frame(visible, origin, target, portal, map_offset, map_color, landin
             if sweep < REVOLUTION * 0.35:
                 sweep += REVOLUTION
     (ex, ey), target_radius, _ = _pair_pose(target)
-    portal = _map_point(portal, map_offset)
+    middle = ((sx + ex) * 0.5, (sy + ey) * 0.5)
+    guide_point = _map_point(portal, map_offset) if portal else middle
     height = min(0.26, 0.12 + 0.17 * hypot((ex - sx) * _SCREEN_ASPECT, ey - sy))
-    guide = (0.64 * portal[0] + 0.18 * (sx + ex), 0.64 * portal[1] + 0.18 * (sy + ey) - height)
+    guide = (0.64 * guide_point[0] + 0.36 * middle[0], 0.64 * guide_point[1] + 0.36 * middle[1] - height)
+    map_orbit_time = duration / ORBIT_PERIOD if portal else 0.0
     orbit = pack_render_word((
         int(round(angle / REVOLUTION * WORD_BASE)) % WORD_BASE,
         int(round(sweep / REVOLUTION * _FLIGHT_COORD_SCALE)),
-        int(round(duration / ORBIT_PERIOD * _FLIGHT_TIME_SCALE)),
+        int(round(map_orbit_time * _FLIGHT_TIME_SCALE)),
     ))
 
     path = (
         orbit, _pack_flight_point((sx, sy), radius), _pack_flight_point((ex, ey), target_radius), _pack_flight_point(guide),
     )
-    flags = int(not landing) + 2 * map_color
+    flags = int(bool(portal) and not landing) + 2 * map_color
     if tail_age is not None:
         flags += _FLIGHT_LANDED_FLAG
         progress = tail_age / SMOKE_LIFETIME
@@ -273,6 +279,14 @@ def draw_planets(mode=None, flight_frame=None, **scene):
         age = SMOKE_LIFETIME + scene['now'] % SMOKE_LIFETIME
         screen = _pack_circular_planets(mode, 0.0, 0, -PI / BEAT, age)
         return ((screen, 0.0, 1.0, scene['heading']),), ()
-    if mode in (ScreenMode.CALIBRATION, ScreenMode.SONGS):
+    if mode == ScreenMode.SONGS:
+        # 选曲页的封面中心作为双球起点，球体在转场开始后出现。
+        x, y = _SONG_COVER_CENTER
+        half_spacing = _GRID_SCALE[0] * 0.5
+        return (
+            (pack_screen_word(mode), 0.0, 0.0, 0.0),
+            (0.0, 0.0, 0.0, 0.0),
+        ), ((x - half_spacing, y), (x + half_spacing, y))
+    if mode == ScreenMode.CALIBRATION:
         return ((pack_screen_word(mode), 0.0, 0.0, 0.0),), ()
     return _board_frame(mode, **scene)

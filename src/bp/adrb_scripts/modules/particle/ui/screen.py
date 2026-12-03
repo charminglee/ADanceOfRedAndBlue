@@ -122,9 +122,10 @@ class ScreenUI(object):
         """
         同步页面、谱面和时钟。
         """
-        if args.state['mode'] != self.state['mode']:
+        state = args.state
+        if state['mode'] != self.state['mode'] or state['run'] != self.state['run']:
             self.departure = self.sprites if args.get('transition') else {}
-        self.state = args.state
+        self.state = state
         if self.state['mode'] != ScreenMode.CALIBRATION:
             self.calibration = None
         if self.songs:

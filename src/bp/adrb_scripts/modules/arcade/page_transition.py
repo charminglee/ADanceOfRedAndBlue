@@ -22,7 +22,11 @@ TILE_DOMINO = 2
 _DURATIONS = {BALL_FLIGHT: 0.60, TILE_DOMINO: 1.9 * 60.0 / 140.0}
 _ROUTES = {
     (ScreenMode.SELECT, ScreenMode.READY): BALL_FLIGHT,
+    (ScreenMode.SONGS, ScreenMode.READY): BALL_FLIGHT,
+    (ScreenMode.PLAY, ScreenMode.READY): BALL_FLIGHT,
+    (ScreenMode.READY, ScreenMode.READY): BALL_FLIGHT,
     (ScreenMode.READY, ScreenMode.SELECT): BALL_FLIGHT,
+    (ScreenMode.PLAY, ScreenMode.SELECT): BALL_FLIGHT,
     (ScreenMode.FAIL, ScreenMode.SELECT): BALL_FLIGHT,
     (ScreenMode.CLEAR, ScreenMode.SELECT): BALL_FLIGHT,
     (ScreenMode.SELECT, ScreenMode.CALIBRATION): TILE_DOMINO,
@@ -34,15 +38,18 @@ _ROUTES = {
 
 def page_transition(previous, state, now):
     """
-    返回切页动效、开始时刻和时长。准备页只匹配经「继续」入口进入的对局。
+    返回页面或对局切换时使用的动效、开始时刻和时长。
     """
     source, target = previous['mode'], state['mode']
     route = (source, target)
     if route not in _ROUTES:
         return ()
-    if ScreenMode.READY in route:
-        ready = state if target == ScreenMode.READY else previous
-        if tuple(ready['menu'][:2]) != CONTINUE_TILE:
+    if source == ScreenMode.PLAY and not previous['interrupted']:
+        return ()
+    if target == ScreenMode.READY:
+        if source == ScreenMode.SELECT and tuple(state['menu'][:2]) != CONTINUE_TILE:
+            return ()
+        if source in (ScreenMode.READY, ScreenMode.PLAY) and state['run'] == previous['run']:
             return ()
     effect = _ROUTES[route]
     return effect, now, _DURATIONS[effect]

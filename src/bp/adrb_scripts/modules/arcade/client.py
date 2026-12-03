@@ -274,7 +274,7 @@ class ArcadeClient(BaseClient):
 
     def _prepare_song(self, view, state, path, now, from_beginning=True, saved_run=(), auto_play=False):
         """
-        加载谱面和起点，手动游玩进入准备页，自动游玩直接开局。
+        加载谱面和起点，自动游玩在转场落位后开局。
         """
         try:
             chart = load_chart(path, client_api.ImportModule)
@@ -297,7 +297,7 @@ class ArcadeClient(BaseClient):
         self.local_run = None
         self.start_key = None
         self._save_run(view)
-        if auto_play:
+        if auto_play and not view.transition:
             self._start_play(view, now)
         else:
             self._publish_run(view, now)
@@ -685,6 +685,14 @@ class ArcadeClient(BaseClient):
                 'input_offset': self.input_offset_ms / 1000.0,
                 'calibration_heading': calibration[3] if calibration and calibration[0] != CalibrationPhase.READY else None,
             })
+            # 先画出转场落点，再用新的歌曲时钟启动自动游玩。
+            view = self.screens.get(self.active)
+            if (
+                view and view.transition and view.state['mode'] == ScreenMode.READY
+                and view.state['auto_play'] and not self.menu_open and dimension == view.state['dimension']
+                and page_progress(view.transition, now) == 1.0
+            ):
+                self._start_play(view, self.clock())
 
     # endregion
 

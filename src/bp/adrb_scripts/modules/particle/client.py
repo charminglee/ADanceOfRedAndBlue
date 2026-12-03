@@ -103,11 +103,12 @@ class ParticleClient(BaseClient):
             view.hide()
             return
         local = self.local if self.local and self.local.active == args.id else None
+        # 先画完离场页，使切页操作能保留最后一帧粒子。
+        view.draw(args, local)
         if local and not args.get('transition'):
             action = view.advance(args.now)
             if action:
                 self._send_action(args.id, action, args.now)
-        view.draw(args, local)
 
     def _send_action(self, screen_id, action, now):
         """
