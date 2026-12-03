@@ -397,7 +397,7 @@ const CLEAR_PAUSE_ACTIONS = [
   { ...PAUSE_ACTIONS[1], accent: 'red' },
   ...PAUSE_ACTIONS.slice(-2),
 ];
-const ACTION_TEXT = { restart: '从头开始', map: '返回开始地图', auto: '从头开始自动演示「铜线回路」', exit: '退出街机，恢复进入前的视角' };
+const ACTION_TEXT = { restart: '从头开始', map: '返回开始地图', auto: '从头开始自动演示「铜线回路」', exit: '退出游戏，恢复进入前的视角' };
 function footText(variant) {
   if (variant === 'clear') return '由于引擎限制，暂停后无法继续游玩歌曲。';
   if (variant === 'play') return '本局已中止 · 请选择一项继续';

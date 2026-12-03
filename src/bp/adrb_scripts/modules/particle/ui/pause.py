@@ -63,7 +63,22 @@ TITLES = tuple(label(key, 104, 48, TITLE_SIZE, shadow=True) for key in ("pause",
 DIVIDER = _region(0, 652, 224, 2)
 LIGHTS = tuple(glow(_region(232 + index * 36, 638, 32, 32)) for index in range(3))
 MASK = _region(0, 680, 364, 6)
-INTERRUPT_NOTICE = label("pause_blocked", 384, 22, SMALL_BODY_SIZE)
+MENU_DESCRIPTIONS = {
+    key: label(text, 384, 22, BODY_SIZE)
+    for key, text in (
+        ("restart", "pause_blocked"),
+        ("restart_checkpoint", "pause_restart_checkpoint"),
+        ("start_auto", "pause_start_auto"),
+        ("stop_auto", "pause_stop_auto"),
+        ("start_no_fail", "pause_start_no_fail"),
+        ("stop_no_fail", "pause_stop_no_fail"),
+        ("details", "pause_details"),
+        ("map", "menu_return_map"),
+        ("exit", "menu_exit"),
+        ("close_menu", "close_menu"),
+        ("calibration_offset", "pause_input_offset"),
+    )
+}
 MAP_CONTEXT = label("pause_map", 256, 22, BODY_SIZE)
 PAGE_CONTEXTS = {
     ScreenMode.SONGS: label("pause_songs", 256, 22, BODY_SIZE),
@@ -265,12 +280,12 @@ def draw_context(canvas, state, chart, alpha, shift):
         left += part.advance
 
 
-def draw_interrupt_notice(canvas, alpha, shift, flash):
+def draw_description(canvas, key, alpha, shift, flash=0.0):
     """
-    展示歌曲中断后无法继续的状态说明。
+    在菜单底部绘制当前按钮的说明。
     """
     tint = (1.0, 1.0 - 0.42 * flash, 1.0 - 0.35 * flash)
-    _image(canvas, "pause_interrupt_notice", INTERRUPT_NOTICE, 384.0 + shift, 462.0, alpha, tint=tint)
+    _image(canvas, "pause_description", MENU_DESCRIPTIONS[key], 384.0 + shift, 450.0, alpha, tint=tint)
 
 
 # region Input Offset ==================================================
