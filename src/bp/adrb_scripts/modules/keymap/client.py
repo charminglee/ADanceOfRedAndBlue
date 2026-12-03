@@ -17,7 +17,7 @@ from ...common.constant import ClientEvent, ClientModule, Data
 from ...nuoyanlib import client as nyl
 from ...nuoyanlib.client import LvComp, PlrComp
 from .._base.client import BaseClient
-from .config import DEFAULT_HIT_BINDINGS, MOUSE_KEYS, PHYSICAL_KEYS, TOUCH_INPUT, UI_KEYS
+from .config import DEFAULT_HIT_BINDINGS, HIT_BINDING_KEYS, MOUSE_KEYS, TOUCH_INPUT, UI_KEYS
 
 
 arcade_event = nyl.event(sys_name=ClientModule.Arcade.value[0])
@@ -61,8 +61,8 @@ class KeymapClient(BaseClient):
         keys = [key for group in groups.values() for key in group]
         if len(keys) != len(set(keys)):
             raise ValueError("duplicate hit key")
-        if any(type(key) not in (int, long) or key not in PHYSICAL_KEYS for key in keys):
-            raise ValueError("expected physical key codes")
+        if any(type(key) not in (int, long) or key not in HIT_BINDING_KEYS for key in keys):
+            raise ValueError("unsupported hit key code")
         if not nyl.save_setting(Data.HIT_BINDINGS_STORE, groups, True):
             return False
         self._apply_hit_bindings(groups)
@@ -70,12 +70,15 @@ class KeymapClient(BaseClient):
 
     def _apply_hit_bindings(self, bindings):
         """
-        建立按键索引，触屏始终可击打。
+        按白名单应用击打键，触屏始终可击打。
         """
-        self.bindings = bindings
+        self.bindings = {
+            group: [key for key in keys if key in HIT_BINDING_KEYS]
+            for group, keys in bindings.items()
+        }
         self.hit_targets = {TOUCH_INPUT: ()}
         for group, targets in (("left", ("Action1",)), ("right", ("Action2",)), ("plain", ())):
-            self.hit_targets.update((key, targets) for key in bindings[group])
+            self.hit_targets.update((key, targets) for key in self.bindings[group])
 
     @arcade_event
     def AdrbKeymapContext(self, args):

@@ -42,6 +42,8 @@ RIGHT_KEYS = (
     KeyBoardType.KEY_H, KeyBoardType.KEY_J, KeyBoardType.KEY_K, KeyBoardType.KEY_L,
     KeyBoardType.KEY_M, KeyBoardType.KEY_N,
 )
-PHYSICAL_KEYS = frozenset(code for name, code in vars(KeyBoardType).items() if name.startswith("KEY_"))
 MOUSE_KEYS = (KeyBoardType.KEY_MOUSE_LEFT, KeyBoardType.KEY_MOUSE_RIGHT)
 DEFAULT_HIT_BINDINGS = {'left': LEFT_KEYS, 'right': RIGHT_KEYS, 'plain': MOUSE_KEYS}
+
+
+HIT_BINDING_KEYS = LEFT_KEYS + RIGHT_KEYS + MOUSE_KEYS
