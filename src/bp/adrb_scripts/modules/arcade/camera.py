@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-12-01
+#   Date  : 2026-12-5
 #  ⠀
 # =================================================
 
@@ -14,7 +14,7 @@
 
 
 from ...nuoyanlib.client import LvComp, PlrComp
-from .layout import ORIENTATIONS
+from ...common.constant import ORIENTATIONS
 
 
 TRANSITION_DURATION = 0.35

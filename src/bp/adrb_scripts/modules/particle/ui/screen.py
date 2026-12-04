@@ -13,9 +13,8 @@
 """
 
 
-from ....common.constant import Data, ScreenMode
+from ....common.constant import Data, ScreenMode, ORIENTATIONS
 from ....nuoyanlib import client as nyl
-from ...arcade.layout import ORIENTATIONS
 from . import animations
 from .atlas import Sprite
 from .calibration import CalibrationUI

@@ -18,7 +18,7 @@ import time
 
 from mod.common.minecraftEnum import Facing
 
-from ...common.constant import BlockId, Data, ItemId, ScreenMode, ServerEvent
+from ...common.constant import BlockId, Data, ItemId, ScreenMode, ServerEvent, ScreenFacing, ORIENTATIONS
 from ...nuoyanlib import server as nyl
 from ...nuoyanlib.server import CF, LvComp
 from .._base.server import BaseServer
@@ -29,7 +29,6 @@ from .menu import (
 )
 from ...common.worlds import WORLD_CHARTS, WORLD_IDS
 from .config import CLIENT_SYSTEM, SONG_PAGE_SIZE
-from .layout import facing_player, screen_blocks
 from .session import RUN_SYNC_FIELDS, initial_run, reset_run
 
 
@@ -38,6 +37,19 @@ client_event = nyl.event(sys_name=CLIENT_SYSTEM)
 
 FRONT_FACES = (Facing.North, Facing.East, Facing.South, Facing.West)
 AIR = {'name': "minecraft:air", 'aux': 0}
+
+
+def screen_blocks(anchor, orientation):
+    """
+    列出屏幕占用的六格，第一格为下排中间的主方块。
+    """
+    x, y, z = anchor
+    nx, nz, _ = ORIENTATIONS[orientation]
+    return [
+        (x + nz * col, y + row, z - nx * col)
+        for row in (0, 1)
+        for col in (0, -1, 1)
+    ]
 
 
 # region Arcade Server ==================================================
@@ -126,7 +138,13 @@ class ArcadeServer(BaseServer):
         检查六格空间并成组放置屏幕。
         """
         anchor = (ground[0], ground[1] + 1, ground[2])
-        orientation = facing_player(anchor, CF(player_id).Pos.GetPos())
+        pos = CF(player_id).Pos.GetPos()
+        dx = pos[0] - (anchor[0] + 0.5)
+        dz = pos[2] - (anchor[2] + 0.5)
+        if abs(dx) > abs(dz):
+            orientation = ScreenFacing.EAST if dx > 0.0 else ScreenFacing.WEST
+        else:
+            orientation = ScreenFacing.SOUTH if dz >= 0.0 else ScreenFacing.NORTH
         parts = screen_blocks(anchor, orientation)
 
         # 任一格不可用时保留世界原状。

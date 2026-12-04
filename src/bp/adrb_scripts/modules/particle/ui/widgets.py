@@ -14,7 +14,6 @@
 
 
 from ....common.worlds import WORLD_CHARTS
-from ...arcade.layout import inside_button
 from .atlas import Atlas, GlowAtlas, Region, SOLID, Sprite
 from .font_layout import ATLAS_SIZE, BASELINE, CELL_SIZE, FONT_SIZE, GLYPH_UVS, LEFT
 from .texts import TEXTS
@@ -167,7 +166,11 @@ class Button(object):
         """
         判断当前输入是否落在按钮内，禁用的按钮仍可遮挡下方内容。
         """
-        return point is not None and inside_button(point, self.bounds)
+        if not point:
+            return False
+        u, v = point
+        left, top, right, bottom = self.bounds
+        return left <= u <= right and top <= v <= bottom
 
     def draw(self, canvas, alpha=1.0, offset=0.0, scale=1.0, focus=0.0, depth=2):
         """
