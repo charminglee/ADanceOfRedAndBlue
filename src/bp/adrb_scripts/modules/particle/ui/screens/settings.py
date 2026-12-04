@@ -16,18 +16,22 @@
 from .....common.constant import ScreenMode
 from .. import animations
 from .pause import (
-    BACK, HEIGHT, WIDTH, OffsetAdjustment, OffsetButton,
+    BACK,
     draw_context, draw_description, draw_heading, draw_mask, is_pause_page, main_cards,
 )
-from .song_select_art import MENU_ICON, MODE_ACTIVE, MODE_BUTTON, MODE_ICON_RECT, NO_FAIL_RECT, SongButton
-from ..widgets.geometry import centered
+from .song_select_art import MENU_ICON, MODE_ACTIVE, MODE_BUTTON, MODE_ICON_RECT, NO_FAIL_RECT
+from ..widgets.card_button import CardButton
+from ..widgets.geometry import HEIGHT, WIDTH, centered
+from ..widgets.offset_adjustment import OffsetAdjustment
+from ..widgets.offset_button import OffsetButton
 from ..widgets.theme import BODY_SIZE
 
 
-ENTRY = SongButton("settings_entry", NO_FAIL_RECT, (MODE_ACTIVE,) + MODE_BUTTON[1:], "menu")
+ENTRY = CardButton("settings_entry", NO_FAIL_RECT, (MODE_ACTIVE,) + MODE_BUTTON[1:], "menu")
 PAUSE_OFFSET_BUTTONS = tuple(
     OffsetButton(
-        ("pause_offset", delta), centered(x / WIDTH, 382.0 / HEIGHT, 34.0 / WIDTH, 34.0 / HEIGHT), delta, BODY_SIZE,
+        ("pause_offset", delta), centered(x / WIDTH, 382.0 / HEIGHT, 34.0 / WIDTH, 34.0 / HEIGHT),
+        delta, BODY_SIZE, "calibration_offset",
     )
     for delta, x in ((-10, 290.0), (-1, 332.0), (1, 436.0), (10, 478.0))
 )
@@ -49,7 +53,7 @@ class SettingsMenu(object):
         self.pressed = (None, 0.0)
         self.footer_at = None
         self.pending = None
-        self.adjustment = OffsetAdjustment(PAUSE_OFFSET_BUTTONS, compact=True)
+        self.adjustment = OffsetAdjustment(PAUSE_OFFSET_BUTTONS, "pause_milliseconds", compact=True)
 
     def toggle(self, state, now):
         """
@@ -82,7 +86,7 @@ class SettingsMenu(object):
             self.focus.clear()
             self.hovered_at.clear()
             self.footer_at = None
-            self.adjustment = OffsetAdjustment(PAUSE_OFFSET_BUTTONS, compact=True)
+            self.adjustment = OffsetAdjustment(PAUSE_OFFSET_BUTTONS, "pause_milliseconds", compact=True)
         return "menu", bool(self.page)
 
     def close(self, now):

@@ -102,3 +102,14 @@ def glow(region):
     atlas = region.atlas
     core = Atlas(atlas.effect + "_glow_core", atlas.width, atlas.height)
     return region.with_atlas(GlowAtlas(atlas.effect + "_glow", atlas.width, atlas.height, core))
+
+
+MENU_ATLAS = Atlas("nuoyan:adrb_ui_pause", 1024, 2048)
+CALIBRATION_ATLAS = Atlas("nuoyan:adrb_ui_calibration", 1024, 512)
+
+
+def calibration_region(x, y, width, height):
+    """
+    从校准图集读取两倍分辨率的区域。
+    """
+    return Region(CALIBRATION_ATLAS, x * 2, y * 2, width * 2, height * 2)

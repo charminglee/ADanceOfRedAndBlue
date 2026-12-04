@@ -16,25 +16,21 @@
 from .....common.constant import ScreenMode
 from .. import animations
 from ..atlas import GRAPHICS_GLOW, Region
-from ..widgets.geometry import centered
-from ..widgets.label import Label, label
-from ..widgets.theme import BLUE, INK, MUTED, RED, SMALL_BODY_SIZE, TITLE_SIZE
+from ..widgets.image import draw_image
+from ..widgets.label import label
+from ..widgets.number import DIGIT_ADVANCE, DIGIT_HEIGHT, DIGIT_WIDTH, LARGE_DIGITS, draw_centered_digits
+from ..widgets.theme import BLUE, INK, MUTED, RED, SMALL_BODY_SIZE, WHITE
 
 
-WIDTH, HEIGHT = 768.0, 512.0
 CENTER_X = 384.0
 NUMBER_Y = 56.0
 LABEL_Y = 85.0
-DIGIT_WIDTH, DIGIT_HEIGHT = 36.0, 46.0
-DIGIT_ADVANCE = 29.0 * (TITLE_SIZE / 64.0)
-WHITE = (1.0, 1.0, 1.0)
 MISS_INK = (217.0 / 255, 88.0 / 255, 1.0)
 HALO = Region(GRAPHICS_GLOW, 4, 780, 120, 80)
 DIAMOND = Region(GRAPHICS_GLOW, 132, 780, 48, 48)
 BAR = Region(GRAPHICS_GLOW, 188, 780, 64, 16)
 FLARE = Region(GRAPHICS_GLOW, 4, 868, 248, 32)
 RING = Region(GRAPHICS_GLOW, 4, 908, 200, 88)
-DIGITS = {glyph: Label(glyph, int(DIGIT_WIDTH), int(DIGIT_HEIGHT), TITLE_SIZE) for glyph in "0123456789"}
 COMBO_LABEL = label("combo", 64, 18, SMALL_BODY_SIZE)
 
 
@@ -49,31 +45,13 @@ def _milestone_level(combo):
 
 def _place(canvas, key, region, x, y, width, height, tint=WHITE, alpha=1.0, depth=4.0, scale_x=1.0, scale_y=1.0):
     """
-    将 768×512 设计坐标投射到粒子画布，并按深度补偿正面机位的透视放大。
+    仅在连击效果可见时将图块提交给画布。
     """
     if alpha <= 0.005:
         return
-    projection = 1.0 - (0.012 + 0.004 * depth) / 1.65
-    bounds = centered(
-        0.5 + (x / WIDTH - 0.5) * projection,
-        0.5 + (y / HEIGHT - 0.5) * projection,
-        width / WIDTH * projection * scale_x,
-        height / HEIGHT * projection * scale_y,
+    draw_image(
+        canvas, key, region, x, y, min(1.0, alpha), depth, scale=(scale_x, scale_y), tint=tint, size=(width, height),
     )
-    canvas.image(key, region, bounds, tint, min(1.0, alpha), depth)
-
-
-def _draw_digits(canvas, key, text, x, y, scale_x, scale_y, tint, alpha, depth):
-    """
-    按字号进位居中排布一串连击数字。
-    """
-    advance = DIGIT_ADVANCE * scale_x
-    left = x - len(text) * advance * 0.5
-    for index, glyph in enumerate(text):
-        _place(
-            canvas, (key, index), DIGITS[glyph], left + (index + 0.5) * advance, y,
-            DIGIT_WIDTH, DIGIT_HEIGHT, tint, alpha, depth, scale_x, scale_y,
-        )
 
 
 class ComboHUD(object):
@@ -176,9 +154,9 @@ class ComboHUD(object):
         text = str(self.break_value)
         x, y = CENTER_X + shake, NUMBER_Y + drop
 
-        _draw_digits(canvas, "combo_break_r", text, x - split, y - 1.0, sx, sy, RED, alpha * 0.75, 3.0)
-        _draw_digits(canvas, "combo_break_b", text, x + split, y + 1.0, sx, sy, BLUE, alpha * 0.75, 3.5)
-        _draw_digits(canvas, "combo_break", text, x, y, sx, sy, MISS_INK, alpha, 4.0)
+        draw_centered_digits(canvas, "combo_break_r", text, x - split, y - 1.0, sx, sy, RED, alpha * 0.75, 3.0)
+        draw_centered_digits(canvas, "combo_break_b", text, x + split, y + 1.0, sx, sy, BLUE, alpha * 0.75, 3.5)
+        draw_centered_digits(canvas, "combo_break", text, x, y, sx, sy, MISS_INK, alpha, 4.0)
         _place(
             canvas, "combo_label", COMBO_LABEL, CENTER_X, LABEL_Y + drop * 0.6,
             64.0, 18.0, MUTED, alpha * 0.7, 4.0,
@@ -254,7 +232,7 @@ class ComboHUD(object):
 
             x = left + (index + 0.5) * DIGIT_ADVANCE
             y = NUMBER_Y + dy
-            digit = DIGITS[glyph]
+            digit = LARGE_DIGITS[glyph]
             _place(
                 canvas, ("combo_r", index), digit, x - split_x, y - split_y,
                 DIGIT_WIDTH, DIGIT_HEIGHT, RED, shadow_alpha, 3.0, sx, sy,

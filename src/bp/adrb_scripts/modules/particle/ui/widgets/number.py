@@ -11,16 +11,22 @@
 
 
 """
-将数字和标点按固定间距放置在粒子画布。
+对齐并绘制固定间距、可变字宽和逐位缩放的数字。
 """
 
 
 from .geometry import centered
+from .image import draw_image
 from .label import Label
-from .theme import BODY_SIZE, INK
+from .theme import BODY_SIZE, INK, TITLE_SIZE
 
 
+DIGIT_WIDTH, DIGIT_HEIGHT = 36.0, 46.0
+DIGIT_ADVANCE = 29.0 * (TITLE_SIZE / 64.0)
 NUMBER_GLYPHS = {glyph: Label(glyph, 16, 22, BODY_SIZE) for glyph in "0123456789.%+-"}
+ROW_DIGITS = {glyph: Label(glyph, 14, 22, BODY_SIZE) for glyph in u"0123456789/.%— "}
+LARGE_DIGITS = {glyph: Label(glyph, 36, 46, TITLE_SIZE) for glyph in "0123456789.-%"}
+SMALL_DIGITS = {glyph: Label(glyph, 24, 26, BODY_SIZE) for glyph in "0123456789.-%"}
 
 
 def draw_number(canvas, key, value, x, y, glyph_width, height, tint=INK, alpha=1.0):
@@ -30,5 +36,53 @@ def draw_number(canvas, key, value, x, y, glyph_width, height, tint=INK, alpha=1
     text = str(value)
     start = x - (len(text) - 1) * glyph_width / 2.0
     for index, glyph in enumerate(text):
-        canvas.image((key, index), NUMBER_GLYPHS[glyph], centered(start + index * glyph_width, y, glyph_width, height),
-                   tint, alpha)
+        bounds = centered(start + index * glyph_width, y, glyph_width, height)
+        canvas.image((key, index), NUMBER_GLYPHS[glyph], bounds, tint, alpha)
+
+
+def draw_baseline_number(canvas, key, text, left, baseline, size, tint, alpha=1.0, scale=1.0):
+    """
+    沿共同基线逐字排数字，按字号和实际字宽推进。
+    """
+    digits = LARGE_DIGITS if size == TITLE_SIZE else SMALL_DIGITS
+    offset = -size * (10.0 / 32.0)
+    for index, glyph in enumerate(text):
+        width = digits[glyph].advance * scale
+        draw_image(
+            canvas, (key, index), digits[glyph], left + width * 0.5, baseline + offset * scale,
+            alpha, scale=scale, tint=tint,
+        )
+        left += width
+
+
+def number_row_advance(glyph):
+    """
+    读取 18 像素数字与标点的实际字宽。
+    """
+    return ROW_DIGITS[glyph].advance
+
+
+def draw_number_row(place, key, text, left, top, tint):
+    """
+    沿同一行排版数字和标点。
+    """
+    for index, glyph in enumerate(text):
+        advance = number_row_advance(glyph)
+        if glyph != " ":
+            place((key, index), ROW_DIGITS[glyph], (left + (advance - 14.0) * 0.5, top, 14, 22), tint=tint)
+        left += advance
+
+
+def draw_centered_digits(canvas, key, text, x, y, scale_x, scale_y, tint, alpha, depth):
+    """
+    按固定字距居中绘制数字，分别缩放横轴和纵轴。
+    """
+    if alpha <= 0.005:
+        return
+    advance = DIGIT_ADVANCE * scale_x
+    left = x - len(text) * advance * 0.5
+    for index, glyph in enumerate(text):
+        draw_image(
+            canvas, (key, index), LARGE_DIGITS[glyph], left + (index + 0.5) * advance, y,
+            min(1.0, alpha), depth, scale=(scale_x, scale_y), tint=tint, size=(DIGIT_WIDTH, DIGIT_HEIGHT),
+        )

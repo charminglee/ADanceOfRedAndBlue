@@ -18,13 +18,17 @@ import math
 from ....arcade.calibration import CalibrationPhase
 from ....arcade.config import CALIBRATION_OFFSET_BUTTONS, CALIBRATION_ORBIT_CENTER
 from .. import animations
-from ..atlas import SOLID
-from .pause import (
-    DIVIDER, LIGHTS, WHITE, OffsetAdjustment, OffsetButton, _image, calibration_region, draw_milliseconds,
-)
+from ..atlas import SOLID, calibration_region
 from ..texts import CALIBRATION_RANKS
+from ..widgets.divider import draw_divider
+from ..widgets.image import draw_overlay_image
+from ..widgets.keycap import draw_keycap
 from ..widgets.label import Label, label
-from ..widgets.theme import BODY_SIZE, MUTED, SUBTITLE_SIZE, TITLE_SIZE
+from ..widgets.milliseconds import draw_milliseconds
+from ..widgets.offset_adjustment import OffsetAdjustment
+from ..widgets.offset_button import OffsetButton
+from ..widgets.segment_bar import draw_segment_bar
+from ..widgets.theme import BODY_SIZE, MUTED, SUBTITLE_SIZE, TITLE_SIZE, WHITE
 
 
 PANEL_LEFT = 388.0
@@ -64,7 +68,7 @@ COUNT_DIGITS = tuple(Label(str(index), 12, 22, BODY_SIZE, align=0.0) for index i
 RANKS = tuple(Label(rank, 32, 36, SUBTITLE_SIZE, align=1.0) for rank in CALIBRATION_RANKS)
 RANK_TINTS = ((0.62, 0.69, 0.75),) * 3 + (INK, (0.50, 0.74, 0.92), INK, (0.62, 0.69, 0.75))
 OFFSET_BUTTONS = tuple(
-    OffsetButton(("offset", delta), bounds, delta, SUBTITLE_SIZE)
+    OffsetButton(("offset", delta), bounds, delta, SUBTITLE_SIZE, "calibration_offset")
     for delta, bounds in CALIBRATION_OFFSET_BUTTONS
 )
 
@@ -73,7 +77,7 @@ def _place(canvas, key, region, left, top, alpha, tint=WHITE):
     """
     用设计稿左上角坐标放置字图。
     """
-    _image(canvas, key, region, left + region.width * 0.25, top + region.height * 0.25, alpha, tint=tint)
+    draw_overlay_image(canvas, key, region, left + region.width * 0.25, top + region.height * 0.25, alpha, tint=tint)
 
 
 def _draw_header(canvas, age, alpha):
@@ -82,12 +86,11 @@ def _draw_header(canvas, age, alpha):
     """
     drop, title_offset, spread, diamond, _ = animations.MENU_HEADING(age)
     _place(canvas, "calibration_title", TITLE, 332.0, 92.0 + title_offset, alpha * drop)
-    if spread:
-        _image(canvas, "calibration_divider", DIVIDER, 384.0, 152.0, alpha, size=(224.0 * spread, 2.0))
-        for index, direction in enumerate((-1, 1)):
-            _image(canvas, ("calibration_cap", index), LIGHTS[index],
-                   384.0 + direction * 115.0 * spread, 152.0, alpha * spread, 10)
-    _image(canvas, "calibration_diamond", LIGHTS[2], 384.0, 152.0, alpha * diamond, 11)
+
+    draw_divider(
+        draw_overlay_image, canvas, ("calibration_divider", ("calibration_cap",), "calibration_diamond"),
+        384.0, 152.0, alpha, spread, diamond, 9,
+    )
 
 
 class CalibrationUI(object):
@@ -103,7 +106,7 @@ class CalibrationUI(object):
         self.drawn_at = 0.0
         self.sample_at = 0.0
         self.axis_angle = 0.0
-        self.adjustment = OffsetAdjustment(OFFSET_BUTTONS)
+        self.adjustment = OffsetAdjustment(OFFSET_BUTTONS, "milliseconds")
 
     def draw(self, canvas, calibration, now, point, pressed, keyboard=True, mobile=False):
         """
@@ -146,14 +149,11 @@ class CalibrationUI(object):
             if keyboard:
                 # 两侧文字按实际字宽居中，键帽沿用快捷键提示的灰蓝边框和加厚底边。
                 x = 384.0 + shift + (START_PREFIX.advance - START_ACTION.advance) * 0.5
-                _image(canvas, "start_prefix", START_PREFIX, x - 46.0, y, alpha)
-                _image(canvas, "space_key_edge", SOLID, x, y, alpha, size=(40.0, 24.0), tint=(0.396, 0.447, 0.529))
-                _image(canvas, "space_key_face", SOLID, x, y - 1.0, alpha, 10, size=(36.0, 18.0),
-                       tint=(0.094, 0.118, 0.161))
-                _image(canvas, "space_key", SPACE_KEY, x, y - 1.0, alpha, 11)
-                _image(canvas, "start_action", START_ACTION, x + 66.0, y, alpha)
+                draw_overlay_image(canvas, "start_prefix", START_PREFIX, x - 46.0, y, alpha)
+                draw_keycap(canvas, "space_key", SPACE_KEY, x, y, alpha, 40.0, 24.0)
+                draw_overlay_image(canvas, "start_action", START_ACTION, x + 66.0, y, alpha)
             elif mobile:
-                _image(canvas, "mobile_start", MOBILE_START, 384.0 + shift, y, alpha, tint=MUTED)
+                draw_overlay_image(canvas, "mobile_start", MOBILE_START, 384.0 + shift, y, alpha, tint=MUTED)
             return
 
         if phase == CalibrationPhase.OVERLOAD:
@@ -167,7 +167,9 @@ class CalibrationUI(object):
             complete = phase == CalibrationPhase.COMPLETE
             measured = complete or len(calibration[5]) >= 4
             _place(canvas, "calibration_offset", OFFSET_LABELS[complete], left, 245.0, alpha, MUTED)
-            draw_milliseconds(canvas, calibration[1] if measured else None, PANEL_CENTER + shift, 293.0, alpha)
+            draw_milliseconds(
+                canvas, "milliseconds", calibration[1] if measured else None, PANEL_CENTER + shift, 293.0, alpha,
+            )
             _place(canvas, "calibration_stability", STABILITY, left, 332.0, alpha, MUTED)
             rank = calibration[2] if measured else 6
             _place(canvas, "rank_value", RANKS[rank], PANEL_RIGHT + shift - 32.0, 325.0, alpha, RANK_TINTS[rank])
@@ -188,13 +190,9 @@ class CalibrationUI(object):
             _place(canvas, ("sample_count", index), glyph, x, top, alpha)
             x += glyph.advance
         _place(canvas, "sample_limit", COUNT_SUFFIX, x + 4.0, top, alpha, MUTED)
-        for index in range(15):
-            x = left + 5.0 + index * 14.0
-            if index < len(samples) and samples[index][1]:
-                _image(canvas, ("sample_pip", index), OUTLIER_PIP, x, 228.0, alpha)
-            else:
-                tint = INK if index < len(samples) else EMPTY_PIP
-                _image(canvas, ("sample_pip", index), SOLID, x, 228.0, alpha, size=(10.0, 10.0), tint=tint)
+        segments = [(OUTLIER_PIP, WHITE) if outlier else (SOLID, INK) for _, outlier in samples[:15]]
+        segments.extend([(SOLID, EMPTY_PIP)] * (15 - len(segments)))
+        draw_segment_bar(canvas, "sample_pip", segments, left + 5.0, 228.0, 14.0, (10.0, 10.0), alpha)
 
     def _draw_samples(self, canvas, calibration, now, elapsed):
         """
@@ -211,7 +209,7 @@ class CalibrationUI(object):
                 if abs(index) < 3:
                     continue
                 fraction = index / 8.0
-                _image(canvas, ("average_axis", index), SOLID, ORBIT_X + dx * fraction, ORBIT_Y + dy * fraction,
+                draw_overlay_image(canvas, ("average_axis", index), SOLID, ORBIT_X + dx * fraction, ORBIT_Y + dy * fraction,
                        0.75, size=(3.0, 3.0), tint=TEAL)
         alpha = 0.35 if phase == CalibrationPhase.OVERLOAD else 1.0
         for index, (angle, outlier) in enumerate(samples):
@@ -220,4 +218,4 @@ class CalibrationUI(object):
             scale = 1.0
             if index == len(samples) - 1 and phase == CalibrationPhase.SAMPLING:
                 scale = animations.rebound_scale(now - self.sample_at)
-            _image(canvas, ("mark", index), MARKS[outlier], x, y, alpha, 10, scale)
+            draw_overlay_image(canvas, ("mark", index), MARKS[outlier], x, y, alpha, 10, scale)

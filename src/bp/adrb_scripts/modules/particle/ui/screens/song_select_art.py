@@ -9,32 +9,18 @@
 
 
 """
-选曲图集、设计坐标与刻角卡片的绘制。
+登记选曲页使用的图集、文案和徽标。
 """
 
 
 from .....common.worlds import SONG_COVER_EFFECT_PREFIX, WORLDS
-from .. import animations
-from ..atlas import Atlas, Region, glow
+from ..atlas import Atlas, Region
 from ..font_layout import SONG_CREDITS
-from ..widgets.button import Button
+from ..widgets.badge import Badge
 from ..widgets.label import Label, label
 from ..widgets.theme import BODY_SIZE, SUBTITLE_SIZE, TITLE_SIZE
 
 
-class Badge(object):
-    """
-    保存选曲徽标的底图、文字与文字颜色。
-    """
-    __slots__ = ('region', 'label', 'tint')
-
-    def __init__(self, region, label, tint):
-        self.region = region
-        self.label = label
-        self.tint = tint
-
-
-WIDTH, HEIGHT = 768.0, 512.0
 ROW_RIGHT = 732
 BUTTON_HEIGHT = 40
 MODE_BUTTON_WIDTH = 52
@@ -43,9 +29,7 @@ NO_FAIL_RECT = (ROW_RIGHT - MODE_BUTTON_WIDTH, 38, MODE_BUTTON_WIDTH, BUTTON_HEI
 MODE_ICON_RECT = (
     (MODE_BUTTON_WIDTH - MODE_ICON_SIZE) * 0.5, (BUTTON_HEIGHT - MODE_ICON_SIZE) * 0.5, MODE_ICON_SIZE, MODE_ICON_SIZE,
 )
-# 选曲背景要越过屏面着色器略微提前写入的深度。
-LAYER_OFFSET = 2
-WHITE = (1.0, 1.0, 1.0)
+
 INK = (242 / 255.0, 242 / 255.0, 235 / 255.0)
 MUTED = (158 / 255.0, 176 / 255.0, 191 / 255.0)
 DIM = (94 / 255.0, 107 / 255.0, 125 / 255.0)
@@ -93,9 +77,7 @@ MODE_TOASTS = {
     ),
 }
 COVER_FRAME = Region(ART, 1832, 788, 214, 214)
-GLYPHS = u"0123456789/.%—"
 WORLD_TITLES = {world['id']: Label(world['name'], 512, 44, TITLE_SIZE, align=0.0, shadow=True) for world in WORLDS}
-DIGITS = {glyph: Label(glyph, 14, 22, BODY_SIZE) for glyph in GLYPHS + " "}
 
 
 def song_details(name, path):
@@ -114,131 +96,3 @@ def cover(chart_id):
     """
     atlas = Atlas(SONG_COVER_EFFECT_PREFIX + chart_id, 208, 208)
     return Region(atlas, 0, 0, atlas.width, atlas.height)
-
-
-def image(canvas, key, region, rect, alpha=1.0, depth=5, tint=WHITE):
-    """
-    从设计像素定位粒子，抵消粒子层相对屏面的透视放大。
-    """
-    if alpha <= 0.0:
-        return
-    depth += LAYER_OFFSET
-    x, y, width, height = rect
-    bounds = (x, y, x + width, y + height)
-    if isinstance(region, Label):
-        for suffix, glyph, box, ink, layer in region.layout(bounds, tint, depth):
-            _draw_image(canvas, (key, suffix), glyph, box, alpha, layer, ink)
-        return
-    _draw_image(canvas, key, region, bounds, alpha, depth, tint)
-
-
-def _draw_image(canvas, key, region, bounds, alpha, depth, tint):
-    """
-    将图块或字形裁剪到外框内侧，再补偿所在粒子层的透视。
-    """
-    x, y, end_x, end_y = bounds
-    # 镜头正对屏幕时，过场中的滑动图块也要裁剪到外框内侧。
-    left, top = max(20.0, x), max(20.0, y)
-    right, bottom = min(748.0, end_x), min(492.0, end_y)
-    if left >= right or top >= bottom:
-        return
-    if left > x or top > y or right < end_x or bottom < end_y:
-        du = (region.width - 1.0) / (end_x - x)
-        dv = (region.height - 1.0) / (end_y - y)
-        region = Region(
-            region.atlas, region.x + (left - x) * du, region.y + (top - y) * dv,
-            1.0 + (right - left) * du, 1.0 + (bottom - top) * dv,
-        )
-    projection = 1.0 - (0.012 + 0.004 * depth) / 1.65
-    bounds = (
-        0.5 + (left / WIDTH - 0.5) * projection,
-        0.5 + (top / HEIGHT - 0.5) * projection,
-        0.5 + (right / WIDTH - 0.5) * projection,
-        0.5 + (bottom / HEIGHT - 0.5) * projection,
-    )
-    canvas.image(key, region, bounds, tint, alpha, depth)
-
-
-def glyph_advance(glyph):
-    """
-    使用设计稿数字的字宽来排列页码、序号和准度。
-    """
-    return DIGITS[glyph].advance
-
-
-def digits(place, key, text, left, top, tint):
-    """
-    沿同一行排版数字和标点。
-    """
-    for index, glyph in enumerate(text):
-        advance = glyph_advance(glyph)
-        if glyph != " ":
-            place((key, index), DIGITS[glyph], (left + (advance - 14.0) * 0.5, top, 14, 22), tint=tint)
-        left += advance
-
-
-class SongButton(Button):
-    """
-    以同一份设计矩形定位控件的命中区域和卡面。
-    """
-    def __init__(self, key, rect, skin, action, value=None, enabled=True):
-        x, y, width, height = rect
-        bounds = x / WIDTH, y / HEIGHT, (x + width) / WIDTH, (y + height) / HEIGHT
-        super(SongButton, self).__init__(key, bounds, None, action, value, enabled=enabled)
-        self.rect = rect
-        self.skin = (skin[0], glow(skin[1]), glow(skin[2])) + skin[3:]
-
-    def pose(self, canvas, point, now, alpha, focus, pressed, offset=0.0, scale=1.0):
-        """
-        将悬停、按压回弹和闪光应用到卡面及其内容。
-        """
-        if self.key not in focus:
-            focus[self.key] = animations.Transition(animations.FOCUS_DURATION)
-        hover = focus[self.key]
-        hover.set(float(self.enabled and self.hit(point)), now)
-        press_at = pressed[1] if pressed[0] == self.key else None
-        press_scale, flash = animations.press_pose(press_at, now)
-        return CardPose(canvas, self, alpha, offset, scale * press_scale, hover.value(now), flash)
-
-
-class CardPose(object):
-    """
-    让卡面与卡片内部的图块共用同一组动画变换。
-    """
-    def __init__(self, canvas, button, alpha, offset, scale, focus, flash):
-        self.canvas = canvas
-        self.key = button.key
-        self.alpha = alpha
-        self.scale = scale
-        left, top, width, height = button.rect
-        self.left = left + offset + width * (1.0 - scale) * 0.5
-        lift, self.icon_scale = animations.focus_pose(focus)
-        self.top = top + lift + height * (1.0 - scale) * 0.5
-
-        skin = button.skin
-        self.frame_rect = (-12, -12, width + 24, height + 24)
-        variant = 3 if not button.enabled and button.action == "song_page" else 0
-        self.frame("face", skin[variant], depth=2)
-        self.frame("hover", skin[1], focus, depth=3)
-        self.frame("flash", skin[2], flash, depth=4)
-
-    def frame(self, key, region, alpha=1.0, depth=2):
-        """
-        用同一矩形绘制卡面的各层。
-        """
-        self.image(key, region, self.frame_rect, alpha, depth)
-
-    def image(self, key, region, rect, alpha=1.0, depth=5, tint=WHITE):
-        """
-        在卡片相对坐标中放置一个图块。
-        """
-        x, y, width, height = rect
-        bounds = self.left + x * self.scale, self.top + y * self.scale, width * self.scale, height * self.scale
-        image(self.canvas, (self.key, key), region, bounds, self.alpha * alpha, depth, tint)
-
-    def badge(self, key, badge, rect, alpha, depth):
-        """
-        为徽标底板叠加共用字形。
-        """
-        self.image(key, badge.region, rect, alpha, depth)
-        self.image((key, "text"), badge.label, rect, alpha, depth + 0.5, badge.tint)
