@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-12-04
+#   Date  : 2026-12-05
 #  ⠀
 # =================================================
 
@@ -18,9 +18,17 @@ from .....common.worlds import WORLD_CHARTS
 from .. import animations
 from ..atlas import Atlas, Region, glow
 from ..font_layout import FONT_SIZE
-from ..widgets import (
-    BODY_SIZE, GLYPHS, MUTED, SMALL_BODY_SIZE, TITLE_SIZE, Button, Label, SONG_SUBTITLES, centered, label,
-)
+from ..widgets.button import Button
+from ..widgets.geometry import centered
+from ..widgets.label import GLYPHS, Label, label
+from ..widgets.theme import BODY_SIZE, MUTED, SMALL_BODY_SIZE, TITLE_SIZE
+
+
+SONG_SUBTITLES = {
+    name: Label(name, 256, 22, BODY_SIZE)
+    for charts in WORLD_CHARTS.values()
+    for name, _ in charts
+}
 
 
 ICON_FRAME_COUNT = animations.MENU_ICONS.frame_count

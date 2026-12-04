@@ -17,7 +17,9 @@ from .....common.worlds import SONG_COVER_EFFECT_PREFIX, WORLDS
 from .. import animations
 from ..atlas import Atlas, Region, glow
 from ..font_layout import SONG_CREDITS
-from ..widgets import BODY_SIZE, SUBTITLE_SIZE, TITLE_SIZE, Button, Label, label
+from ..widgets.button import Button
+from ..widgets.label import Label, label
+from ..widgets.theme import BODY_SIZE, SUBTITLE_SIZE, TITLE_SIZE
 
 
 class Badge(object):

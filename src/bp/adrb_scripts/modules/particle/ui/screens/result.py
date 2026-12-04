@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-12-04
+#   Date  : 2026-12-05
 #  ⠀
 # =================================================
 
@@ -18,7 +18,17 @@ from math import cos, pi, sin
 from .. import animations
 from ..atlas import Atlas, Region
 from .pause import DIVIDER, LIGHTS
-from ..widgets import BODY_SIZE, TITLE_SIZE, Label, SONG_SUBTITLES, centered, label
+from ..widgets.geometry import centered
+from ..widgets.label import Label, label
+from ..widgets.theme import BODY_SIZE, TITLE_SIZE
+from .....common.worlds import WORLD_CHARTS
+
+
+SONG_SUBTITLES = {
+    name: Label(name, 256, 22, BODY_SIZE)
+    for charts in WORLD_CHARTS.values()
+    for name, _ in charts
+}
 
 
 ATLAS = Atlas("nuoyan:adrb_ui_result", 1024, 1024)

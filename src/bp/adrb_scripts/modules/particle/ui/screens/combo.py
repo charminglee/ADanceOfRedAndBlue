@@ -16,7 +16,9 @@
 from .....common.constant import ScreenMode
 from .. import animations
 from ..atlas import GRAPHICS_GLOW, Region
-from ..widgets import BLUE, INK, MUTED, RED, SMALL_BODY_SIZE, TITLE_SIZE, Label, centered, label
+from ..widgets.geometry import centered
+from ..widgets.label import Label, label
+from ..widgets.theme import BLUE, INK, MUTED, RED, SMALL_BODY_SIZE, TITLE_SIZE
 
 
 WIDTH, HEIGHT = 768.0, 512.0

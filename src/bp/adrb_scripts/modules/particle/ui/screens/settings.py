@@ -20,7 +20,8 @@ from .pause import (
     draw_context, draw_description, draw_heading, draw_mask, is_pause_page, main_cards,
 )
 from .song_select_art import MENU_ICON, MODE_ACTIVE, MODE_BUTTON, MODE_ICON_RECT, NO_FAIL_RECT, SongButton
-from ..widgets import BODY_SIZE, centered
+from ..widgets.geometry import centered
+from ..widgets.theme import BODY_SIZE
 
 
 ENTRY = SongButton("settings_entry", NO_FAIL_RECT, (MODE_ACTIVE,) + MODE_BUTTON[1:], "menu")

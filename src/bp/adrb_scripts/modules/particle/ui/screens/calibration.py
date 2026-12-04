@@ -23,7 +23,8 @@ from .pause import (
     DIVIDER, LIGHTS, WHITE, OffsetAdjustment, OffsetButton, _image, calibration_region, draw_milliseconds,
 )
 from ..texts import CALIBRATION_RANKS
-from ..widgets import BODY_SIZE, MUTED, SUBTITLE_SIZE, TITLE_SIZE, Label, label
+from ..widgets.label import Label, label
+from ..widgets.theme import BODY_SIZE, MUTED, SUBTITLE_SIZE, TITLE_SIZE
 
 
 PANEL_LEFT = 388.0
