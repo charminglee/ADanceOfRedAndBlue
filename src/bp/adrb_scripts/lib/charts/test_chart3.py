@@ -29,7 +29,6 @@ CHART = {
         'position': [0, 0],
         'rotation': 0,
         'zoom': 110,
-        'player_rotation_and_shake': True,
         'pulse_on_floor': False,
         'legacy_cam_relative_to': False,
         'tile_shape': "Short",
