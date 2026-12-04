@@ -21,7 +21,7 @@ from ...nuoyanlib import client as nyl
 from ...nuoyanlib.client import LvComp
 from ...ui.key_hints import page_hints
 from .._base.client import BaseClient
-from .ui.screens import ScreenUI
+from .ui.root import ScreenUI
 from .ui.screens.settings import SettingsMenu
 
 

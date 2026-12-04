@@ -11,8 +11,5 @@
 
 
 """
-组织街机屏幕页面，并导出客户端使用的屏幕控制器。
+组织街机屏幕的页面和 HUD。
 """
-
-
-from .screen import ScreenUI
