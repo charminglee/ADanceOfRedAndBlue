@@ -18,7 +18,7 @@ from collections import namedtuple
 from ....common.worlds import SONG_COVER_EFFECT_PREFIX, WORLDS
 from .atlas import Atlas, Region, glow
 from .font_layout import SONG_CREDITS
-from .timeline import press_scale, smooth
+from .timeline import Transition, press_scale, smooth, unit
 from .widgets import BODY_SIZE, SUBTITLE_SIZE, TITLE_SIZE, Button, Label, label
 
 
@@ -31,11 +31,7 @@ NO_FAIL_RECT = (ROW_RIGHT - MODE_BUTTON_WIDTH, 38, MODE_BUTTON_WIDTH, BUTTON_HEI
 MODE_ICON_RECT = (
     (MODE_BUTTON_WIDTH - MODE_ICON_SIZE) * 0.5, (BUTTON_HEIGHT - MODE_ICON_SIZE) * 0.5, MODE_ICON_SIZE, MODE_ICON_SIZE,
 )
-COMPACT_FRAME_CAP = 24
-CARD_FOCUS_DURATION = 0.12
-PAGER_ENTER_DURATION = 0.26
-PAGER_LEAVE_DELAY = 0.16
-PAGER_LEAVE_DURATION = 0.22
+PAGE_EXIT = 0.24
 # 选曲背景要越过屏面着色器略微提前写入的深度。
 LAYER_OFFSET = 2
 WHITE = (1.0, 1.0, 1.0)
@@ -92,6 +88,20 @@ COVER_FRAME = Region(ART, 1832, 788, 214, 214)
 GLYPHS = u"0123456789/.%—"
 WORLD_TITLES = {world['id']: Label(world['name'], 512, 44, TITLE_SIZE, align=0.0, shadow=True) for world in WORLDS}
 DIGITS = {glyph: Label(glyph, 14, 22, BODY_SIZE) for glyph in GLYPHS + " "}
+
+
+def pager_enter(age):
+    """
+    计算翻页按钮开始入场后的透明度。
+    """
+    return smooth(age / 0.26)
+
+
+def pager_leave(age):
+    """
+    计算翻页按钮开始退场后的透明度。
+    """
+    return 1.0 - unit(age / 0.22)
 
 
 def song_details(name, path):
@@ -177,25 +187,27 @@ class SongButton(Button):
     """
     以同一份设计矩形定位控件的命中区域和卡面。
     """
-    def __init__(self, key, rect, skin, action, value=None, enabled=True, frame_cap=0):
+    def __init__(self, key, rect, skin, action, value=None, enabled=True):
         x, y, width, height = rect
         bounds = x / WIDTH, y / HEIGHT, (x + width) / WIDTH, (y + height) / HEIGHT
         super(SongButton, self).__init__(key, bounds, None, action, value, enabled=enabled)
         self.rect = rect
-        self.frame_cap = frame_cap
         self.skin = (skin[0], glow(skin[1]), glow(skin[2])) + skin[3:]
 
     def pose(self, canvas, point, now, alpha, focus, pressed, offset=0.0, scale=1.0):
         """
         将悬停、按压回弹和闪光应用到卡面及其内容。
         """
-        focus.set(float(self.enabled and self.hit(point)), now)
+        if self.key not in focus:
+            focus[self.key] = Transition(0.12)
+        hover = focus[self.key]
+        hover.set(float(self.enabled and self.hit(point)), now)
         flash = 0.0
         if pressed[0] == self.key:
             at = pressed[1]
             scale *= press_scale(now, at)
             flash = min(smooth((now - at) / 0.06), 1.0 - smooth((now - at - 0.06) / 0.14))
-        return CardPose(canvas, self, alpha, offset, scale, focus.value(now), flash)
+        return CardPose(canvas, self, alpha, offset, scale, hover.value(now), flash)
 
 
 class CardPose(object):
@@ -213,7 +225,6 @@ class CardPose(object):
 
         skin = button.skin
         self.frame_rect = (-12, -12, width + 24, height + 24)
-        self.frame_cap = button.frame_cap
         variant = 3 if not button.enabled and button.action == "song_page" else 0
         self.frame("face", skin[variant], depth=2)
         self.frame("hover", skin[1], focus, depth=3)
@@ -221,24 +232,9 @@ class CardPose(object):
 
     def frame(self, key, region, alpha=1.0, depth=2):
         """
-        按图集原高绘制时保留两端切角，只拉伸九宫格中间的列。
+        用同一矩形绘制卡面的各层。
         """
-        if alpha * self.alpha <= 0.0:
-            return
-        cap = self.frame_cap
-        if not cap:
-            self.image(key, region, self.frame_rect, alpha, depth)
-            return
-        x, y, width, height = self.frame_rect
-        # 粒子 UV 从像素中心开始采样，相邻切片共享一列像素的中心。
-        columns = (
-            (0, cap + 1, 0, cap),
-            (cap, region.width - 2 * cap, cap, width - 2 * cap),
-            (region.width - cap - 1, cap + 1, width - cap, cap),
-        )
-        for index, (source_x, source_width, target_x, target_width) in enumerate(columns):
-            patch = region._replace(x=region.x + source_x, width=source_width)
-            self.image((key, index), patch, (x + target_x, y, target_width, height), alpha, depth)
+        self.image(key, region, self.frame_rect, alpha, depth)
 
     def image(self, key, region, rect, alpha=1.0, depth=5, tint=WHITE):
         """

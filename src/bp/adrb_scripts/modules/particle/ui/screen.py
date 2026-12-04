@@ -221,7 +221,6 @@ class ScreenUI(object):
         song_mode = local.song_mode if local else ""
         keyboard = local and local.keyboard
         point = self.menu.selected(state).center if keyboard and self.menu.page else None
-        transition = args.get('transition')
 
         if mode in (ScreenMode.IDLE, ScreenMode.SELECT):
             map_numbers(canvas, state, args.map_offset, args.map_reveal)
@@ -251,12 +250,12 @@ class ScreenUI(object):
 
         if local:
             reload_notice(canvas, local.reload_status)
-            # 离场时由页面转场带走入口。回到地图后重新播放淡入。
-            entry_alpha = args.map_reveal if mode == ScreenMode.SELECT and not transition else 0.0
-            self.menu.draw_entry(canvas, local.map_point, now, entry_alpha)
+            if mode == ScreenMode.SELECT:
+                self.menu.draw_entry(canvas, now, args.map_reveal)
             offset_ms = int(round(local.input_offset * 1000.0))
             self._draw_menu(canvas, point, now, offset_ms)
         self.sprites = canvas.sprites
+        transition = args.get('transition')
         if not transition:
             self.departure = {}
             self.surface.draw(self.sprites)

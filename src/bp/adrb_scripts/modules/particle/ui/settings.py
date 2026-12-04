@@ -19,14 +19,13 @@ from .pause import (
     card_pose, draw_context, draw_description, draw_heading, draw_mask, is_pause_page, main_cards, shake_offset,
 )
 from .song_select_art import (
-    CARD_FOCUS_DURATION, COMPACT_FRAME_CAP, MENU_ICON, MODE_ICON_RECT, NO_FAIL_RECT, PAGER, PAGER_ENTER_DURATION,
-    PAGER_LEAVE_DELAY, PAGER_LEAVE_DURATION, SongButton,
+    MENU_ICON, MODE_ACTIVE, MODE_BUTTON, MODE_ICON_RECT, NO_FAIL_RECT, PAGE_EXIT, SongButton, pager_enter, pager_leave,
 )
 from .timeline import PRESS_DURATION, Transition, press_scale, smooth, unit
 from .widgets import BODY_SIZE, centered
 
 
-ENTRY = SongButton("settings_entry", NO_FAIL_RECT, PAGER, "menu", frame_cap=COMPACT_FRAME_CAP)
+ENTRY = SongButton("settings_entry", NO_FAIL_RECT, (MODE_ACTIVE,) + MODE_BUTTON[1:], "menu")
 ICON_DURATION = ICON_FRAME_COUNT * ICON_FRAME_DURATION
 FOOTER_ENTER_DELAY = 0.50
 FOOTER_FADE_DURATION = 0.26
@@ -49,8 +48,6 @@ class SettingsMenu(object):
         self.opened_at = None
         self.closed_at = None
         self.details = Transition(0.20)
-        self.entry_focus = Transition(CARD_FOCUS_DURATION)
-        self.entry_opacity = Transition(PAGER_ENTER_DURATION)
         self.focus = {}
         self.hovered_at = {}
         self.pressed = (None, 0.0)
@@ -81,9 +78,9 @@ class SettingsMenu(object):
             self.page = "main"
             self.opened_at = now
             if state['mode'] == ScreenMode.SELECT:
-                # 由 Esc 或点击打开时，先播放同一次按钮按压。
+                # 与翻页键一样，等按压和闪光播完再切换界面。
                 self.pressed = (ENTRY.key, now)
-                self.opened_at += PRESS_DURATION
+                self.opened_at += PAGE_EXIT
             self.closed_at = None
             self.details = Transition(0.20)
             self.focus.clear()
@@ -282,27 +279,19 @@ class SettingsMenu(object):
         if description:
             draw_description(canvas, description, alpha, shift, footer_flash)
 
-    def draw_entry(self, canvas, point, now, alpha):
+    def draw_entry(self, canvas, now, alpha):
         """
-        用翻页按钮的时间和缓动完成入口的入场、按压和退场。
+        将菜单开关时间交给翻页按钮的显隐与按压函数。
         """
-        opening = self.page and self.closed_at is None
-        fade_at = self.opened_at + PAGER_LEAVE_DELAY - PRESS_DURATION if opening else now
-        if not alpha or opening and now >= fade_at:
-            self.entry_opacity.set(0.0, fade_at if alpha else now, PAGER_LEAVE_DURATION, unit)
-            point = None
-        elif opening or not self.is_visible(now):
-            self.entry_opacity.set(1.0, now, PAGER_ENTER_DURATION)
-            if opening:
-                point = ENTRY.center
-        else:
-            point = None
-
-        opacity = alpha * self.entry_opacity.value(now)
-        if not opacity:
-            self.entry_focus.set(0.0, now)
-            return
-        card = ENTRY.pose(canvas, point, now, opacity, self.entry_focus, self.pressed)
+        if self.opened_at is not None:
+            if self.closed_at is None:
+                alpha *= pager_leave(now - self.opened_at)
+            else:
+                # 提前关闭菜单时，沿用关闭瞬间还在淡出的入口透明度。
+                alpha *= max(
+                    pager_leave(self.closed_at - self.opened_at), pager_enter(now - self.closed_at - CLOSE_DURATION),
+                )
+        card = ENTRY.pose(canvas, None, now, alpha, self.focus, self.pressed)
         card.image("icon", MENU_ICON, MODE_ICON_RECT, depth=6)
 
     def draw(self, canvas, state, chart, point, now, offset_ms=0):

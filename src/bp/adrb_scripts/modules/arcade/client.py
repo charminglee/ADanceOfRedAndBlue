@@ -635,7 +635,6 @@ class ArcadeClient(BaseClient):
         pos = PlrComp.Pos.GetPos() if self.screens else ()
         dimension = LvComp.Game.GetCurrentDimension() if pos else None
         calibration = ()
-        map_point = None
         page_input_ready = False
         transitioning = False
         if not self.active and self.camera.transition:
@@ -694,8 +693,6 @@ class ArcadeClient(BaseClient):
                 self._send("exit")
                 self._end(transition=False)
                 return
-            if self.is_windows and mode == ScreenMode.SELECT and page_input_ready and not self.menu_open:
-                map_point = self._screen_point(view, "mouse")
         if pos:
             # 听拍校准同时对齐公转与判定。
             input_offset = self.input_offset_ms / 1000.0
@@ -704,7 +701,7 @@ class ArcadeClient(BaseClient):
                 reload_status = 0
             self.BroadcastEvent(ClientEvent.AdrbUIFrame, {
                 'active': self.active, 'mobile': self.is_mobile, 'keyboard': self.is_windows,
-                'reload_status': reload_status, 'map_point': map_point,
+                'reload_status': reload_status,
                 'page_input_ready': page_input_ready, 'transitioning': transitioning, 'now': now,
                 'input_offset': input_offset, 'song_mode': self.song_mode, 'calibration': calibration,
             })
