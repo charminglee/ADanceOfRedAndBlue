@@ -20,9 +20,9 @@ from ...arcade.config import SONG_PAGE_SIZE
 from .atlas import SOLID
 from .pause import ICONS, shake_offset
 from .song_select_art import (
-    AUTO_NOTE, BEST_LABEL, BUTTON_HEIGHT, CLEARED, COVER_FRAME, DIM, EMPTY, EMPTY_COVER,
+    AUTO_NOTE, BEST_LABELS, BUTTON_HEIGHT, COVER_FRAME, DIM, EMPTY, EMPTY_COVER,
     EMPTY_DETAILS, EMPTY_HINT, EMPTY_LABEL, FEATURE, INK, LAST_PLAYED, MINI_FRAME, MODE_ACTIVE, MODE_BUTTON,
-    MODE_ICON_RECT, MODE_TOASTS, MUTED, NEW, NO_FAIL_RECT, PAGE_EXIT, PAGER, PAGER_ARROWS, PAGER_LABELS, ROW,
+    MODE_ICON_RECT, MODE_TOASTS, MUTED, NO_FAIL_RECT, PAGE_EXIT, PAGER, PAGER_ARROWS, PAGER_LABELS, ROW,
     ROW_AUTO, ROW_CLEARED, ROW_NEW, ROW_RIGHT, SKY, SKY_PULSE, TOASTS, WHITE, WORLD_TITLES, SongButton, cover, digits,
     glyph_advance, image, pager_enter, pager_leave, song_details,
 )
@@ -203,7 +203,7 @@ class SongSelect(object):
 
     def _draw_feature(self, canvas, point, now, auto, alpha, scale):
         """
-        绘制可开局的封面、上下场动效以及真实通关信息。
+        绘制可开局的封面、上下场动效和本机最佳成绩。
         """
         entrance = 1.0 - (1.0 - unit((now - self.opened_at - 0.05) / 0.32)) ** 3
         card = self._card(canvas, self.feature_button, point, now, alpha * entrance, -24.0 * (1 - entrance), scale)
@@ -218,33 +218,35 @@ class SongSelect(object):
             card.image("cover", self.covers[index], rect, opacity)
             if index == self.last_played:
                 card.badge("last_played", LAST_PLAYED, (16 + shift, 14, 68, 22), opacity, 8)
-            for line, (text, y, tint) in enumerate(zip(self.details[index][1], (237, 265, 287), (INK, MUTED, DIM))):
+            for line, (text, y, tint) in enumerate(zip(self.details[index][1], (231, 257, 277), (INK, MUTED, DIM))):
                 card.image(("details", line), text, (10 + shift, y, 220, text.height * 0.5), opacity, depth=6, tint=tint)
             self._draw_best(card, self.records[index], shift, opacity)
-        card.badge("automatic", AUTO_NOTE, (14, 344 + 6 * auto, 212, 26), auto, 6)
+        card.badge("automatic", AUTO_NOTE, (14, 356 + 2 * auto, 212, 24), auto, 6)
 
     def _draw_best(self, card, record, shift, alpha):
         """
-        将通关徽标和最佳准度作为一组居中，旧成绩显示缺少准度。
+        在封面下方逐行居中绘制最佳准度和最高连击，缺少记录的项目显示占位符。
         """
-        top = 318
-        if not record.get('cleared'):
-            card.badge("badge", NEW, (99 + shift, top, 42, 24), alpha, 6)
-            return
-        text = _format_accuracy(record['x_accuracy'] / 100.0) + "%" if 'x_accuracy' in record else u"—"
-        width = 73.0 + sum(glyph_advance(glyph) for glyph in text)
-        left = 120.0 - (60.0 + width) * 0.5 + shift
-        card.badge("badge", CLEARED, (left, top, 56, 24), alpha, 6)
-        left += 60.0
-        for edge, rect in enumerate(((left, top, width, 1), (left, top + 23, width, 1),
-                                     (left, top + 1, 1, 22), (left + width - 1, top + 1, 1, 22))):
-            card.image(("best_edge", edge), SOLID, rect, alpha, depth=6, tint=MUTED)
-        card.image("best_label", BEST_LABEL, (left, top, 64, 24), alpha, depth=6, tint=MUTED)
+        accuracy = _format_accuracy(record['x_accuracy'] / 100.0) + "%" if 'x_accuracy' in record else u"—"
+        combo = str(record['max_combo']) if 'max_combo' in record else u"—"
 
         def place(key, region, rect, tint):
             card.image(key, region, rect, alpha, depth=6, tint=tint)
 
-        digits(place, "best_number", text, left + 67, top + 1, MUTED)
+        for index, (caption, text) in enumerate(zip(BEST_LABELS, (accuracy, combo))):
+            top = 304 + index * 28
+            width = 73.0 + sum(glyph_advance(glyph) for glyph in text)
+            left = 120.0 - width * 0.5 + shift
+            edges = (
+                (left, top, width, 1),
+                (left, top + 23, width, 1),
+                (left, top + 1, 1, 22),
+                (left + width - 1, top + 1, 1, 22),
+            )
+            for edge, rect in enumerate(edges):
+                place(("best_edge", index, edge), SOLID, rect, MUTED)
+            place(("best_label", index), caption, (left, top, 64, 24), MUTED)
+            digits(place, ("best_number", index), text, left + 67, top + 1, MUTED)
 
     def _draw_rows(self, canvas, point, now, auto, alpha):
         """

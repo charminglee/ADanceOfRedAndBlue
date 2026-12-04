@@ -141,6 +141,8 @@ class ArcadeClient(BaseClient):
             return
         view = self.screens[self.active]
         view.stop_sound()
+        if self.local_run and 'run_stats' in view.state:
+            self._save_run(view)
         self.active = ""
         self.local_run = None
         self.menu_open = False
@@ -218,7 +220,7 @@ class ArcadeClient(BaseClient):
                 self.local_run = None
                 if state['mode'] == ScreenMode.FAIL:
                     view.stop_sound()
-            if state['mode'] == ScreenMode.CLEAR or state['checkpoint'] != prior_checkpoint:
+            if run.finished or state['checkpoint'] != prior_checkpoint:
                 self._save_run(view)
             self._publish_run(view, view.start + elapsed, judgment=(previous, run.step, int(grade), elapsed))
             if not pending_failure or run.finished:
@@ -332,30 +334,37 @@ class ArcadeClient(BaseClient):
 
     def _save_run(self, view):
         """
-        写入本地续玩点，通关时更新本机的最佳成绩。
+        保存本地续玩点和最高连击，通关时更新最佳分数与准度。
         """
         state = view.state
         if state['auto_play']:
             return
         cleared = state['mode'] == ScreenMode.CLEAR
+        stats = state['run_stats']
         self.last_run = {
             'world': state['world'], 'chart': state['chart'],
             'checkpoint': -1 if cleared else state['checkpoint'],
             'score': 0 if cleared else state['checkpoint_score'],
         }
         if self.last_run['checkpoint'] >= 0:
-            stats = state['run_stats']
             self.last_run['checkpoint_statistics'] = (stats['checkpoints_used'], stats['checkpoint_counts'])
         nyl.save_setting(Data.LAST_RUN_STORE, self.last_run, True)
+
+        combo = stats['max_combo']
+        if not cleared and not combo:
+            return
+        progress = nyl.read_setting(Data.PROGRESS_STORE, {}, True)
+        record = progress.setdefault(view.chart.id, {'x_score': 0})
+        best_combo = record.get('max_combo', 0)
+        if not cleared and combo <= best_combo:
+            return
+        record['max_combo'] = max(best_combo, combo)
         if cleared:
-            progress = nyl.read_setting(Data.PROGRESS_STORE, {}, True)
-            chart_id = view.chart.id
-            record = progress.setdefault(chart_id, {'x_score': 0})
             record.update(cleared=True, x_score=max(record['x_score'], state['x_score']))
             accuracy = state['result'][6]
             if accuracy >= 0:
                 record['x_accuracy'] = max(record.get('x_accuracy', 0), accuracy)
-            nyl.save_setting(Data.PROGRESS_STORE, progress, True)
+        nyl.save_setting(Data.PROGRESS_STORE, progress, True)
 
     def _clear_calibration(self):
         """
@@ -481,6 +490,7 @@ class ArcadeClient(BaseClient):
         del self.inputs[:]
         state = dict(view.state, interrupted=True, elapsed=now - view.start, wrong_input=())
         view.apply(state, view.chart, now)
+        self._save_run(view)
         self._publish_run(view, now)
 
     def _submit_input(self, view, at, key, pressed, targets):

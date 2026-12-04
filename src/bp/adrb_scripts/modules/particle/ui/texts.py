@@ -108,6 +108,7 @@ TEXTS = {
     'empty_songs_hint': u"曲包上架后会显示在这里",
     'empty_song': u"暂无曲目",
     'best_accuracy': u"最佳准度",
+    'max_combo': u"最高连击",
     'song_error': u"谱面加载失败，请重试或换一首",
     'first_page': u"已经是第一页",
     'last_page': u"已经是最后一页",

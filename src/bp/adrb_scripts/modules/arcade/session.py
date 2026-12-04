@@ -100,7 +100,7 @@ def start_run(screen, chart, from_beginning, now, checkpoint_statistics=()):
     else:
         checkpoints_used, counts = 0, (0,) * int(BeatGrade.MISS)
     screen['run_stats'] = {
-        'counts': counts, 'checkpoints_used': checkpoints_used, 'checkpoint_counts': counts,
+        'counts': counts, 'checkpoints_used': checkpoints_used, 'checkpoint_counts': counts, 'max_combo': 0,
         'by_step': {first_step: (screen['x_score'], counts)},
     }
     screen['result'] = ()
@@ -161,6 +161,7 @@ def apply_judgment(screen, run, grade):
     # 有效命中累加连击，空敲与漏拍等失误重置连击。
     if is_hit(grade):
         screen['combo'] += 1
+        stats['max_combo'] = max(stats['max_combo'], screen['combo'])
     else:
         screen['combo'] = 0
     previous = screen['step']
