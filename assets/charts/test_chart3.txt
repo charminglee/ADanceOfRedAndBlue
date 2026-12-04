@@ -228,6 +228,7 @@
     ],
     "rotation": 0,
     "zoom": 110,
+    "playerRotationAndShake": true,
     "pulseOnFloor": false,
     "bgVideo": "",
     "loopVideo": false,

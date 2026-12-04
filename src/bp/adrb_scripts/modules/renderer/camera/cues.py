@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-12-01
+#   Date  : 2026-12-05
 #  ⠀
 # =================================================
 
@@ -24,6 +24,7 @@ REFERENCES = ("Player", "Tile", "Global", "LastPosition", "LastPositionNoRotatio
 LAST_REFERENCES = REFERENCES[3:]
 INPUT_TARGETS = ("Any", "Action1", "Action2", "Confirm", "Up", "Down", "Left", "Right")
 INPUT_STATES = ("Down", "Up")
+CAMERA_TARGETS = ("Arcade", "Player", "Both")
 MOVEMENT_TYPES = ("MoveCamera", "ShakeScreen")
 HIT_MOVEMENT_TYPES = ("JerkCamera", "RestoreCamera", "SetCameraPulse")
 CONDITIONS = (
@@ -118,10 +119,26 @@ class CameraTrack(object):
     """
     编译一首曲子的镜头及触发时间。实例可供多局共用。
     """
+    rotation_target = shake_target = pulse_target = "Player"
+
     def __init__(self, chart, tiles=None):
         settings = chart.camera_settings
         self.tiles = chart.tiles if tiles is None else tiles
         self.first_step = chart.first_step
+        # 原有开关仍可显式选择街机目标，新参数可独立设置三个通道。
+        move_to_player = boolean(settings.get('player_rotation_and_shake', True), "settings.player_rotation_and_shake")
+        pulse_to_player = boolean(settings.get('player_pulse_on_floor', True), "settings.player_pulse_on_floor")
+        movement_target = "Player" if move_to_player else "Arcade"
+        self.rotation_target = choice(
+            settings.get('camera_rotation_target', movement_target), CAMERA_TARGETS, "settings.camera_rotation_target",
+        )
+        self.shake_target = choice(
+            settings.get('camera_shake_target', movement_target), CAMERA_TARGETS, "settings.camera_shake_target",
+        )
+        self.pulse_target = choice(
+            settings.get('camera_pulse_target', "Player" if pulse_to_player else "Arcade"),
+            CAMERA_TARGETS, "settings.camera_pulse_target",
+        )
         self.pulse = boolean(settings.get('pulse_on_floor', True), "settings.pulse_on_floor")
         self.size = _number(settings.get('camera_size', 5.0), "settings.camera_size", 0.0)
         if not self.size:
@@ -212,10 +229,18 @@ class CameraTrack(object):
                 action['rotation'] = _number(action['rotation'], field + 'rotation')
             if 'zoom' in action:
                 action['zoom'] = _number(action['zoom'], field + 'zoom', 0.0) / 100.0
+            for key in ('player_roll', 'player_fov_offset'):
+                if key in action:
+                    action[key] = _number(action[key], field + key)
             for key in ('dont_disable', 'min_vfx_only'):
                 action[key] = boolean(action.get(key, False), field + key)
         elif kind == "ShakeScreen":
-            action['strength'] = _number(action.get('strength', 100.0), field + 'strength', 0.0) / 100.0
+            if 'player_strength' in action:
+                action['player_strength'] = _number(action['player_strength'], field + 'player_strength', 0.0)
+            else:
+                action.setdefault('strength', 100.0)
+            if 'strength' in action:
+                action['strength'] = _number(action['strength'], field + 'strength', 0.0) / 100.0
             action['intensity'] = _number(action.get('intensity', 100.0), field + 'intensity', 0.0) / 100.0
             action['fade_out'] = boolean(action.get('fade_out', True), field + 'fade_out')
         elif kind == "JerkCamera":

@@ -14,8 +14,10 @@ from ..modules.renderer.camera.motion import CameraMotion
 from ..modules.renderer.packing import pack_camera_word
 
 
-def _chart(actions, settings=None):
+def _chart(actions, settings=None, target="Arcade"):
     config = {'bpm': 120, 'song_filename': "camera_cases.ogg", 'countdown_ticks': 0, 'pulse_on_floor': False}
+    if target:
+        config.update(camera_rotation_target=target, camera_shake_target=target, camera_pulse_target=target)
     config.update(settings or {})
     return Chart(__name__, {
         'angle_data': (0,) * 8, 'settings': config, 'actions': actions,
@@ -190,6 +192,145 @@ def run_camera_cases():
     return {'ok': True, 'move_camera': 96, 'frames': frames, 'eases': len(EASE_NAMES), 'zoom_samples': len(zooms)}
 
 
+def run_player_camera_cases():
+    """
+    MCDK 自检：检查玩家镜头、重叠的独立抖动和检查点重新取样。
+    """
+    board_shake = dict(event_type="ShakeScreen", floor=2, duration=3, strength=75)
+    player_shake = dict(event_type="ShakeScreen", floor=3, duration=1, player_strength=2)
+    shared_shake = dict(event_type="ShakeScreen", floor=5, duration=2, strength=75, player_strength=3)
+    movement = (
+        _move(0, relative_to="Global", position=(0, 0)),
+        _move(1, 2, zoom=80, player_roll=4, player_fov_offset=-6),
+        _move(4, 1, player_roll=0, player_fov_offset=0),
+    )
+    track = CameraTrack(_chart(movement + (board_shake, player_shake, shared_shake)))
+    linked = CameraMotion(track, 0)
+    board = CameraMotion(CameraTrack(_chart(movement + (board_shake, shared_shake))), 0)
+    minimum = CameraMotion(track, 0, minimum_vfx=True)
+
+    assert linked.frame(0.25, 1) == ((0.0, 0.0), 0.0, 0.95)
+    assert linked.player_effect == (0.0, 1.0, -1.5)
+    assert linked.frame(1.2, 3) == board.frame(1.2, 3)
+    assert linked.player_effect[:2] != board.player_effect[:2]
+    minimum.frame(1.2, 3)
+    assert minimum.player_effect == (0.0, 0.0, 0.0)
+
+    focus, _, _ = linked.frame(2.2, 5)
+    pitch, roll, fov = linked.player_effect
+    _close(roll, focus[0] * track.tile_size * 4)
+    _close(pitch, focus[1] * track.tile_size * 4 * 0.35)
+    _close(fov, 0.0)
+
+    resumed = CameraMotion(track, 6)
+    assert resumed.frame(2.7, 6) == linked.frame(2.7, 6)
+    assert resumed.player_effect == linked.player_effect
+    resumed.frame(3.0, 7)
+    assert resumed.player_effect == (0.0, 0.0, 0.0)
+    return {'ok': True, 'shared_shake': True, 'checkpoint': True}
+
+
+def run_player_camera_transfer_cases():
+    """
+    MCDK 自检：原谱转镜和抖动换到玩家端后，街机的定位和缩放照常取样。
+    """
+    movement = (
+        _move(0, relative_to="Global", position=(2, -3)),
+        _move(1, 2, rotation=24, zoom=120, ease="OutCubic"),
+        _move(3, 2, relative_to="LastPosition", rotation=-12, position=(1, 0)),
+        {'event_type': "RotateCamera", 'floor': 5, 'rotation': 30},
+    )
+    shake = {'event_type': "ShakeScreen", 'floor': 2, 'duration': 3, 'strength': 50}
+    actions = movement + (shake,)
+    original = CameraMotion(CameraTrack(_chart(actions)), 0)
+    steady = CameraMotion(CameraTrack(_chart(movement)), 0)
+    player = CameraMotion(CameraTrack(_chart(actions, target=None)), 0)
+    both = CameraMotion(CameraTrack(_chart(actions, target="Both")), 0)
+
+    for at, step in ((0.25, 1), (0.9, 2), (1.4, 3), (2.6, 6)):
+        board = original.frame(at, step)
+        _, angle, zoom = board
+        focus, _, _ = steady.frame(at, step)
+        assert player.frame(at, step) == (focus, 0.0, zoom)
+        x, y = original.shake.value(at) if original.shake else (0.0, 0.0)
+        pitch, roll, fov = player.player_effect
+        _close(pitch, y * 5.0 * 0.35)
+        _close(roll, -angle + x * 5.0)
+        assert fov == 0.0
+        assert both.frame(at, step) == board and both.player_effect == player.player_effect
+        if step == 2:
+            assert pitch != 0.0
+    mixed = CameraTrack(_chart(actions, {
+        'player_rotation_and_shake': False, 'camera_shake_target': "Both",
+    }, target=None))
+    assert (mixed.rotation_target, mixed.shake_target, mixed.pulse_target) == ("Arcade", "Both", "Player")
+    return {'ok': True, 'targets': ("Arcade", "Player", "Both"), 'samples': 4}
+
+
+def run_player_pulse_cases():
+    """
+    自检：落砖脉冲移至玩家端，保留街机取景和续玩时机。
+    """
+    moves = (_move(2, zoom=80),)
+    settings = {'pulse_on_floor': True, 'pulse_magnitude': 0.1, 'zoom': 150}
+    original = CameraMotion(CameraTrack(_chart(moves, settings)), 0)
+    track = CameraTrack(_chart(moves, settings, target=None))
+    player = CameraMotion(track, 0)
+    both = CameraMotion(CameraTrack(_chart(moves, settings, target="Both")), 0)
+
+    samples = (
+        (-0.125, 0, 1.5, 1.0),
+        (0.0, 1, 1.5, 0.98),
+        (0.25, 1, 1.5, 0.985),
+        (0.5, 2, 0.8, 0.98),
+        (1.5, 2, 0.8, 1.0),
+    )
+    for at, step, zoom, scale in samples:
+        _close(player.frame(at, step)[2], zoom)
+        _close(player.player_fov_scale, scale)
+        _close(original.frame(at, step)[2], zoom * scale)
+        assert original.player_fov_scale == 1.0
+        _close(both.frame(at, step)[2], zoom * scale)
+        _close(both.player_fov_scale, scale)
+
+    resumed = CameraMotion(track, 2)
+    resumed.frame(track.checkpoints[2], 2)
+    assert resumed.player_fov_scale == 1.0
+    resumed.frame(track.entries[3], 3)
+    _close(resumed.player_fov_scale, 0.98)
+    return {'ok': True, 'min_scale': 0.98, 'samples': len(samples)}
+
+
+def run_camera_clear_tail_cases():
+    """
+    自检：结算保留街机取景，并让延后的玩家镜头动作播完。
+    """
+    actions = (
+        _move(1, 2, relative_to="Global", position=(3, 1), rotation=30, zoom=150),
+        {'event_type': "RotateCamera", 'floor': 2, 'rotation': 60},
+        {'event_type': "ShakeScreen", 'floor': 2, 'angle_offset': 180, 'duration': 1, 'strength': 80},
+    )
+    player = CameraMotion(CameraTrack(_chart(actions, target=None)), 0)
+    arcade = CameraMotion(CameraTrack(_chart(actions)), 0)
+    both = CameraMotion(CameraTrack(_chart(actions, target="Both")), 0)
+    finished = player.track.entries[2]
+    initial = player.frame(finished, 2, clear_age=0.0)
+    arcade.frame(finished, 2, clear_age=0.0)
+    both.frame(finished, 2, clear_age=0.0)
+    assert player.player_tail and both.player_tail and not arcade.player_tail
+
+    assert player.frame(finished, 2, clear_age=0.75) == initial
+    focus, rotation, zoom = both.frame(finished, 2, clear_age=0.75)
+    assert focus != initial[0] and zoom == initial[2]
+    assert arcade.frame(finished, 2, clear_age=0.75) == (initial[0], 24.0, zoom)
+    assert rotation == 39.0 and player.player_effect == both.player_effect
+    assert player.player_effect[0] != 0.0
+
+    assert player.frame(finished, 2, clear_age=5.1) == initial
+    assert not player.player_tail
+    return {'ok': True, 'delayed_shake': True, 'framing_frozen': True}
+
+
 def run_camera_screen_case(anchor):
     """
     MCDK 自检：通过街机事件及正常的屏幕渲染入口检查旋转、缩放和输入消费。
@@ -209,7 +350,7 @@ def run_camera_screen_case(anchor):
     )
     reference = Chart("adrb_scripts.lib.charts.test_chart1", dict(
         FIRST_CHART,
-        settings=dict(FIRST_CHART['settings'], countdown_ticks=0, pulse_on_floor=False),
+        settings=dict(FIRST_CHART['settings'], countdown_ticks=0, pulse_on_floor=False, camera_rotation_target="Arcade"),
         actions=FIRST_CHART['actions'] + actions,
     ))
     screen_id = "mcdk-camera-projection"
@@ -256,7 +397,7 @@ def run_track_screen_case(anchor, tilt=0.0):
     chart = Chart("adrb_scripts.lib.charts.test_chart11", dict(
         CHART,
         settings=dict(CHART['settings'], relative_to="Global", position=position, rotation=tilt, zoom=200,
-                      pulse_on_floor=False),
+                      pulse_on_floor=False, camera_rotation_target="Arcade"),
         actions=tuple(action for action in CHART['actions'] if action['event_type'] != "MoveCamera"),
     ))
     step = 420

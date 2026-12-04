@@ -220,7 +220,7 @@ class ScreenView(object):
         pivot = board.track[:2]
         tile_size = chart.layout.tile_size
         if self.camera_track:
-            focus, rotation, zoom = self.camera.frame(elapsed + origin, step, clear_age=clear_age)
+            focus, rotation, zoom = self.camera.frame(elapsed + origin, step, clear_age=clear_age if clear else None)
         else:
             grid_pivot = tuple(axis / tile_size for axis in pivot)
             camera_time = self.start + elapsed if failed else now

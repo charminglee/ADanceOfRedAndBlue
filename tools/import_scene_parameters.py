@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-28
+#   Date  : 2026-12-05
 #  ⠀
 # =================================================
 
@@ -16,7 +16,7 @@ import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from convert_chart import TEMP, Chart, convert_chart
+from convert_chart import PLAYER_CAMERA_FIELDS, TEMP, Chart, convert_chart
 from adrb_scripts.modules.renderer.camera.cues import CameraTrack, REFERENCES, tile_size
 from adrb_scripts.modules.renderer.camera.easing import EASE_NAMES
 
@@ -180,8 +180,11 @@ def import_parameters(chart, env):
     if len(slots) != len(cameras):
         raise ValueError("场景镜头数量与源谱面不一致")
     for index, action in zip(slots, cameras):
-        if chart['actions'][index]['floor'] != action['floor']:
+        previous = chart['actions'][index]
+        if previous['floor'] != action['floor']:
             raise ValueError("场景镜头砖号与源谱面不一致")
+        # 玩家镜头由模组谱师编排，场景只提供街机镜头参数。
+        action.update((field, previous[field]) for field, _ in PLAYER_CAMERA_FIELDS if field in previous)
         chart['actions'][index] = action
     chart['_sceneOnlyEffects'] = sorted(archived, key=lambda entry: entry['order'])
     # 使用运行时编译检查恢复后的节拍和镜头参数。

@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-28
+#   Date  : 2026-12-05
 #  ⠀
 # =================================================
 
@@ -30,7 +30,12 @@ SETTING_FIELDS = (
     ('position', 'position'),
     ('rotation', 'rotation'),
     ('zoom', 'zoom'),
+    ('playerRotationAndShake', 'player_rotation_and_shake'),
     ('pulseOnFloor', 'pulse_on_floor'),
+    ('playerPulseOnFloor', 'player_pulse_on_floor'),
+    ('cameraRotationTarget', 'camera_rotation_target'),
+    ('cameraShakeTarget', 'camera_shake_target'),
+    ('cameraPulseTarget', 'camera_pulse_target'),
     ('startCamLowVFX', 'start_cam_low_vfx'),
     ('legacyCamRelativeTo', 'legacy_cam_relative_to'),
     ('cameraSize', 'camera_size'),
@@ -50,6 +55,7 @@ TRACK_ANIMATION_FIELDS = (
     ('beatsAhead', 'beats_ahead'), ('beatsBehind', 'beats_behind'),
 )
 TRACK_SINGLE_TILE = (('justThisTile', 'just_this_tile'),)
+PLAYER_CAMERA_FIELDS = (('playerRoll', 'player_roll'), ('playerFovOffset', 'player_fov_offset'))
 ACTION_FIELDS = {
     'SetSpeed': (('angleOffset', 'angle_offset'),),
     'Twirl': (),
@@ -67,10 +73,11 @@ ACTION_FIELDS = {
         ('dontDisable', 'dont_disable'),
         ('minVfxOnly', 'min_vfx_only'),
         ('eventTag', 'event_tag'),
-    ),
+    ) + PLAYER_CAMERA_FIELDS,
     'ShakeScreen': (
         ('duration', 'duration'), ('strength', 'strength'), ('intensity', 'intensity'),
         ('fadeOut', 'fade_out'), ('angleOffset', 'angle_offset'), ('ease', 'ease'), ('eventTag', 'event_tag'),
+        ('playerStrength', 'player_strength'),
     ),
     'PositionTrack': (
         ('positionOffset', 'position_offset'), ('relativeTo', 'relative_to'), ('rotation', 'rotation'),
@@ -112,7 +119,8 @@ SPEED_FIELDS = {
 BOOL_FIELDS = (
     'separate_countdown_time',
     'follow_speed_changes',
-    'pulse_on_floor', 'start_cam_low_vfx', 'dont_disable', 'min_vfx_only', 'fade_out',
+    'player_rotation_and_shake',
+    'pulse_on_floor', 'player_pulse_on_floor', 'start_cam_low_vfx', 'dont_disable', 'min_vfx_only', 'fade_out',
     'execute_on_current_floor', 'ignore_input', 'just_this_tile', 'editor_only', 'stick_to_floors', 'max_vfx_only',
     'turn_off',
 )

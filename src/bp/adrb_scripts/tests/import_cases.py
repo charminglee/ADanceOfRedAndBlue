@@ -87,21 +87,23 @@ def run_import_floor_rotation_cases(import_module):
         camera.judgment(floor - 1, floor, 0, hit)
         assert camera.frame(hit, floor)[1] == 0.0
         next_hit = hit + 0.25
-        assert abs(camera.frame(next_hit, floor)[1] - 9.0) < 1.0e-9
+        assert camera.frame(next_hit, floor)[1] == 0.0
+        assert abs(camera.player_effect[1] + 9.0) < 1.0e-9
 
         # 下一个零度砖会从 9 度继续补间，检查点则直接用目标角。
         camera.judgment(floor, floor + 1, 0, next_hit)
         finish_time = next_hit + 0.25
         finish = camera.frame(finish_time, floor + 1)
-        assert abs(finish[1] - 17.55) < 1.0e-9
+        assert finish[1] == 0.0 and abs(camera.player_effect[1] + 17.55) < 1.0e-9
         focus, angle, zoom = camera.frame(finish_time, floor + 1, clear_age=5.0)
-        assert (focus, angle, zoom) == (finish[0], 180.0, finish[2])
-        results[number] = angle
+        assert (focus, angle, zoom) == finish and camera.player_effect[1] == -180.0
+        results[number] = camera.player_effect[1]
         if number == 6:
             assert 191 in chart.checkpoints
             resumed = CameraMotion(track, 191)
-            assert resumed.frame(chart.song_origin(191), 191)[1] == 180.0
-    return {'ok': True, 'rotations': results, 'checkpoint_191': 180.0}
+            assert resumed.frame(chart.song_origin(191), 191)[1] == 0.0
+            assert resumed.player_effect[1] == -180.0
+    return {'ok': True, 'player_rotations': results, 'checkpoint_191': -180.0}
 
 
 def run_import_camera_cases():
@@ -113,6 +115,7 @@ def run_import_camera_cases():
         'settings': {
             'bpm': 120, 'song_filename': "import_camera.ogg", 'camera_size': 7,
             'pulse_magnitude': 0, 'follow_speed_changes': False,
+            'camera_rotation_target': "Arcade",
         },
         'actions': (
             {'floor': 1, 'event_type': "JerkCamera", 'size': 3, 'should_skew_angle': True},

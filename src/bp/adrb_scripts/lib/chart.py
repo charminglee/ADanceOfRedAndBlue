@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-28
+#   Date  : 2026-12-05
 #  ⠀
 # =================================================
 
@@ -24,7 +24,8 @@ CAMERA_EVENT_TYPES = (
 )
 CAMERA_SETTING_FIELDS = (
     'relative_to', 'position', 'rotation', 'zoom', 'pulse_on_floor', 'start_cam_low_vfx',
-    'legacy_cam_relative_to', 'tile_shape',
+    'legacy_cam_relative_to', 'tile_shape', 'player_rotation_and_shake', 'player_pulse_on_floor',
+    'camera_rotation_target', 'camera_shake_target', 'camera_pulse_target',
     'camera_size', 'pulse_magnitude', 'follow_speed_changes',
 )
 COUNTERCLOCKWISE_MARK = 1

@@ -3,18 +3,19 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-12-01
+#   Date  : 2026-12-05
 #  ⠀
 # =================================================
 
 
 """
-运行街机镜头时间表，管理补间、跟随、震动和判定输入，输出当前镜头中心、旋转与缩放。
+运行谱面镜头时间表，按同一时钟取样街机镜头和本地玩家镜头。
 """
 
 
 from bisect import bisect_right
 from heapq import heappop, heappush
+from itertools import chain
 import math
 import random
 
@@ -26,6 +27,8 @@ from .easing import ease_value
 CAMERA_FOLLOW_RATE = 16.0
 PULSE_DURATION = 1.0
 FLOOR_ROTATION_DURATION = 5.0
+PLAYER_SHAKE_PITCH_SCALE = 0.35
+PLAYER_SHAKE_DEGREES = 10.0
 ZERO = (0.0, 0.0)
 NO_TIME = float("-inf")
 
@@ -115,13 +118,14 @@ class _Shake(object):
     """
     在可重放的随机方向上插值，并按强度、频率和曲线衰减。
     """
-    def __init__(self, cue, at, tile_size, rng):
+    def __init__(self, cue, at, rng):
         self.at = at
         self.duration = cue.duration
         self.ease = cue.ease
         action = cue.action
+        self.strength = action['strength'] if 'strength' in action else 0.0
+        self.player_strength = action['player_strength'] if 'player_strength' in action else 0.0
         count = max(2, int(round(20.0 * action['intensity']) * cue.duration))
-        strength = action['strength'] / tile_size
         fade = action['fade_out']
         direction = rng.uniform(0.0, 360.0)
         self.points = [ZERO]
@@ -132,7 +136,7 @@ class _Shake(object):
             else:
                 radians = math.radians(direction)
                 yaw = math.radians(rng.uniform(-90.0, 90.0))
-                size = strength * (1.0 - (index - 1.0) / count) if fade else strength
+                size = 1.0 - (index - 1.0) / count if fade else 1.0
                 self.points.append((math.cos(radians) * math.cos(yaw) * size, math.sin(radians) * size))
                 direction += rng.uniform(90.0, 270.0)
             self.times.append(index * (index + 1.0) / (count * (count + 1.0)) if fade else index / float(count))
@@ -180,7 +184,15 @@ class CameraMotion(object):
         self.pulsing = track.pulse
         self.pulse_magnitude = track.pulse_magnitude
         self.shake = None
+        self.player_roll = Tween(0.0, 0.0)
+        self.player_fov_offset = Tween(0.0, 0.0)
+        self.player_shake = None
+        self.player_effect = (0.0, 0.0, 0.0)
+        self.player_fov_scale = 1.0
+        self.player_tail = False
+        self.clear_framing = None
         self.rng = random.Random(0)
+        self.player_rng = random.Random(0)
         self.next_cue = 0
         self.pending = []
         self.sequence = 0
@@ -235,9 +247,22 @@ class CameraMotion(object):
             min_only = action['min_vfx_only']
             allowed = (min_only or action['dont_disable']) if self.minimum_vfx else not min_only
             if allowed or not scheduled:
-                self._move(cue, at)
+                if any(key in action for key in ('relative_to', 'position', 'rotation', 'zoom')):
+                    self._move(cue, at)
+                # 玩家镜头从当前画面接续同一通道的补间。
+                if 'player_roll' in action:
+                    self.player_roll = Tween(
+                        self.player_roll.value(at), action['player_roll'], at, cue.duration, cue.ease,
+                    )
+                if 'player_fov_offset' in action:
+                    self.player_fov_offset = Tween(
+                        self.player_fov_offset.value(at), action['player_fov_offset'], at, cue.duration, cue.ease,
+                    )
         elif kind == "ShakeScreen" and not self.minimum_vfx and cue.duration:
-            self.shake = _Shake(cue, at, self.track.tile_size, self.rng)
+            if 'strength' in action:
+                self.shake = _Shake(cue, at, self.rng)
+            if 'player_strength' in action:
+                self.player_shake = self.shake if 'strength' in action else _Shake(cue, at, self.player_rng)
         elif kind == "JerkCamera" and not self.minimum_vfx:
             # 原场景在命中砖锁定镜头，用一秒从指定尺寸收缩 0.3。
             self.following = False
@@ -378,19 +403,121 @@ class CameraMotion(object):
         self.trigger(effects, at)
         return matched, ignore
 
-    def frame(self, song_time, step, clear_age=0.0):
+    def _framing(self, at):
         """
-        取样本帧镜头中心、角度和正交视野倍率。
+        取样街机取景的焦点、转角和正交倍率。
         """
-        at = max(self.at, song_time)
-        self._advance(at, step)
-
-        # 合成镜头偏移、跟随位置、震动与命中脉冲。
-        shake = self.shake.value(at) if self.shake else ZERO
         follow = tuple(channel.value(at) for channel in self.follow) if self.following else ZERO
-        focus = tuple(channel.value(at) + axis + shift for channel, axis, shift in zip(self.parent, follow, shake))
-        pulse = max(0.0, 1.0 - (at - self.pulse_at) / PULSE_DURATION)
-        # 通关后地砖转镜仍沿最后一次落砖的补间推进。
-        rotation = self.rotation.value(at) + self.floor_rotation.value(at + clear_age)
+        focus = tuple(channel.value(at) + axis for channel, axis in zip(self.parent, follow))
         zoom = self.zoom.value(at) * (self.size.value(at) / 5.0)
-        return focus, rotation, zoom * (1.0 - pulse * self.pulse_magnitude / self.track.size)
+        return focus, self.rotation.value(at), zoom
+
+    def _pulse_scale(self, at):
+        """
+        取样当前落砖脉冲的视野范围倍率。
+        """
+        pulse = max(0.0, 1.0 - (at - self.pulse_at) / PULSE_DURATION)
+        return 1.0 - pulse * self.pulse_magnitude / self.track.size
+
+    def _player_tail_active(self, at):
+        """
+        玩家镜头的尾奏效果结束后归还结算页视角。
+        """
+        track = self.track
+        if self.player_fov_scale != 1.0:
+            return True
+        if (
+            self.player_shake and self.player_shake.player_strength
+            and at < self.player_shake.at + self.player_shake.duration
+        ):
+            return True
+        if (
+            track.shake_target != "Arcade" and self.shake and self.shake.strength
+            and at < self.shake.at + self.shake.duration
+        ):
+            return True
+
+        channels = (self.player_roll, self.player_fov_offset)
+        if track.rotation_target != "Arcade":
+            channels += (self.rotation, self.floor_rotation)
+        if any(
+            channel.at + channel.duration > at and abs(channel.start - channel.end) >= 0.01
+            for channel in channels
+        ):
+            return True
+
+        # 有些尾奏动作含正角偏移，需要等到原谱安排的时刻再触发。
+        for cue in chain(track.automatic[self.next_cue:], (item[2] for item in self.pending)):
+            action = cue.action
+            kind = action['event_type']
+            if (
+                kind == "ShakeScreen" and not self.minimum_vfx and cue.duration
+                and (action.get('player_strength', 0.0) or track.shake_target != "Arcade" and action.get('strength', 0.0))
+            ):
+                return True
+            if 'player_roll' in action or 'player_fov_offset' in action:
+                return True
+            if track.rotation_target != "Arcade" and (
+                'rotation' in action or action.get('should_skew_angle') or kind == "RestoreCamera"
+            ):
+                return True
+            if track.pulse_target != "Arcade" and kind in ("SetCameraPulse", "RestoreCamera"):
+                return True
+        return False
+
+    def frame(self, song_time, step, clear_age=None):
+        """
+        同步取样两端镜头，结算时固定取景并播放剩余的玩家效果。
+        """
+        # 结算固定街机取景。仅街机模式继续采用原来的定格震动和脉冲。
+        if clear_age is not None and self.clear_framing is None:
+            end = max(self.at, song_time)
+            self._advance(end, step)
+            self.clear_framing = (self._framing(end), self.shake, self._pulse_scale(end), end)
+        at = max(self.at, song_time + (clear_age or 0.0))
+        self._advance(at, step)
+        pulse_scale = self._pulse_scale(at)
+        if clear_age is None:
+            framing, board_shake, board_pulse, board_time = self._framing(at), self.shake, pulse_scale, at
+        else:
+            framing, board_shake, board_pulse, board_time = self.clear_framing
+        focus, rotation, zoom = framing
+
+        # 双端使用同一时刻的抖动、转镜和脉冲，街机的取景中心仍由谱面控制。
+        track = self.track
+        floor_rotation = self.floor_rotation.value(at)
+        current_rotation = self.rotation.value(at) + floor_rotation
+        if track.rotation_target == "Arcade":
+            rotation += floor_rotation
+        else:
+            rotation = current_rotation if track.rotation_target == "Both" else 0.0
+        if track.shake_target == "Both":
+            board_shake, board_time = self.shake, at
+        if track.shake_target != "Player" and board_shake:
+            strength = board_shake.strength / track.tile_size
+            focus = tuple(axis + delta * strength for axis, delta in zip(focus, board_shake.value(board_time)))
+        if track.pulse_target != "Player":
+            zoom *= pulse_scale if track.pulse_target == "Both" else board_pulse
+        self.player_fov_scale = pulse_scale if track.pulse_target != "Arcade" else 1.0
+
+        # 原谱转镜的正方向与玩家横滚相反，换号保留画面中的转向。
+        player_roll = self.player_roll.value(at)
+        roll, pitch = ZERO
+        if track.rotation_target != "Arcade":
+            player_roll -= current_rotation
+        shake_direction = self.shake.value(at) if self.shake else ZERO
+        if track.shake_target != "Arcade" and self.shake:
+            strength = self.shake.strength * PLAYER_SHAKE_DEGREES
+            roll, pitch = (axis * strength for axis in shake_direction)
+
+        # 玩家端的两种震动都通过横滚和俯仰表达。
+        if self.player_shake:
+            player_shake = self.player_shake
+            x, y = shake_direction if player_shake is self.shake else player_shake.value(at)
+            roll += x * player_shake.player_strength
+            pitch += y * player_shake.player_strength
+        self.player_effect = (
+            pitch * PLAYER_SHAKE_PITCH_SCALE, player_roll + roll, self.player_fov_offset.value(at),
+        )
+        self.player_tail = clear_age is not None and self._player_tail_active(at)
+        return focus, rotation, zoom

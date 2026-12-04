@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-12-04
+#   Date  : 2026-12-05
 #  ⠀
 # =================================================
 
@@ -649,6 +649,7 @@ class ArcadeClient(BaseClient):
         calibration = ()
         page_input_ready = False
         transitioning = False
+        locked = False
         if not self.active and self.camera.transition:
             if not self.camera.update(now):
                 self.camera.release()
@@ -697,14 +698,7 @@ class ArcadeClient(BaseClient):
             locked = not self.menu_open and not view.state['interrupted'] and (
                 mode in (ScreenMode.READY, ScreenMode.PLAY) or failure_animating
             )
-            if locked != self.camera.playing:
-                camera_ready = self.camera.place(view, locked, now)
-            else:
-                camera_ready = self.camera.update(now)
-            if not camera_ready:
-                self._send("exit")
-                self._end(transition=False)
-                return
+        frame_data = None
         if pos:
             # 听拍校准同时对齐公转与判定。
             input_offset = self.input_offset_ms / 1000.0
@@ -721,11 +715,28 @@ class ArcadeClient(BaseClient):
             render_offset = input_offset
             if self.active and mode in (ScreenMode.PLAY, ScreenMode.FAIL, ScreenMode.CLEAR):
                 render_offset = self.run_input_offset
-            self.BroadcastEvent(ClientEvent.AdrbRenderFrame, {
+            frame_data = {
                 'pos': pos, 'dimension': dimension, 'now': now, 'active': self.active,
-                'input_offset': render_offset,
+                'input_offset': render_offset, 'player_camera': (), 'player_fov_scale': 1.0,
+                'player_camera_tail': False,
                 'calibration_heading': calibration[3] if calibration and calibration[0] != CalibrationPhase.READY else None,
-            })
+            }
+            self.BroadcastEvent(ClientEvent.AdrbRenderFrame, frame_data)
+        if self.active:
+            # 玩家镜头在结算尾奏中继续锁定，演出结束或打开菜单后回到页面机位。
+            if frame_data and frame_data['player_camera_tail'] and not self.menu_open:
+                locked = True
+            if locked != self.camera.playing:
+                camera_ready = self.camera.place(self.screens[self.active], locked, now)
+            else:
+                camera_ready = self.camera.update(now)
+            if not camera_ready or (
+                frame_data and not self.camera.apply_effect(frame_data['player_camera'], frame_data['player_fov_scale'])
+            ):
+                self._send("exit")
+                self._end(transition=False)
+                return
+        if pos:
             # 先画出转场落点，再用新的歌曲时钟启动自动游玩。
             view = self.screens.get(self.active)
             if (
