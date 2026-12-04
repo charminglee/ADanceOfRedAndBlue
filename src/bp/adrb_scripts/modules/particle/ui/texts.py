@@ -98,7 +98,6 @@ TEXTS = {
     'next_page': u"下一页",
     'new_song': u"新曲",
     'cleared_song': u"已通关",
-    'auto_badge': u"AUTO",
     'auto_off': u"自动模式已关闭",
     'auto_on': u"自动模式已开启",
     'no_fail_off': u"不死模式已关闭",

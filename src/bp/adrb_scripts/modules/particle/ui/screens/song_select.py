@@ -28,7 +28,7 @@ from .song_select_art import (
     BEST_LABELS, BUTTON_HEIGHT, COVER_FRAME, DIM, EMPTY, EMPTY_COVER,
     EMPTY_DETAILS, EMPTY_HINT, EMPTY_LABEL, FEATURE, INK, LAST_PLAYED, MINI_FRAME, MODE_ACTIVE, MODE_BUTTON,
     MODE_ICON_RECT, MODE_TOASTS, MUTED, NO_FAIL_RECT, PAGER, PAGER_ARROWS, PAGER_LABELS, ROW,
-    ROW_AUTO, ROW_CLEARED, ROW_NEW, ROW_RIGHT, SKY, SKY_PULSE, TOASTS, WORLD_TITLES, cover, song_details,
+    ROW_CLEARED, ROW_NEW, ROW_RIGHT, SKY, SKY_PULSE, TOASTS, WORLD_TITLES, cover, song_details,
 )
 
 
@@ -71,7 +71,6 @@ class SongSelect(object):
         self.launching_at = None
         self.pending = ()
         self.focus = {}
-        self.auto = animations.Transition(animations.AUTO_DURATION)
         self.song_mode = song_mode
         self.pressed = (None, 0.0)
         self.rejected = (None, 0.0)
@@ -245,7 +244,7 @@ class SongSelect(object):
             place(("best_label", index), caption, (left, top, 64, 24), MUTED)
             draw_number_row(place, ("best_number", index), text, left + 67, top + 1, MUTED)
 
-    def _draw_rows(self, canvas, point, now, auto, alpha):
+    def _draw_rows(self, canvas, point, now, alpha):
         """
         把每行的封面、曲名、序号与徽标放在同一张移动卡片上。
         """
@@ -254,7 +253,6 @@ class SongSelect(object):
             draw_clipped_image(canvas, "songs_empty", EMPTY, (422, 201, 184, 101), alpha * fade)
             draw_clipped_image(canvas, "songs_empty_label", EMPTY_LABEL, (410, 258, 208, 28), alpha * fade, tint=MUTED)
             draw_clipped_image(canvas, "songs_empty_hint", EMPTY_HINT, (410, 287, 208, 22), alpha * fade, tint=DIM)
-        status_alpha, badge_offset = animations.auto_badges(auto)
         for slot, button in enumerate(self.rows):
             index = button.value
             amount, shift = animations.staggered_row_pose(now, self.rows_at, self.flipping_at, slot)
@@ -271,8 +269,7 @@ class SongSelect(object):
             draw_number_row(card.image, "index", number, 424 - width, center_y + 3, MUTED)
             status = ROW_CLEARED if self.records[index].get('cleared') else ROW_NEW
             width = status.label.width * 0.5
-            card.badge("status", status, (424 - width, center_y - 23, width, 22), status_alpha, 6)
-            card.badge("auto", ROW_AUTO, (380, center_y - 27 + badge_offset, 44, 22), auto, 7)
+            card.badge("status", status, (424 - width, center_y - 23, width, 22), 1.0, 6)
 
     def _draw_footer(self, canvas, point, now, alpha):
         """
@@ -323,8 +320,6 @@ class SongSelect(object):
                 notices += (MODE_TOASTS[song_mode][1],)
             self.toast = (notices, now, 1.6)
             self.song_mode = song_mode
-        self.auto.set(float(song_mode == "auto_play"), now)
-        auto = self.auto.value(now)
         draw_clipped_image(canvas, "songs_sky", SKY, (20, 20, 728, 472), depth=0)
         draw_clipped_image(
             canvas, "songs_stars", SKY_PULSE, (20, 20, 728, 472), animations.oscillate(now, animations.STARS_SPEED),
@@ -337,7 +332,7 @@ class SongSelect(object):
             fade * title, depth=6, tint=INK,
         )
         self._draw_feature(canvas, point, now, cover_fade, cover_scale)
-        self._draw_rows(canvas, point, now, auto, fade)
+        self._draw_rows(canvas, point, now, fade)
         self._draw_switches(canvas, point, now, fade * title)
         self._draw_footer(canvas, point, now, fade)
         notices, started, duration = self.toast

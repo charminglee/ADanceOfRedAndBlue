@@ -313,7 +313,6 @@ def rebound_scale(age, duration=0.18, overshoot=0.35):
 
 PAGE_EXIT = 0.24
 SONG_EXIT = 0.46
-AUTO_DURATION = 0.16
 STARS_SPEED = 1.8
 FEATURE_EXIT = 0.09
 
@@ -376,13 +375,6 @@ def toast_pose(age, duration):
     """
     alpha = fade_window(age, duration, 0.18, 0.18)
     return alpha, 8.0 * (1 - alpha)
-
-
-def auto_badges(amount):
-    """
-    列表自动模式徽标上浮，状态徽标同步淡出。
-    """
-    return 1.0 - amount, 4 * amount
 
 
 # endregion
