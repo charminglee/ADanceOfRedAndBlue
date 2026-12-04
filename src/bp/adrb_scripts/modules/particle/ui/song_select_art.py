@@ -58,8 +58,9 @@ ROW = tuple(
     for color in range(2)
 )
 PAGER = tuple(Region(ART, 736 + variant * 120, 716, 116, 64) for variant in range(4))
-MODE_BUTTON = (PAGER[3], PAGER[1], PAGER[2])
-MODE_ACTIVE = PAGER[0]
+# 模式按钮使用整块卡面，避免按压缩放时出现切片接缝。
+MODE_BUTTON = tuple(Region(ART, 1720 + variant * 80, 716, 76, 64) for variant in range(3))
+MODE_ACTIVE = Region(ART, 1960, 716, 76, 64)
 PAGER_ARROWS = (Region(ART, 1544, 0, 184, 80), Region(ART, 1732, 0, 184, 80))
 PAGER_LABELS = tuple(label(key, 92, 40, BODY_SIZE) for key in ("previous_page", "next_page"))
 ROW_NEW = Badge(Region(ART, 1692, 92, 60, 32), label("new_song", 36, 22, BODY_SIZE), NEW_INK)

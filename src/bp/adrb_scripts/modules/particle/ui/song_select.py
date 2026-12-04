@@ -20,11 +20,11 @@ from ...arcade.config import SONG_PAGE_SIZE
 from .atlas import SOLID
 from .pause import ICONS, shake_offset
 from .song_select_art import (
-    AUTO_NOTE, BEST_LABEL, BUTTON_HEIGHT, CARD_FOCUS_DURATION, CLEARED, COMPACT_FRAME_CAP, COVER_FRAME, DIM, EMPTY,
-    EMPTY_COVER, EMPTY_DETAILS, EMPTY_HINT, EMPTY_LABEL, FEATURE, INK, LAST_PLAYED, MINI_FRAME, MODE_ACTIVE, MODE_BUTTON,
+    AUTO_NOTE, BEST_LABEL, BUTTON_HEIGHT, CARD_FOCUS_DURATION, CLEARED, COVER_FRAME, DIM, EMPTY, EMPTY_COVER,
+    EMPTY_DETAILS, EMPTY_HINT, EMPTY_LABEL, FEATURE, INK, LAST_PLAYED, MINI_FRAME, MODE_ACTIVE, MODE_BUTTON,
     MODE_ICON_RECT, MODE_TOASTS, MUTED, NEW, NO_FAIL_RECT, PAGER, PAGER_ARROWS, PAGER_ENTER_DURATION, PAGER_LABELS,
-    PAGER_LEAVE_DELAY, PAGER_LEAVE_DURATION, ROW, ROW_AUTO, ROW_CLEARED, ROW_NEW, ROW_RIGHT, SKY, SKY_PULSE, TOASTS,
-    WHITE, WORLD_TITLES, SongButton, cover, digits, glyph_advance, image, song_details,
+    PAGER_LEAVE_DELAY, PAGER_LEAVE_DURATION, ROW, ROW_AUTO, ROW_CLEARED, ROW_NEW, ROW_RIGHT, SKY, SKY_PULSE,
+    TOASTS, WHITE, WORLD_TITLES, SongButton, cover, digits, glyph_advance, image, song_details,
 )
 from .timeline import Transition, smooth, unit
 
@@ -81,10 +81,8 @@ class SongSelect(object):
         no_fail_x, top, width, height = NO_FAIL_RECT
         auto_x = no_fail_x - width - MODE_BUTTON_GAP
         self.switches = (
-            SongButton(
-                "auto", (auto_x, top, width, height), MODE_BUTTON, "auto_play", frame_cap=COMPACT_FRAME_CAP,
-            ),
-            SongButton("no_fail", NO_FAIL_RECT, MODE_BUTTON, "no_fail", frame_cap=COMPACT_FRAME_CAP),
+            SongButton("auto", (auto_x, top, width, height), MODE_BUTTON, "auto_play"),
+            SongButton("no_fail", NO_FAIL_RECT, MODE_BUTTON, "no_fail"),
         )
         self._layout(state['song_page'])
 
