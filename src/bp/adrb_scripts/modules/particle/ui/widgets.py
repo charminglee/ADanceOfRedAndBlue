@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-12-04
+#   Date  : 2026-12-05
 #  ⠀
 # =================================================
 
@@ -125,7 +125,8 @@ class Canvas(object):
         sprite = Sprite(region, bounds, tint + (alpha,), depth)
         self.sprites[key] = sprite
         if isinstance(region.atlas, GlowAtlas):
-            self.sprites[(key, "glow_core")] = sprite._replace(region=region._replace(atlas=region.atlas.core))
+            core = region.with_atlas(region.atlas.core)
+            self.sprites[(key, "glow_core")] = Sprite(core, bounds, sprite.color, depth)
 
     def panel(self, key, bounds, tint, alpha=1.0, depth=0):
         """

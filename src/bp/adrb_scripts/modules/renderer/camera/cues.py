@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-12-01
+#   Date  : 2026-12-05
 #  ⠀
 # =================================================
 
@@ -14,7 +14,7 @@
 
 
 from bisect import bisect_right
-from collections import defaultdict, namedtuple
+from collections import defaultdict
 
 from ....lib.chart import _integer, _number
 from .easing import EASE_NAMES
@@ -38,7 +38,21 @@ CONDITIONS = (
     ('on_checkpoint_tag',),
 )
 EMPTY_TAGS = frozenset(("", "NONE", "无", "無", "AUCUN", "ŽÁDNÝ", "NICHTS"))
-CameraCue = namedtuple("CameraCue", "at floor delay duration ease action")
+
+
+class CameraCue(object):
+    """
+    保存编译后的镜头动作、触发时间和缓动参数。
+    """
+    __slots__ = ('at', 'floor', 'delay', 'duration', 'ease', 'action')
+
+    def __init__(self, at, floor, delay, duration, ease, action):
+        self.at = at
+        self.floor = floor
+        self.delay = delay
+        self.duration = duration
+        self.ease = ease
+        self.action = action
 
 
 def choice(value, choices, field):

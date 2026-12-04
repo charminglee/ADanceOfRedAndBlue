@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-12-04
+#   Date  : 2026-12-05
 #  ⠀
 # =================================================
 
@@ -17,6 +17,7 @@ from ....common.constant import Data, ScreenMode
 from ....nuoyanlib import client as nyl
 from ...arcade.layout import ORIENTATIONS
 from ...arcade.page_transition import TILE_DOMINO
+from .atlas import Sprite
 from .calibration import CalibrationUI
 from .combo import ComboHUD
 from .domino import domino_sprites
@@ -66,8 +67,8 @@ class ParticleSurface(object):
         """
         在显示面内裁剪矩形，并同步变化的图集坐标、颜色和位置。
         """
-        region, bounds, color, layer = sprite
-        left, top, right, bottom = bounds
+        region = sprite.region
+        left, top, right, bottom = sprite.bounds
         a, b, c, d = max(left, 0.0), max(top, 0.0), min(right, 1.0), min(bottom, 1.0)
 
         atlas = region.atlas
@@ -76,11 +77,11 @@ class ParticleSurface(object):
         v = (region.y + 0.5 + (b - top) / (bottom - top) * (region.height - 1.0)) / atlas.height
         du = (c - a) / (right - left) * (region.width - 1.0) / atlas.width
         dv = (d - b) / (bottom - top) * (region.height - 1.0) / atlas.height
-        variables = ((c - a) * 1.5, d - b, u, v, du, dv) + color
+        variables = ((c - a) * 1.5, d - b, u, v, du, dv) + sprite.color
 
         x, y, z = self.center
         horizontal = (a + c - 1.0) * 1.5
-        depth = 0.512 + 0.004 * layer
+        depth = 0.512 + 0.004 * sprite.depth
         pos = (x + self.nz * horizontal + self.nx * depth, y + 1.0 - b - d,
                z - self.nx * horizontal + self.nz * depth)
         if prior:
@@ -273,7 +274,7 @@ class ScreenUI(object):
             sprites = self.sprites
             alpha = smooth((progress - 0.56) / (1.0 - 0.56))
         self.surface.draw({
-            key: sprite._replace(color=sprite.color[:3] + (sprite.color[3] * alpha,))
+            key: sprite.with_opacity(alpha)
             for key, sprite in sprites.iteritems()
         } if alpha > 0.0 else {})
 
@@ -298,7 +299,7 @@ class ScreenUI(object):
             distance = 1.65 - (0.012 + 0.004 * sprite.depth)
             projection = (distance - 0.004 * lift) / distance
             bounds = tuple(0.5 + (edge - 0.5) * projection for edge in sprite.bounds)
-            canvas.sprites[key] = sprite._replace(bounds=bounds, depth=sprite.depth + lift)
+            canvas.sprites[key] = Sprite(sprite.region, bounds, sprite.color, sprite.depth + lift)
 
     def hide(self):
         """

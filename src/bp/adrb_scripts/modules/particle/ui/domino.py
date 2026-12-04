@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-12-03
+#   Date  : 2026-12-05
 #  ⠀
 # =================================================
 
@@ -56,5 +56,5 @@ def domino_sprites(departure, arrival, progress):
                 continue
             alpha = _face_opacities(sprite.bounds, progress, tiles)[side]
             if alpha > 0.0:
-                visible[key] = sprite._replace(color=sprite.color[:3] + (sprite.color[3] * alpha,))
+                visible[key] = sprite.with_opacity(alpha)
     return visible

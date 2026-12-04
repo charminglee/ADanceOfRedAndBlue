@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-12-04
+#   Date  : 2026-12-05
 #  ⠀
 # =================================================
 
@@ -13,13 +13,23 @@
 """
 
 
-from collections import namedtuple
-
 from ....common.worlds import SONG_COVER_EFFECT_PREFIX, WORLDS
 from .atlas import Atlas, Region, glow
 from .font_layout import SONG_CREDITS
 from .timeline import Transition, press_scale, smooth, unit
 from .widgets import BODY_SIZE, SUBTITLE_SIZE, TITLE_SIZE, Button, Label, label
+
+
+class Badge(object):
+    """
+    保存选曲徽标的底图、文字与文字颜色。
+    """
+    __slots__ = ('region', 'label', 'tint')
+
+    def __init__(self, region, label, tint):
+        self.region = region
+        self.label = label
+        self.tint = tint
 
 
 WIDTH, HEIGHT = 768.0, 512.0
@@ -44,7 +54,6 @@ AUTO_INK = (0.63, 0.82, 1.0)
 MINI_FRAME = (38 / 255.0, 46 / 255.0, 64 / 255.0)
 EMPTY_COVER = (11 / 255.0, 14 / 255.0, 22 / 255.0)
 ART = Atlas("nuoyan:adrb_ui_song_select", 2048, 1024)
-Badge = namedtuple("Badge", "region label tint")
 
 SKY = Region(ART, 0, 0, 728, 472)
 SKY_PULSE = Region(ART, 0, 480, 728, 472)
