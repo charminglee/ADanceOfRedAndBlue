@@ -14,14 +14,13 @@
 
 
 from ....common.constant import ScreenMode
-from .atlas import MENU_ICON
 from .pause import (
     BACK, CLOSE_DURATION, HEIGHT, ICON_FRAME_COUNT, ICON_FRAME_DURATION, WIDTH, OffsetAdjustment, OffsetButton,
     card_pose, draw_context, draw_description, draw_heading, draw_mask, is_pause_page, main_cards, shake_offset,
 )
 from .song_select_art import (
-    CARD_FOCUS_DURATION, COMPACT_FRAME_CAP, MODE_ICON_RECT, NO_FAIL_RECT, PAGER, PAGER_ENTER_DURATION, PAGER_LEAVE_DELAY,
-    PAGER_LEAVE_DURATION, SongButton,
+    CARD_FOCUS_DURATION, COMPACT_FRAME_CAP, MENU_ICON, MODE_ICON_RECT, NO_FAIL_RECT, PAGER, PAGER_ENTER_DURATION,
+    PAGER_LEAVE_DELAY, PAGER_LEAVE_DURATION, SongButton,
 )
 from .timeline import PRESS_DURATION, Transition, press_scale, smooth, unit
 from .widgets import BODY_SIZE, centered

@@ -25,7 +25,6 @@ Sprite = namedtuple("Sprite", "region bounds color depth")
 # 与着色器共用 graphics_atlas.png，按整张贴图的尺寸换算 UV。
 GRAPHICS = Atlas("nuoyan:adrb_ui_graphics", 2048, 1024)
 GRAPHICS_GLOW = Atlas("nuoyan:adrb_ui_graphics_glow", 2048, 1024)
-MENU_ICON = Region(GRAPHICS, 448, 0, 64, 64)
 SOLID = Region(GRAPHICS, 511, 511, 1, 1)
 
 

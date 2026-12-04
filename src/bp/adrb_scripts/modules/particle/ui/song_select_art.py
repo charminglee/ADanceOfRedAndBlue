@@ -63,6 +63,7 @@ MODE_BUTTON = tuple(Region(ART, 1720 + variant * 80, 716, 76, 64) for variant in
 MODE_ACTIVE = Region(ART, 1960, 716, 76, 64)
 PAGER_ARROWS = (Region(ART, 1544, 0, 184, 80), Region(ART, 1732, 0, 184, 80))
 PAGER_LABELS = tuple(label(key, 92, 40, BODY_SIZE) for key in ("previous_page", "next_page"))
+MENU_ICON = Region(ART, 1888, 144, 64, 64)
 ROW_NEW = Badge(Region(ART, 1692, 92, 60, 32), label("new_song", 36, 22, BODY_SIZE), NEW_INK)
 ROW_CLEARED = Badge(Region(ART, 1756, 92, 76, 32), label("cleared_song", 52, 22, BODY_SIZE), CLEARED_INK)
 ROW_AUTO = Badge(Region(ART, 1836, 92, 64, 32), label("auto_badge", 44, 22, BODY_SIZE), AUTO_INK)
