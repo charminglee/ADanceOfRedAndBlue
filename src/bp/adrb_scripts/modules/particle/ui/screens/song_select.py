@@ -78,7 +78,6 @@ class SongSelect(object):
         self.error = state['song_error']
         self.toast = ((TOASTS[LOAD_ERROR],), now + 0.7, 2.6) if self.error else ((), now, 1.6)
         self.feature_button = CardButton("feature", (36, 96, 240, 386), FEATURE, "song", enabled=bool(charts))
-        self.switch_index = 0
         no_fail_x, top, width, height = NO_FAIL_RECT
         auto_x = no_fail_x - width - MODE_BUTTON_GAP
         self.switches = (
@@ -127,14 +126,13 @@ class SongSelect(object):
             self.toast = ((TOASTS[LOAD_ERROR],), now, 2.6)
         self.error = state['song_error']
 
-    def selected(self, row_step=0, switch_step=0):
+    def selected(self, step=0):
         """
-        上下循环选中曲目或模式按钮行，到模式按钮行后才处理左右切换。
+        选中当前页的曲目，空列表保留自动模式开关。
         """
-        self.index = (self.index + row_step) % (len(self.rows) + 1)
-        if self.index == len(self.rows):
-            self.switch_index = (self.switch_index + switch_step) % len(self.switches)
-            return self.switches[self.switch_index]
+        if not self.rows:
+            return self.switches[0]
+        self.index = (self.index + step) % len(self.rows)
         return self.rows[self.index]
 
     def press(self, point, now):
