@@ -9,25 +9,25 @@
 
 
 """
-实现街机暂停菜单与设置子页，统一管理主卡片、详情页、移动端入口及所有控件的焦点和按压动画。
+实现街机菜单入口、暂停菜单和设置子页，管理各控件的焦点和按压动画。
 """
 
 
 from ....common.constant import ScreenMode
-from .atlas import GEAR
+from .atlas import MENU_ICON
 from .pause import (
     BACK, CLOSE_DURATION, HEIGHT, ICON_FRAME_COUNT, ICON_FRAME_DURATION, WIDTH, OffsetAdjustment, OffsetButton,
     card_pose, draw_context, draw_description, draw_heading, draw_mask, is_pause_page, main_cards, shake_offset,
 )
-from .song_select_art import SONG_ENTRY, image as song_image
-from .timeline import PRESS_DURATION, Transition, press_scale, smooth, unit
-from .widgets import BODY_SIZE, Button, centered
-
-
-ENTRY = Button("settings_entry", (0.885, 0.04, 0.972, 0.17), (GEAR, 0.044, 0.069), "menu")
-SONG_MENU_ENTRY = Button(
-    ENTRY.key, centered(580.0 / WIDTH, 58.0 / HEIGHT, 53.0 / WIDTH, 53.0 / HEIGHT), None, "menu",
+from .song_select_art import (
+    CARD_FOCUS_DURATION, COMPACT_FRAME_CAP, MODE_ICON_RECT, NO_FAIL_RECT, PAGER, PAGER_ENTER_DURATION, PAGER_LEAVE_DELAY,
+    PAGER_LEAVE_DURATION, SongButton,
 )
+from .timeline import PRESS_DURATION, Transition, press_scale, smooth, unit
+from .widgets import BODY_SIZE, centered
+
+
+ENTRY = SongButton("settings_entry", NO_FAIL_RECT, PAGER, "menu", frame_cap=COMPACT_FRAME_CAP)
 ICON_DURATION = ICON_FRAME_COUNT * ICON_FRAME_DURATION
 FOOTER_ENTER_DELAY = 0.50
 FOOTER_FADE_DURATION = 0.26
@@ -50,6 +50,8 @@ class SettingsMenu(object):
         self.opened_at = None
         self.closed_at = None
         self.details = Transition(0.20)
+        self.entry_focus = Transition(CARD_FOCUS_DURATION)
+        self.entry_opacity = Transition(PAGER_ENTER_DURATION)
         self.focus = {}
         self.hovered_at = {}
         self.pressed = (None, 0.0)
@@ -79,6 +81,10 @@ class SettingsMenu(object):
             self.indices = [0, 0]
             self.page = "main"
             self.opened_at = now
+            if state['mode'] == ScreenMode.SELECT:
+                # 由 Esc 或点击打开时，先播放同一次按钮按压。
+                self.pressed = (ENTRY.key, now)
+                self.opened_at += PRESS_DURATION
             self.closed_at = None
             self.details = Transition(0.20)
             self.focus.clear()
@@ -96,13 +102,14 @@ class SettingsMenu(object):
         if self.closed_at is None:
             self.closed_at = now
 
-    def press(self, state, point, mobile, now):
+    def press(self, state, point, now):
         """
         优先处理角落入口与模态控件，返回是否消费点击以及即时操作。
         """
-        entry = SONG_MENU_ENTRY if state['mode'] == ScreenMode.SONGS else ENTRY
-        if mobile and not state['interrupted'] and entry.hit(point):
-            self.pressed = (entry.key, now)
+        if (
+            state['mode'] == ScreenMode.SELECT and not self.page and not self.is_visible(now)
+            and not state['interrupted'] and ENTRY.hit(point)
+        ):
             return True, self.toggle(state, now)
         if not self.page:
             return False, ()
@@ -137,9 +144,8 @@ class SettingsMenu(object):
         """
         菜单的入场、子页与退场共用同一个可见时段。
         """
-        return self.opened_at is not None and (
-            self.closed_at is None or now - self.closed_at < CLOSE_DURATION
-        )
+        end = now if self.closed_at is None else self.closed_at
+        return self.opened_at is not None and self.opened_at <= end and now - end < CLOSE_DURATION
 
     def rows(self, state):
         """
@@ -277,34 +283,45 @@ class SettingsMenu(object):
         if description:
             draw_description(canvas, description, alpha, shift, footer_flash)
 
-    def draw(self, canvas, state, chart, point, mobile, now, offset_ms=0):
+    def draw_entry(self, canvas, point, now, alpha):
         """
-        绘制屏内遮罩、菜单页与现有移动端入口。
+        用翻页按钮的时间和缓动完成入口的入场、按压和退场。
         """
-        closing = now - self.closed_at if self.closed_at is not None else 0.0
-        if self.opened_at is not None and closing < CLOSE_DURATION:
-            opened = (now - closing) - self.opened_at
-            detail = self.details.value(now)
-            draw_mask(canvas, opened, closing)
-            # 两页共用粒子深度，先淡出旧页，再淡入新页。
-            if detail < 0.5:
-                self._draw_main(canvas, state, chart, point, now, opened, closing, detail, offset_ms)
-            elif detail > 0.5:
-                opacity = 2.0 * detail - 1.0
-                shift = 40.0 * (1.0 - detail)
-                hover = point if self.page == "details" and detail >= 0.55 else None
-                draw_heading(canvas, 2, opacity, shift)
-                self._draw_card(canvas, BACK, opacity, shift, 0.0, 1.0, hover, now)
+        opening = self.page and self.closed_at is None
+        fade_at = self.opened_at + PAGER_LEAVE_DELAY - PRESS_DURATION if opening else now
+        if not alpha or opening and now >= fade_at:
+            self.entry_opacity.set(0.0, fade_at if alpha else now, PAGER_LEAVE_DURATION, unit)
+            point = None
+        elif opening or not self.is_visible(now):
+            self.entry_opacity.set(1.0, now, PAGER_ENTER_DURATION)
+            if opening:
+                point = ENTRY.center
+        else:
+            point = None
 
-        if mobile and not state['interrupted']:
-            pressed, at = self.pressed
-            scale = press_scale(now, at) if pressed == ENTRY.key else 1.0
-            if state['mode'] == ScreenMode.SONGS:
-                x, y = SONG_MENU_ENTRY.center
-                size = 53.0 * scale
-                rect = (x * WIDTH - size * 0.5, y * HEIGHT - size * 0.5, size, size)
-                opened = self.opened_at is not None and closing < CLOSE_DURATION
-                song_image(canvas, ENTRY.key, SONG_ENTRY[int(opened)], rect, depth=13)
-                return
-            focus, _ = self._focus(ENTRY.key, ENTRY.hit(point) or pressed == ENTRY.key and now - at < PRESS_DURATION, now)
-            ENTRY.draw(canvas, scale=scale, focus=focus, depth=13)
+        opacity = alpha * self.entry_opacity.value(now)
+        if not opacity:
+            self.entry_focus.set(0.0, now)
+            return
+        card = ENTRY.pose(canvas, point, now, opacity, self.entry_focus, self.pressed)
+        card.image("icon", MENU_ICON, MODE_ICON_RECT, depth=6)
+
+    def draw(self, canvas, state, chart, point, now, offset_ms=0):
+        """
+        绘制屏内遮罩和当前菜单页。
+        """
+        if not self.is_visible(now):
+            return
+        closing = now - self.closed_at if self.closed_at is not None else 0.0
+        opened = (now - closing) - self.opened_at
+        detail = self.details.value(now)
+        draw_mask(canvas, opened, closing)
+        # 两页共用粒子深度，先淡出旧页，再淡入新页。
+        if detail < 0.5:
+            self._draw_main(canvas, state, chart, point, now, opened, closing, detail, offset_ms)
+        elif detail > 0.5:
+            opacity = 2.0 * detail - 1.0
+            shift = 40.0 * (1.0 - detail)
+            hover = point if self.page == "details" and detail >= 0.55 else None
+            draw_heading(canvas, 2, opacity, shift)
+            self._draw_card(canvas, BACK, opacity, shift, 0.0, 1.0, hover, now)

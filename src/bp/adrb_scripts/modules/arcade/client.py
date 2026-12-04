@@ -433,11 +433,12 @@ class ArcadeClient(BaseClient):
             tuple((heading, index in run.outliers) for index, (heading, _) in enumerate(run.samples)),
         )
 
-    def _touch_point(self, view):
+    def _screen_point(self, view, source):
         """
-        将触点命中的方块位置转换为街机屏幕坐标。
+        将鼠标或触点命中的方块位置转换为街机屏幕坐标。
         """
-        hit = LvComp.Camera.GetChosen()
+        camera = LvComp.Camera
+        hit = camera.GetChosen() if source == "touch" else camera.PickFacing()
         if hit['type'] != "Block":
             return None
         block_pos = (hit['x'], hit['y'], hit['z'])
@@ -450,12 +451,12 @@ class ArcadeClient(BaseClient):
         )
         return block_hit_uv(view.anchor, view.orientation, block_pos, offset)
 
-    def _ui_input(self, view, kind, point, now, page_buttons=False, mobile=False):
+    def _ui_input(self, view, kind, point, now, page_buttons=False):
         """
         通知粒子界面处理先于节拍的输入。
         """
         data = {
-            'id': self.active, 'kind': kind, 'point': point, 'now': now, 'mobile': mobile, 'handled': False,
+            'id': self.active, 'kind': kind, 'point': point, 'now': now, 'handled': False,
             'page_buttons': page_buttons,
             'calibration': self._calibration_frame(now) if view.state['mode'] == ScreenMode.CALIBRATION else (),
         }
@@ -512,9 +513,13 @@ class ArcadeClient(BaseClient):
             mode == ScreenMode.FAIL and now - view.start - view.state['elapsed'] < FAIL_ANIMATION_DURATION
         )
         page_buttons = mode in BUTTON_MODES
-        mobile_entry = self.is_mobile and args.source in ("touch", "mouse")
-        if args.source == "touch" and (self.menu_open or mobile_entry or page_buttons):
-            if self._ui_input(view, "press", self._touch_point(view), now, page_buttons, mobile_entry):
+        map_opening = view.state['menu_intro'] and now - view.menu_at < INTRO_DURATION
+        map_buttons = mode == ScreenMode.SELECT and not map_opening
+        if (
+            args.source == "touch" and (self.menu_open or page_buttons or map_buttons)
+            or args.source == "mouse" and command == "confirm" and map_buttons
+        ):
+            if self._ui_input(view, "press", self._screen_point(view, args.source), now, page_buttons):
                 return
         elif self.is_windows:
             if (self.menu_open or page_buttons) and command not in ("hit", "retry"):
@@ -527,7 +532,7 @@ class ArcadeClient(BaseClient):
                     return
         if self.menu_open or view.state['interrupted']:
             return
-        if view.state['menu_intro'] and now - view.menu_at < INTRO_DURATION:
+        if map_opening:
             return
         if failure_animating:
             return
@@ -630,6 +635,7 @@ class ArcadeClient(BaseClient):
         pos = PlrComp.Pos.GetPos() if self.screens else ()
         dimension = LvComp.Game.GetCurrentDimension() if pos else None
         calibration = ()
+        map_point = None
         page_input_ready = False
         transitioning = False
         if not self.active and self.camera.transition:
@@ -688,6 +694,8 @@ class ArcadeClient(BaseClient):
                 self._send("exit")
                 self._end(transition=False)
                 return
+            if self.is_windows and mode == ScreenMode.SELECT and page_input_ready and not self.menu_open:
+                map_point = self._screen_point(view, "mouse")
         if pos:
             # 听拍校准同时对齐公转与判定。
             input_offset = self.input_offset_ms / 1000.0
@@ -696,7 +704,7 @@ class ArcadeClient(BaseClient):
                 reload_status = 0
             self.BroadcastEvent(ClientEvent.AdrbUIFrame, {
                 'active': self.active, 'mobile': self.is_mobile, 'keyboard': self.is_windows,
-                'reload_status': reload_status,
+                'reload_status': reload_status, 'map_point': map_point,
                 'page_input_ready': page_input_ready, 'transitioning': transitioning, 'now': now,
                 'input_offset': input_offset, 'song_mode': self.song_mode, 'calibration': calibration,
             })

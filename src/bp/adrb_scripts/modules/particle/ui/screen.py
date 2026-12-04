@@ -149,7 +149,7 @@ class ScreenUI(object):
             return True, ()
         if args.kind != "press":
             return self.keyboard(args)
-        handled, action = self.menu.press(self.state, args.point, args.mobile, args.now)
+        handled, action = self.menu.press(self.state, args.point, args.now)
         if handled or not args.page_buttons or args.point is None:
             return handled, action
         if self.songs:
@@ -177,7 +177,7 @@ class ScreenUI(object):
                 row_step = {"up": -1, "down": 1}.get(kind, 0)
                 button = self.menu.selected(self.state, step, row_step)
                 if kind == "confirm":
-                    return self.menu.press(self.state, button.center, False, now)
+                    return self.menu.press(self.state, button.center, now)
             return True, ()
         if mode == ScreenMode.SONGS:
             if self.songs:
@@ -221,6 +221,7 @@ class ScreenUI(object):
         song_mode = local.song_mode if local else ""
         keyboard = local and local.keyboard
         point = self.menu.selected(state).center if keyboard and self.menu.page else None
+        transition = args.get('transition')
 
         if mode in (ScreenMode.IDLE, ScreenMode.SELECT):
             map_numbers(canvas, state, args.map_offset, args.map_reveal)
@@ -250,10 +251,12 @@ class ScreenUI(object):
 
         if local:
             reload_notice(canvas, local.reload_status)
+            # 离场时由页面转场带走入口。回到地图后重新播放淡入。
+            entry_alpha = args.map_reveal if mode == ScreenMode.SELECT and not transition else 0.0
+            self.menu.draw_entry(canvas, local.map_point, now, entry_alpha)
             offset_ms = int(round(local.input_offset * 1000.0))
-            self._draw_menu(canvas, point, local.mobile, now, offset_ms)
+            self._draw_menu(canvas, point, now, offset_ms)
         self.sprites = canvas.sprites
-        transition = args.get('transition')
         if not transition:
             self.departure = {}
             self.surface.draw(self.sprites)
@@ -275,12 +278,12 @@ class ScreenUI(object):
             for key, sprite in sprites.iteritems()
         } if alpha > 0.0 else {})
 
-    def _draw_menu(self, canvas, point, mobile, now, offset_ms):
+    def _draw_menu(self, canvas, point, now, offset_ms):
         """
         将设置菜单整组放到基础页面之前，保留组内层级和正面投影尺寸。
         """
         overlay = Canvas()
-        self.menu.draw(overlay, self.state, self.chart, point, mobile, now, offset_ms)
+        self.menu.draw(overlay, self.state, self.chart, point, now, offset_ms)
         if not overlay.sprites:
             return
 

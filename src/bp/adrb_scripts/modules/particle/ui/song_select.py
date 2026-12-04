@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-12-01
+#   Date  : 2026-12-04
 #  ⠀
 # =================================================
 
@@ -20,22 +20,21 @@ from ...arcade.config import SONG_PAGE_SIZE
 from .atlas import SOLID
 from .pause import ICONS, shake_offset
 from .song_select_art import (
-    AUTO_NOTE, BEST_LABEL, CLEARED, COVER_FRAME, DIM, EMPTY, EMPTY_COVER, EMPTY_DETAILS, EMPTY_HINT, EMPTY_LABEL,
-    FEATURE, INK, LAST_PLAYED, MINI_FRAME, MODE_ACTIVE, MODE_BUTTON, MODE_TOASTS, MUTED, NEW, PAGER, PAGER_ARROWS,
-    PAGER_LABELS, ROW, ROW_AUTO, ROW_CLEARED, ROW_NEW, SKY, SKY_PULSE, TOASTS, WHITE, WORLD_TITLES,
-    CardPose, SongButton, cover, digits, glyph_advance, image, song_details,
+    AUTO_NOTE, BEST_LABEL, BUTTON_HEIGHT, CARD_FOCUS_DURATION, CLEARED, COMPACT_FRAME_CAP, COVER_FRAME, DIM, EMPTY,
+    EMPTY_COVER, EMPTY_DETAILS, EMPTY_HINT, EMPTY_LABEL, FEATURE, INK, LAST_PLAYED, MINI_FRAME, MODE_ACTIVE, MODE_BUTTON,
+    MODE_ICON_RECT, MODE_TOASTS, MUTED, NEW, NO_FAIL_RECT, PAGER, PAGER_ARROWS, PAGER_ENTER_DURATION, PAGER_LABELS,
+    PAGER_LEAVE_DELAY, PAGER_LEAVE_DURATION, ROW, ROW_AUTO, ROW_CLEARED, ROW_NEW, ROW_RIGHT, SKY, SKY_PULSE, TOASTS,
+    WHITE, WORLD_TITLES, SongButton, cover, digits, glyph_advance, image, song_details,
 )
-from .timeline import Transition, press_scale, smooth, unit
+from .timeline import Transition, smooth, unit
 
 
 LOAD_ERROR, NO_SONGS, FIRST_PAGE, LAST_PAGE = range(4)
 PAGE_EXIT = 0.24
 SONG_EXIT = 0.46
-ROW_LEFT, ROW_RIGHT = 296, 732
+ROW_LEFT = 296
 ROW_HEIGHT = 76.5
 ROW_GAP = 10
-BUTTON_HEIGHT = 40
-MODE_BUTTON_WIDTH = 52
 MODE_BUTTON_GAP = 12
 
 
@@ -79,15 +78,13 @@ class SongSelect(object):
         self.toast = ((TOASTS[LOAD_ERROR],), now + 0.7, 2.6) if self.error else ((), now, 1.6)
         self.feature_button = SongButton("feature", (36, 96, 240, 386), FEATURE, "song", enabled=bool(charts))
         self.switch_index = 0
-        no_fail_x = ROW_RIGHT - MODE_BUTTON_WIDTH
-        auto_x = no_fail_x - MODE_BUTTON_WIDTH - MODE_BUTTON_GAP
+        no_fail_x, top, width, height = NO_FAIL_RECT
+        auto_x = no_fail_x - width - MODE_BUTTON_GAP
         self.switches = (
             SongButton(
-                "auto", (auto_x, 38, MODE_BUTTON_WIDTH, BUTTON_HEIGHT), MODE_BUTTON, "auto_play", frame_cap=24,
+                "auto", (auto_x, top, width, height), MODE_BUTTON, "auto_play", frame_cap=COMPACT_FRAME_CAP,
             ),
-            SongButton(
-                "no_fail", (no_fail_x, 38, MODE_BUTTON_WIDTH, BUTTON_HEIGHT), MODE_BUTTON, "no_fail", frame_cap=24,
-            ),
+            SongButton("no_fail", NO_FAIL_RECT, MODE_BUTTON, "no_fail", frame_cap=COMPACT_FRAME_CAP),
         )
         self._layout(state['song_page'])
 
@@ -203,17 +200,10 @@ class SongSelect(object):
         为同一张卡叠加悬停、回弹、闪色和拒绝反馈。
         """
         if button.key not in self.focus:
-            self.focus[button.key] = Transition(0.12)
-        focus = self.focus[button.key]
-        focus.set(float(button.enabled and button.hit(point)), now)
-        flash = 0.0
-        if self.pressed[0] == button.key:
-            at = self.pressed[1]
-            scale *= press_scale(now, at)
-            flash = min(smooth((now - at) / 0.06), 1.0 - smooth((now - at - 0.06) / 0.14))
+            self.focus[button.key] = Transition(CARD_FOCUS_DURATION)
         if self.rejected[0] == button.key:
             offset += shake_offset(now - self.rejected[1])
-        return CardPose(canvas, button, alpha, offset, scale, focus.value(now), flash)
+        return button.pose(canvas, point, now, alpha, self.focus[button.key], self.pressed, offset, scale)
 
     def _draw_feature(self, canvas, point, now, auto, alpha, scale):
         """
@@ -300,7 +290,7 @@ class SongSelect(object):
         绘制页码和翻页按钮。
         """
         age = now - self.opened_at
-        footer = alpha * smooth((age - 0.35) / 0.26)
+        footer = alpha * smooth((age - 0.35) / PAGER_ENTER_DURATION)
         for button, arrow, label, shift in zip(self.pager, PAGER_ARROWS, PAGER_LABELS, (7.5, -7.5)):
             card = self._card(canvas, button, point, now, footer)
             opacity = 1.0 if button.enabled else 0.38
@@ -323,10 +313,7 @@ class SongSelect(object):
             card = self._card(canvas, button, point, now, alpha)
             enabled = button.action == self.song_mode
             card.frame("active", MODE_ACTIVE, float(enabled), depth=2.5)
-            size = 25
-            _, _, width, height = button.rect
-            rect = ((width - size) * 0.5, (height - size) * 0.5, size, size)
-            card.image("icon", icon, rect, 1.0 if enabled else 0.62, depth=6)
+            card.image("icon", icon, MODE_ICON_RECT, 1.0 if enabled else 0.62, depth=6)
 
     def draw(self, canvas, point, now, song_mode):
         """
@@ -353,8 +340,8 @@ class SongSelect(object):
         image(canvas, "songs_stars", SKY_PULSE, (20, 20, 728, 472), (1.0 - cos(now * 1.8)) / 2.0, depth=1)
         fade = cover_fade = 1.0
         if self.launching_at is not None:
-            age = now - self.launching_at - 0.16
-            fade = 1.0 - unit(age / 0.22)
+            age = now - self.launching_at - PAGER_LEAVE_DELAY
+            fade = 1.0 - unit(age / PAGER_LEAVE_DURATION)
             cover_fade = 1.0 - smooth(age / 0.30)
         title = 1.0 - (1.0 - unit((now - self.opened_at) / 0.30)) ** 3
         image(canvas, "songs_title", WORLD_TITLES[self.world],

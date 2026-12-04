@@ -177,14 +177,11 @@ def run_failure_input_cases():
 
     navigation = []
 
-    def ui_input(view, kind, point, now, page_buttons=False, mobile=False):
-        if kind == "back":
-            navigation.append(kind)
-            return True
-        assert kind == "press" and not page_buttons and mobile
-        return point == (0.93, 0.1)
+    def ui_input(view, kind, point, now, page_buttons=False):
+        assert kind == "back"
+        navigation.append(kind)
+        return True
 
-    client._touch_point = lambda view: (0.42, 0.58)
     client._ui_input = ui_input
     client._press_screen = ArcadeClient._press_screen.im_func.__get__(client)
     client._submit_input = ArcadeClient._submit_input.im_func.__get__(client)
@@ -230,10 +227,9 @@ def run_failure_input_cases():
             else:
                 assert retries[prior_retries:] == [(screen, 4, screen.chart.path, now, False, False)]
 
-    client._touch_point = lambda view: (0.93, 0.1)
     keymap.GetEntityByCoordEvent(args)
     keymap._touch_release(args)
-    assert len(retries) == len(keyboard) + len(pointer) - 2 and not sends
+    assert len(retries) == len(keyboard) + len(pointer) - 1 and not sends
     screen.state['mode'] = ScreenMode.CLEAR
     client.is_windows = keymap.is_windows = True
     client.is_mobile = keymap.is_mobile = False

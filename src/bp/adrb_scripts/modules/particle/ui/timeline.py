@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-12-01
+#   Date  : 2026-12-04
 #  ⠀
 # =================================================
 
@@ -37,6 +37,7 @@ class Transition(object):
     """
     def __init__(self, duration):
         self.duration = duration
+        self.ease = smooth
         self.start = 0.0
         self.target = 0.0
         self.changed_at = 0.0
@@ -45,17 +46,20 @@ class Transition(object):
         """
         返回当前插值。
         """
-        progress = smooth((now - self.changed_at) / self.duration)
+        progress = self.ease((now - self.changed_at) / self.duration)
         return self.start + (self.target - self.start) * progress
 
-    def set(self, target, now):
+    def set(self, target, now, duration=None, ease=smooth):
         """
-        从当前值开始趋向新目标。
+        从当前值开始趋向新目标，可在转向时指定时长和缓动。
         """
         if target != self.target:
             self.start = self.value(now)
             self.target = target
             self.changed_at = now
+            self.ease = ease
+            if duration is not None:
+                self.duration = duration
 
 
 def enter_pose(amount, index, count):

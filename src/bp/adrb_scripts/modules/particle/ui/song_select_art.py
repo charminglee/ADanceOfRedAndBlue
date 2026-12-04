@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-12-01
+#   Date  : 2026-12-04
 #  ⠀
 # =================================================
 
@@ -18,10 +18,24 @@ from collections import namedtuple
 from ....common.worlds import SONG_COVER_EFFECT_PREFIX, WORLDS
 from .atlas import Atlas, Region, glow
 from .font_layout import SONG_CREDITS
+from .timeline import press_scale, smooth
 from .widgets import BODY_SIZE, SUBTITLE_SIZE, TITLE_SIZE, Button, Label, label
 
 
 WIDTH, HEIGHT = 768.0, 512.0
+ROW_RIGHT = 732
+BUTTON_HEIGHT = 40
+MODE_BUTTON_WIDTH = 52
+MODE_ICON_SIZE = 25
+NO_FAIL_RECT = (ROW_RIGHT - MODE_BUTTON_WIDTH, 38, MODE_BUTTON_WIDTH, BUTTON_HEIGHT)
+MODE_ICON_RECT = (
+    (MODE_BUTTON_WIDTH - MODE_ICON_SIZE) * 0.5, (BUTTON_HEIGHT - MODE_ICON_SIZE) * 0.5, MODE_ICON_SIZE, MODE_ICON_SIZE,
+)
+COMPACT_FRAME_CAP = 24
+CARD_FOCUS_DURATION = 0.12
+PAGER_ENTER_DURATION = 0.26
+PAGER_LEAVE_DELAY = 0.16
+PAGER_LEAVE_DURATION = 0.22
 # 选曲背景要越过屏面着色器略微提前写入的深度。
 LAYER_OFFSET = 2
 WHITE = (1.0, 1.0, 1.0)
@@ -55,7 +69,6 @@ AUTO_NOTE = Badge(Region(ART, 1544, 220, 424, 44), label("auto_note", 212, 26, B
 NEW = Badge(Region(ART, 1544, 268, 68, 38), label("new_song", 42, 24, BODY_SIZE), NEW_INK)
 CLEARED = Badge(Region(ART, 1616, 268, 88, 38), label("cleared_song", 56, 24, BODY_SIZE), CLEARED_INK)
 LAST_PLAYED = Badge(Region(ART, 1784, 268, 88, 32), label("last_played", 68, 22, BODY_SIZE), MUTED)
-SONG_ENTRY = (Region(ART, 1888, 268, 53, 53), Region(ART, 1948, 268, 53, 53))
 EMPTY = Region(ART, 1664, 324, 368, 202)
 EMPTY_LABEL = label("empty_songs", 208, 28, SUBTITLE_SIZE)
 EMPTY_HINT = label("empty_songs_hint", 208, 22, BODY_SIZE)
@@ -169,6 +182,18 @@ class SongButton(Button):
         self.rect = rect
         self.frame_cap = frame_cap
         self.skin = (skin[0], glow(skin[1]), glow(skin[2])) + skin[3:]
+
+    def pose(self, canvas, point, now, alpha, focus, pressed, offset=0.0, scale=1.0):
+        """
+        将悬停、按压回弹和闪光应用到卡面及其内容。
+        """
+        focus.set(float(self.enabled and self.hit(point)), now)
+        flash = 0.0
+        if pressed[0] == self.key:
+            at = pressed[1]
+            scale *= press_scale(now, at)
+            flash = min(smooth((now - at) / 0.06), 1.0 - smooth((now - at - 0.06) / 0.14))
+        return CardPose(canvas, self, alpha, offset, scale, focus.value(now), flash)
 
 
 class CardPose(object):
