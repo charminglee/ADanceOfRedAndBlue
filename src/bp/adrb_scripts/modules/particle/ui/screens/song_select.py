@@ -13,10 +13,10 @@
 """
 
 
-from ....common.worlds import WORLD_CHARTS
-from ...arcade.config import SONG_PAGE_SIZE
-from . import animations
-from .atlas import SOLID
+from .....common.worlds import WORLD_CHARTS
+from ....arcade.config import SONG_PAGE_SIZE
+from .. import animations
+from ..atlas import SOLID
 from .pause import ICONS
 from .song_select_art import (
     AUTO_NOTE, BEST_LABELS, BUTTON_HEIGHT, COVER_FRAME, DIM, EMPTY, EMPTY_COVER,

@@ -13,12 +13,12 @@
 """
 
 
-from ....common.constant import ScreenMode
-from ....common.worlds import WORLD_CHARTS
-from . import animations
-from .atlas import Atlas, Region, glow
-from .font_layout import FONT_SIZE
-from .widgets import (
+from .....common.constant import ScreenMode
+from .....common.worlds import WORLD_CHARTS
+from .. import animations
+from ..atlas import Atlas, Region, glow
+from ..font_layout import FONT_SIZE
+from ..widgets import (
     BODY_SIZE, GLYPHS, MUTED, SMALL_BODY_SIZE, TITLE_SIZE, Button, Label, SONG_SUBTITLES, centered, label,
 )
 

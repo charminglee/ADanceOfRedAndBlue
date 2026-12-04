@@ -15,10 +15,10 @@
 
 from math import cos, pi, sin
 
-from . import animations
-from .atlas import Atlas, Region
+from .. import animations
+from ..atlas import Atlas, Region
 from .pause import DIVIDER, LIGHTS
-from .widgets import BODY_SIZE, TITLE_SIZE, Label, SONG_SUBTITLES, centered, label
+from ..widgets import BODY_SIZE, TITLE_SIZE, Label, SONG_SUBTITLES, centered, label
 
 
 ATLAS = Atlas("nuoyan:adrb_ui_result", 1024, 1024)

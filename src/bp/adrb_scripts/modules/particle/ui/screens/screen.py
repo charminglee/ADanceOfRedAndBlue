@@ -13,17 +13,17 @@
 """
 
 
-from ....common.constant import Data, ScreenMode, ORIENTATIONS
-from ....nuoyanlib import client as nyl
-from . import animations
-from .atlas import Sprite
+from .....common.constant import Data, ScreenMode, ORIENTATIONS
+from .....nuoyanlib import client as nyl
+from .. import animations
+from ..atlas import Sprite
 from .calibration import CalibrationUI
 from .combo import ComboHUD
 from .hud import reload_notice, song_hud
 from .pages import map_numbers, page_buttons
 from .settings import SettingsMenu
 from .song_select import SongSelect
-from .widgets import Canvas
+from ..widgets import Canvas
 
 
 VARIABLES = (

@@ -19,9 +19,9 @@ from ..modules.arcade.config import FAIL_ANIMATION_DURATION
 from ..modules.arcade.rhythm import RhythmRun
 from ..modules.arcade.session import initial_run, start_run
 from ..modules.renderer.board.board import BoardChart
-from ..modules.particle.ui.calibration import CalibrationUI, MARKS
-from ..modules.particle.ui.hud import song_hud
-from ..modules.particle.ui.pages import page_buttons
+from ..modules.particle.ui.screens.calibration import CalibrationUI, MARKS
+from ..modules.particle.ui.screens.hud import song_hud
+from ..modules.particle.ui.screens.pages import page_buttons
 from ..modules.particle.ui.widgets import Canvas
 from ..modules.renderer.view import ScreenView
 

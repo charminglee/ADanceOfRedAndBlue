@@ -15,11 +15,11 @@
 
 import math
 
-from ....common.constant import ScreenMode
-from ....common.worlds import WORLD_CHARTS
-from . import animations
+from .....common.constant import ScreenMode
+from .....common.worlds import WORLD_CHARTS
+from .. import animations
 from .result import clear_result
-from .widgets import BODY_SIZE, INK, TEAL, TITLE_SIZE, Label, centered, label
+from ..widgets import BODY_SIZE, INK, TEAL, TITLE_SIZE, Label, centered, label
 
 
 COUNTDOWN = tuple(Label(str(n), 65, 61, 54) for n in range(1, 4)) + (

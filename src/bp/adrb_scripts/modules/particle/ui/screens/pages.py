@@ -13,12 +13,12 @@
 """
 
 
-from ....common.constant import ScreenMode
-from ....common.worlds import WORLD_IDS
-from ...arcade.calibration import CalibrationPhase
-from ...arcade.menu import CONTINUE_TILE, WORLD_TILES
+from .....common.constant import ScreenMode
+from .....common.worlds import WORLD_IDS
+from ....arcade.calibration import CalibrationPhase
+from ....arcade.menu import CONTINUE_TILE, WORLD_TILES
 from .calibration import OFFSET_BUTTONS
-from .widgets import INK, MUTED
+from ..widgets import INK, MUTED
 
 
 def page_buttons(state, calibration):

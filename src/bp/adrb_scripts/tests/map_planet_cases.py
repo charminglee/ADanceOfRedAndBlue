@@ -22,7 +22,7 @@ from ..modules.arcade.session import initial_run, start_saved_run
 from ..modules.renderer.board.board import BoardChart, BoardLayer
 from ..modules.renderer.packing import DASH_PHASE_STEPS, WORD_BASE
 from ..modules.renderer.board.planets import REVOLUTION, SMOKE_LAUNCH_SCALE
-from ..modules.particle.ui.hud import countdown_stage, song_hud
+from ..modules.particle.ui.screens.hud import countdown_stage, song_hud
 from ..modules.particle.ui.widgets import Canvas
 from ..modules.renderer.view import ScreenView
 from .board_trail_cases import unpack_smoke, unpack_word

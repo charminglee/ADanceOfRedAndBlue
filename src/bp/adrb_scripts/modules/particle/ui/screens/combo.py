@@ -13,10 +13,10 @@
 """
 
 
-from ....common.constant import ScreenMode
-from . import animations
-from .atlas import GRAPHICS_GLOW, Region
-from .widgets import BLUE, INK, MUTED, RED, SMALL_BODY_SIZE, TITLE_SIZE, Label, centered, label
+from .....common.constant import ScreenMode
+from .. import animations
+from ..atlas import GRAPHICS_GLOW, Region
+from ..widgets import BLUE, INK, MUTED, RED, SMALL_BODY_SIZE, TITLE_SIZE, Label, centered, label
 
 
 WIDTH, HEIGHT = 768.0, 512.0

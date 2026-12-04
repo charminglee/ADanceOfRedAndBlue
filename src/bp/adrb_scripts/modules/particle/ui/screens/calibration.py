@@ -15,15 +15,15 @@
 
 import math
 
-from ...arcade.calibration import CalibrationPhase
-from ...arcade.config import CALIBRATION_OFFSET_BUTTONS, CALIBRATION_ORBIT_CENTER
-from . import animations
-from .atlas import SOLID
+from ....arcade.calibration import CalibrationPhase
+from ....arcade.config import CALIBRATION_OFFSET_BUTTONS, CALIBRATION_ORBIT_CENTER
+from .. import animations
+from ..atlas import SOLID
 from .pause import (
     DIVIDER, LIGHTS, WHITE, OffsetAdjustment, OffsetButton, _image, calibration_region, draw_milliseconds,
 )
-from .texts import CALIBRATION_RANKS
-from .widgets import BODY_SIZE, MUTED, SUBTITLE_SIZE, TITLE_SIZE, Label, label
+from ..texts import CALIBRATION_RANKS
+from ..widgets import BODY_SIZE, MUTED, SUBTITLE_SIZE, TITLE_SIZE, Label, label
 
 
 PANEL_LEFT = 388.0
