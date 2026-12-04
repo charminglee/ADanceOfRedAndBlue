@@ -258,6 +258,8 @@ class ArcadeClient(BaseClient):
         snapshot = {key: state[key] for key in RUN_SYNC_FIELDS}
         snapshot['mode'] = int(snapshot['mode'])
         snapshot['grade'] = int(snapshot['grade'])
+        if state['mode'] == ScreenMode.CLEAR:
+            snapshot['result_combo'] = state.get('result_combo', ())
         if state['mode'] == ScreenMode.PLAY and not state['interrupted']:
             snapshot['elapsed'] = self.clock() - view.start
         self._send(

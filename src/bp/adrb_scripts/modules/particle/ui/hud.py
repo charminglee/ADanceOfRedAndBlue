@@ -84,7 +84,9 @@ def song_hud(canvas, state, chart, now, start, origin, input_offset, combo=None)
             return
     name = next(name for name, path in WORLD_CHARTS[state['world']] if path == state['chart'])
     if mode == ScreenMode.CLEAR:
-        clear_result(canvas, name, state['result'], now - start - state['elapsed'])
+        clear_result(
+            canvas, name, state['result'], now - start - state['elapsed'], state.get('result_combo', ()),
+        )
         return
     canvas.image("song_title", SONG_NAMES[name], centered(0.5, 0.084, 668.0 / 768, 42.0 / 512), alpha=opacity)
     if mode == ScreenMode.READY:

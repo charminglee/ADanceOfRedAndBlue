@@ -56,6 +56,7 @@ def initial_run():
         'x_score': 0,
         'elapsed': 0.0,
         'result': (),
+        'result_combo': (),
         'interrupted': False,
     }
 
@@ -104,6 +105,7 @@ def start_run(screen, chart, from_beginning, now, checkpoint_statistics=()):
         'by_step': {first_step: (screen['x_score'], counts)},
     }
     screen['result'] = ()
+    screen['result_combo'] = ()
     screen['chart'] = chart.path
     screen['mode'] = ScreenMode.PLAY
     screen['run'] += 1
@@ -185,6 +187,8 @@ def apply_judgment(screen, run, grade):
         screen['elapsed'] = run.last_feedback_at
         if screen['mode'] == ScreenMode.CLEAR:
             screen['result'] = _clear_result(counts, stats['checkpoints_used'], run.no_fail)
+            note_count = sum(not arc.auto for arc in run.chart.arcs)
+            screen['result_combo'] = (stats['max_combo'], note_count)
 
 
 # endregion

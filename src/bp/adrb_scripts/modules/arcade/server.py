@@ -369,7 +369,7 @@ class ArcadeServer(BaseServer):
                 screen['menu_at'] = now
             if audio_start:
                 screen['audio_run'] = state['run']
-            screen.update(state)
+            screen.update(state, result_combo=args.state.get('result_combo', ()))
             screen['sync_at'] = now
             self._publish(
                 screen, run_sync=True, judgment=args.judgment,

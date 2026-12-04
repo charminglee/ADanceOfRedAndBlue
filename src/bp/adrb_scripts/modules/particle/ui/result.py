@@ -9,7 +9,7 @@
 
 
 """
-绘制通关结算页，包括标题、X-Accuracy、判定统计、数字滚动和分行入场动画。
+绘制通关结算页，包括标题、精准度与连击圆环、判定统计和入场动画。
 """
 
 
@@ -24,6 +24,7 @@ from .widgets import BODY_SIZE, TITLE_SIZE, Label, SONG_SUBTITLES, centered, lab
 ATLAS = Atlas("nuoyan:adrb_ui_result", 1024, 1024)
 WIDTH, HEIGHT = 768.0, 512.0
 CENTER, RING_Y = 384.0, 260.0
+RING_OFFSET = 88.0
 WHITE = (1.0, 1.0, 1.0)
 INK = (242 / 255.0, 242 / 255.0, 235 / 255.0)
 MUTED = (158 / 255.0, 176 / 255.0, 191 / 255.0)
@@ -59,8 +60,14 @@ def _region(x, y, width, height):
 
 MASK = _region(0, 0, 364, 4)
 CLEAR_TITLE = label("cleared", 144, 48, TITLE_SIZE, shadow=True)
-ACCURACY_LABEL = label("accuracy", 64, 22, BODY_SIZE)
-ACCURACY_CAPTION = label("accuracy_caption", 120, 22, BODY_SIZE)
+ACCURACY_RING = (
+    "clear_accuracy", CENTER - RING_OFFSET,
+    label("accuracy", 64, 22, BODY_SIZE), label("accuracy_caption", 120, 22, BODY_SIZE),
+)
+COMBO_RING = (
+    "clear_combo", CENTER + RING_OFFSET,
+    label("result_combo", 64, 22, BODY_SIZE), label("combo", 120, 22, BODY_SIZE),
+)
 RING_BASE = _region(0, 64, 144, 144)
 PIP = _region(152, 64, 28, 28)
 JUDGMENT_LABELS = tuple(
@@ -83,10 +90,10 @@ def _ring_cell(index):
         int(left + (right - left) * (fraction - segment) + 0.5) / 255.0
         for left, right in zip(GRADIENT[segment], GRADIENT[segment + 1])
     )
-    return CENTER + round(66.0 * cos(angle), 1), RING_Y + round(66.0 * sin(angle), 1), color
+    return round(66.0 * cos(angle), 1), round(66.0 * sin(angle), 1), color
 
 
-RING = tuple(_ring_cell(index) for index in range(24))
+RING_CELLS = tuple(_ring_cell(index) for index in range(24))
 
 
 def _ease(progress, controls):
@@ -161,30 +168,36 @@ def _heading(canvas, name, age):
     _image(canvas, "clear_song", SONG_SUBTITLES[name], CENTER, 146.5, _ease((age - 0.14) / 0.26, FADE), tint=INK)
 
 
-def _accuracy(canvas, accuracy, age):
+def _metric_ring(canvas, ring, value, limit, age, percent=False):
     """
-    从黑底按精准度点亮方格，并把百分号贴在居中数字的右侧基线。
+    用同一个圆环排版居中数值，并按占比点亮渐变方格。
     """
-    _image(canvas, "clear_ring_base", RING_BASE, CENTER, RING_Y, depth=2)
-    _image(canvas, "clear_accuracy_label", ACCURACY_LABEL, CENTER, 227.0,
+    key, x, title, caption = ring
+    _image(canvas, (key, "base"), RING_BASE, x, RING_Y, depth=2)
+    _image(canvas, (key, "label"), title, x, 227.0,
            _ease((age - 0.55) / 0.26, FADE), tint=MUTED)
-    _image(canvas, "clear_accuracy_caption", ACCURACY_CAPTION, CENTER, 294.0,
+    _image(canvas, (key, "caption"), caption, x, 294.0,
            _ease((age - 0.60) / 0.26, FADE), tint=CAPTION_INK)
     progress = _count_up((age - 0.60) / 0.90)
-    text = _format_accuracy(accuracy * progress / 100.0) if accuracy >= 0 else "-"
+    if value < 0:
+        text = "-"
+    elif percent:
+        text = _format_accuracy(value * progress * 100.0 / limit)
+    else:
+        text = str(int(value * progress + 0.5))
     width = sum(LARGE_DIGITS[glyph].advance for glyph in text)
-    _number(canvas, "clear_accuracy", text, CENTER - width * 0.5, 269.6, TITLE_SIZE, INK)
-    if accuracy < 0:
-        return
-    _number(canvas, "clear_percent", "%", CENTER + width * 0.5 + 2.0, 269.6, BODY_SIZE, MUTED)
+    _number(canvas, (key, "value"), text, x - width * 0.5, 269.6, TITLE_SIZE, INK)
+    if percent and value >= 0:
+        _number(canvas, (key, "percent"), "%", x + width * 0.5 + 2.0, 269.6, BODY_SIZE, MUTED)
 
     # 每格达到四舍五入的阈值后，在 0.1 秒内完成填色和泛光。
-    goal = unit(accuracy / 10000.0) * len(RING)
+    goal = unit(value / float(limit)) * len(RING_CELLS)
     for index in range(int(goal * progress + 0.5)):
-        x, y, tint = RING[index]
+        dx, dy, tint = RING_CELLS[index]
         threshold = (index + 0.5) / goal
         activated = 0.60 + 0.90 * (1.0 - (1.0 - threshold) ** (1.0 / 3.0))
-        _image(canvas, ("clear_pip", index), PIP, x, y, _ease((age - activated) / 0.10, GLOW), tint=tint)
+        _image(canvas, (key, "pip", index), PIP, x + dx, RING_Y + dy,
+               _ease((age - activated) / 0.10, GLOW), tint=tint)
 
 
 def _judgments(canvas, result, age):
@@ -213,12 +226,14 @@ def _judgments(canvas, result, age):
         _number(canvas, "clear_miss_value", text, 256.0 + 24.8 * scale, baseline, BODY_SIZE, MISS_INK, alpha, scale)
 
 
-def clear_result(canvas, name, result, age):
+def clear_result(canvas, name, result, age, combo_result=()):
     """
     按通关时钟绘制屏内结算及其入场动画。
     """
     # 遮罩放在屏面前，覆盖发光外框以内的 728×472 区域。
     _image(canvas, "clear_mask", MASK, CENTER, 256.0, _ease(age / 0.26, FADE), depth=1, size=(728, 472))
     _heading(canvas, name, age)
-    _accuracy(canvas, result[6], age)
+    _metric_ring(canvas, ACCURACY_RING, result[6], 10000, age, percent=True)
+    combo, note_count = combo_result or (-1, 1)
+    _metric_ring(canvas, COMBO_RING, combo, note_count, age)
     _judgments(canvas, result, age)
