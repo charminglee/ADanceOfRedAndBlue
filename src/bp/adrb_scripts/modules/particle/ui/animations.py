@@ -380,9 +380,9 @@ def toast_pose(age, duration):
 
 def auto_badges(amount):
     """
-    自动模式提示上浮，列表状态徽标同步淡出。
+    列表自动模式徽标上浮，状态徽标同步淡出。
     """
-    return 1.0 - amount, 2 * amount, 4 * amount
+    return 1.0 - amount, 4 * amount
 
 
 # endregion

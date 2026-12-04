@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-12-04
+#   Date  : 2026-12-05
 #  ⠀
 # =================================================
 
@@ -25,7 +25,7 @@ from ..widgets.number import draw_number_row, number_row_advance
 from ..widgets.theme import WHITE
 from .pause import ICONS
 from .song_select_art import (
-    AUTO_NOTE, BEST_LABELS, BUTTON_HEIGHT, COVER_FRAME, DIM, EMPTY, EMPTY_COVER,
+    BEST_LABELS, BUTTON_HEIGHT, COVER_FRAME, DIM, EMPTY, EMPTY_COVER,
     EMPTY_DETAILS, EMPTY_HINT, EMPTY_LABEL, FEATURE, INK, LAST_PLAYED, MINI_FRAME, MODE_ACTIVE, MODE_BUTTON,
     MODE_ICON_RECT, MODE_TOASTS, MUTED, NO_FAIL_RECT, PAGER, PAGER_ARROWS, PAGER_LABELS, ROW,
     ROW_AUTO, ROW_CLEARED, ROW_NEW, ROW_RIGHT, SKY, SKY_PULSE, TOASTS, WORLD_TITLES, cover, song_details,
@@ -199,7 +199,7 @@ class SongSelect(object):
             offset += animations.REJECTION_SHAKE(now - self.rejected[1])
         return button.pose(canvas, point, now, alpha, self.focus, self.pressed, offset, scale)
 
-    def _draw_feature(self, canvas, point, now, auto, alpha, scale):
+    def _draw_feature(self, canvas, point, now, alpha, scale):
         """
         绘制可开局的封面、上下场动效和本机最佳成绩。
         """
@@ -219,8 +219,6 @@ class SongSelect(object):
             for line, (text, y, tint) in enumerate(zip(self.details[index][1], (231, 257, 277), (INK, MUTED, DIM))):
                 card.image(("details", line), text, (10 + shift, y, 220, text.height * 0.5), opacity, depth=6, tint=tint)
             self._draw_best(card, self.records[index], shift, opacity)
-        _, badge_offset, _ = animations.auto_badges(auto)
-        card.badge("automatic", AUTO_NOTE, (14, 356 + badge_offset, 212, 24), auto, 6)
 
     def _draw_best(self, card, record, shift, alpha):
         """
@@ -256,7 +254,7 @@ class SongSelect(object):
             draw_clipped_image(canvas, "songs_empty", EMPTY, (422, 201, 184, 101), alpha * fade)
             draw_clipped_image(canvas, "songs_empty_label", EMPTY_LABEL, (410, 258, 208, 28), alpha * fade, tint=MUTED)
             draw_clipped_image(canvas, "songs_empty_hint", EMPTY_HINT, (410, 287, 208, 22), alpha * fade, tint=DIM)
-        status_alpha, _, badge_offset = animations.auto_badges(auto)
+        status_alpha, badge_offset = animations.auto_badges(auto)
         for slot, button in enumerate(self.rows):
             index = button.value
             amount, shift = animations.staggered_row_pose(now, self.rows_at, self.flipping_at, slot)
@@ -338,7 +336,7 @@ class SongSelect(object):
             canvas, "songs_title", WORLD_TITLES[self.world], (36, 34 + title_offset, 512, 44),
             fade * title, depth=6, tint=INK,
         )
-        self._draw_feature(canvas, point, now, auto, cover_fade, cover_scale)
+        self._draw_feature(canvas, point, now, cover_fade, cover_scale)
         self._draw_rows(canvas, point, now, auto, fade)
         self._draw_switches(canvas, point, now, fade * title)
         self._draw_footer(canvas, point, now, fade)

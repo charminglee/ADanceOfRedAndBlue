@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-12-04
+#   Date  : 2026-12-05
 #  ⠀
 # =================================================
 
@@ -103,7 +103,6 @@ TEXTS = {
     'auto_on': u"自动模式已开启",
     'no_fail_off': u"不死模式已关闭",
     'no_fail_on': u"不死模式已开启",
-    'auto_note': u"自动演示 · 不保存成绩",
     'last_played': u"上次游玩",
     'empty_songs': u"本世界暂无谱面",
     'empty_songs_hint': u"曲包上架后会显示在这里",
