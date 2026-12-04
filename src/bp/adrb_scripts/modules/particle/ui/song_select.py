@@ -13,25 +13,21 @@
 """
 
 
-from math import cos
-
 from ....common.worlds import WORLD_CHARTS
 from ...arcade.config import SONG_PAGE_SIZE
+from . import animations
 from .atlas import SOLID
-from .pause import ICONS, shake_offset
+from .pause import ICONS
 from .song_select_art import (
     AUTO_NOTE, BEST_LABELS, BUTTON_HEIGHT, COVER_FRAME, DIM, EMPTY, EMPTY_COVER,
     EMPTY_DETAILS, EMPTY_HINT, EMPTY_LABEL, FEATURE, INK, LAST_PLAYED, MINI_FRAME, MODE_ACTIVE, MODE_BUTTON,
-    MODE_ICON_RECT, MODE_TOASTS, MUTED, NO_FAIL_RECT, PAGE_EXIT, PAGER, PAGER_ARROWS, PAGER_LABELS, ROW,
+    MODE_ICON_RECT, MODE_TOASTS, MUTED, NO_FAIL_RECT, PAGER, PAGER_ARROWS, PAGER_LABELS, ROW,
     ROW_AUTO, ROW_CLEARED, ROW_NEW, ROW_RIGHT, SKY, SKY_PULSE, TOASTS, WHITE, WORLD_TITLES, SongButton, cover, digits,
-    glyph_advance, image, pager_enter, pager_leave, song_details,
+    glyph_advance, image, song_details,
 )
-from .timeline import Transition, smooth, unit
 
 
 LOAD_ERROR, NO_SONGS, FIRST_PAGE, LAST_PAGE = range(4)
-SONG_EXIT = 0.46
-PAGER_LEAVE_DELAY = 0.16
 ROW_LEFT = 296
 ROW_HEIGHT = 76.5
 ROW_GAP = 10
@@ -70,7 +66,7 @@ class SongSelect(object):
         self.launching_at = None
         self.pending = ()
         self.focus = {}
-        self.auto = Transition(0.16)
+        self.auto = animations.Transition(animations.AUTO_DURATION)
         self.song_mode = song_mode
         self.pressed = (None, 0.0)
         self.rejected = (None, 0.0)
@@ -153,10 +149,10 @@ class SongSelect(object):
                 index = self._feature_pose(now)[0] if button is self.feature_button else button.value
                 self._preview(index, now)
                 self.launching_at = now
-                self.pending = (button.action, index, now + SONG_EXIT)
+                self.pending = (button.action, index, now + animations.SONG_EXIT)
             elif button.action == "song_page":
                 self.flipping_at = now
-                self.pending = (button.action, button.value, now + PAGE_EXIT)
+                self.pending = (button.action, button.value, now + animations.PAGE_EXIT)
             else:
                 return True, (button.action, button.value)
             return True, ()
@@ -186,27 +182,26 @@ class SongSelect(object):
         先移出旧封面，再让新封面与文字从右侧滑入。
         """
         age = now - self.swapped_at
-        if self.feature != self.target and age < 0.09:
-            progress = unit(age / 0.09) ** 2
-            return self.feature, -14.0 * progress, 1.0 - progress
-        self.feature = self.target
-        remaining = (1.0 - unit((age - 0.09) / 0.14)) ** 3
-        return self.feature, 14.0 * remaining, 1.0 - remaining
+        leaving = self.feature != self.target and age < animations.FEATURE_EXIT
+        if not leaving:
+            self.feature = self.target
+        shift, alpha = animations.feature_swap(age, leaving)
+        return self.feature, shift, alpha
 
     def _card(self, canvas, button, point, now, alpha, offset=0.0, scale=1.0):
         """
         为同一张卡叠加悬停、回弹、闪色和拒绝反馈。
         """
         if self.rejected[0] == button.key:
-            offset += shake_offset(now - self.rejected[1])
+            offset += animations.REJECTION_SHAKE(now - self.rejected[1])
         return button.pose(canvas, point, now, alpha, self.focus, self.pressed, offset, scale)
 
     def _draw_feature(self, canvas, point, now, auto, alpha, scale):
         """
         绘制可开局的封面、上下场动效和本机最佳成绩。
         """
-        entrance = 1.0 - (1.0 - unit((now - self.opened_at - 0.05) / 0.32)) ** 3
-        card = self._card(canvas, self.feature_button, point, now, alpha * entrance, -24.0 * (1 - entrance), scale)
+        entrance, offset = animations.COVER_ENTRANCE(now - self.opened_at)
+        card = self._card(canvas, self.feature_button, point, now, alpha * entrance, offset, scale)
         index, shift, opacity = self._feature_pose(now)
         rect = (16 + shift, 14, 208, 208)
         card.image("cover_frame", COVER_FRAME, (13, 11, 214, 214), depth=7)
@@ -221,7 +216,8 @@ class SongSelect(object):
             for line, (text, y, tint) in enumerate(zip(self.details[index][1], (231, 257, 277), (INK, MUTED, DIM))):
                 card.image(("details", line), text, (10 + shift, y, 220, text.height * 0.5), opacity, depth=6, tint=tint)
             self._draw_best(card, self.records[index], shift, opacity)
-        card.badge("automatic", AUTO_NOTE, (14, 356 + 2 * auto, 212, 24), auto, 6)
+        _, badge_offset, _ = animations.auto_badges(auto)
+        card.badge("automatic", AUTO_NOTE, (14, 356 + badge_offset, 212, 24), auto, 6)
 
     def _draw_best(self, card, record, shift, alpha):
         """
@@ -253,22 +249,16 @@ class SongSelect(object):
         把每行的封面、曲名、序号与徽标放在同一张移动卡片上。
         """
         if not self.rows:
-            fade = smooth((now - self.opened_at - 0.15) / 0.26)
+            fade = animations.EMPTY_LIST_FADE(now - self.opened_at)
             image(canvas, "songs_empty", EMPTY, (422, 201, 184, 101), alpha * fade)
             image(canvas, "songs_empty_label", EMPTY_LABEL, (410, 258, 208, 28), alpha * fade, tint=MUTED)
             image(canvas, "songs_empty_hint", EMPTY_HINT, (410, 287, 208, 22), alpha * fade, tint=DIM)
+        status_alpha, _, badge_offset = animations.auto_badges(auto)
         for slot, button in enumerate(self.rows):
             index = button.value
-            if self.flipping_at is None:
-                progress = unit((now - self.rows_at - slot * 0.06) / 0.26)
-                amount = 1.0 - (1.0 - progress) ** 3
-                shift = 24.0 * (1.0 - amount)
-            else:
-                progress = smooth((now - self.flipping_at - slot * 0.03) / 0.16)
-                amount = 1.0 - progress
-                shift = -24.0 * progress
+            amount, shift = animations.staggered_row_pose(now, self.rows_at, self.flipping_at, slot)
             card = self._card(canvas, button, point, now, alpha * amount, shift)
-            mini = 56.0 * (1.0 + 0.08 * self.focus[button.key].value(now))
+            mini = 56.0 * card.icon_scale
             center_y = button.rect[3] * 0.5
             mini_left, mini_top = 36.0 - mini * 0.5, center_y - mini * 0.5
             card.image("mini_frame", SOLID, (mini_left - 2, mini_top - 2, mini + 4, mini + 4), depth=5, tint=MINI_FRAME)
@@ -280,15 +270,15 @@ class SongSelect(object):
             digits(card.image, "index", number, 424 - width, center_y + 3, MUTED)
             status = ROW_CLEARED if self.records[index].get('cleared') else ROW_NEW
             width = status.label.width * 0.5
-            card.badge("status", status, (424 - width, center_y - 23, width, 22), 1.0 - auto, 6)
-            card.badge("auto", ROW_AUTO, (380, center_y - 27 + 4 * auto, 44, 22), auto, 7)
+            card.badge("status", status, (424 - width, center_y - 23, width, 22), status_alpha, 6)
+            card.badge("auto", ROW_AUTO, (380, center_y - 27 + badge_offset, 44, 22), auto, 7)
 
     def _draw_footer(self, canvas, point, now, alpha):
         """
         绘制页码和翻页按钮。
         """
         age = now - self.opened_at
-        footer = alpha * pager_enter(age - 0.35)
+        footer = alpha * animations.PAGER_FOOTER(age)
         for button, arrow, label, shift in zip(self.pager, PAGER_ARROWS, PAGER_LABELS, (7.5, -7.5)):
             card = self._card(canvas, button, point, now, footer)
             opacity = 1.0 if button.enabled else 0.38
@@ -335,24 +325,19 @@ class SongSelect(object):
         self.auto.set(float(song_mode == "auto_play"), now)
         auto = self.auto.value(now)
         image(canvas, "songs_sky", SKY, (20, 20, 728, 472), depth=0)
-        image(canvas, "songs_stars", SKY_PULSE, (20, 20, 728, 472), (1.0 - cos(now * 1.8)) / 2.0, depth=1)
-        fade = cover_fade = 1.0
-        if self.launching_at is not None:
-            age = now - self.launching_at - PAGER_LEAVE_DELAY
-            fade = pager_leave(age)
-            cover_fade = 1.0 - smooth(age / 0.30)
-        title = 1.0 - (1.0 - unit((now - self.opened_at) / 0.30)) ** 3
+        image(canvas, "songs_stars", SKY_PULSE, (20, 20, 728, 472), animations.oscillate(now, animations.STARS_SPEED), depth=1)
+        fade, cover_fade, cover_scale = animations.launch_pose(now, self.launching_at)
+        title, title_offset = animations.TITLE_ENTRANCE(now - self.opened_at)
         image(canvas, "songs_title", WORLD_TITLES[self.world],
-              (36, 34 - 12.0 * (1 - title), 512, 44), fade * title, depth=6, tint=INK)
-        self._draw_feature(canvas, point, now, auto, cover_fade, 1.0 + 0.06 * (1.0 - cover_fade))
+              (36, 34 + title_offset, 512, 44), fade * title, depth=6, tint=INK)
+        self._draw_feature(canvas, point, now, auto, cover_fade, cover_scale)
         self._draw_rows(canvas, point, now, auto, fade)
         self._draw_switches(canvas, point, now, fade * title)
         self._draw_footer(canvas, point, now, fade)
         notices, started, duration = self.toast
         if notices:
-            age = now - started
-            opacity = min(smooth(age / 0.18), 1.0 - smooth((age - duration) / 0.18))
+            opacity, offset = animations.toast_pose(now - started, duration)
             for index, notice in enumerate(reversed(notices)):
-                rect = (252, 404 - 32 * index + 8.0 * (1 - opacity), 264, 29)
+                rect = (252, 404 - 32 * index + offset, 264, 29)
                 image(canvas, ("song_toast", index), notice.region, rect, opacity * fade, depth=9)
                 image(canvas, ("song_toast_text", index), notice.label, rect, opacity * fade, depth=10, tint=notice.tint)

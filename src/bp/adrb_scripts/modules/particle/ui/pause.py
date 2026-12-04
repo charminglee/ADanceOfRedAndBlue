@@ -15,17 +15,16 @@
 
 from ....common.constant import ScreenMode
 from ....common.worlds import WORLD_CHARTS
+from . import animations
 from .atlas import Atlas, Region, glow
 from .font_layout import FONT_SIZE
-from .timeline import Transition, press_scale, smooth, unit
 from .widgets import (
     BODY_SIZE, GLYPHS, MUTED, SMALL_BODY_SIZE, TITLE_SIZE, Button, Label, SONG_SUBTITLES, centered, label,
 )
 
 
+ICON_FRAME_COUNT = animations.MENU_ICONS.frame_count
 ATLAS = Atlas("nuoyan:adrb_ui_pause", 1024, 2048)
-ICON_FRAME_DURATION = 0.05
-ICON_FRAME_COUNT = 6
 
 
 def _region(x, y, width, height):
@@ -94,8 +93,6 @@ WIDTH, HEIGHT = 768.0, 512.0
 WHITE = (1.0, 1.0, 1.0)
 # 相机正对街机时，抵消粒子层比屏面更靠近相机造成的放大。
 PERSPECTIVE_SCALE = 0.973
-CLOSE_DURATION = 0.36
-SHAKE_DURATION = 0.28
 PAUSE_KEYS = ("restart", "restart_checkpoint", "start_auto", "start_no_fail", "details", "exit")
 MENU_KEYS = ("map", "details", "exit")
 
@@ -129,7 +126,8 @@ class PauseCard(Button):
         """
         left, top, right, bottom = self.bounds
         x = (left + right) * WIDTH * 0.5 + shift
-        y = (top + bottom) * HEIGHT * 0.5 + offset - 4.0 * focus
+        lift, icon_scale = animations.focus_pose(focus)
+        y = (top + bottom) * HEIGHT * 0.5 + offset + lift
         width, height = (right - left) * WIDTH * scale, (bottom - top) * HEIGHT * scale
         face_width = (right - left) * WIDTH + 24.0
         shadow_y = y - height * 0.5 - 12.0 * scale + self.surfaces[0].height * 0.25 * scale
@@ -147,7 +145,7 @@ class PauseCard(Button):
             ink = alpha if self.enabled else alpha * 0.38
             # 图标与名称组成一组，悬浮放大时也围绕卡片中心排布。
             gap = 6.0
-            icon_size = 48.0 * (1.0 + 0.08 * focus)
+            icon_size = 48.0 * icon_scale
             label_height = self.label.height * 0.5
             icon_y = y - (gap + label_height) * scale * 0.5
             label_y = y + (icon_size + gap) * scale * 0.5
@@ -206,45 +204,20 @@ def main_cards(state):
     return restart, checkpoint, auto, no_fail, details, exit_card
 
 
-def card_pose(index, count, opened, closing):
-    """
-    入场按从左到右的顺序上浮，退场从右到左下沉。
-    """
-    arrival = smooth((opened - 0.06 - index * 0.08) / 0.26)
-    fade = 0.20
-    stagger = min(0.04, (CLOSE_DURATION - fade) / max(1, count - 1))
-    departure = smooth((closing - (count - 1 - index) * stagger) / fade)
-    return (
-        arrival * (1.0 - departure),
-        16.0 * (1.0 - arrival) + 12.0 * departure,
-        (0.96 + 0.04 * arrival) * (1.0 - 0.04 * departure),
-    )
-
-
-def shake_offset(age):
-    """
-    依次经过预览中的四个左右抖动关键帧。
-    """
-    offsets = (0.0, -3.0, 3.0, -2.0, 2.0, 0.0)
-    progress = unit(age / SHAKE_DURATION) * 5
-    index = min(4, int(progress))
-    return offsets[index] + (offsets[index + 1] - offsets[index]) * (progress - index)
-
-
 def draw_mask(canvas, opened, closing):
     """
     只在发光外框以内叠加渐变遮罩，透出当前街机画面。
     """
-    alpha = smooth(opened / 0.26) * (1.0 - smooth((closing - 0.10) / 0.22))
+    alpha = animations.mask_opacity(opened, closing)
     _image(canvas, "pause_mask", MASK, 384.0, 256.0, alpha, 8, size=(728, 472))
 
 
-def draw_heading(canvas, title, alpha, shift, drop=1.0, spread=1.0, diamond=1.0):
+def draw_heading(canvas, title, alpha, shift, drop=1.0, title_offset=0.0, spread=1.0, diamond=1.0):
     """
     绘制错色标题和从中心展开的红蓝分隔线。
     """
     center = 384.0 + shift
-    _image(canvas, (title, "title"), TITLES[title], center, 116.0 - 12.0 * (1.0 - drop), alpha * drop)
+    _image(canvas, (title, "title"), TITLES[title], center, 116.0 + title_offset, alpha * drop)
     if spread:
         _image(canvas, (title, "divider"), DIVIDER, center, 152.0, alpha, size=(224.0 * spread, 2.0))
         for index, direction in enumerate((-1, 1)):
@@ -284,7 +257,7 @@ def draw_description(canvas, key, alpha, shift, flash=0.0):
     """
     在菜单底部绘制当前按钮的说明。
     """
-    tint = (1.0, 1.0 - 0.42 * flash, 1.0 - 0.35 * flash)
+    tint = animations.warning_tint(flash)
     _image(canvas, "pause_description", MENU_DESCRIPTIONS[key], 384.0 + shift, 450.0, alpha, tint=tint)
 
 
@@ -333,16 +306,15 @@ class OffsetButton(Button):
         """
         x, y = self.center
         x = x * WIDTH + shift
-        y = y * HEIGHT - 4.0 * focus
+        lift, _ = animations.focus_pose(focus)
+        y = y * HEIGHT + lift
         pressed_key, pressed_at = pressed
-        scale = press_scale(now, pressed_at) if pressed_key == self.key else 1.0
+        scale, flash = animations.press_pose(pressed_at if pressed_key == self.key else None, now)
         accent = int(self.value > 0)
         _image(canvas, (self.key, "face"), BUTTON_FACE, x, y, alpha, 9, scale, self.face_size)
         if focus:
             _image(canvas, (self.key, "focus"), BUTTON_FOCUS[accent], x, y, alpha * focus, 10, scale, self.face_size)
-        elapsed = now - pressed_at
-        if pressed_key == self.key and elapsed < 0.20:
-            flash = smooth(elapsed / 0.06) * (1.0 - smooth((elapsed - 0.06) / 0.14))
+        if pressed_key == self.key and now - pressed_at < animations.PRESS_FLASH_DURATION:
             _image(canvas, (self.key, "flash"), BUTTON_FLASH[accent], x, y, alpha * flash, 11, scale, self.face_size)
         _image(canvas, (self.key, "sign"), self.label, x, y, alpha, 12, scale)
 
@@ -374,7 +346,7 @@ class OffsetAdjustment(object):
     def __init__(self, buttons, compact=False):
         self.buttons = buttons
         self.compact = compact
-        self.focus = tuple(Transition(0.12) for _ in buttons)
+        self.focus = tuple(animations.Transition(animations.FOCUS_DURATION) for _ in buttons)
         self.reset_value()
 
     def reset_value(self):
@@ -392,9 +364,7 @@ class OffsetAdjustment(object):
             self.roll = (1 if value > self.last_value else -1, now)
         self.last_value = value
         direction, at = self.roll
-        progress = 1.0 - (1.0 - unit((now - at) / 0.15)) ** 3 if direction else 1.0
-        distance = 5.0 if self.compact else 10.0
-        roll = (direction * distance * (1.0 - progress), progress)
+        roll = animations.roll_value(now - at, direction, 5.0 if self.compact else 10.0)
         draw_milliseconds(
             canvas, value, WIDTH * 0.5 + shift, self.buttons[0].center[1] * HEIGHT, alpha, roll, self.compact,
         )

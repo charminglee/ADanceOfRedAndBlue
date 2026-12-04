@@ -15,9 +15,9 @@
 
 from math import cos, pi, sin
 
+from . import animations
 from .atlas import Atlas, Region
 from .pause import DIVIDER, LIGHTS
-from .timeline import unit
 from .widgets import BODY_SIZE, TITLE_SIZE, Label, SONG_SUBTITLES, centered, label
 
 
@@ -35,10 +35,6 @@ JUDGMENT_COLORS = tuple(
     for color in ((252, 255, 77), (96, 255, 78), (252, 255, 77), (255, 0, 0), (255, 111, 78), (255, 111, 78))
 )
 GRADIENT = ((255, 59, 77), (173, 41, 250), (61, 173, 255))
-FADE = (0.45, 0.0, 0.55, 1.0)
-SLIDE = (0.22, 1.0, 0.36, 1.0)
-GLOW = (0.25, 0.1, 0.25, 1.0)
-POP = (0.34, 1.56, 0.64, 1.0)
 GLYPHS = "0123456789.-%"
 
 
@@ -96,33 +92,6 @@ def _ring_cell(index):
 RING_CELLS = tuple(_ring_cell(index) for index in range(24))
 
 
-def _ease(progress, controls):
-    """
-    将设计稿的 CSS 三次贝塞尔时间曲线换算为插值。
-    """
-    progress = unit(progress)
-    if progress == 0.0 or progress == 1.0:
-        return progress
-    x1, y1, x2, y2 = controls
-    left, right = 0.0, 1.0
-    for _ in range(12):
-        t = (left + right) * 0.5
-        u = 1.0 - t
-        x = 3.0 * t * u * (u * x1 + t * x2) + t ** 3
-        if x < progress:
-            left = t
-        else:
-            right = t
-    return 3.0 * t * u * (u * y1 + t * y2) + t ** 3
-
-
-def _count_up(progress):
-    """
-    以与设计稿相同的三次减速曲线递增数字。
-    """
-    return 1.0 - (1.0 - unit(progress)) ** 3
-
-
 def _image(canvas, key, region, x, y, alpha=1.0, depth=3, scale=1.0, tint=WHITE, size=None):
     """
     将 768×512 的设计坐标投到街机画布，并补偿粒子面相对屏面的透视放大。
@@ -156,16 +125,15 @@ def _heading(canvas, name, age):
     """
     绘制下降的通关标题、暂停页同款分割线和淡入的曲名。
     """
-    drop = _ease((age - 0.04) / 0.30, SLIDE)
-    _image(canvas, "clear_title", CLEAR_TITLE, CENTER, 89.0 - 12.0 * (1.0 - drop), drop)
-    spread = _ease((age - 0.08) / 0.32, SLIDE)
+    drop, title_offset, spread, diamond, song = animations.RESULT_HEADING(age)
+    _image(canvas, "clear_title", CLEAR_TITLE, CENTER, 89.0 + title_offset, drop)
     if spread:
         _image(canvas, "clear_divider", DIVIDER, CENTER, 125.0, size=(224.0 * spread, 2.0))
         for index, direction in enumerate((-1.0, 1.0)):
             _image(canvas, ("clear_divider_cap", index), LIGHTS[index], CENTER + direction * 115.0 * spread,
                    125.0, spread, depth=4)
-    _image(canvas, "clear_divider_diamond", LIGHTS[2], CENTER, 125.0, _ease((age - 0.26) / 0.20, FADE), depth=5)
-    _image(canvas, "clear_song", SONG_SUBTITLES[name], CENTER, 146.5, _ease((age - 0.14) / 0.26, FADE), tint=INK)
+    _image(canvas, "clear_divider_diamond", LIGHTS[2], CENTER, 125.0, diamond, depth=5)
+    _image(canvas, "clear_song", SONG_SUBTITLES[name], CENTER, 146.5, song, tint=INK)
 
 
 def _metric_ring(canvas, ring, value, limit, age, percent=False):
@@ -174,11 +142,9 @@ def _metric_ring(canvas, ring, value, limit, age, percent=False):
     """
     key, x, title, caption = ring
     _image(canvas, (key, "base"), RING_BASE, x, RING_Y, depth=2)
-    _image(canvas, (key, "label"), title, x, 227.0,
-           _ease((age - 0.55) / 0.26, FADE), tint=MUTED)
-    _image(canvas, (key, "caption"), caption, x, 294.0,
-           _ease((age - 0.60) / 0.26, FADE), tint=CAPTION_INK)
-    progress = _count_up((age - 0.60) / 0.90)
+    title_alpha, caption_alpha, progress = animations.metric_pose(age)
+    _image(canvas, (key, "label"), title, x, 227.0, title_alpha, tint=MUTED)
+    _image(canvas, (key, "caption"), caption, x, 294.0, caption_alpha, tint=CAPTION_INK)
     if value < 0:
         text = "-"
     elif percent:
@@ -190,14 +156,9 @@ def _metric_ring(canvas, ring, value, limit, age, percent=False):
     if percent and value >= 0:
         _number(canvas, (key, "percent"), "%", x + width * 0.5 + 2.0, 269.6, BODY_SIZE, MUTED)
 
-    # 每格达到四舍五入的阈值后，在 0.1 秒内完成填色和泛光。
-    goal = unit(value / float(limit)) * len(RING_CELLS)
-    for index in range(int(goal * progress + 0.5)):
+    for index, alpha in animations.ring_cells(age, value / float(limit), len(RING_CELLS), progress):
         dx, dy, tint = RING_CELLS[index]
-        threshold = (index + 0.5) / goal
-        activated = 0.60 + 0.90 * (1.0 - (1.0 - threshold) ** (1.0 / 3.0))
-        _image(canvas, (key, "pip", index), PIP, x + dx, RING_Y + dy,
-               _ease((age - activated) / 0.10, GLOW), tint=tint)
+        _image(canvas, (key, "pip", index), PIP, x + dx, RING_Y + dy, alpha, tint=tint)
 
 
 def _judgments(canvas, result, age):
@@ -205,16 +166,14 @@ def _judgments(canvas, result, age):
     按行绘制判定、检查点以及不死模式的失误次数。
     """
     for index, tint in enumerate(JUDGMENT_COLORS):
-        delay = 0.70 + index * 0.06
-        alpha = _ease((age - delay) / 0.26, FADE)
+        alpha, progress = animations.count_row(age, index)
         x = 256.0 + index % 3 * 128.0
         baseline = 380.0 + index // 3 * 30.0
-        text = str(int(result[index] * _count_up((age - delay) / 0.45) + 0.5)) if result[6] >= 0 else "-"
+        text = str(int(result[index] * progress + 0.5)) if result[6] >= 0 else "-"
         _image(canvas, ("clear_judgment_label", index), JUDGMENT_LABELS[index], x, baseline - 6.0, alpha, tint=tint)
         _number(canvas, ("clear_judgment_value", index), text, x + 24.8, baseline, BODY_SIZE, tint, alpha)
 
-    pop = _ease((age - 1.55) / 0.24, POP)
-    alpha, scale = unit(pop), 0.6 + 0.4 * pop
+    alpha, scale = animations.statistics_pop(age)
     baseline = 436.0 + 4.0 * scale
     _image(canvas, "clear_checkpoint_label", JUDGMENT_LABELS[6], CENTER, baseline - 6.0 * scale,
            alpha, scale=scale, tint=INK)
@@ -231,7 +190,7 @@ def clear_result(canvas, name, result, age, combo_result=()):
     按通关时钟绘制屏内结算及其入场动画。
     """
     # 遮罩放在屏面前，覆盖发光外框以内的 728×472 区域。
-    _image(canvas, "clear_mask", MASK, CENTER, 256.0, _ease(age / 0.26, FADE), depth=1, size=(728, 472))
+    _image(canvas, "clear_mask", MASK, CENTER, 256.0, animations.RESULT_MASK(age), depth=1, size=(728, 472))
     _heading(canvas, name, age)
     _metric_ring(canvas, ACCURACY_RING, result[6], 10000, age, percent=True)
     combo, note_count = combo_result or (-1, 1)

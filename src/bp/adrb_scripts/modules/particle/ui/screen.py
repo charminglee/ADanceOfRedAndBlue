@@ -16,16 +16,14 @@
 from ....common.constant import Data, ScreenMode
 from ....nuoyanlib import client as nyl
 from ...arcade.layout import ORIENTATIONS
-from ...arcade.page_transition import TILE_DOMINO
+from . import animations
 from .atlas import Sprite
 from .calibration import CalibrationUI
 from .combo import ComboHUD
-from .domino import domino_sprites
 from .hud import reload_notice, song_hud
 from .pages import map_numbers, page_buttons
 from .settings import SettingsMenu
 from .song_select import SongSelect
-from .timeline import smooth
 from .widgets import Canvas
 
 
@@ -224,7 +222,8 @@ class ScreenUI(object):
         point = self.menu.selected(state).center if keyboard and self.menu.page else None
 
         if mode in (ScreenMode.IDLE, ScreenMode.SELECT):
-            map_numbers(canvas, state, args.map_offset, args.map_reveal)
+            map_opacity = animations.smooth(args.map_reveal)
+            map_numbers(canvas, state, args.map_offset, map_opacity)
         elif mode == ScreenMode.SONGS:
             if not self.songs or self.songs_local != bool(local):
                 self.songs_local = bool(local)
@@ -252,7 +251,7 @@ class ScreenUI(object):
         if local:
             reload_notice(canvas, local.reload_status)
             if mode == ScreenMode.SELECT:
-                self.menu.draw_entry(canvas, now, args.map_reveal)
+                self.menu.draw_entry(canvas, now, map_opacity)
             offset_ms = int(round(local.input_offset * 1000.0))
             self._draw_menu(canvas, point, now, offset_ms)
         self.sprites = canvas.sprites
@@ -263,20 +262,7 @@ class ScreenUI(object):
             return
 
         effect, progress = transition
-        if effect == TILE_DOMINO:
-            self.surface.draw(domino_sprites(self.departure, self.sprites, progress))
-            return
-
-        if progress < 0.5:
-            sprites = self.departure
-            alpha = 1.0 - smooth(progress / 0.44)
-        else:
-            sprites = self.sprites
-            alpha = smooth((progress - 0.56) / (1.0 - 0.56))
-        self.surface.draw({
-            key: sprite.with_opacity(alpha)
-            for key, sprite in sprites.iteritems()
-        } if alpha > 0.0 else {})
+        self.surface.draw(animations.transition_sprites(self.departure, self.sprites, effect, progress))
 
     def _draw_menu(self, canvas, point, now, offset_ms):
         """

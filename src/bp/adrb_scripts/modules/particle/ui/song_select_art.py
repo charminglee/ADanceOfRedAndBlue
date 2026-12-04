@@ -14,9 +14,9 @@
 
 
 from ....common.worlds import SONG_COVER_EFFECT_PREFIX, WORLDS
+from . import animations
 from .atlas import Atlas, Region, glow
 from .font_layout import SONG_CREDITS
-from .timeline import Transition, press_scale, smooth, unit
 from .widgets import BODY_SIZE, SUBTITLE_SIZE, TITLE_SIZE, Button, Label, label
 
 
@@ -41,7 +41,6 @@ NO_FAIL_RECT = (ROW_RIGHT - MODE_BUTTON_WIDTH, 38, MODE_BUTTON_WIDTH, BUTTON_HEI
 MODE_ICON_RECT = (
     (MODE_BUTTON_WIDTH - MODE_ICON_SIZE) * 0.5, (BUTTON_HEIGHT - MODE_ICON_SIZE) * 0.5, MODE_ICON_SIZE, MODE_ICON_SIZE,
 )
-PAGE_EXIT = 0.24
 # 选曲背景要越过屏面着色器略微提前写入的深度。
 LAYER_OFFSET = 2
 WHITE = (1.0, 1.0, 1.0)
@@ -95,20 +94,6 @@ COVER_FRAME = Region(ART, 1832, 788, 214, 214)
 GLYPHS = u"0123456789/.%—"
 WORLD_TITLES = {world['id']: Label(world['name'], 512, 44, TITLE_SIZE, align=0.0, shadow=True) for world in WORLDS}
 DIGITS = {glyph: Label(glyph, 14, 22, BODY_SIZE) for glyph in GLYPHS + " "}
-
-
-def pager_enter(age):
-    """
-    计算翻页按钮开始入场后的透明度。
-    """
-    return smooth(age / 0.26)
-
-
-def pager_leave(age):
-    """
-    计算翻页按钮开始退场后的透明度。
-    """
-    return 1.0 - unit(age / 0.22)
 
 
 def song_details(name, path):
@@ -206,15 +191,12 @@ class SongButton(Button):
         将悬停、按压回弹和闪光应用到卡面及其内容。
         """
         if self.key not in focus:
-            focus[self.key] = Transition(0.12)
+            focus[self.key] = animations.Transition(animations.FOCUS_DURATION)
         hover = focus[self.key]
         hover.set(float(self.enabled and self.hit(point)), now)
-        flash = 0.0
-        if pressed[0] == self.key:
-            at = pressed[1]
-            scale *= press_scale(now, at)
-            flash = min(smooth((now - at) / 0.06), 1.0 - smooth((now - at - 0.06) / 0.14))
-        return CardPose(canvas, self, alpha, offset, scale, hover.value(now), flash)
+        press_at = pressed[1] if pressed[0] == self.key else None
+        press_scale, flash = animations.press_pose(press_at, now)
+        return CardPose(canvas, self, alpha, offset, scale * press_scale, hover.value(now), flash)
 
 
 class CardPose(object):
@@ -228,7 +210,8 @@ class CardPose(object):
         self.scale = scale
         left, top, width, height = button.rect
         self.left = left + offset + width * (1.0 - scale) * 0.5
-        self.top = top - 4.0 * focus + height * (1.0 - scale) * 0.5
+        lift, self.icon_scale = animations.focus_pose(focus)
+        self.top = top + lift + height * (1.0 - scale) * 0.5
 
         skin = button.skin
         self.frame_rect = (-12, -12, width + 24, height + 24)

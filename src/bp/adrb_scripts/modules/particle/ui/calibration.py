@@ -17,12 +17,12 @@ import math
 
 from ...arcade.calibration import CalibrationPhase
 from ...arcade.config import CALIBRATION_OFFSET_BUTTONS, CALIBRATION_ORBIT_CENTER
+from . import animations
 from .atlas import SOLID
 from .pause import (
-    DIVIDER, LIGHTS, WHITE, OffsetAdjustment, OffsetButton, _image, calibration_region, draw_milliseconds, shake_offset,
+    DIVIDER, LIGHTS, WHITE, OffsetAdjustment, OffsetButton, _image, calibration_region, draw_milliseconds,
 )
 from .texts import CALIBRATION_RANKS
-from .timeline import smooth, unit
 from .widgets import BODY_SIZE, MUTED, SUBTITLE_SIZE, TITLE_SIZE, Label, label
 
 
@@ -36,8 +36,6 @@ ORBIT_RADIUS = 0.168 * 512.0
 INK = (242.0 / 255, 242.0 / 255, 235.0 / 255)
 TEAL = (102.0 / 255, 219.0 / 255, 176.0 / 255)
 EMPTY_PIP = (34.0 / 255, 41.0 / 255, 56.0 / 255)
-EXIT_DURATION = 0.12
-ENTER_DURATION = 0.20
 
 
 TITLE = label("calibration", 104, 48, TITLE_SIZE, shadow=True)
@@ -77,26 +75,18 @@ def _place(canvas, key, region, left, top, alpha, tint=WHITE):
     _image(canvas, key, region, left + region.width * 0.25, top + region.height * 0.25, alpha, tint=tint)
 
 
-def _ease_out(value):
-    """
-    在停止前衰减入场位移。
-    """
-    return 1.0 - (1.0 - unit(value)) ** 3
-
-
 def _draw_header(canvas, age, alpha):
     """
     准备页使用与暂停页相同的错色标题、分隔线和红蓝端点。
     """
-    drop = _ease_out((age - 0.04) / 0.30)
-    _place(canvas, "calibration_title", TITLE, 332.0, 92.0 - 12.0 * (1.0 - drop), alpha * drop)
-    spread = _ease_out((age - 0.08) / 0.32)
+    drop, title_offset, spread, diamond, _ = animations.MENU_HEADING(age)
+    _place(canvas, "calibration_title", TITLE, 332.0, 92.0 + title_offset, alpha * drop)
     if spread:
         _image(canvas, "calibration_divider", DIVIDER, 384.0, 152.0, alpha, size=(224.0 * spread, 2.0))
         for index, direction in enumerate((-1, 1)):
             _image(canvas, ("calibration_cap", index), LIGHTS[index],
                    384.0 + direction * 115.0 * spread, 152.0, alpha * spread, 10)
-    _image(canvas, "calibration_diamond", LIGHTS[2], 384.0, 152.0, alpha * smooth((age - 0.26) / 0.20), 11)
+    _image(canvas, "calibration_diamond", LIGHTS[2], 384.0, 152.0, alpha * diamond, 11)
 
 
 class CalibrationUI(object):
@@ -123,7 +113,7 @@ class CalibrationUI(object):
             self.previous = self.current
             self.phase = phase
             self.changed_at = now
-            self.enter_at = now if self.previous is None else now + EXIT_DURATION
+            self.enter_at = now if self.previous is None else now + animations.PANEL_FADE_OUT.duration
             self.adjustment.reset_value()
         elif phase == CalibrationPhase.SAMPLING and calibration[5] != self.current[5]:
             self.sample_at = now
@@ -136,13 +126,12 @@ class CalibrationUI(object):
             self._draw_samples(canvas, calibration, now, elapsed)
 
         if now < self.enter_at:
-            self._draw_panel(canvas, self.previous, now, 1.0, unit((self.enter_at - now) / EXIT_DURATION),
-                             0.0, point, pressed, keyboard, mobile)
+            alpha = animations.PANEL_FADE_OUT(self.enter_at - now)
+            self._draw_panel(canvas, self.previous, now, 1.0, alpha, 0.0, point, pressed, keyboard, mobile)
             return
         self.previous = None
-        arrival = _ease_out((now - self.enter_at) / ENTER_DURATION)
-        self._draw_panel(canvas, calibration, now, now - self.changed_at, arrival,
-                         12.0 * (1.0 - arrival), point, pressed, keyboard, mobile)
+        alpha, shift = animations.PANEL_SLIDE_IN(now - self.enter_at)
+        self._draw_panel(canvas, calibration, now, now - self.changed_at, alpha, shift, point, pressed, keyboard, mobile)
 
     def _draw_panel(self, canvas, calibration, now, age, alpha, shift, point, pressed, keyboard, mobile):
         """
@@ -167,7 +156,7 @@ class CalibrationUI(object):
             return
 
         if phase == CalibrationPhase.OVERLOAD:
-            shift += shake_offset(age)
+            shift += animations.REJECTION_SHAKE(age)
         left = PANEL_LEFT + shift
         heading, tint = HEADS[phase]
         _place(canvas, "calibration_head", heading, left, PANEL_TOP, alpha, tint)
@@ -212,7 +201,7 @@ class CalibrationUI(object):
         """
         phase = calibration[0]
         samples = calibration[5]
-        self.axis_angle += (calibration[4] - self.axis_angle) * (1.0 - math.exp(-elapsed / 0.08))
+        self.axis_angle = animations.follow(self.axis_angle, calibration[4], elapsed, animations.AXIS_RESPONSE)
         if len(samples) >= 4 and phase != CalibrationPhase.OVERLOAD:
             dx = ORBIT_RADIUS * math.cos(self.axis_angle)
             dy = -ORBIT_RADIUS * math.sin(self.axis_angle)
@@ -229,9 +218,5 @@ class CalibrationUI(object):
             y = ORBIT_Y - ORBIT_RADIUS * math.sin(angle)
             scale = 1.0
             if index == len(samples) - 1 and phase == CalibrationPhase.SAMPLING:
-                progress = unit((now - self.sample_at) / 0.18)
-                scale = (
-                    1.35 * _ease_out(progress / 0.60) if progress < 0.60
-                    else 1.35 - 0.35 * smooth((progress - 0.60) / 0.40)
-                )
+                scale = animations.rebound_scale(now - self.sample_at)
             _image(canvas, ("mark", index), MARKS[outlier], x, y, alpha, 10, scale)

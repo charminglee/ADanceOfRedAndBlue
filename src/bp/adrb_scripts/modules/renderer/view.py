@@ -250,7 +250,7 @@ class ScreenView(object):
         else:
             reveal = min(1.0, elapsed / INTRO_DURATION) if state['menu_intro'] else 1.0
             self.map_offset = menu_camera_offset(state['menu'], elapsed)
-            self.map_reveal = reveal * reveal * (3.0 - 2.0 * reveal)
+            self.map_reveal = reveal
             map_view = (self.map_offset, reveal, state['resume_world'])
 
         frame, self.ball_positions = draw_planets(
