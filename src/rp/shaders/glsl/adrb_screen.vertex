@@ -1,0 +1,285 @@
+// __multiversion__
+// This signals the loading code to prepend either #version 100 or #version 300 es as apropriate.
+#include "entityVertexUtil.h"
+#include "adrb_track_layout.h"
+#include "adrb_render_word.h"
+
+varying vec4 light;
+varying vec4 fogColor;
+
+#ifdef RNGL_LOCAL_LIGHT
+varying vec4 worldSpacePos;
+varying vec4 worldSpaceNormal;
+#endif
+
+uniform highp vec4 EXTRA_ACTOR_UNIFORM1;
+uniform highp vec4 EXTRA_ACTOR_UNIFORM2;
+uniform highp vec4 EXTRA_ACTOR_UNIFORM3;
+uniform highp vec4 EXTRA_ACTOR_UNIFORM4;
+
+// 预计算拖尾和双球引路的紧致包围盒（仅传连续浮点区间，免疫透视插值舍入误差）。
+varying highp vec4 adrbTrailBounds;
+varying highp vec4 adrbFlightBounds;
+
+const highp float VS_SMOKE_LIFETIME = 0.42;
+const highp float VS_SMOKE_SAMPLE_SECONDS = VS_SMOKE_LIFETIME / 8.0;
+const highp float VS_FLIGHT_LANDED = 4.0;
+const highp vec2 VS_BOARD_GRID_SCALE = vec2(0.112 / 1.5, -0.112);
+
+highp vec2 vsSplitBoardWord(highp float word, highp float base) {
+    highp vec3 digits = decodeRenderWord(word) * (vec3(1.0, 1024.0, 1048576.0) / base);
+    return vec2(dot(fract(digits), vec3(base)), dot(floor(digits), vec3(1.0)));
+}
+
+void vsAccumulateHistoryBounds(
+    highp vec4 history, bool shrinking, bool hasLiveHead, vec2 headPos, bool includeOrigin, out highp vec4 bounds
+) {
+    if (all(equal(abs(history), vec4(1.0)))) {
+        bounds = vec4(1.0, 1.0, -1.0, -1.0);
+        return;
+    }
+    bool opening = history.x < 0.0;
+    float coordinateScale = opening ? 31.0 : 8.0;
+    vec2 lo = vec2(1000.0);
+    vec2 hi = vec2(-1000.0);
+    bool anyPoint = false;
+
+    for (int i = 0; i < 4; ++i) {
+        if (shrinking) coordinateScale = history[i] < 0.0 ? 31.0 : 8.0;
+        highp float word = abs(history[i]);
+        if (word <= 1.0) continue;
+        highp vec3 digits = decodeRenderWord(word);
+        highp vec2 codes = vec2(
+            digits.x + 1024.0 * mod(digits.y, 32.0),
+            floor(digits.y / 32.0) + 32.0 * digits.z
+        );
+        for (int j = 0; j < 2; ++j) {
+            highp float code = codes[j];
+            if (code < 0.5) continue;
+            vec2 center = (vec2(mod(code, 64.0), mod(floor(code / 64.0), 64.0)) - 32.0) / coordinateScale;
+            lo = min(lo, center);
+            hi = max(hi, center);
+            anyPoint = true;
+        }
+    }
+
+    if (!anyPoint) {
+        bounds = vec4(1.0, 1.0, -1.0, -1.0);
+        return;
+    }
+    if (hasLiveHead) {
+        lo = min(lo, headPos);
+        hi = max(hi, headPos);
+        if (includeOrigin) {
+            lo = min(lo, vec2(0.0));
+            hi = max(hi, vec2(0.0));
+        }
+    }
+    // 外扩覆盖最大火花射程（0.8）、圆弧弓高与量化偏移。
+    float pad = shrinking ? 1.0 : 0.95;
+    bounds = vec4(lo - vec2(pad), hi + vec2(pad));
+}
+
+highp vec4 vsFlightUvAt(
+    highp vec2 startXy, highp vec2 guideXy, highp vec2 finishXy,
+    highp vec2 depDriftUv, highp vec2 arrDriftUv,
+    highp vec3 radii, highp vec2 angles, highp vec2 speeds, highp float time
+) {
+    highp float t = clamp(time, 0.0, 1.0);
+    highp float travel = t * t * t * (t * (6.0 * t - 15.0) + 10.0);
+    highp float rest = 1.0 - travel;
+    highp vec3 w = vec3(rest * rest, 2.0 * rest * travel, travel * travel);
+    highp float leave = t * (1.0 - t) * (1.0 - t);
+    highp float arrive = t * t * (1.0 - t);
+    highp vec2 center = startXy * w.x + guideXy * w.y + finishXy * w.z
+        + depDriftUv * leave - arrDriftUv * arrive - vec2(0.5);
+    highp float radius = dot(radii, w);
+    highp float angle = angles.x + angles.y * t * t * (3.0 - 2.0 * t)
+        + speeds.x * leave - speeds.y * arrive;
+    highp vec2 swing = vec2(cos(angle) * (1.0 / 1.5), sin(angle)) * radius;
+    return vec4(center + swing, center - swing);
+}
+
+highp vec4 vsComputeFlightBounds(
+    highp vec3 timing, highp vec3 orbitRaw, highp vec3 startRaw, highp vec3 finishRaw,
+    highp vec2 guideRaw, highp float maxViewScale
+) {
+    bool landed = timing.z >= VS_FLIGHT_LANDED;
+    highp float time = landed ? 1.0 : timing.x;
+    highp float duration = timing.y;
+    if (duration <= 0.0) {
+        return vec4(2.0, 2.0, -1.0, -1.0);
+    }
+    highp float elapsed = landed ? duration + timing.x * VS_SMOKE_LIFETIME : time * duration;
+    highp float emissionEnd = min(elapsed, duration);
+    highp float firstTick = max(0.0, floor((elapsed - VS_SMOKE_LIFETIME) / VS_SMOKE_SAMPLE_SECONDS));
+    if (landed && firstTick * VS_SMOKE_SAMPLE_SECONDS >= emissionEnd) {
+        return vec4(2.0, 2.0, -1.0, -1.0);
+    }
+
+    highp vec3 start = startRaw / 512.0;
+    highp vec3 finish = finishRaw / 512.0;
+    highp vec2 guide = guideRaw / 512.0;
+    highp vec3 orbit = orbitRaw * (6.283185307179586 / vec3(1024.0, 512.0, 500.0));
+    highp float total = start.z + finish.z;
+    highp float diff = start.z - finish.z;
+    highp float guideRadius = 0.25 * total + 0.65 * diff * diff / max(0.001, total);
+    if (total == 0.0) guideRadius = abs(VS_BOARD_GRID_SCALE.y);
+
+    bool fromMap = mod(timing.z, 2.0) > 0.5;
+    float driftSign = mod(timing.z, VS_FLIGHT_LANDED) >= 2.0 ? -1.0 : 1.0;
+    highp vec2 speeds = fromMap ? vec2(orbit.z, 0.0) : vec2(0.0, orbit.z);
+    highp float endAngle = orbit.x + orbit.y;
+    highp vec2 depDriftUv = driftSign * start.z * speeds.x * vec2(sin(orbit.x) * (1.0 / 1.5), -cos(orbit.x));
+    highp vec2 arrDriftUv = driftSign * finish.z * speeds.y * vec2(sin(endAngle) * (1.0 / 1.5), -cos(endAngle));
+    highp vec3 radii = vec3(start.z, guideRadius, finish.z);
+
+    highp float startPhase = firstTick * (VS_SMOKE_SAMPLE_SECONDS / duration);
+    highp float endPhase = emissionEnd / duration;
+    highp vec4 pHead = vsFlightUvAt(start.xy, guide, finish.xy, depDriftUv, arrDriftUv, radii, orbit.xy, speeds, time);
+    highp vec4 pStart = vsFlightUvAt(
+        start.xy, guide, finish.xy, depDriftUv, arrDriftUv, radii, orbit.xy, speeds, startPhase
+    );
+    highp vec4 pMid = vsFlightUvAt(
+        start.xy, guide, finish.xy, depDriftUv, arrDriftUv, radii, orbit.xy, speeds, 0.5 * (startPhase + endPhase)
+    );
+
+    highp vec2 lo = min(min(min(pHead.xy, pHead.zw), min(pStart.xy, pStart.zw)), min(pMid.xy, pMid.zw));
+    highp vec2 hi = max(max(max(pHead.xy, pHead.zw), max(pStart.xy, pStart.zw)), max(pMid.xy, pMid.zw));
+    highp vec2 uvPad = vec2(1.4 / 1.5, 1.4) * abs(VS_BOARD_GRID_SCALE.y) * maxViewScale;
+    return vec4(lo - uvPad, hi + uvPad);
+}
+
+void computeAdrbVaryings() {
+    highp vec4 u1 = EXTRA_ACTOR_UNIFORM1;
+    // 若屏幕未启用或当前平台 VS 未绑定方块实体 uniform，输出宽松回退值，交由片元侧安全兜底。
+    if (u1.x >= 0.0) {
+        adrbTrailBounds = vec4(-4.5, -4.5, 4.5, 4.5);
+        adrbFlightBounds = vec4(-0.1, -0.1, 1.1, 1.1);
+        return;
+    }
+
+    highp vec4 u2 = EXTRA_ACTOR_UNIFORM2;
+    highp vec4 u3 = EXTRA_ACTOR_UNIFORM3;
+    highp vec4 u4 = EXTRA_ACTOR_UNIFORM4;
+    highp vec3 screen = decodeRenderWord(u1.x);
+    float mode = mod(screen.z, 8.0);
+    adrbTrailBounds = vec4(1.0, 1.0, -1.0, -1.0);
+    adrbFlightBounds = vec4(2.0, 2.0, -1.0, -1.0);
+
+    bool domino = mode == 2.0 && u1.z >= 2.0;
+    bool mapTail = mode == 2.0 && u1.z < 0.0;
+    bool boardTail = mode == 3.0 && u2.z <= -1.0;
+    highp float flightClock = mapTail ? u1.z : u1.y;
+    bool packedFlight = flightClock < 0.0 && flightClock > -1.0;
+
+    float clock = floor(screen.z / 16.0);
+    float liveLink = floor(screen.x / 256.0);
+
+    if (domino) {
+        adrbTrailBounds = vec4(-4.5, -4.5, 4.5, 4.5);
+    } else if (mode == 4.0 || mode == 7.0) {
+        bool full = mod(liveLink, 2.0) > 0.5;
+        float count = full ? 8.0 : floor(clock / 8.0);
+        if (count >= 0.5) {
+            adrbTrailBounds = vec4(-1.86, -1.86, 1.86, 1.86);
+        }
+    } else if (!packedFlight || mapTail) {
+        if (mode == 1.0) {
+            highp float heading = screen.y * (6.2831853 / 1023.0);
+            vec2 headPos = vec2(cos(heading), sin(heading)) * min(1.0, u1.z);
+            vsAccumulateHistoryBounds(
+                vec4(u1.y, u1.w, u2.zw), false, liveLink > 0.5, headPos, u1.y < 0.0, adrbTrailBounds
+            );
+        } else if (mode == 2.0) {
+            highp float heading = screen.y * (6.2831853 / 1023.0);
+            vec2 headPos = vec2(cos(heading), sin(heading)) * min(1.0, u2.w);
+            vsAccumulateHistoryBounds(
+                vec4(u1.y, u1.w, u2.yz), false, liveLink > 0.5, headPos, u1.y < 0.0, adrbTrailBounds
+            );
+        } else if (mode == 3.0 || mode == 5.0) {
+            bool shrinking = mode == 5.0;
+            highp vec4 history = shrinking ? vec4(u1.y, u1.w, u2.z, u2.w) : vec4(u1.y, u1.w, u2.w, u2.y);
+            vec2 headPos = vec2(0.0);
+            if (liveLink > 0.5) {
+                highp float px = vsSplitBoardWord(u4.x, 65536.0).x;
+                highp float py = vsSplitBoardWord(u4.y, 65536.0).x;
+                vec2 orbit = (vec2(px, py) - 30000.0) / 10000.0;
+                float len = length(orbit);
+                if (len > 0.0001) headPos = orbit / len;
+            }
+            vsAccumulateHistoryBounds(
+                history, shrinking, liveLink > 0.5, headPos, shrinking || history.x < 0.0, adrbTrailBounds
+            );
+        }
+    }
+
+    if (packedFlight) {
+        highp vec3 timing = decodeRenderWord(flightClock * 2.0) / vec3(1023.0, 500.0, 1.0);
+        highp vec4 path = mapTail ? u4 : vec4(u1.w, u2.yzw);
+        highp float maxViewScale = 1.0;
+        if (mode < 6.0 && mode != 1.0 && mode != 2.0) {
+            highp vec3 cam = decodeRenderWord(u1.z);
+            highp float scale = floor(cam.y / 16.0) + 64.0 * mod(cam.z, 128.0);
+            highp float zoom = scale > 0.0
+                ? (1.0 + mod(scale, 256.0) / 256.0) * exp2(floor(scale / 256.0) - 16.0) : 1.0;
+            maxViewScale = max(1.0, 1.0 / max(0.25, zoom));
+        }
+        adrbFlightBounds = vsComputeFlightBounds(
+            timing, decodeRenderWord(path.x), decodeRenderWord(path.y), decodeRenderWord(path.z),
+            decodeRenderWord(path.w).xy, maxViewScale
+        );
+    } else if (boardTail) {
+        highp vec2 tempo = vsSplitBoardWord(u2.x, 1024.0);
+        highp vec2 clockWord = vsSplitBoardWord(u3.z, 16777216.0);
+        highp vec2 floorWord = vsSplitBoardWord(u3.w, TRACK_FLOOR_BASE);
+        highp vec2 planetX = vsSplitBoardWord(u4.x, 65536.0);
+        highp vec2 planetY = vsSplitBoardWord(u4.y, 65536.0);
+        highp vec4 labels = vec4(
+            mod(planetX.y, 8192.0), mod(planetY.y, 8192.0), mod(tempo.y, 8192.0),
+            floorWord.y + 4096.0 * floor(planetY.y / 8192.0)
+        );
+        highp float lastLabel = floor(tempo.y / 8192.0) + 128.0 * clockWord.y;
+        highp vec4 points = vec4(labels.yzw, lastLabel);
+        highp float age = dot(floor(points / 1024.0), vec4(1.0, 8.0, 64.0, 512.0)) / 1023.0;
+        highp float flags = floor(labels.x / 1024.0);
+        points = mod(points, 1024.0);
+        highp vec3 orbit = vec3(mod(labels.x, 1024.0), floor(0.85 * 512.0 + 0.5), mod(flags, 2.0) * screen.y);
+        highp vec3 cam = decodeRenderWord(u1.z);
+        highp float scale = floor(cam.y / 16.0) + 64.0 * mod(cam.z, 128.0);
+        highp float zoom = scale > 0.0
+            ? (1.0 + mod(scale, 256.0) / 256.0) * exp2(floor(scale / 256.0) - 16.0) : 1.0;
+        adrbFlightBounds = vsComputeFlightBounds(
+            vec3(age, screen.y / 500.0, flags), orbit, decodeRenderWord(u2.z),
+            vec3(points.xy, 0.0), points.zw, max(1.0, 1.0 / max(0.25, zoom))
+        );
+    }
+}
+
+void main() {
+    POS4 entitySpacePosition, entitySpaceNormal;
+    getEntitySpacePositionAndNormal(entitySpacePosition, entitySpaceNormal);
+
+    calculateOverlayColor();
+    calculateGlint();
+    entityCommonVert();
+
+    light = getLightColor(entitySpacePosition, entitySpaceNormal);
+
+    uv = TEXCOORD_0;
+    applyUVAnim(uv);
+
+    calculateSpecificProcess(entitySpacePosition, entitySpaceNormal);
+
+    POS4 projSpacePos = WORLDVIEWPROJ * entitySpacePosition;
+    gl_Position = projSpacePos;
+
+#ifdef RNGL_LOCAL_LIGHT
+    worldSpacePos = WORLD * entitySpacePosition;
+    worldSpaceNormal = WORLD * entitySpaceNormal;
+    worldSpaceNormal.xyz = normalize(worldSpaceNormal.xyz);
+#endif
+
+    fogColor = getFogColor(projSpacePos);
+    computeAdrbVaryings();
+}

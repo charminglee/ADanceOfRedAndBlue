@@ -2,6 +2,7 @@
     "materials": {
         "version": "1.0.0",
         "adrb_screen:entity_alphatest": {
+            "vertexShader": "shaders/adrb_screen.vertex",
             "fragmentShader": "shaders/adrb_screen.fragment",
             "msaaSupport": "Both",
             "+samplerStates": [

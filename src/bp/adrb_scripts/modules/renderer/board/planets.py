@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-12-01
+#   Date  : 2026-12-05
 #  ⠀
 # =================================================
 
@@ -107,6 +107,8 @@ class SmokeTrail(object):
         """
         self.samples = [()] * SMOKE_SAMPLES
         self.last_frame = ()
+        self._cached_key = ()
+        self._cached_words = ()
 
     def seed(self, step, at, pivot, color, heading, radius):
         """
@@ -132,6 +134,7 @@ class SmokeTrail(object):
         cursor = (now - self.clock_start) / SMOKE_PERIOD
         tick = int(cursor)
         link = 0
+        dirty = False
 
         # 换位时只中断发射路径，保留已有粒子的坐标和出生时刻。
         if position_before is None or last_step != step:
@@ -156,6 +159,7 @@ class SmokeTrail(object):
                 self.samples[sample_tick % SMOKE_SAMPLES] = (
                     sample_tick, step, heading, radius, x, y, color, sample_link,
                 )
+                dirty = True
 
             newest = self.samples[tick % SMOKE_SAMPLES]
             if newest and newest[:2] == (tick, step):
@@ -163,6 +167,12 @@ class SmokeTrail(object):
                 link = _smoke_link(heading, radius, newest[2], newest[3], orbit_radius)
 
         self.last_frame = (step if position_before is not None else None, tick, now)
+
+        clock = tick % SMOKE_SAMPLES * SMOKE_SAMPLES + int((cursor - tick) * SMOKE_SAMPLES)
+        # 采样点与量化参数未变时复用上一帧编码，避免每帧重复打包。
+        cache_key = (tick, pivot, launch, orbit_radius, shrinking)
+        if not dirty and cache_key == self._cached_key:
+            return self._cached_words, clock, link
 
         # 每点使用两组六位坐标、球色和曲线类型，两个点占一个 float32。
         words = []
@@ -191,8 +201,9 @@ class SmokeTrail(object):
                     code = x + SMOKE_COORD_BASE * (y + SMOKE_COORD_BASE * (sample_color + 2 * sample_link))
                 codes.append(code)
             words.append((-1.0 if fine else 1.0) * pack_render_word(codes, SMOKE_SAMPLE_BASE))
-        clock = tick % SMOKE_SAMPLES * SMOKE_SAMPLES + int((cursor - tick) * SMOKE_SAMPLES)
-        return tuple(words), clock, link
+        self._cached_key = cache_key
+        self._cached_words = tuple(words)
+        return self._cached_words, clock, link
 
 
 class PlanetMotion(object):

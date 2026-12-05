@@ -5,6 +5,8 @@ LAYOUT_BINDING(0) uniform sampler2D TEXTURE_0;
 LAYOUT_BINDING(1) uniform sampler2D TEXTURE_1;
 LAYOUT_BINDING(2) uniform highp sampler2D TEXTURE_2;
 varying vec4 fogColor;
+varying highp vec4 adrbTrailBounds;
+varying highp vec4 adrbFlightBounds;
 uniform highp vec4 EXTRA_ACTOR_UNIFORM1;
 uniform highp vec4 EXTRA_ACTOR_UNIFORM2;
 uniform highp vec4 EXTRA_ACTOR_UNIFORM3;

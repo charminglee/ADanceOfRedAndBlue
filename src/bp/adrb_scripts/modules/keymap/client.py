@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-12-02
+#   Date  : 2026-12-05
 #  ⠀
 # =================================================
 
@@ -230,7 +230,9 @@ class KeymapClient(BaseClient):
         """
         执行开发快捷键，仅在街机内广播重载结果。
         """
-        updated = client_api.ReloadOneShader("glsl/adrb_screen.fragment")
+        vertex_updated = client_api.ReloadOneShader("glsl/adrb_screen.vertex")
+        fragment_updated = client_api.ReloadOneShader("glsl/adrb_screen.fragment")
+        updated = vertex_updated and fragment_updated
         if self.active:
             self.BroadcastEvent(ClientEvent.AdrbShadersReloaded, {'updated': updated})
 

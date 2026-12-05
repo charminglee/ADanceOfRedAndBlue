@@ -78,6 +78,12 @@ vec3 smokeColor(vec3 color, vec3 accent, vec2 coverage) {
     return color * (1.0 - coverage.x) + accent * coverage.y;
 }
 
+void blendSmokeFrontToBack(inout vec3 accum, inout float transmittance, vec3 accent, vec2 coverage) {
+    if (coverage.x <= 0.0) return;
+    accum += transmittance * accent * coverage.y;
+    transmittance *= 1.0 - coverage.x;
+}
+
 vec2 smokeCoverage(vec2 offset, float age, float clock) {
     float radius = mix(MOVING_BALL_RADIUS, SMOKE_RADIUS, smoothstep(0.0, 0.14, age)) * (1.0 - 0.48 * age);
     float bounds = radius * (1.0 + SMOKE_ROUGHNESS);
@@ -96,6 +102,28 @@ vec2 smokeCoverage(vec2 offset, float age, float clock) {
     float falloff = 1.0 - smoothstep(0.035 * widthSquared, widthSquared, distanceSquared);
     float opacity = 0.94 * (1.0 - smoothstep(0.05, 1.0, age)) * falloff * (1.0 + 0.06 * wisp);
     return vec2(opacity, opacity * mix(0.89, 0.49, age));
+}
+
+// 在同一连续段内用无三角函数评分筛选主导样本，结算时仅计算一次烟纹扰动。
+void considerSmoke(inout vec4 best, vec2 offset, float age) {
+    float radius = mix(MOVING_BALL_RADIUS, SMOKE_RADIUS, smoothstep(0.0, 0.14, age)) * (1.0 - 0.48 * age);
+    float bounds = radius * (1.0 + SMOKE_ROUGHNESS);
+    float boundsSquared = bounds * bounds;
+    float distanceSquared = dot(offset, offset);
+    if (distanceSquared >= boundsSquared) {
+        return;
+    }
+    float score = (1.0 - smoothstep(0.05, 1.0, age)) * (1.0 - distanceSquared / boundsSquared);
+    if (score > best.w) {
+        best = vec4(offset, age, score);
+    }
+}
+
+void flushSmokeGroup(inout vec3 accum, inout float transmittance, inout vec4 best, vec3 accent, float clock) {
+    if (best.w > 0.0) {
+        blendSmokeFrontToBack(accum, transmittance, accent, smokeCoverage(best.xy, best.z, clock));
+        best = vec4(0.0);
+    }
 }
 
 vec4 spiralSample(vec2 direction, vec2 remaining, float sweep, float progress) {
@@ -125,36 +153,38 @@ vec2 spiralCenter(vec2 point, vec2 from, vec2 to, inout float progress) {
     return spiralSample(direction, remaining, sweep, progress).xy;
 }
 
-vec2 smokeSegment(
-    vec2 point, vec2 from, vec2 to, float link, vec2 pivot, float age, float interval, float clock, bool spiral
+void smokeSegment(
+    inout vec4 best, vec2 point, vec2 from, vec2 to, float link, vec2 pivot, float age, float interval, bool spiral
 ) {
-    vec2 radial = point - pivot;
-    float radiusSquared = dot(radial, radial);
-    if (link > 1.5 && (radiusSquared < (1.0 - SMOKE_MAX_RADIUS) * (1.0 - SMOKE_MAX_RADIUS)
-        || radiusSquared > (1.0 + SMOKE_MAX_RADIUS) * (1.0 + SMOKE_MAX_RADIUS))) {
-        return vec2(0.0);
-    }
-
     vec2 chord = to - from;
-    float chordLength = length(chord);
+    float chordLenSq = dot(chord, chord);
     vec2 middle = (from + to) * 0.5;
     vec2 offset = point - middle;
-    float bounds = chordLength * 0.5 + SMOKE_MAX_RADIUS;
-    if (link < 1.5 && dot(offset, offset) > bounds * bounds) {
-        return vec2(0.0);
-    }
-    if (chordLength < 0.001) {
-        return smokeCoverage(offset, age, clock);
+    float offsetSq = dot(offset, offset);
+    // 短弧与直线均严格落在弦中点包围球内，先用 (a + b)^2 <= 2a^2 + 2b^2 做零 sqrt 剔除。
+    float padSq = spiral ? 0.5 : (2.0 * SMOKE_MAX_RADIUS * SMOKE_MAX_RADIUS);
+    if (offsetSq > 0.5 * chordLenSq + padSq) {
+        return;
     }
 
-    vec2 tangent = chord / chordLength;
-    float along = dot(offset, tangent);
-    float progress = clamp(0.5 + along / chordLength, 0.0, 1.0);
-    if (spiral) {
-        vec2 center = spiralCenter(point, from, to, progress);
-        return smokeCoverage(point - center, age + (1.0 - progress) * interval, clock);
-    }
     if (link > 1.5) {
+        vec2 radial = point - pivot;
+        float radiusSquared = dot(radial, radial);
+        if (radiusSquared < (1.0 - SMOKE_MAX_RADIUS) * (1.0 - SMOKE_MAX_RADIUS)
+            || radiusSquared > (1.0 + SMOKE_MAX_RADIUS) * (1.0 + SMOKE_MAX_RADIUS)) {
+            return;
+        }
+        if (chordLenSq < 0.000001) {
+            considerSmoke(best, offset, age);
+            return;
+        }
+        float chordLength = sqrt(chordLenSq);
+        float bounds = chordLength * 0.5 + SMOKE_MAX_RADIUS;
+        if (offsetSq > bounds * bounds) {
+            return;
+        }
+        vec2 tangent = chord / chordLength;
+        float along = dot(offset, tangent);
         // 走向保留半圈弧的方向，极短段的量化误差则可能使两端次序互换。
         vec2 outward = vec2(-tangent.y, tangent.x) * (link < 2.5 ? 1.0 : -1.0);
         float depth = dot(middle - pivot, outward);
@@ -165,12 +195,26 @@ vec2 smokeSegment(
         float radialLength = sqrt(radiusSquared);
         if (dot(radial, outward) >= radialLength * depth) {
             float scale = 1.0 / radialLength;
-            progress = clamp(0.5 + along * scale / chordLength, 0.0, 1.0);
-            return smokeCoverage(radial * (1.0 - scale), age + (1.0 - progress) * interval, clock);
+            float progress = clamp(0.5 + along * scale / chordLength, 0.0, 1.0);
+            considerSmoke(best, radial * (1.0 - scale), age + (1.0 - progress) * interval);
+            return;
         }
-        progress = step(0.0, along);
+        float progress = step(0.0, along);
+        considerSmoke(best, point - mix(from, to, progress), age + (1.0 - progress) * interval);
+        return;
     }
-    return smokeCoverage(point - mix(from, to, progress), age + (1.0 - progress) * interval, clock);
+
+    if (chordLenSq < 0.000001) {
+        considerSmoke(best, offset, age);
+        return;
+    }
+    float progress = clamp(0.5 + dot(offset, chord) / chordLenSq, 0.0, 1.0);
+    if (spiral) {
+        vec2 center = spiralCenter(point, from, to, progress);
+        considerSmoke(best, point - center, age + (1.0 - progress) * interval);
+        return;
+    }
+    considerSmoke(best, point - mix(from, to, progress), age + (1.0 - progress) * interval);
 }
 
 vec3 smokePivotFit(vec2 from, vec2 to, float link) {
@@ -181,38 +225,46 @@ vec3 smokePivotFit(vec2 from, vec2 to, float link) {
     return vec3(center, weight);
 }
 
-vec2 smokeCurveSegment(
-    vec2 point, vec2 before, vec2 from, vec2 to, vec2 after, float age, float interval, float clock
+void smokeCurveSegment(
+    inout vec4 best, vec2 point, vec2 before, vec2 from, vec2 to, vec2 after, float age, float interval
 ) {
-    // 相邻段共享同一切线，消除收拢拖尾逐段直连产生的折角。
+    // 相邻段共享同一切线，用 Bezier 凸包 AABB 做零 sqrt 剔除。
     vec2 firstTangent = (to - before) * 0.5;
     vec2 lastTangent = (after - from) * 0.5;
-    vec2 middle = (from + to) * 0.5;
-    float bounds = max(max(length(from - middle), length(to - middle)),
-        max(length(from + firstTangent / 3.0 - middle), length(to - lastTangent / 3.0 - middle))) + SMOKE_MAX_RADIUS;
-    if (dot(point - middle, point - middle) > bounds * bounds) return vec2(0.0);
+    vec2 ctrl1 = from + firstTangent * (1.0 / 3.0);
+    vec2 ctrl2 = to - lastTangent * (1.0 / 3.0);
+    vec2 lower = min(min(from, to), min(ctrl1, ctrl2)) - vec2(SMOKE_MAX_RADIUS);
+    vec2 upper = max(max(from, to), max(ctrl1, ctrl2)) + vec2(SMOKE_MAX_RADIUS);
+    if (any(lessThan(point, lower)) || any(greaterThan(point, upper))) {
+        return;
+    }
 
     vec2 chord = to - from;
     float progress = clamp(dot(point - from, chord) / max(0.000001, dot(chord, chord)), 0.0, 1.0);
     vec2 cubic = 2.0 * (from - to) + firstTangent + lastTangent;
     vec2 quadratic = 3.0 * (to - from) - 2.0 * firstTangent - lastTangent;
-    for (int iteration = 0; iteration < 3; ++iteration) {
-        vec2 center = ((cubic * progress + quadratic) * progress + firstTangent) * progress + from;
-        vec2 tangent = (3.0 * cubic * progress + 2.0 * quadratic) * progress + firstTangent;
-        progress = clamp(progress + dot(point - center, tangent) / max(0.000001, dot(tangent, tangent)), 0.0, 1.0);
-    }
     vec2 center = ((cubic * progress + quadratic) * progress + firstTangent) * progress + from;
-    return smokeCoverage(point - center, age + (1.0 - progress) * interval, clock);
+    vec2 tangent = (3.0 * cubic * progress + 2.0 * quadratic) * progress + firstTangent;
+    progress = clamp(progress + dot(point - center, tangent) / max(0.000001, dot(tangent, tangent)), 0.0, 1.0);
+    center = ((cubic * progress + quadratic) * progress + firstTangent) * progress + from;
+    considerSmoke(best, point - center, age + (1.0 - progress) * interval);
 }
 
-vec4 sprayTrailSparks(vec4 layer, vec2 point, float age, float slot, float blue) {
+highp float sparkHash(highp float p) {
+    p = fract(p * 0.1031);
+    p *= p + 33.33;
+    p *= p + p;
+    return fract(p);
+}
+
+vec4 sprayTrailSparks(vec4 layer, vec2 point, float age, float slot, float blue, bool frontToBack) {
     // 八个采样间隔共发射十七粒，出生时刻在各间隔内错开。
     float count = slot < 0.5 ? 3.0 : 2.0;
     vec3 accent = blue < 0.5 ? RED : BLUE;
     for (int i = 0; i < 3; ++i) {
         if (float(i) >= count) break;
         highp float seed = slot * 3.0 + float(i) + 1.0 + blue * 29.0;
-        highp float noise = fract(sin(seed * 127.1 + 31.7) * 437.585);
+        highp float noise = sparkHash(seed * 17.3 + 5.1);
         vec4 timing = fract(noise * vec4(13.7, 23.1, 51.7, 37.19));
         float delay = (float(i) + mix(0.10, 0.68, timing.x)) * (SMOKE_SAMPLE_SECONDS / count);
         float seconds = age - delay;
@@ -226,38 +278,149 @@ vec4 sprayTrailSparks(vec4 layer, vec2 point, float age, float slot, float blue)
         vec2 origin = vec2(-mix(0.11, 0.19, emission.x), side * mix(0.05, 0.16, emission.y));
         vec2 velocity = vec2(-mix(0.75, 1.66, timing.w), side * mix(0.64, 1.53, emission.z));
         vec2 center = origin + velocity * (seconds * (1.0 - 0.35 * progress));
-        vec2 offset = (point - center) / SPARK_SIZE_SCALE;
+        vec2 offset = (point - center) * (1.0 / SPARK_SIZE_SCALE);
         if (dot(offset, offset) >= 0.0036) continue;
 
         vec4 shape = fract(noise * vec4(43.17, 81.67, 19.37, 29.53));
-        float radius = (0.010 + 0.012 * pow(shape.x, 1.4)) * (1.0 - 0.44 * progress);
+        float radius = (0.010 + 0.012 * shape.x * (0.4 + 0.6 * shape.x)) * (1.0 - 0.44 * progress);
         float stretch = shape.y < 0.32 ? mix(0.009, 0.024, shape.z) : 0.004 * shape.z;
-        stretch *= remaining * sqrt(remaining);
+        stretch *= remaining * remaining;
         vec2 direction = normalize(velocity);
         float along = clamp(dot(offset, direction), -stretch, stretch);
-        float distanceToCore = length(offset - direction * along) / radius;
+        vec2 delta = offset - direction * along;
+        float outerLimit = 1.22 * radius;
+        float distSq = dot(delta, delta);
+        if (distSq >= outerLimit * outerLimit) continue;
+
+        float distanceToCore = sqrt(distSq) / radius;
         float edge = 1.0 - smoothstep(0.41, 1.22, distanceToCore);
         float core = 1.0 - smoothstep(0.0, 0.72, distanceToCore);
-        float opacity = mix(0.83, 1.0, shape.w) * min(1.0, seconds / 0.034) * pow(remaining, 0.86) * edge;
+        float fade = remaining * (1.14 - 0.14 * remaining);
+        float opacity = mix(0.83, 1.0, shape.w) * min(1.0, seconds / 0.034) * fade * edge;
         vec3 tint = mix(accent, vec3(1.0), 0.06 + 0.35 * core);
-        layer = mix(layer, vec4(tint, 1.0), opacity);
+        if (frontToBack) {
+            float rem = 1.0 - layer.a;
+            layer.rgb += rem * tint * opacity;
+            layer.a += rem * opacity;
+        } else {
+            layer = mix(layer, vec4(tint, 1.0), opacity);
+        }
     }
     return layer;
 }
 
 vec4 trailSparks(
-    vec4 layer, vec2 offset, vec2 travel, vec2 radial, float age, float slot, float blue
+    vec4 layer, vec2 offset, vec2 travel, vec2 radial, float age, float slot, float blue, bool frontToBack
 ) {
     float speedSquared = dot(travel, travel);
-    if (speedSquared <= 0.000001 || dot(offset, offset) >= 0.64
-        || age >= SPARK_MAX_LIFETIME + SMOKE_SAMPLE_SECONDS) {
+    if (speedSquared <= 0.000001 || age >= SPARK_MAX_LIFETIME + SMOKE_SAMPLE_SECONDS) {
+        return layer;
+    }
+    // 火花全部向运动反方向飞出，按半空间与当前年龄的最大射程提前剔除。
+    if (dot(offset, travel) > 0.0) {
+        return layer;
+    }
+    float reach = min(0.8, 0.26 + 1.75 * age);
+    if (dot(offset, offset) >= reach * reach) {
         return layer;
     }
     vec2 direction = travel * inversesqrt(speedSquared);
     vec2 outward = vec2(-direction.y, direction.x);
     if (dot(outward, radial) < 0.0) outward = -outward;
     vec2 local = vec2(dot(offset, direction), dot(offset, outward));
-    return sprayTrailSparks(layer, local, age, slot, blue);
+    return sprayTrailSparks(layer, local, age, slot, blue, frontToBack);
+}
+
+// 定半径公转（通关/校准）直接按圆弧解析求值，避免生成和遍历采样数组。
+vec3 drawCircularSmoke(vec3 color, vec2 point, vec2 movingCenter, highp vec3 screen, float clock, float liveLink) {
+    bool full = mod(liveLink, 2.0) > 0.5;
+    bool separated = liveLink >= 2.0;
+    float count = full ? 8.0 : floor(clock / 8.0);
+    highp float turn = (screen.y - 512.0) * (6.283185307179586 / 1024.0);
+    if (count < 0.5 || (turn == 0.0 && !separated)) {
+        return color;
+    }
+    float radius = length(point);
+    float maxRadius = separated ? SMOKE_MAX_RADIUS : 0.85;
+    if (abs(radius - 1.0) > maxRadius) {
+        return color;
+    }
+
+    const float interval = 0.125;
+    float phase = mod(clock, 8.0) * interval;
+    float cycle = clock * (1.0 / 64.0);
+    float blue = 1.0 - mod(floor(screen.z / 8.0), 2.0);
+    vec3 accent = blue < 0.5 ? RED : BLUE;
+
+    if (separated) {
+        // 快速跳过半圈时保留离散粒子。转角以八分之一采样间隔编码。
+        highp float stepAngle = turn * 8.0;
+        highp float startAngle = -stepAngle * (7.0 + phase);
+        highp vec2 oldest = vec2(cos(startAngle), sin(startAngle));
+        highp vec2 rot = vec2(cos(stepAngle), sin(stepAngle));
+        highp vec2 center = mat2(oldest, vec2(-oldest.y, oldest.x)) * movingCenter;
+        highp mat2 advance = mat2(rot, vec2(-rot.y, rot.x));
+        vec4 best = vec4(0.0);
+        for (int i = 0; i < 8; ++i) {
+            if (7.0 - float(i) < count) {
+                float age = (7.0 - float(i) + phase) * interval;
+                considerSmoke(best, point - center, age);
+            }
+            center = advance * center;
+        }
+        return best.w > 0.0 ? smokeColor(color, accent, smokeCoverage(best.xy, best.z, cycle)) : color;
+    }
+
+    highp float absTurn = abs(turn);
+    highp float maxSweep = absTurn * (count - 1.0 + phase);
+    vec2 dir = point / max(0.001, radius);
+    float s = movingCenter.x * dir.y - movingCenter.y * dir.x;
+    float c = dot(movingCenter, dir);
+    float signedAngle = atan(s, c);
+    float backAngle = turn > 0.0 ? -signedAngle : signedAngle;
+    if (backAngle < 0.0) backAngle += 6.283185307179586;
+
+    if (backAngle > maxSweep + 0.9 && backAngle < 6.283185307179586 - 0.45) {
+        return color;
+    }
+
+    vec4 best = vec4(0.0);
+    if (backAngle <= maxSweep) {
+        float age = (backAngle / absTurn) * interval;
+        considerSmoke(best, dir * (radius - 1.0), age);
+    } else {
+        considerSmoke(best, point - movingCenter, 0.0);
+        highp float tailAngle = -turn * (count - 1.0 + phase);
+        vec2 tailRot = vec2(cos(tailAngle), sin(tailAngle));
+        vec2 tailCenter = mat2(tailRot, vec2(-tailRot.y, tailRot.x)) * movingCenter;
+        considerSmoke(best, point - tailCenter, (count - 1.0 + phase) * interval);
+    }
+    if (best.w > 0.0) {
+        color = smokeColor(color, accent, smokeCoverage(best.xy, best.z, cycle));
+    }
+
+    vec4 sparks = vec4(0.0);
+    float smokeTick = floor(clock / 8.0);
+    float motionSign = turn < 0.0 ? 1.0 : -1.0;
+    // 总弧长未绕近整圈时，仅检测可能触及当前角度的邻近采样槽。
+    bool narrowSlots = maxSweep <= 5.3;
+    float slotDepth = backAngle / absTurn - phase;
+    float minDepth = narrowSlots ? max(0.0, floor(slotDepth - 0.85 / absTurn)) : 0.0;
+    float maxDepth = narrowSlots ? min(count - 1.0, ceil(slotDepth + 0.25 / absTurn)) : (count - 1.0);
+    for (int k = 0; k < 8; ++k) {
+        float depth = float(k);
+        if (depth < minDepth || depth > maxDepth) continue;
+        float age = (depth + phase) * interval;
+        float sparkAge = age * SMOKE_LIFETIME;
+        if (sparkAge >= SPARK_MAX_LIFETIME + SMOKE_SAMPLE_SECONDS) break;
+        highp float ang = -turn * (depth + phase);
+        vec2 rVec = vec2(cos(ang), sin(ang));
+        vec2 center = mat2(rVec, vec2(-rVec.y, rVec.x)) * movingCenter;
+        vec2 motion = vec2(center.y, -center.x) * motionSign;
+        float slot = mod(smokeTick + (7.0 - depth) + 1.0, 8.0);
+        sparks = trailSparks(sparks, point - center, motion, center, sparkAge, slot, blue, true);
+    }
+    return color * (1.0 - sparks.a) + sparks.rgb;
 }
 
 vec3 drawSmoke(
@@ -265,180 +428,244 @@ vec3 drawSmoke(
 ) {
     float clock = floor(screen.z / 16.0);
     float liveLink = floor(screen.x / 256.0);
+    if (mode == 4.0 || mode == 7.0) {
+        return drawCircularSmoke(color, point, movingCenter, screen, clock, liveLink);
+    }
+    if (all(equal(abs(history), vec4(1.0)))) {
+        return color;
+    }
+
     const float interval = 0.125;
     float phase = mod(clock, 8.0) * interval;
+    float cycle = clock * (1.0 / 64.0);
+    float smokeTick = floor(clock / 8.0);
     bool shrinking = mode == 5.0;
-    bool circular = mode == 4.0 || mode == 7.0;
-    bool opening = !circular && history.x < 0.0;
-    vec4 samples[8];
-    vec4 arcFits[8];
-    if (circular) {
-        bool full = mod(liveLink, 2.0) > 0.5;
-        bool separated = liveLink >= 2.0;
-        float count = full ? 8.0 : floor(clock / 8.0);
-        highp float turn = (screen.y - 512.0) * (6.283185307179586 / 1024.0);
-        if (count < 0.5 || (turn == 0.0 && !separated)) {
-            return color;
+    bool opening = history.x < 0.0;
+    float coordinateScale = opening ? 31.0 : 8.0;
+
+    // 单遍倒序流式解码与 Front-to-Back 合成，彻底消除 samples[8] / arcFits[8] 局部数组。
+    vec3 smokeAccum = vec3(0.0);
+    float transmittance = 1.0;
+    vec4 best = vec4(0.0);
+    vec3 groupAccent = RED;
+    bool hasGroup = false;
+    vec4 sparks = vec4(0.0);
+
+    bool nextIsHead = true;
+    bool nextAlive = true;
+    bool needEndSpark = false;
+    vec2 nextPos = movingCenter;
+    float nextLink = liveLink;
+    float nextAge = 0.0;
+    float nextBlue = 0.0;
+    float nextSlot = 0.0;
+    bool activeArc = !shrinking && liveLink > 1.5;
+    bool nearActiveOrbit = dot(point, point) <= 3.6;
+    vec2 oldArcEnd = movingCenter;
+    bool hasOldArc = false;
+
+    // 失败收拢（shrinking）用的四点滑动窗口，延迟一拍绘制平滑三次段。
+    vec2 winAfter = 2.0 * movingCenter;
+    vec2 winTo = movingCenter;
+    vec2 winFrom = movingCenter;
+    float winAge = 0.0;
+    float winInterval = phase * interval;
+    bool winPending = false;
+    bool winHasAfter = false;
+
+    for (int i = 3; i >= 0; --i) {
+        if (shrinking) coordinateScale = history[i] < 0.0 ? 31.0 : 8.0;
+        highp vec2 codes = vec2(0.0);
+        highp float word = abs(history[i]);
+        if (word > 1.0) {
+            // 两个十五位采样点跨越中间的十位字段。
+            highp vec3 digits = decodeRenderWord(word);
+            codes = vec2(digits.x + 1024.0 * mod(digits.y, 32.0), floor(digits.y / 32.0) + 32.0 * digits.z);
         }
-        liveLink = separated ? 0.0 : (turn < 0.0 ? 2.0 : 3.0);
-        float blue = 1.0 - mod(floor(screen.z / 8.0), 2.0);
-        // 快速跳过半圈时保留离散粒子。转角以八分之一采样间隔编码。
-        if (separated) turn *= 8.0;
-        highp float angle = -turn * (7.0 + phase);
-        highp vec2 oldest = vec2(cos(angle), sin(angle));
-        highp vec2 step = vec2(cos(turn), sin(turn));
-        highp vec2 center = mat2(oldest, vec2(-oldest.y, oldest.x)) * movingCenter;
-        highp mat2 advance = mat2(step, vec2(-step.y, step.x));
-        for (int i = 0; i < 8; ++i) {
-            float link = 7.0 - float(i) < count ? liveLink : -1.0;
-            samples[i] = vec4(center, link, blue);
-            arcFits[i] = vec4(0.0, 0.0, 0.0, liveLink > 0.5 ? 1.0 : 0.0);
-            center = advance * center;
-        }
-    } else {
-        if (all(equal(abs(history), vec4(1.0)))) {
-            return color;
-        }
-        // 就地填充采样数组，避免通过 out 数组传递时的片元耗时回退。
-        float coordinateScale = opening ? 31.0 : 8.0;
-        // 当前圆弧用球的实际支点。旧圆弧用同一组采样估算共享圆心，避免在格点处折转。
-        vec3 fit = vec3(0.0);
-        vec3 next = vec3(movingCenter, liveLink);
-        vec2 arcEnd = movingCenter;
-        bool activeArc = liveLink > 1.5;
-        for (int i = 3; i >= 0; --i) {
-            if (shrinking) coordinateScale = history[i] < 0.0 ? 31.0 : 8.0;
-            highp vec2 codes = vec2(0.0);
-            highp float word = abs(history[i]);
-            if (word > 1.0) {
-                // 两个十五位采样点跨越中间的十位字段。
-                highp vec3 digits = decodeRenderWord(word);
-                codes = vec2(digits.x + 1024.0 * mod(digits.y, 32.0), floor(digits.y / 32.0) + 32.0 * digits.z);
-            }
-            for (int j = 1; j >= 0; --j) {
-                highp float code = codes[j];
-                highp float flags = floor(code / 4096.0);
-                vec2 center = (vec2(mod(code, 64.0), mod(floor(code / 64.0), 64.0)) - 32.0) / coordinateScale;
-                float link = code < 0.5 ? -1.0 : floor(flags * 0.5);
-                if (link < 0.0 || next.z < 1.5) {
-                    fit = vec3(0.0);
-                    arcEnd = center;
-                    activeArc = false;
-                } else if (!activeArc) {
-                    fit += smokePivotFit(center, next.xy, next.z);
+        for (int j = 1; j >= 0; --j) {
+            int idx = i * 2 + j;
+            highp float code = codes[j];
+            if (code < 0.5) {
+                if (shrinking && winPending) {
+                    vec2 before = 2.0 * winFrom - winTo;
+                    vec2 after = winHasAfter ? winAfter : (2.0 * winTo - winFrom);
+                    smokeCurveSegment(best, point, before, winFrom, winTo, after, winAge, winInterval);
+                    winPending = false;
                 }
-                vec3 arcFit = fit;
-                if (fit.z > 0.0 && fit.z < 1.0) {
-                    // 短距离内优先用跨多个采样的弦，减轻慢速时格点量化造成的圆心偏移。
-                    vec2 span = arcEnd - center;
-                    float spanSquared = dot(span, span);
-                    if (spanSquared >= fit.z && spanSquared <= 1.0) {
-                        arcFit = smokePivotFit(center, arcEnd, next.z);
+                if (hasGroup) {
+                    flushSmokeGroup(smokeAccum, transmittance, best, groupAccent, cycle);
+                    hasGroup = false;
+                }
+                nextIsHead = false;
+                nextAlive = false;
+                needEndSpark = false;
+                nextLink = -1.0;
+                activeArc = false;
+                hasOldArc = false;
+                continue;
+            }
+
+            highp float flags = floor(code / 4096.0);
+            vec2 center = (vec2(mod(code, 64.0), mod(floor(code / 64.0), 64.0)) - 32.0) / coordinateScale;
+            float link = floor(flags * 0.5);
+            float blue = mod(flags, 2.0);
+            vec3 sampleAccent = blue < 0.5 ? RED : BLUE;
+            float age = (7.0 - float(idx) + phase) * interval;
+
+            bool connected = nextAlive && nextLink > 0.5;
+            if (!connected) {
+                if (shrinking && winPending) {
+                    vec2 before = 2.0 * winFrom - winTo;
+                    vec2 after = winHasAfter ? winAfter : (2.0 * winTo - winFrom);
+                    smokeCurveSegment(best, point, before, winFrom, winTo, after, winAge, winInterval);
+                    winPending = false;
+                }
+                if (hasGroup) {
+                    flushSmokeGroup(smokeAccum, transmittance, best, groupAccent, cycle);
+                }
+                groupAccent = sampleAccent;
+                hasGroup = true;
+                best = vec4(0.0);
+                activeArc = false;
+                hasOldArc = false;
+            } else if (!hasGroup) {
+                groupAccent = sampleAccent;
+                hasGroup = true;
+                best = vec4(0.0);
+            }
+
+            vec2 segPivot = vec2(0.0);
+            bool segOnArc = false;
+            vec2 curPos = center;
+            vec2 endPos = nextPos;
+            bool skipActive = false;
+            if (activeArc && nextLink > 1.5) {
+                segOnArc = true;
+                if (nearActiveOrbit) {
+                    curPos = center / max(0.001, length(center));
+                } else {
+                    skipActive = true;
+                }
+            } else if (!shrinking && connected && nextLink > 1.5) {
+                if (!hasOldArc) {
+                    oldArcEnd = nextPos;
+                    hasOldArc = true;
+                }
+                // 惰性圆心拟合：仅对命中当前段粗糙包围球的像素（< 3%）计算共享圆心。
+                vec2 roughChord = nextPos - center;
+                vec2 roughOffset = point - (center + nextPos) * 0.5;
+                if (dot(roughOffset, roughOffset) <= 0.5 * dot(roughChord, roughChord) + 0.5) {
+                    vec2 span = oldArcEnd - center;
+                    float spanSq = dot(span, span);
+                    vec3 fit = (spanSq <= 1.0 && spanSq > dot(roughChord, roughChord))
+                        ? smokePivotFit(center, oldArcEnd, nextLink)
+                        : smokePivotFit(center, nextPos, nextLink);
+                    if (fit.z > 0.0) {
+                        segOnArc = true;
+                        segPivot = fit.xy / fit.z;
+                        vec2 r0 = center - segPivot;
+                        vec2 r1 = nextPos - segPivot;
+                        curPos = segPivot + r0 / max(0.001, length(r0));
+                        endPos = segPivot + r1 / max(0.001, length(r1));
                     }
                 }
-                samples[i * 2 + j] = vec4(center, link, mod(flags, 2.0));
-                arcFits[i * 2 + j] = vec4(arcFit, activeArc ? 1.0 : 0.0);
-                next = vec3(center, link);
-            }
-        }
-    }
-
-    float cycle = clock * (1.0 / 64.0);
-    vec2 previousPoint = vec2(0.0);
-    vec2 beforePreviousPoint = vec2(0.0);
-    bool previousAlive = false;
-    bool onArc = false;
-    vec2 pivot = vec2(0.0);
-    vec2 coverage = vec2(0.0);
-    vec3 accent = RED;
-    vec4 sparks = vec4(0.0);
-    float smokeTick = floor(clock / 8.0);
-
-    for (int i = 0; i < 8; ++i) {
-        vec4 sampleData = samples[i];
-        if (sampleData.z < 0.0) {
-            previousAlive = false;
-            continue;
-        }
-        if (!previousAlive || sampleData.z < 1.5) {
-            vec4 arc = arcFits[i];
-            onArc = arc.w > 0.5 || arc.z > 0.0;
-            pivot = arc.z > 0.0 ? arc.xy / arc.z : vec2(0.0);
-        }
-        if (shrinking) onArc = false;
-        vec2 center = sampleData.xy;
-        if (onArc) {
-            vec2 radius = center - pivot;
-            center = pivot + radius / max(0.001, length(radius));
-        }
-        float age = (7.0 - float(i) + phase) * interval;
-
-        vec2 offset = point - center;
-        float sparkAge = age * SMOKE_LIFETIME;
-        if (sparkAge < SPARK_MAX_LIFETIME + SMOKE_SAMPLE_SECONDS && dot(offset, offset) < 0.64) {
-            float link = sampleData.z;
-            vec2 motion = center - previousPoint;
-            if (!previousAlive || link < 0.5) {
-                vec3 after = vec3(movingCenter, liveLink);
-                if (i < 7) after = samples[i + 1].xyz;
-                link = after.z;
-                motion = after.xy - center;
-            }
-            if (onArc && link > 1.5) {
-                vec2 radial = center - pivot;
-                motion = vec2(radial.y, -radial.x) * (link < 2.5 ? 1.0 : -1.0);
-            }
-            if (link > 0.5) {
-                // 环形采样移位时，同一粒子的种子仍取出生时对应的采样槽。
-                float slot = mod(smokeTick + float(i) + 1.0, 8.0);
-                sparks = trailSparks(sparks, offset, motion, center - pivot, sparkAge, slot, sampleData.w);
-            }
-        }
-
-        // 同一段取最大覆盖率，避免采样交接处因重复混色叠出亮斑。
-        if (previousAlive && sampleData.z > 0.5) {
-            if (shrinking) {
-                vec2 before = 2.0 * previousPoint - center;
-                if (i > 1 && samples[i - 1].z > 0.5) before = beforePreviousPoint;
-                vec2 after = 2.0 * center - previousPoint;
-                if (i < 7) {
-                    if (samples[i + 1].z > 0.5) after = samples[i + 1].xy;
-                } else if (liveLink > 0.5) {
-                    after = movingCenter;
-                }
-                coverage = max(coverage, smokeCurveSegment(
-                    point, before, previousPoint, center, after, age, interval, cycle
-                ));
             } else {
-                float link = onArc ? sampleData.z : 1.0;
-                coverage = max(coverage, smokeSegment(
-                    point, previousPoint, center, link, pivot, age, interval, cycle, opening && sampleData.z < 1.5
-                ));
+                activeArc = false;
+                hasOldArc = false;
             }
-        } else {
-            color = smokeColor(color, accent, coverage);
-            accent = sampleData.w < 0.5 ? RED : BLUE;
-            coverage = smokeCoverage(point - center, age, cycle);
+
+            if (shrinking) {
+                if (connected) {
+                    if (winPending) {
+                        vec2 after = winHasAfter ? winAfter : (2.0 * winTo - winFrom);
+                        smokeCurveSegment(best, point, curPos, winFrom, winTo, after, winAge, winInterval);
+                        winAfter = winTo;
+                        winHasAfter = true;
+                    } else {
+                        winHasAfter = false;
+                    }
+                    winTo = endPos;
+                    winFrom = curPos;
+                    winAge = nextAge;
+                    winInterval = nextIsHead ? phase * interval : interval;
+                    winPending = true;
+                } else {
+                    considerSmoke(best, point - curPos, age);
+                }
+            } else if (!skipActive) {
+                if (connected) {
+                    float segInterval = nextIsHead ? phase * interval : interval;
+                    float segLink = segOnArc ? nextLink : 1.0;
+                    smokeSegment(
+                        best, point, curPos, endPos, segLink, segPivot, nextAge, segInterval, opening && nextLink < 1.5
+                    );
+                } else {
+                    considerSmoke(best, point - curPos, age);
+                }
+            }
+
+            // 火花发射（Front-to-Back 混色，当已饱和或远离活跃轨道时跳过）。
+            float slot = mod(smokeTick + float(idx) + 1.0, 8.0);
+            if (!skipActive) {
+                if (connected && needEndSpark && sparks.a < 0.99) {
+                    float endSparkAge = nextAge * SMOKE_LIFETIME;
+                    if (endSparkAge < SPARK_MAX_LIFETIME + SMOKE_SAMPLE_SECONDS) {
+                        vec2 endMotion = endPos - curPos;
+                        if (segOnArc && nextLink > 1.5) {
+                            vec2 endRadial = endPos - segPivot;
+                            endMotion = vec2(endRadial.y, -endRadial.x) * (nextLink < 2.5 ? 1.0 : -1.0);
+                        }
+                        sparks = trailSparks(
+                            sparks, point - endPos, endMotion, endPos - segPivot, endSparkAge, nextSlot, nextBlue, true
+                        );
+                    }
+                }
+                float sparkAge = age * SMOKE_LIFETIME;
+                needEndSpark = false;
+                if (sparks.a < 0.99 && sparkAge < SPARK_MAX_LIFETIME + SMOKE_SAMPLE_SECONDS) {
+                    if (connected) {
+                        vec2 motion = endPos - curPos;
+                        if (segOnArc && nextLink > 1.5) {
+                            vec2 radial = curPos - segPivot;
+                            motion = vec2(radial.y, -radial.x) * (nextLink < 2.5 ? 1.0 : -1.0);
+                        }
+                        sparks = trailSparks(
+                            sparks, point - curPos, motion, curPos - segPivot, sparkAge, slot, blue, true
+                        );
+                    } else if (link > 0.5) {
+                        // 断链后的首点待下一轮解出更旧邻点后再补齐切向火花。
+                        needEndSpark = true;
+                    }
+                }
+            } else {
+                needEndSpark = false;
+            }
+
+            bool keepProjected = activeArc && nextLink > 1.5 && !skipActive;
+            if (link < 1.5) {
+                activeArc = false;
+                hasOldArc = false;
+            }
+            nextIsHead = false;
+            nextAlive = true;
+            nextPos = keepProjected ? curPos : center;
+            nextLink = link;
+            nextAge = age;
+            nextBlue = blue;
+            nextSlot = slot;
         }
-        beforePreviousPoint = previousPoint;
-        previousPoint = center;
-        previousAlive = true;
     }
-    if (previousAlive && liveLink > 0.5) {
-        if (shrinking) {
-            vec2 before = samples[7].z > 0.5 ? beforePreviousPoint : 2.0 * previousPoint - movingCenter;
-            coverage = max(coverage, smokeCurveSegment(
-                point, before, previousPoint, movingCenter, 2.0 * movingCenter - previousPoint,
-                0.0, phase * interval, cycle
-            ));
-        } else {
-            coverage = max(coverage, smokeSegment(
-                point, previousPoint, movingCenter, liveLink, vec2(0.0), 0.0, phase * interval, cycle,
-                opening && liveLink < 1.5
-            ));
-        }
+
+    if (shrinking && winPending) {
+        vec2 before = 2.0 * winFrom - winTo;
+        vec2 after = winHasAfter ? winAfter : (2.0 * winTo - winFrom);
+        smokeCurveSegment(best, point, before, winFrom, winTo, after, winAge, winInterval);
     }
-    color = smokeColor(color, accent, coverage);
+    if (hasGroup) {
+        flushSmokeGroup(smokeAccum, transmittance, best, groupAccent, cycle);
+    }
+
+    color = smokeAccum + color * transmittance;
     return color * (1.0 - sparks.a) + sparks.rgb;
 }
 
@@ -534,15 +761,21 @@ vec3 drawFlightTrails(
     highp float firstTick = max(0.0, floor((elapsed - SMOKE_LIFETIME) / SMOKE_SAMPLE_SECONDS));
     if (firstTick * SMOKE_SAMPLE_SECONDS >= emissionEnd) return color;
     highp float phaseStep = SMOKE_SAMPLE_SECONDS / duration;
-    highp vec4 from = flightPlanetsAt(path, firstTick * phaseStep);
-    highp vec4 next = flightPlanetsAt(path, (firstTick + 1.0) * phaseStep);
-    highp vec4 before = firstTick > 0.0 ? flightPlanetsAt(path, (firstTick - 1.0) * phaseStep) : 2.0 * from - next;
+    highp float startPhase = firstTick * phaseStep;
+    highp float endPhase = emissionEnd / duration;
+    highp vec4 from = flightPlanetsAt(path, startPhase);
+    highp vec4 middle = flightPlanetsAt(path, 0.5 * (startPhase + endPhase));
+    // 用存活时间窗口（首、中、尾）做紧致 AABB 裁剪，过滤 80%～90% 无关像素。
+    vec2 winMin = min(min(min(from.xy, from.zw), min(middle.xy, middle.zw)), min(head.xy, head.zw)) - vec2(1.15);
+    vec2 winMax = max(max(max(from.xy, from.zw), max(middle.xy, middle.zw)), max(head.xy, head.zw)) + vec2(1.15);
+    if (any(greaterThan(winMin, vec2(0.0))) || any(lessThan(winMax, vec2(0.0)))) return color;
+
     float clock = elapsed / SMOKE_LIFETIME;
-    vec2 redSmoke = vec2(0.0);
-    vec2 blueSmoke = vec2(0.0);
+    vec4 redBest = vec4(0.0);
+    vec4 blueBest = vec4(0.0);
     vec4 sparks = vec4(0.0);
 
-    // 八个采样间隔的寿命窗口最多与九段相交。
+    // 八个采样间隔的寿命窗口最多与九段相交；直线段配合单次烟纹结算替代三次牛顿迭代。
     for (int i = 0; i < 9; ++i) {
         highp float tick = firstTick + float(i);
         highp float born = tick * SMOKE_SAMPLE_SECONDS;
@@ -550,23 +783,21 @@ vec3 drawFlightTrails(
         if (interval <= 0.0) break;
         float age = elapsed - born;
         bool partial = interval < SMOKE_SAMPLE_SECONDS;
-        highp vec4 to = partial ? head : next;
-        highp vec4 after = partial ? 2.0 * to - from : flightPlanetsAt(path, (tick + 2.0) * phaseStep);
-        highp vec4 lead = partial ? mix(2.0 * from - to, before, interval / SMOKE_SAMPLE_SECONDS) : before;
+        highp vec4 to = partial ? head : flightPlanetsAt(path, (tick + 1.0) * phaseStep);
         float segmentAge = (age - interval) / SMOKE_LIFETIME;
         float ageStep = interval / SMOKE_LIFETIME;
-        redSmoke = max(redSmoke, smokeCurveSegment(vec2(0.0), lead.xy, from.xy, to.xy, after.xy, segmentAge, ageStep, clock));
-        blueSmoke = max(blueSmoke, smokeCurveSegment(vec2(0.0), lead.zw, from.zw, to.zw, after.zw, segmentAge, ageStep, clock));
+        smokeSegment(redBest, vec2(0.0), from.xy, to.xy, 1.0, vec2(0.0), segmentAge, ageStep, false);
+        smokeSegment(blueBest, vec2(0.0), from.zw, to.zw, 1.0, vec2(0.0), segmentAge, ageStep, false);
 
         float slot = mod(tick + 1.0, 8.0);
         vec2 radial = from.xy - from.zw;
-        sparks = trailSparks(sparks, -from.xy, from.xy - before.xy, radial, age, slot, 0.0);
-        sparks = trailSparks(sparks, -from.zw, from.zw - before.zw, -radial, age, slot, 1.0);
-        before = from;
-        from = next;
-        next = after;
+        sparks = trailSparks(sparks, -from.xy, to.xy - from.xy, radial, age, slot, 0.0, false);
+        sparks = trailSparks(sparks, -from.zw, to.zw - from.zw, -radial, age, slot, 1.0, false);
+        from = to;
     }
 
+    vec2 redSmoke = redBest.w > 0.0 ? smokeCoverage(redBest.xy, redBest.z, clock) : vec2(0.0);
+    vec2 blueSmoke = blueBest.w > 0.0 ? smokeCoverage(blueBest.xy, blueBest.z, clock) : vec2(0.0);
     vec3 smoke = smokeColor(smokeColor(color, RED, redSmoke), BLUE, blueSmoke);
     return smoke * (1.0 - sparks.a) + sparks.rgb;
 }
@@ -639,7 +870,11 @@ vec3 drawFlightPlanets(
 vec3 drawPlanets(vec3 color, highp vec2 point, vec2 orbit, highp vec3 screen, highp vec4 history, PlanetFlight flight) {
     bool landed = flight.timing.z >= PLANET_FLIGHT_LANDED;
     if (flight.timing.y > 0.0) {
-        color = drawFlightPlanets(color, screen, flight, landed, point, orbit);
+        bool inFlightBox = !any(lessThan(flight.uv, adrbFlightBounds.xy))
+            && !any(greaterThan(flight.uv, adrbFlightBounds.zw));
+        if (inFlightBox) {
+            color = drawFlightPlanets(color, screen, flight, landed, point, orbit);
+        }
         if (!landed) return color;
     }
 
@@ -668,7 +903,9 @@ vec3 drawPlanets(vec3 color, highp vec2 point, vec2 orbit, highp vec3 screen, hi
         color = drawOrbitGuides(color, point, movingCenter, anchor, moving, failing ? min(extent, 1.0) : 1.0,
             departingRadius, dashPhase, opacity);
     }
-    color = drawSmoke(color, point, movingCenter, history, screen, mode);
+    if (!any(lessThan(point, adrbTrailBounds.xy)) && !any(greaterThan(point, adrbTrailBounds.zw))) {
+        color = drawSmoke(color, point, movingCenter, history, screen, mode);
+    }
     if (nearPlanets) {
         color = drawPlanetPair(color, point, vec2(0.0), movingCenter, anchor, moving, !ready, 1.0);
     }
