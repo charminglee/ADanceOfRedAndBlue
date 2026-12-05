@@ -60,13 +60,12 @@
 - **通用透明度**：
   - `DISABLED_ALPHA = 0.38`：禁用菜单卡片图标/文字、禁用翻页按钮。
   - `INACTIVE_ICON_ALPHA = 0.62`：未启用的模式切换图标。
-  - `GLOW_ALPHA_CAP = 0.96`：流光边框叠加辉光上限。
   - `AXIS_ALPHA = 0.75`：校准平均轴虚点；`OVERLOAD_MARK_ALPHA = 0.35`：过载时采样点衰减；`CAPTION_ALPHA = 0.92`：连击角标。
 - **按钮与开关（`Button` / `ToggleButton`）**：由 `theme.button_colors(tone, focus, enabled)` 统一计算边框、焦点提亮底面、禁用态和字色；开关滑轨使用 `TOGGLE_TRACK`。
 - **街机键帽（`draw_keycap`）**：外框使用 `KEYCAP_BORDER`，键面使用 `KEYCAP_FACE`。
 - **指标圆环（`MetricRing`）**：`METRIC_RING_STYLE` 统一提供 `(RED, VIOLET, BLUE)` 渐变与值/标题/副标字色。
 - **进度格条（`draw_segment_bar`）**：按 `SegmentState`（`FILLED` / `OUTLIER` / `EMPTY`）查 `SEGMENT_COLORS`。
-- **满成绩流光边框（`GlowFrame`）**：`GlowVariant.PRISM`（100% 满准度虹彩极光）与 `GlowVariant.GOLD`（全连鎏金）的色板、底板、双层羽化外晕及前景文字提亮色统一由 `theme.GLOW_FRAMES` 管理。
+- **满成绩流光边框（`GlowFrame`）**：由单粒子着色器 `adrb_ui_glow_frame.fragment` 统一绘制底板、极光、双层外晕、1px 光谱边框、四角星芒与星尘；`GlowVariant.PRISM`（100% 满准度虹彩极光）与 `GlowVariant.GOLD`（全连鎏金）的变体编号、滚动速度及前景文字提亮色统一由 `theme.GLOW_FRAMES` 管理。
 - **警告闪色**：底部提示闪光字色由 `theme.warning_tint(flash)` 统一插值，不写在动画库内。
 
 ## 模块分层与调用约束
