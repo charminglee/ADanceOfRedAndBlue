@@ -257,13 +257,6 @@ def footer_warning(now, requested, opened):
     return None
 
 
-def warning_tint(flash):
-    """
-    返回底部提示闪光时的字色。
-    """
-    return 1.0, 1.0 - 0.42 * flash, 1.0 - 0.35 * flash
-
-
 def roll_value(age, direction, distance):
     """
     返回数值滚动的位置和透明度。
