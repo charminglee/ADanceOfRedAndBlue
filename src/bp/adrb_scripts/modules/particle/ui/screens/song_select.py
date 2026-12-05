@@ -127,6 +127,15 @@ def _format_accuracy(value):
     return "{0:.2f}".format(value)
 
 
+def _achievements(record, note_count):
+    """
+    返回单曲本地记录是否达成满准度与满连击。
+    """
+    full_accuracy = 'x_accuracy' in record and record['x_accuracy'] >= 10000
+    full_combo = 'max_combo' in record and note_count > 0 and record['max_combo'] >= note_count
+    return full_accuracy, full_combo
+
+
 class SongSelect(object):
     """
     保存一块屏幕的选曲预览、控件动画和本机成绩。
@@ -306,8 +315,7 @@ class SongSelect(object):
         """
         accuracy = _format_accuracy(record['x_accuracy'] / 100.0) + "%" if 'x_accuracy' in record else u"—"
         combo = str(record['max_combo']) if 'max_combo' in record else u"—"
-        full_accuracy = 'x_accuracy' in record and record['x_accuracy'] >= 10000
-        full_combo = 'max_combo' in record and note_count > 0 and record['max_combo'] >= note_count
+        full_accuracy, full_combo = _achievements(record, note_count)
         rows = (
             (BEST_LABELS[0], accuracy, PRISM_FRAME if full_accuracy else None),
             (BEST_LABELS[1], combo, GOLD_FRAME if full_combo else None),
@@ -362,9 +370,24 @@ class SongSelect(object):
             number = "{0:02d}".format(index + 1)
             width = sum(number_row_advance(glyph) for glyph in number)
             draw_number_row(card.image, "index", number, 424 - width, center_y + 3, MUTED)
-            status = ROW_CLEARED if self.records[index].get('cleared') else ROW_NEW
+            record = self.records[index]
+            cleared = 'cleared' in record and record['cleared']
+            status = ROW_CLEARED if cleared else ROW_NEW
             width = status.label.width * 0.5
-            card.badge("status", status, (424 - width, center_y - 23, width, 22), 1.0, 6)
+            badge_rect = (424 - width, center_y - 23, width, 22)
+            full_accuracy, full_combo = _achievements(record, self.note_counts[index]) if cleared else (False, False)
+            style = PRISM_FRAME if full_accuracy else (GOLD_FRAME if full_combo else None)
+            if style:
+                def place(key, region, rect, tint, opacity=1.0, depth=6.0):
+                    card.image(key, region, rect, opacity, depth=depth, tint=tint)
+
+                draw_glow_frame(
+                    place, "status_glow", badge_rect, now, style,
+                    (slot + 2) * GLOW_FRAME_PHASE_STEP,
+                )
+                place("status_text", status.label, badge_rect, style.value_tint)
+            else:
+                card.badge("status", status, badge_rect, 1.0, 6)
 
     def _draw_footer(self, canvas, point, now, alpha):
         """
