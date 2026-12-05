@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-12-05
+#   Date  : 2026-12-06
 #  ⠀
 # =================================================
 
@@ -41,8 +41,6 @@ SETTING_FIELDS = (
     ('cameraSize', 'camera_size'),
     ('pulseMagnitude', 'pulse_magnitude'),
     ('followSpeedChanges', 'follow_speed_changes'),
-    ('tileShape', 'tile_shape'),
-    ('trackStyle', 'track_style'),
     ('stickToFloors', 'stick_to_floors'),
 )
 TRACK_RANGE_FIELDS = (
@@ -267,6 +265,7 @@ def convert_chart(source, timed_move_track_tag=None):
         (target, source_settings[original]) for original, target in SETTING_FIELDS
         if original in source_settings
     )
+    settings['tile_shape'] = "Long"
 
     # 第 11 版起由显式标志选择旧版镜头坐标规则。
     if 'version' in source_settings and source_settings['version'] < 11:

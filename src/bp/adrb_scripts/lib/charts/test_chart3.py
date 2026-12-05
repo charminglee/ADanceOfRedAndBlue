@@ -32,7 +32,7 @@ CHART = {
         'zoom': 110,
         'pulse_on_floor': False,
         'legacy_cam_relative_to': False,
-        'tile_shape': "Short",
+        'tile_shape': "Long",
         'track_style': "Standard",
         'stick_to_floors': True,
         'audio_segment_timing': "entry",

@@ -319,7 +319,7 @@ void main() {
         if (boardTail) {
             flight = decodeBoardFlightTail(scene.z, screen.y, labels, lastLabel, p);
         }
-        BoardView view = decodeBoardView(camera, orbit.zw, trackTileSize(track.z));
+        BoardView view = decodeBoardView(camera, orbit.zw, TRACK_WORLD_REFERENCE_SIZE);
         if (hasFlight && view.zoom > 0.0) {
             flight.view = vec3(view.axis, view.tileSize / (TRACK_WORLD_REFERENCE_SIZE * view.zoom));
             flightPoint = boardPoint(p, view) / view.tileSize;

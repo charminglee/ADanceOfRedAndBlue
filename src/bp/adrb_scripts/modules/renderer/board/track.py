@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-12-01
+#   Date  : 2026-12-06
 #  ⠀
 # =================================================
 
@@ -25,7 +25,7 @@ from .track_effects import Tween, compile_effects, tile_index, timed_range
 ANGLE_TICKS = 1020
 TRACK_PATHS = tuple(sorted({path for world in WORLDS for _, path in world['charts']}))
 TRACK_NUMBERS = {path: index + 1 for index, path in enumerate(TRACK_PATHS)}
-HALF_WIDTHS = {"Short": 0.413 / 1.0, "Long": 0.4125 / 1.5}
+TILE_HALF_WIDTH = 0.4125 / 1.5
 CLOCK_RATE = 256
 CLOCK_ZERO = 8 * CLOCK_RATE
 TRACK_CHART_BASE = 16
@@ -152,9 +152,8 @@ class TrackLayout(object):
     编译星球使用的轨道姿态和 GPU 使用的地砖演出。
     """
     def __init__(self, chart):
-        shape = choice(chart.track_settings.get('tile_shape', "Long"), tuple(HALF_WIDTHS), "settings.tile_shape")
-        self.tile_size = tile_size(shape)
-        self.half_width = HALF_WIDTHS[shape]
+        self.tile_size = tile_size(chart.track_settings.get('tile_shape', "Long"))
+        self.half_width = TILE_HALF_WIDTH
         self.poses, self.sticking = _positioned_floors(chart)
         self.judgment_floors = tuple(step for step, arc in enumerate(chart.arcs) if not arc.auto) + (chart.length,)
         self.judgment_ranks = {floor: rank for rank, floor in enumerate(self.judgment_floors)}

@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-12-05
+#   Date  : 2026-12-06
 #  ⠀
 # =================================================
 
@@ -147,7 +147,7 @@ class Chart(object):
         }
         self.track_settings = {
             key: settings[key]
-            for key in ('tile_shape', 'track_style', 'stick_to_floors')
+            for key in ('tile_shape', 'stick_to_floors')
             if key in settings
         }
         camera_actions, track_actions = [], []

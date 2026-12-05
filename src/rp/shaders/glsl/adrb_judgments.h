@@ -68,8 +68,8 @@ vec3 drawJudgments(vec3 color, vec2 p, BoardView view, highp vec4 track, highp v
     highp float chart = mod(track.z, TRACK_CHART_BASE);
     if (chart < 0.5) return color;
     highp float header = (chart - 1.0) * TRACK_CHART_HEADER;
-    highp float rank = trackTexel(trackTexel(header + 6.0) + track.w);
-    highp float poseAtRank = trackTexel(header + 7.0) + rank;
+    highp float rank = trackTexel(trackTexel(header + 4.0) + track.w);
+    highp float poseAtRank = trackTexel(header + 5.0) + rank;
     highp float variant = floor(mod(track.z, TRACK_WORD_BASE) / TRACK_CHART_BASE);
     highp float tick = floor(track.z / TRACK_WORD_BASE);
     highp vec2 focus = track.xy + view.focus;

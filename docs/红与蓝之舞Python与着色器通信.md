@@ -124,15 +124,14 @@ py -3 -B tools/build_charts.py
 
 1. 用项目自己的 `load_chart` 编译全部已注册谱面。
 2. 预摆 `PositionTrack`，将定时 `MoveTrack` 编成按通道分开的补间，包括检查点恢复分支；按起始姿态及动画扫过的范围登记每块砖可能覆盖的网格。
-3. 为每个网格建立哈希桶，候选记录保存砖号和姿态地址。每砖只存一份几何、初始姿态和补间：`Long` 存两端的连接方向，`Short` 存轮廓编号和旋转角。
-4. 从 `src/rp/textures/entity/adrb/track_data.png` 的第一行起，把整数写成 24 位 RGB 像素。`Short` 按原版进出角生成的轮廓接在轨道数据后面，同尺寸、同夹角的砖可旋转复用。`Long` 由着色器直接绘制切角砖芯和连接段。
-5. 生成 `src/rp/shaders/glsl/adrb_track_layout.h`，同步图集尺寸、轮廓起始行、最大探测次数和单格最大砖数。
+3. 为每个网格建立哈希桶，候选记录保存砖号和姿态地址。每砖只存一份几何、初始姿态和补间，几何记录两端的连接方向和砖面图标。
+4. 从 `src/rp/textures/entity/adrb/track_data.png` 的第一行起，把整数写成 24 位 RGB 像素。全部谱面统一为 `Long` 砖型，由着色器直接绘制切角砖芯和连接段。
+5. 生成 `src/rp/shaders/glsl/adrb_track_layout.h`，同步图集尺寸、最大探测次数和单格最大砖数。
 
 生成后的常量类似：
 
 ```glsl
 const highp vec2 TRACK_ATLAS_SIZE = vec2(512.0, 512.0);
-const highp float TRACK_SHAPE_ROW = 283.0;
 const int TRACK_BUCKET_PROBES = 7;
 const int TRACK_CELL_TILES = 27;
 ```
@@ -146,7 +145,7 @@ const int TRACK_CELL_TILES = 27;
 }
 ```
 
-这保证 RGB 字节被精确读取，不会因为线性插值混合出错误地址。轮廓距离在着色器内从同一图块手动双线性插值。
+这保证 RGB 字节被精确读取，不会因为线性插值混合出错误地址。
 
 ### 4. Python 与 GLSL 用同一个曲目编号
 
@@ -258,7 +257,7 @@ if (session.x >= 0.0) {
 | `EXTRA_ACTOR_UNIFORM4` | `xy` | 绕行球方向与径向长度编码，使用世界单位 | `drawPlanets()` |
 | | `zw` | 镜头焦点相对于支点的世界偏移 | 把棋盘世界坐标与屏幕坐标对齐 |
 
-局内砖距和满幅公转半径都取谱面的 `tile_shape`。`Short` 为 1.0 世界单位，`Long` 为 1.5。谱面镜头以自身缩放值投影世界坐标，轨道图集与粒子字仍以砖距为单位读取。
+局内砖距和满幅公转半径统一采用 `Long` 砖型的 1.5 世界单位。谱面镜头以自身缩放值投影世界坐标，轨道图集与粒子字仍以砖距为单位读取。
 
 屏幕保留最新五条判定，每条记录地砖、等级和触发时刻，沿客户端时钟独立淡出 0.8 秒。编码使用 3 位相对落砖序号、4 位等级和 6 位透明度。可落拍序号跳过中旋砖，范围为相对当前砖 −6 至 +1。完整字为零时表示空槽。
 

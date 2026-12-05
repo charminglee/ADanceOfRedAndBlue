@@ -15,7 +15,7 @@ def run_track_motion_cases():
     layout = TrackLayout(chart)
     first, checkpoint = layout.variants
     assert len(chart.track_actions) == 82
-    assert layout.half_width == 0.413
+    assert layout.half_width == 0.4125 / 1.5
     assert TrackLayout(Chart("adrb_scripts.lib.charts.test_chart11", HERACLES)).half_width == 0.4125 / 1.5
     assert layout.poses[24][2] == -3 and layout.poses[25][2] == 2
     assert layout.poses[24][:2] == chart.tiles[24]
@@ -37,7 +37,7 @@ def run_track_motion_cases():
     board = BoardLayer(BoardChart(chart))
     frame = board.frame(10.0, 24, 0, layout.entries[25] + 2.0, 0, 0, True, ())
     # 星球不跟随跌落的砖，轨道与球共享同一个静态砖位坐标系。
-    assert frame.track[:2] == chart.tiles[24]
+    assert frame.track[:2] == tuple(axis * layout.tile_size for axis in chart.tiles[24])
     assert int(frame.track[2]) // TRACK_WORD_BASE > CLOCK_ZERO
     resume = board.frame(10.0, 96, 96, layout.entries[96] - 0.3, 0, 0, True, ())
     assert int(resume.track[2]) % TRACK_WORD_BASE // TRACK_CHART_BASE == 1

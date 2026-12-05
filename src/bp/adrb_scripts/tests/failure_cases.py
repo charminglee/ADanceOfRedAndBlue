@@ -24,7 +24,7 @@ def run_failure_cases():
     cases = 0
     path = WORLD_CHARTS[WORLD_IDS[0]][0][1]
     clock = {'center': (0, 0, 0), 'yaw': 0, 'start': 100.0, 'origin': 0.0, 'menu_at': 0.0}
-    for tile_shape in ("Short", "Long"):
+    for tile_shape in ("Long",):
         for clockwise in (1, -1):
             for bpm in (120, 600):
                 for step in (0, 1, 2):
@@ -92,7 +92,7 @@ def run_failure_cases():
         assert end[1] == 0.0
         assert failure_orbit(0.0, radius, -6.0, 10.0, 1.0) == end
     return {'ok': True, 'cases': cases + 4, 'checks': (
-        'entry continuity', 'both directions and colors', 'short and long tiles', 'existing smoke',
+        'entry continuity', 'both directions and colors', 'long tiles', 'existing smoke',
         'frozen camera and track', 'float32 timeline', 'keyboard checkpoint retry', 'map button', 'retry reset',
     )}
 
@@ -104,7 +104,7 @@ def run_failure_center_cases():
     path = WORLD_CHARTS[WORLD_IDS[0]][0][1]
     cases = 0
     last_radius = 0.0
-    for tile_shape in ("Short", "Long"):
+    for tile_shape in ("Long",):
         for clockwise in (1, -1):
             chart = Chart(path, {
                 'angle_data': (0,) * 6,
@@ -250,7 +250,7 @@ def run_failure_trail_cases():
     开发期自检：快速换位后的失败拖尾保留旧颜色和坐标范围，并逐字提高近处采样精度。
     """
     cases = 0
-    for tile_shape in ("Short", "Long"):
+    for tile_shape in ("Long",):
         for clockwise in (1, -1):
             for failed_step in (3, 4):
                 chart = Chart(__name__, {

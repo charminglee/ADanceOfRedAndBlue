@@ -52,7 +52,7 @@ CHART = {
         'camera_size': 7.0,
         'pulse_magnitude': 0.4,
         'follow_speed_changes': False,
-        'tile_shape': "Short",
+        'tile_shape': "Long",
         'track_style': "Standard",
         'stick_to_floors': True,
         'audio_segment_timing': "entry",

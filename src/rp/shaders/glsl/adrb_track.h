@@ -38,11 +38,6 @@ highp float trackPose(highp float address) {
     return (trackTexel(address) - 8388608.0) / TRACK_POSE_STEPS;
 }
 
-highp float trackTileSize(highp float word) {
-    highp float chart = mod(word, TRACK_CHART_BASE);
-    return chart > 0.0 ? trackPose((chart - 1.0) * TRACK_CHART_HEADER + 5.0) : TRACK_WORLD_REFERENCE_SIZE;
-}
-
 highp float trackChannel(highp float base, highp float timeline, highp float tick) {
     if (timeline == 0.0) return base;
     highp float count = trackTexel(timeline);
@@ -91,29 +86,6 @@ float trackLongEdge(vec2 local, highp float geometry, float halfWidth) {
     float proportion = halfWidth / 0.27;
     float plate = max(max(corner.x, corner.y) - 0.36 * proportion, corner.x + corner.y - 0.60 * proportion);
     return min(plate, min(trackLongConnector(local, entry, halfWidth), trackLongConnector(local, exit, halfWidth)));
-}
-
-float trackShapeEdge(highp vec2 local, highp float geometry) {
-    highp float angle = mod(geometry, TRACK_SHAPE_ANGLE_BASE) * (6.283185307179586 / TRACK_SHAPE_ANGLE_STEPS);
-    highp float c = cos(angle);
-    highp float s = sin(angle);
-    highp vec2 contour = mat2(c, -s, s, c) * local;
-    highp float index = mod(floor(geometry / TRACK_SHAPE_ANGLE_BASE), TRACK_SHAPE_INDEX_BASE);
-    highp float columns = TRACK_ATLAS_SIZE.x / TRACK_SHAPE_PIXELS;
-    highp vec2 origin = vec2(mod(index, columns), floor(index / columns)) * TRACK_SHAPE_PIXELS;
-    origin.y += TRACK_SHAPE_ROW;
-
-    // 图集使用点采样以保留 24 位数据；距离场在当前图块内独立做双线性插值。
-    highp vec2 pixel = clamp((contour / TRACK_SHAPE_EXTENT + 1.0) * (TRACK_SHAPE_PIXELS * 0.5) - 0.5,
-                             0.0, TRACK_SHAPE_PIXELS - 1.0);
-    highp vec2 low = floor(pixel);
-    highp vec2 high = min(low + 1.0, TRACK_SHAPE_PIXELS - 1.0);
-    highp vec2 uv0 = (origin + low + 0.5) / TRACK_ATLAS_SIZE;
-    highp vec2 uv1 = (origin + high + 0.5) / TRACK_ATLAS_SIZE;
-    highp vec2 weight = fract(pixel);
-    highp float a = mix(texture2D(TEXTURE_2, uv0).r, texture2D(TEXTURE_2, vec2(uv1.x, uv0.y)).r, weight.x);
-    highp float b = mix(texture2D(TEXTURE_2, vec2(uv0.x, uv1.y)).r, texture2D(TEXTURE_2, uv1).r, weight.x);
-    return (mix(a, b, weight.y) * 255.0 - 128.0) / 1024.0;
 }
 
 float trackEffectProgress(highp float from, highp float tick) {
@@ -215,9 +187,6 @@ vec3 drawTrack(vec3 background, highp vec2 point, highp float word, highp float 
     highp float count = trackTexel(start);
     // 空间索引紧接在最后一块地砖的 8 个数据像素之后。
     highp float finishAddress = bucketBase - 8.0;
-    float longHalfWidth = trackPose(header + 4.0);
-    highp float markerBase = longHalfWidth > 0.0 ? 1048576.0 : TRACK_SHAPE_ANGLE_BASE * TRACK_SHAPE_INDEX_BASE;
-    highp float extent = longHalfWidth > 0.0 ? 0.75 : TRACK_SHAPE_EXTENT;
     vec3 color = vec3(0.0);
     float transmission = 1.0;
 
@@ -245,18 +214,17 @@ vec3 drawTrack(vec3 background, highp vec2 point, highp float word, highp float 
             }
         }
         highp vec2 delta = point - center;
-        if (effectOpacity == 0.0 || any(equal(scale, vec2(0.0))) || length(delta) > extent * max(abs(scale.x), abs(scale.y))) continue;
+        if (effectOpacity == 0.0 || any(equal(scale, vec2(0.0))) || length(delta) > 0.75 * max(abs(scale.x), abs(scale.y))) continue;
         float opacity = clamp(trackAnimatedPose(pose, channels, 5.0, tick), 0.0, 1.0) * effectOpacity;
         if (opacity == 0.0) continue;
         float angle = radians(trackAnimatedPose(pose, channels, 2.0, tick)) + effectRotation;
         float c = cos(angle);
         float s = sin(angle);
         highp vec2 local = mat2(c, -s, s, c) * delta / scale;
-        if (longHalfWidth == 0.0 && length(local) >= extent) continue;
         highp float geometry = trackTexel(address);
         highp float relative = (effectRoot > 0.0 ? tileIndex : trackTexel(cellEntry)) - step;
-        float marker = relative < 0.0 ? 0.0 : floor(geometry / markerBase);
-        float edge = longHalfWidth > 0.0 ? trackLongEdge(local, geometry, longHalfWidth) : trackShapeEdge(local, geometry);
+        float marker = relative < 0.0 ? 0.0 : floor(geometry / 1048576.0);
+        float edge = trackLongEdge(local, geometry, TRACK_LONG_HALF_WIDTH);
         vec4 layer = trackTileInk(
             local, edge, relative, marker, tempoFrame, address == finishAddress, tint, flash
         ) * opacity;

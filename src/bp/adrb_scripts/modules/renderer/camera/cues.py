@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-12-05
+#   Date  : 2026-12-06
 #  ⠀
 # =================================================
 
@@ -20,6 +20,7 @@ from ....lib.chart import _integer, _number
 from .easing import EASE_NAMES
 
 
+TILE_SIZE = 1.5
 REFERENCES = ("Player", "Tile", "Global", "LastPosition", "LastPositionNoRotation")
 LAST_REFERENCES = REFERENCES[3:]
 INPUT_TARGETS = ("Any", "Action1", "Action2", "Confirm", "Up", "Down", "Left", "Right")
@@ -87,13 +88,12 @@ def vector(value, field):
     return tuple(None if axis is None else _number(axis, field) for axis in value)
 
 
-def tile_size(shape):
+def tile_size(shape="Long"):
     """
-    返回 Unity 的砖长，用于换算震动强度。
+    校验砖型并返回 Long 砖长，用于坐标与震动强度换算。
     """
-    # 自定义砖形的宽度同样来自原作的长砖或短砖模板。文本谱面按短砖导入。
-    shape = choice(shape, ("Short", "Long", "Custom"), "settings.tile_shape")
-    return 1.5 if shape == "Long" else 1.0
+    choice(shape, ("Long",), "settings.tile_shape")
+    return TILE_SIZE
 
 
 def floor_beat(arc):

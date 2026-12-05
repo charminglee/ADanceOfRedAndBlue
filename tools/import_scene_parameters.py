@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-12-05
+#   Date  : 2026-12-06
 #  ⠀
 # =================================================
 
@@ -17,7 +17,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from convert_chart import PLAYER_CAMERA_FIELDS, TEMP, Chart, convert_chart
-from adrb_scripts.modules.renderer.camera.cues import CameraTrack, REFERENCES, tile_size
+from adrb_scripts.modules.renderer.camera.cues import CameraTrack, REFERENCES
 from adrb_scripts.modules.renderer.camera.easing import EASE_NAMES
 
 
@@ -125,7 +125,7 @@ def import_parameters(chart, env):
         'separateCountdownTime': bool(conductor.separateCountdownTime),
     })
     by_object = {floor.m_GameObject.path_id: floor for floor in floors}
-    size = tile_size(settings['tileShape'])
+    size = 1.5 if settings.get('tileShape') == "Long" else 1.0
 
     # 目标坐标以首砖为原点，输出为换算后的绝对棋盘位置。
     targets = {
