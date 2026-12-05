@@ -187,8 +187,7 @@ def apply_judgment(screen, run, grade):
         screen['elapsed'] = run.last_feedback_at
         if screen['mode'] == ScreenMode.CLEAR:
             screen['result'] = _clear_result(counts, stats['checkpoints_used'], run.no_fail)
-            note_count = sum(not arc.auto for arc in run.chart.arcs)
-            screen['result_combo'] = (stats['max_combo'], note_count)
+            screen['result_combo'] = (stats['max_combo'], run.chart.note_count)
 
 
 # endregion
