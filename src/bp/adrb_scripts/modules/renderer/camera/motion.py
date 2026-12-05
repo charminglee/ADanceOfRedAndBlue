@@ -15,7 +15,6 @@
 
 from bisect import bisect_right
 from heapq import heappop, heappush
-from itertools import chain
 import math
 import random
 
@@ -189,7 +188,6 @@ class CameraMotion(object):
         self.player_shake = None
         self.player_effect = (0.0, 0.0, 0.0)
         self.player_fov_scale = 1.0
-        self.player_tail = False
         self.clear_framing = None
         self.rng = random.Random(0)
         self.player_rng = random.Random(0)
@@ -419,52 +417,6 @@ class CameraMotion(object):
         pulse = max(0.0, 1.0 - (at - self.pulse_at) / PULSE_DURATION)
         return 1.0 - pulse * self.pulse_magnitude / self.track.size
 
-    def _player_tail_active(self, at):
-        """
-        玩家镜头的尾奏效果结束后归还结算页视角。
-        """
-        track = self.track
-        if self.player_fov_scale != 1.0:
-            return True
-        if (
-            self.player_shake and self.player_shake.player_strength
-            and at < self.player_shake.at + self.player_shake.duration
-        ):
-            return True
-        if (
-            track.shake_target != "Arcade" and self.shake and self.shake.strength
-            and at < self.shake.at + self.shake.duration
-        ):
-            return True
-
-        channels = (self.player_roll, self.player_fov_offset)
-        if track.rotation_target != "Arcade":
-            channels += (self.rotation, self.floor_rotation)
-        if any(
-            channel.at + channel.duration > at and abs(channel.start - channel.end) >= 0.01
-            for channel in channels
-        ):
-            return True
-
-        # 有些尾奏动作含正角偏移，需要等到原谱安排的时刻再触发。
-        for cue in chain(track.automatic[self.next_cue:], (item[2] for item in self.pending)):
-            action = cue.action
-            kind = action['event_type']
-            if (
-                kind == "ShakeScreen" and not self.minimum_vfx and cue.duration
-                and (action.get('player_strength', 0.0) or track.shake_target != "Arcade" and action.get('strength', 0.0))
-            ):
-                return True
-            if 'player_roll' in action or 'player_fov_offset' in action:
-                return True
-            if track.rotation_target != "Arcade" and (
-                'rotation' in action or action.get('should_skew_angle') or kind == "RestoreCamera"
-            ):
-                return True
-            if track.pulse_target != "Arcade" and kind in ("SetCameraPulse", "RestoreCamera"):
-                return True
-        return False
-
     def frame(self, song_time, step, clear_age=None):
         """
         同步取样两端镜头，结算时固定取景并播放剩余的玩家效果。
@@ -519,5 +471,4 @@ class CameraMotion(object):
         self.player_effect = (
             pitch * PLAYER_SHAKE_PITCH_SCALE, player_roll + roll, self.player_fov_offset.value(at),
         )
-        self.player_tail = clear_age is not None and self._player_tail_active(at)
         return focus, rotation, zoom

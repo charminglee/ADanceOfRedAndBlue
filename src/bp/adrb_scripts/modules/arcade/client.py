@@ -738,16 +738,13 @@ class ArcadeClient(BaseClient):
             frame_data = {
                 'pos': pos, 'dimension': dimension, 'now': now, 'active': self.active,
                 'input_offset': render_offset, 'player_camera': (), 'player_fov_scale': 1.0,
-                'player_camera_tail': False,
                 'calibration_heading': calibration[3] if calibration and calibration[0] != CalibrationPhase.READY else None,
             }
             self.BroadcastEvent(ClientEvent.AdrbRenderFrame, frame_data)
         if self.active:
-            # 玩家镜头在结算尾奏中继续锁定，演出结束或打开菜单后回到页面机位。
-            if frame_data and frame_data['player_camera_tail'] and not self.menu_open:
-                locked = True
             if locked != self.camera.playing:
-                camera_ready = self.camera.place(self.screens[self.active], locked, now)
+                immediate = not locked and mode in (ScreenMode.CLEAR, ScreenMode.FAIL)
+                camera_ready = self.camera.place(self.screens[self.active], locked, now, immediate=immediate)
             else:
                 camera_ready = self.camera.update(now)
             if not camera_ready or (

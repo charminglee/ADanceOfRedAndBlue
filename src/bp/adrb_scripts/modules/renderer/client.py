@@ -148,14 +148,13 @@ class RendererClient(BaseClient):
                 if not active and view.state['mode'] == ScreenMode.CALIBRATION:
                     heading = ((view.menu_at - args.now) * PI / BEAT) % TAU
                 view.draw(args.now, args.input_offset if active else 0.0, heading)
-                # 玩家镜头只接收本地对局的开局机位、游玩演出和结算尾奏。
-                if active and view.camera_track and not view.state['interrupted']:
-                    mode = view.state['mode']
-                    player_tail = mode == ScreenMode.CLEAR and view.camera.player_tail
-                    if mode in (ScreenMode.READY, ScreenMode.PLAY) or player_tail:
-                        args.player_camera = view.camera.player_effect
-                        args.player_fov_scale = view.camera.player_fov_scale
-                        args.player_camera_tail = player_tail
+                # 玩家镜头只接收本地对局的开局机位和游玩演出，通关或失败时立即回正。
+                if (
+                    active and view.camera_track and not view.state['interrupted']
+                    and view.state['mode'] in (ScreenMode.READY, ScreenMode.PLAY)
+                ):
+                    args.player_camera = view.camera.player_effect
+                    args.player_fov_scale = view.camera.player_fov_scale
                 self.BroadcastEvent(ClientEvent.AdrbSceneFrame, {
                     'id': screen_id, 'now': args.now, 'visible': True,
                     'map_offset': view.map_offset, 'map_reveal': view.map_reveal, 'transition': view.page_phase,

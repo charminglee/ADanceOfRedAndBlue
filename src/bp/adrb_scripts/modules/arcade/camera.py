@@ -56,7 +56,7 @@ class ScreenCamera(object):
         """
         self._idle_since = now
 
-    def place(self, view, playing, now):
+    def place(self, view, playing, now, immediate=False):
         """
         移到屏幕正前方，并在游玩机位到达后锁定摄像机。
         """
@@ -67,7 +67,7 @@ class ScreenCamera(object):
         self.returning = False
         rotation = (0.0, float(view.yaw + 180), 0.0)
         self._idle_target = None if playing else rotation
-        return self.set_pose(position, rotation, now)
+        return self.set_pose(position, rotation, now, immediate=immediate)
 
     def restore(self, now):
         """
@@ -80,13 +80,13 @@ class ScreenCamera(object):
         position, rotation = self.home
         return self.set_pose(position, rotation, now)
 
-    def set_pose(self, position, rotation, now):
+    def set_pose(self, position, rotation, now, immediate=False):
         """
-        从当前机位平滑过渡到目标位置和朝向。位置传 None 时保持当前机位。
+        从当前机位过渡到目标位置和朝向，immediate 为 True 时直接落位。位置传 None 时保持当前机位。
         """
         target = (position, rotation)
         if self.transition and self.transition[1] is None:
-            self.transition = (self.transition[0], None, target)
+            self.transition = (self.transition[0], None, target, immediate)
             return True
         if self._original_perspective is None:
             player_view = PlrComp.PlayerView
@@ -95,9 +95,9 @@ class ScreenCamera(object):
                 return False
             self._original_perspective = perspective
             if perspective != 0:
-                self.transition = (None, None, target)
+                self.transition = (None, None, target, immediate)
                 return True
-        self.transition = (now, None, target)
+        self.transition = (now, None, target, immediate)
         return self.update(now)
 
     def update(self, now):
@@ -108,10 +108,10 @@ class ScreenCamera(object):
             if self._idle_target:
                 return self._update_idle(now)
             return True
-        started, start, (target_pos, target_rot) = self.transition
+        started, start, (target_pos, target_rot), immediate = self.transition
         # 首次渲染回调仍能读到旧机位，留出一帧让引擎更新第一人称机位。
         if started is None:
-            self.transition = (now, None, (target_pos, target_rot))
+            self.transition = (now, None, (target_pos, target_rot), immediate)
             return True
         camera = LvComp.Camera
         if start is None:
@@ -133,10 +133,10 @@ class ScreenCamera(object):
             started = now
             if target_pos is None:
                 target_pos = start[0]
-            self.transition = (started, start, (target_pos, target_rot))
+            self.transition = (started, start, (target_pos, target_rot), immediate)
         start_pos, start_rot = start
         angle_delta = _rotation_delta(start_rot, target_rot)
-        if start_pos == target_pos and not any(angle_delta):
+        if immediate or (start_pos == target_pos and not any(angle_delta)):
             progress = 1.0
         else:
             progress = min(1.0, max(0.0, (now - started) / TRANSITION_DURATION))

@@ -317,7 +317,6 @@ def run_camera_clear_tail_cases():
     initial = player.frame(finished, 2, clear_age=0.0)
     arcade.frame(finished, 2, clear_age=0.0)
     both.frame(finished, 2, clear_age=0.0)
-    assert player.player_tail and both.player_tail and not arcade.player_tail
 
     assert player.frame(finished, 2, clear_age=0.75) == initial
     focus, rotation, zoom = both.frame(finished, 2, clear_age=0.75)
@@ -327,7 +326,6 @@ def run_camera_clear_tail_cases():
     assert player.player_effect[0] != 0.0
 
     assert player.frame(finished, 2, clear_age=5.1) == initial
-    assert not player.player_tail
     return {'ok': True, 'delayed_shake': True, 'framing_frozen': True}
 
 
