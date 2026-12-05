@@ -18,7 +18,7 @@ import time
 import mod.client.extraClientApi as client_api
 
 from ...common.config import SCREEN_RANGE
-from ...common.constant import BlockId, ClientEvent, ClientModule, Data, ScreenMode, BeatGrade
+from ...common.constant import BlockId, ClientEvent, ClientModule, Data, ScreenMode, BeatGrade, ORIENTATIONS
 from ...nuoyanlib import client as nyl
 from ...nuoyanlib.client import LvComp, PlrComp, PLAYER_ID
 from .._base.client import BaseClient
@@ -32,7 +32,6 @@ from .camera import ScreenCamera
 from .config import (
     CALIBRATION_SOUND, CALIBRATION_VERSION, FAIL_ANIMATION_DURATION, SERVER_SYSTEM,
 )
-from .layout import block_hit_uv, screen_blocks
 from .page_transition import page_progress
 from .playback import ScreenPlayback
 from .rhythm import RhythmRun
@@ -45,6 +44,19 @@ particle_event = nyl.event(sys_name=ClientModule.Particle.value[0])
 
 
 BUTTON_MODES = (ScreenMode.SONGS, ScreenMode.CALIBRATION)
+
+
+def screen_blocks(anchor, orientation):
+    """
+    列出屏幕占用的六格，第一格为下排中间的主方块。
+    """
+    x, y, z = anchor
+    nx, nz, _ = ORIENTATIONS[orientation]
+    return [
+        (x + nz * col, y + row, z - nx * col)
+        for row in (0, 1)
+        for col in (0, -1, 1)
+    ]
 
 
 # region Arcade Client ==================================================
@@ -460,7 +472,15 @@ class ArcadeClient(BaseClient):
             hit['hitPosY'] - block_pos[1],
             hit['hitPosZ'] - block_pos[2],
         )
-        return block_hit_uv(view.anchor, view.orientation, block_pos, offset)
+
+        center_x, center_y, center_z = view.anchor[0] + 0.5, view.anchor[1] + 1.0, view.anchor[2] + 0.5
+        x, y, z = block_pos
+        hit_x, hit_y, hit_z = offset
+        nx, nz, _ = ORIENTATIONS[view.orientation]
+        dx = x + hit_x - center_x
+        dy = y + hit_y - center_y
+        dz = z + hit_z - center_z
+        return 0.5 + (dx * nz - dz * nx) / 3.0, 0.5 - dy / 2.0
 
     def _ui_input(self, view, kind, point, now, page_buttons=False):
         """

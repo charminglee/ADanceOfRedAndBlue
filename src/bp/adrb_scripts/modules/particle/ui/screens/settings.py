@@ -13,25 +13,25 @@
 """
 
 
-from ....common.constant import ScreenMode
+from .....common.constant import ScreenMode
+from .. import animations
 from .pause import (
-    BACK, CLOSE_DURATION, HEIGHT, ICON_FRAME_COUNT, ICON_FRAME_DURATION, WIDTH, OffsetAdjustment, OffsetButton,
-    card_pose, draw_context, draw_description, draw_heading, draw_mask, is_pause_page, main_cards, shake_offset,
+    BACK,
+    draw_context, draw_description, draw_heading, draw_mask, is_pause_page, main_cards,
 )
-from .song_select_art import (
-    MENU_ICON, MODE_ACTIVE, MODE_BUTTON, MODE_ICON_RECT, NO_FAIL_RECT, PAGE_EXIT, SongButton, pager_enter, pager_leave,
-)
-from .timeline import PRESS_DURATION, Transition, press_scale, smooth, unit
-from .widgets import BODY_SIZE, centered
+from .song_select_art import MENU_ICON, MODE_ACTIVE, MODE_BUTTON, MODE_ICON_RECT, NO_FAIL_RECT
+from ..widgets.card_button import CardButton
+from ..widgets.geometry import HEIGHT, WIDTH, centered
+from ..widgets.offset_adjustment import OffsetAdjustment
+from ..widgets.offset_button import OffsetButton
+from ..widgets.theme import BODY_SIZE
 
 
-ENTRY = SongButton("settings_entry", NO_FAIL_RECT, (MODE_ACTIVE,) + MODE_BUTTON[1:], "menu")
-ICON_DURATION = ICON_FRAME_COUNT * ICON_FRAME_DURATION
-FOOTER_ENTER_DELAY = 0.50
-FOOTER_FADE_DURATION = 0.26
+ENTRY = CardButton("settings_entry", NO_FAIL_RECT, (MODE_ACTIVE,) + MODE_BUTTON[1:], "menu")
 PAUSE_OFFSET_BUTTONS = tuple(
     OffsetButton(
-        ("pause_offset", delta), centered(x / WIDTH, 382.0 / HEIGHT, 34.0 / WIDTH, 34.0 / HEIGHT), delta, BODY_SIZE,
+        ("pause_offset", delta), centered(x / WIDTH, 382.0 / HEIGHT, 34.0 / WIDTH, 34.0 / HEIGHT),
+        delta, BODY_SIZE, "calibration_offset",
     )
     for delta, x in ((-10, 290.0), (-1, 332.0), (1, 436.0), (10, 478.0))
 )
@@ -47,13 +47,13 @@ class SettingsMenu(object):
         self.page = ""
         self.opened_at = None
         self.closed_at = None
-        self.details = Transition(0.20)
+        self.details = animations.Transition(animations.DETAILS_DURATION)
         self.focus = {}
         self.hovered_at = {}
         self.pressed = (None, 0.0)
         self.footer_at = None
         self.pending = None
-        self.adjustment = OffsetAdjustment(PAUSE_OFFSET_BUTTONS, compact=True)
+        self.adjustment = OffsetAdjustment(PAUSE_OFFSET_BUTTONS, "pause_milliseconds", compact=True)
 
     def toggle(self, state, now):
         """
@@ -80,13 +80,13 @@ class SettingsMenu(object):
             if state['mode'] == ScreenMode.SELECT:
                 # 与翻页键一样，等按压和闪光播完再切换界面。
                 self.pressed = (ENTRY.key, now)
-                self.opened_at += PAGE_EXIT
+                self.opened_at += animations.PAGE_EXIT
             self.closed_at = None
-            self.details = Transition(0.20)
+            self.details = animations.Transition(animations.DETAILS_DURATION)
             self.focus.clear()
             self.hovered_at.clear()
             self.footer_at = None
-            self.adjustment = OffsetAdjustment(PAUSE_OFFSET_BUTTONS, compact=True)
+            self.adjustment = OffsetAdjustment(PAUSE_OFFSET_BUTTONS, "pause_milliseconds", compact=True)
         return "menu", bool(self.page)
 
     def close(self, now):
@@ -116,7 +116,7 @@ class SettingsMenu(object):
                 self.pressed = (button.key, now)
                 if buttons is PAUSE_OFFSET_BUTTONS:
                     return True, (button.action, button.value)
-                self.pending = (button.action, now + PRESS_DURATION)
+                self.pending = (button.action, now + animations.PRESS_DURATION)
                 return True, ()
         return True, ()
 
@@ -133,15 +133,15 @@ class SettingsMenu(object):
         if detail > 0.45:
             return False
         if buttons is PAUSE_OFFSET_BUTTONS:
-            return age >= FOOTER_ENTER_DELAY + FOOTER_FADE_DURATION * 0.5
-        return card_pose(index, len(buttons), age, 0.0)[0] >= 0.5
+            return animations.MENU_FOOTER(age) >= 0.5
+        return animations.staggered_card_pose(index, len(buttons), age, 0.0)[0] >= 0.5
 
     def is_visible(self, now):
         """
         菜单的入场、子页与退场共用同一个可见时段。
         """
         end = now if self.closed_at is None else self.closed_at
-        return self.opened_at is not None and self.opened_at <= end and now - end < CLOSE_DURATION
+        return self.opened_at is not None and self.opened_at <= end and now - end < animations.CLOSE_DURATION
 
     def rows(self, state):
         """
@@ -189,63 +189,43 @@ class SettingsMenu(object):
             return ()
         if self.closed_at is None:
             self.closed_at = now
-            self.pending = (action, now + CLOSE_DURATION)
+            self.pending = (action, now + animations.CLOSE_DURATION)
             return ()
         self.close(now)
         return action, None
-
-    def _focus(self, key, hovered, now):
-        """
-        过渡焦点亮度，并在每次进入命中区时开始一轮序列帧。
-        """
-        if key not in self.focus:
-            self.focus[key] = Transition(0.12)
-        focus = self.focus[key]
-        started = self.hovered_at.get(key, now - ICON_DURATION)
-        if hovered and not focus.target and now >= started + ICON_DURATION:
-            started = now
-            self.hovered_at[key] = started
-        frame = int((now - started) / ICON_FRAME_DURATION + 1e-8)
-        focus.set(float(hovered), now)
-        return focus.value(now), frame if frame < ICON_FRAME_COUNT else 0
 
     def _draw_card(self, canvas, button, alpha, shift, offset, scale, point, now):
         """
         将焦点、按压与锁定反馈应用到同一张卡片。
         """
-        focus, frame = self._focus(button.key, button.enabled and button.hit(point), now)
+        focus, frame = animations.sequence_focus(
+            self.focus, self.hovered_at, button.key, button.enabled and button.hit(point), now, animations.MENU_ICONS,
+        )
         pressed, pressed_at = self.pressed
-        flash = 0.0
-        if button.enabled and button.key == pressed:
-            age = now - pressed_at
-            scale *= press_scale(now, pressed_at)
-            flash = min(smooth(age / 0.06), 1.0 - smooth((age - 0.06) / 0.14))
-        button.draw(canvas, alpha, shift, offset, scale, focus if button.enabled else 0.0, flash, frame)
+        press_at = pressed_at if button.enabled and button.key == pressed else None
+        press_scale, flash = animations.press_pose(press_at, now)
+        button.draw(canvas, alpha, shift, offset, scale * press_scale, focus if button.enabled else 0.0, flash, frame)
 
     def _draw_main(self, canvas, state, chart, point, now, opened, closing, detail, offset_ms):
         """
         合成暂停首页及其入场、退场和切页动画。
         """
-        shift = -40.0 * detail
-        opacity = 1.0 - 2.0 * detail
-        text_alpha = opacity * (1.0 - smooth(closing / 0.22))
+        shift, opacity, text_alpha = animations.panel_departure(detail, closing)
         pause_page = is_pause_page(state)
-        drop = 1.0 - (1.0 - unit((opened - 0.04) / 0.30)) ** 3
-        spread = 1.0 - (1.0 - unit((opened - 0.08) / 0.32)) ** 3
-        draw_heading(canvas, 0 if pause_page else 1, text_alpha, shift, drop,
-                     spread, smooth((opened - 0.26) / 0.20))
-        draw_context(canvas, state, chart, text_alpha * smooth((opened - 0.14) / 0.26), shift)
+        drop, title_offset, spread, diamond, context = animations.MENU_HEADING(opened)
+        draw_heading(canvas, 0 if pause_page else 1, text_alpha, shift, drop, title_offset, spread, diamond)
+        draw_context(canvas, state, chart, text_alpha * context, shift)
 
         # 只有当前上层页面的卡片接受输入焦点。
         hover = point if self.page == "main" and detail <= 0.45 and self.closed_at is None else None
         buttons = main_cards(state)
         for index, button in enumerate(buttons):
-            alpha, offset, scale = card_pose(index, len(buttons), opened, closing)
+            alpha, offset, scale = animations.staggered_card_pose(index, len(buttons), opened, closing)
             if alpha:
                 self._draw_card(canvas, button, alpha * opacity, shift, offset, scale,
                                 hover if alpha > 0.5 else None, now)
 
-        footer = smooth((opened - FOOTER_ENTER_DELAY) / FOOTER_FADE_DURATION)
+        footer = animations.MENU_FOOTER(opened)
         alpha = text_alpha * footer
         offset_point = hover if footer >= 0.5 else None
         if pause_page:
@@ -270,12 +250,11 @@ class SettingsMenu(object):
 
         footer_flash = 0.0
         if pause_page and self.footer_at is not None:
-            # 入场时按下返回，让抖动和闪烁等提示文字亮起后再播放。
-            age = now - max(self.footer_at, self.opened_at + FOOTER_ENTER_DELAY + FOOTER_FADE_DURATION)
-            if age < 0.50:
+            warning = animations.footer_warning(now, self.footer_at, self.opened_at)
+            if warning:
                 description = "restart"
-                shift += shake_offset(age)
-                footer_flash = 1.0 - abs(2.0 * unit(age / 0.50) - 1.0)
+                shake, footer_flash = warning
+                shift += shake
         if description:
             draw_description(canvas, description, alpha, shift, footer_flash)
 
@@ -283,14 +262,7 @@ class SettingsMenu(object):
         """
         将菜单开关时间交给翻页按钮的显隐与按压函数。
         """
-        if self.opened_at is not None:
-            if self.closed_at is None:
-                alpha *= pager_leave(now - self.opened_at)
-            else:
-                # 提前关闭菜单时，沿用关闭瞬间还在淡出的入口透明度。
-                alpha *= max(
-                    pager_leave(self.closed_at - self.opened_at), pager_enter(now - self.closed_at - CLOSE_DURATION),
-                )
+        alpha *= animations.menu_entry_opacity(now, self.opened_at, self.closed_at)
         card = ENTRY.pose(canvas, None, now, alpha, self.focus, self.pressed)
         card.image("icon", MENU_ICON, MODE_ICON_RECT, depth=6)
 
@@ -308,8 +280,7 @@ class SettingsMenu(object):
         if detail < 0.5:
             self._draw_main(canvas, state, chart, point, now, opened, closing, detail, offset_ms)
         elif detail > 0.5:
-            opacity = 2.0 * detail - 1.0
-            shift = 40.0 * (1.0 - detail)
+            opacity, shift = animations.panel_arrival(detail)
             hover = point if self.page == "details" and detail >= 0.55 else None
             draw_heading(canvas, 2, opacity, shift)
             self._draw_card(canvas, BACK, opacity, shift, 0.0, 1.0, hover, now)

@@ -16,7 +16,7 @@
 import math
 
 from ...nuoyanlib.client import LvComp, PlrComp
-from .layout import ORIENTATIONS
+from ...common.constant import ORIENTATIONS
 
 
 TRANSITION_DURATION = 0.35

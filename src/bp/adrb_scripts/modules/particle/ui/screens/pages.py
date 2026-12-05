@@ -13,12 +13,13 @@
 """
 
 
-from ....common.constant import ScreenMode
-from ....common.worlds import WORLD_IDS
-from ...arcade.calibration import CalibrationPhase
-from ...arcade.menu import CONTINUE_TILE, WORLD_TILES
+from .....common.constant import ScreenMode
+from .....common.worlds import WORLD_IDS
+from ....arcade.calibration import CalibrationPhase
+from ....arcade.menu import CONTINUE_TILE, WORLD_TILES
 from .calibration import OFFSET_BUTTONS
-from .widgets import INK, MUTED
+from ..widgets.number import draw_number
+from ..widgets.theme import INK, MUTED
 
 
 def page_buttons(state, calibration):
@@ -46,9 +47,10 @@ def map_numbers(canvas, state, camera, unfold):
         return
     for tile, world in WORLD_TILES.items():
         x, y = _map_point(tile, camera)
-        canvas.number((tile, "number"), WORLD_IDS.index(world) + 1, x, y - 0.168, 16.0 / 768, 22.0 / 512,
-                      INK, unfold)
+        draw_number(
+            canvas, (tile, "number"), WORLD_IDS.index(world) + 1, x, y - 0.168, 16.0 / 768, 22.0 / 512, INK, unfold,
+        )
     world = state['resume_world']
     if CONTINUE_TILE and world:
         x, y = _map_point(CONTINUE_TILE, camera)
-        canvas.number("resume_number", world, x + 0.028, y - 0.092, 16.0 / 768, 22.0 / 512, MUTED, unfold)
+        draw_number(canvas, "resume_number", world, x + 0.028, y - 0.092, 16.0 / 768, 22.0 / 512, MUTED, unfold)

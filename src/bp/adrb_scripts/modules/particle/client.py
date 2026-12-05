@@ -21,8 +21,8 @@ from ...nuoyanlib import client as nyl
 from ...nuoyanlib.client import LvComp
 from ...ui.key_hints import page_hints
 from .._base.client import BaseClient
-from .ui.screen import ScreenUI
-from .ui.settings import SettingsMenu
+from .ui.root import ScreenUI
+from .ui.screens.settings import SettingsMenu
 
 
 arcade_event = nyl.event(sys_name=ClientModule.Arcade.value[0])

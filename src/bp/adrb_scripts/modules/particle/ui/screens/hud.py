@@ -15,12 +15,13 @@
 
 import math
 
-from ....common.constant import ScreenMode
-from ....common.worlds import WORLD_CHARTS
-from ...arcade.config import FAIL_ANIMATION_DURATION, FAIL_RESULT_TIME
+from .....common.constant import ScreenMode
+from .....common.worlds import WORLD_CHARTS
+from .. import animations
 from .result import clear_result
-from .timeline import smooth
-from .widgets import BODY_SIZE, INK, TEAL, TITLE_SIZE, Label, centered, label
+from ..widgets.geometry import centered
+from ..widgets.label import Label, label
+from ..widgets.theme import BODY_SIZE, INK, TEAL, TITLE_SIZE
 
 
 COUNTDOWN = tuple(Label(str(n), 65, 61, 54) for n in range(1, 4)) + (
@@ -79,7 +80,7 @@ def song_hud(canvas, state, chart, now, start, origin, input_offset, combo=None)
         return
     opacity = 1.0
     if mode == ScreenMode.FAIL:
-        opacity = smooth((now - start - state['elapsed'] - FAIL_RESULT_TIME) / (FAIL_ANIMATION_DURATION - FAIL_RESULT_TIME))
+        opacity = animations.FAILURE_FADE(now - start - state['elapsed'])
         if not opacity:
             return
     name = next(name for name, path in WORLD_CHARTS[state['world']] if path == state['chart'])

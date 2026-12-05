@@ -161,7 +161,13 @@ REJECTED_GRADES = (BeatGrade.TOO_EARLY, BeatGrade.TOO_LATE)
 WRONG_INPUT_GRADES = REJECTED_GRADES + (BeatGrade.OVERLOAD,)
 
 
-
+# 依次对应北、东、南、西。摄像机从正面朝向屏幕。
+ORIENTATIONS = (
+    (0, -1, 0),
+    (1, 0, 90),
+    (0, 1, 180),
+    (-1, 0, -90),
+)
 
 
 

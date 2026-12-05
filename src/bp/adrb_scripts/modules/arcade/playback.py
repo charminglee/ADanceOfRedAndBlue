@@ -14,8 +14,7 @@
 
 
 from ...nuoyanlib.client import LvComp
-from ...common.constant import ScreenMode
-from .layout import ORIENTATIONS, screen_center
+from ...common.constant import ScreenMode, ORIENTATIONS
 from .page_transition import page_transition
 
 
@@ -32,7 +31,7 @@ class ScreenPlayback(object):
         self.state = state
         self.chart = chart
         self.anchor = tuple(state['anchor'])
-        self.center = screen_center(self.anchor)
+        self.center = self.anchor[0] + 0.5, self.anchor[1] + 1.0, self.anchor[2] + 0.5
         self.orientation = state['orientation']
         self.yaw = ORIENTATIONS[self.orientation][2]
         self.sound = ""

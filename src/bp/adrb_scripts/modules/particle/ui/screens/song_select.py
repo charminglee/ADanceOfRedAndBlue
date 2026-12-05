@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-12-04
+#   Date  : 2026-12-05
 #  ⠀
 # =================================================
 
@@ -13,25 +13,26 @@
 """
 
 
-from math import cos
+from functools import partial
 
-from ....common.worlds import WORLD_CHARTS
-from ...arcade.config import SONG_PAGE_SIZE
-from .atlas import SOLID
-from .pause import ICONS, shake_offset
+from .....common.worlds import WORLD_CHARTS
+from ....arcade.config import SONG_PAGE_SIZE
+from .. import animations
+from ..atlas import SOLID
+from ..widgets.card_button import CardButton
+from ..widgets.image import draw_clipped_image
+from ..widgets.number import draw_number_row, number_row_advance
+from ..widgets.theme import WHITE
+from .pause import ICONS
 from .song_select_art import (
-    AUTO_NOTE, BEST_LABELS, BUTTON_HEIGHT, COVER_FRAME, DIM, EMPTY, EMPTY_COVER,
+    BEST_LABELS, BUTTON_HEIGHT, COVER_FRAME, DIM, EMPTY, EMPTY_COVER,
     EMPTY_DETAILS, EMPTY_HINT, EMPTY_LABEL, FEATURE, INK, LAST_PLAYED, MINI_FRAME, MODE_ACTIVE, MODE_BUTTON,
-    MODE_ICON_RECT, MODE_TOASTS, MUTED, NO_FAIL_RECT, PAGE_EXIT, PAGER, PAGER_ARROWS, PAGER_LABELS, ROW,
-    ROW_AUTO, ROW_CLEARED, ROW_NEW, ROW_RIGHT, SKY, SKY_PULSE, TOASTS, WHITE, WORLD_TITLES, SongButton, cover, digits,
-    glyph_advance, image, pager_enter, pager_leave, song_details,
+    MODE_ICON_RECT, MODE_TOASTS, MUTED, NO_FAIL_RECT, PAGER, PAGER_ARROWS, PAGER_LABELS, ROW,
+    ROW_CLEARED, ROW_NEW, ROW_RIGHT, SKY, SKY_PULSE, TOASTS, WORLD_TITLES, cover, song_details,
 )
-from .timeline import Transition, smooth, unit
 
 
 LOAD_ERROR, NO_SONGS, FIRST_PAGE, LAST_PAGE = range(4)
-SONG_EXIT = 0.46
-PAGER_LEAVE_DELAY = 0.16
 ROW_LEFT = 296
 ROW_HEIGHT = 76.5
 ROW_GAP = 10
@@ -70,19 +71,17 @@ class SongSelect(object):
         self.launching_at = None
         self.pending = ()
         self.focus = {}
-        self.auto = Transition(0.16)
         self.song_mode = song_mode
         self.pressed = (None, 0.0)
         self.rejected = (None, 0.0)
         self.error = state['song_error']
         self.toast = ((TOASTS[LOAD_ERROR],), now + 0.7, 2.6) if self.error else ((), now, 1.6)
-        self.feature_button = SongButton("feature", (36, 96, 240, 386), FEATURE, "song", enabled=bool(charts))
-        self.switch_index = 0
+        self.feature_button = CardButton("feature", (36, 96, 240, 386), FEATURE, "song", enabled=bool(charts))
         no_fail_x, top, width, height = NO_FAIL_RECT
         auto_x = no_fail_x - width - MODE_BUTTON_GAP
         self.switches = (
-            SongButton("auto", (auto_x, top, width, height), MODE_BUTTON, "auto_play"),
-            SongButton("no_fail", NO_FAIL_RECT, MODE_BUTTON, "no_fail"),
+            CardButton("auto", (auto_x, top, width, height), MODE_BUTTON, "auto_play"),
+            CardButton("no_fail", NO_FAIL_RECT, MODE_BUTTON, "no_fail"),
         )
         self._layout(state['song_page'])
 
@@ -101,13 +100,13 @@ class SongSelect(object):
         self.page = page
         first = page * SONG_PAGE_SIZE
         self.rows = tuple(
-            SongButton(("row", slot), (ROW_LEFT, 96 + slot * (ROW_HEIGHT + ROW_GAP), ROW_RIGHT - ROW_LEFT, ROW_HEIGHT),
+            CardButton(("row", slot), (ROW_LEFT, 96 + slot * (ROW_HEIGHT + ROW_GAP), ROW_RIGHT - ROW_LEFT, ROW_HEIGHT),
                        ROW[slot % 2], "song", index)
             for slot, index in enumerate(range(first, min(first + SONG_PAGE_SIZE, self.count)))
         )
         self.pager = (
-            SongButton("previous", (370, 442, 92, BUTTON_HEIGHT), PAGER, "song_page", page - 1, page > 0),
-            SongButton("next", (566, 442, 92, BUTTON_HEIGHT), PAGER, "song_page", page + 1, page + 1 < self.pages),
+            CardButton("previous", (370, 442, 92, BUTTON_HEIGHT), PAGER, "song_page", page - 1, page > 0),
+            CardButton("next", (566, 442, 92, BUTTON_HEIGHT), PAGER, "song_page", page + 1, page + 1 < self.pages),
         )
         self.buttons = (self.feature_button,) + self.rows + self.pager + self.switches
 
@@ -126,14 +125,13 @@ class SongSelect(object):
             self.toast = ((TOASTS[LOAD_ERROR],), now, 2.6)
         self.error = state['song_error']
 
-    def selected(self, row_step=0, switch_step=0):
+    def selected(self, step=0):
         """
-        上下循环选中曲目或模式按钮行，到模式按钮行后才处理左右切换。
+        选中当前页的曲目，空列表保留自动模式开关。
         """
-        self.index = (self.index + row_step) % (len(self.rows) + 1)
-        if self.index == len(self.rows):
-            self.switch_index = (self.switch_index + switch_step) % len(self.switches)
-            return self.switches[self.switch_index]
+        if not self.rows:
+            return self.switches[0]
+        self.index = (self.index + step) % len(self.rows)
         return self.rows[self.index]
 
     def press(self, point, now):
@@ -153,10 +151,10 @@ class SongSelect(object):
                 index = self._feature_pose(now)[0] if button is self.feature_button else button.value
                 self._preview(index, now)
                 self.launching_at = now
-                self.pending = (button.action, index, now + SONG_EXIT)
+                self.pending = (button.action, index, now + animations.SONG_EXIT)
             elif button.action == "song_page":
                 self.flipping_at = now
-                self.pending = (button.action, button.value, now + PAGE_EXIT)
+                self.pending = (button.action, button.value, now + animations.PAGE_EXIT)
             else:
                 return True, (button.action, button.value)
             return True, ()
@@ -186,27 +184,26 @@ class SongSelect(object):
         先移出旧封面，再让新封面与文字从右侧滑入。
         """
         age = now - self.swapped_at
-        if self.feature != self.target and age < 0.09:
-            progress = unit(age / 0.09) ** 2
-            return self.feature, -14.0 * progress, 1.0 - progress
-        self.feature = self.target
-        remaining = (1.0 - unit((age - 0.09) / 0.14)) ** 3
-        return self.feature, 14.0 * remaining, 1.0 - remaining
+        leaving = self.feature != self.target and age < animations.FEATURE_EXIT
+        if not leaving:
+            self.feature = self.target
+        shift, alpha = animations.feature_swap(age, leaving)
+        return self.feature, shift, alpha
 
     def _card(self, canvas, button, point, now, alpha, offset=0.0, scale=1.0):
         """
         为同一张卡叠加悬停、回弹、闪色和拒绝反馈。
         """
         if self.rejected[0] == button.key:
-            offset += shake_offset(now - self.rejected[1])
+            offset += animations.REJECTION_SHAKE(now - self.rejected[1])
         return button.pose(canvas, point, now, alpha, self.focus, self.pressed, offset, scale)
 
-    def _draw_feature(self, canvas, point, now, auto, alpha, scale):
+    def _draw_feature(self, canvas, point, now, alpha, scale):
         """
         绘制可开局的封面、上下场动效和本机最佳成绩。
         """
-        entrance = 1.0 - (1.0 - unit((now - self.opened_at - 0.05) / 0.32)) ** 3
-        card = self._card(canvas, self.feature_button, point, now, alpha * entrance, -24.0 * (1 - entrance), scale)
+        entrance, offset = animations.COVER_ENTRANCE(now - self.opened_at)
+        card = self._card(canvas, self.feature_button, point, now, alpha * entrance, offset, scale)
         index, shift, opacity = self._feature_pose(now)
         rect = (16 + shift, 14, 208, 208)
         card.image("cover_frame", COVER_FRAME, (13, 11, 214, 214), depth=7)
@@ -221,7 +218,6 @@ class SongSelect(object):
             for line, (text, y, tint) in enumerate(zip(self.details[index][1], (231, 257, 277), (INK, MUTED, DIM))):
                 card.image(("details", line), text, (10 + shift, y, 220, text.height * 0.5), opacity, depth=6, tint=tint)
             self._draw_best(card, self.records[index], shift, opacity)
-        card.badge("automatic", AUTO_NOTE, (14, 356 + 2 * auto, 212, 24), auto, 6)
 
     def _draw_best(self, card, record, shift, alpha):
         """
@@ -235,7 +231,7 @@ class SongSelect(object):
 
         for index, (caption, text) in enumerate(zip(BEST_LABELS, (accuracy, combo))):
             top = 304 + index * 28
-            width = 73.0 + sum(glyph_advance(glyph) for glyph in text)
+            width = 73.0 + sum(number_row_advance(glyph) for glyph in text)
             left = 120.0 - width * 0.5 + shift
             edges = (
                 (left, top, width, 1),
@@ -246,29 +242,22 @@ class SongSelect(object):
             for edge, rect in enumerate(edges):
                 place(("best_edge", index, edge), SOLID, rect, MUTED)
             place(("best_label", index), caption, (left, top, 64, 24), MUTED)
-            digits(place, ("best_number", index), text, left + 67, top + 1, MUTED)
+            draw_number_row(place, ("best_number", index), text, left + 67, top + 1, MUTED)
 
-    def _draw_rows(self, canvas, point, now, auto, alpha):
+    def _draw_rows(self, canvas, point, now, alpha):
         """
         把每行的封面、曲名、序号与徽标放在同一张移动卡片上。
         """
         if not self.rows:
-            fade = smooth((now - self.opened_at - 0.15) / 0.26)
-            image(canvas, "songs_empty", EMPTY, (422, 201, 184, 101), alpha * fade)
-            image(canvas, "songs_empty_label", EMPTY_LABEL, (410, 258, 208, 28), alpha * fade, tint=MUTED)
-            image(canvas, "songs_empty_hint", EMPTY_HINT, (410, 287, 208, 22), alpha * fade, tint=DIM)
+            fade = animations.EMPTY_LIST_FADE(now - self.opened_at)
+            draw_clipped_image(canvas, "songs_empty", EMPTY, (422, 201, 184, 101), alpha * fade)
+            draw_clipped_image(canvas, "songs_empty_label", EMPTY_LABEL, (410, 258, 208, 28), alpha * fade, tint=MUTED)
+            draw_clipped_image(canvas, "songs_empty_hint", EMPTY_HINT, (410, 287, 208, 22), alpha * fade, tint=DIM)
         for slot, button in enumerate(self.rows):
             index = button.value
-            if self.flipping_at is None:
-                progress = unit((now - self.rows_at - slot * 0.06) / 0.26)
-                amount = 1.0 - (1.0 - progress) ** 3
-                shift = 24.0 * (1.0 - amount)
-            else:
-                progress = smooth((now - self.flipping_at - slot * 0.03) / 0.16)
-                amount = 1.0 - progress
-                shift = -24.0 * progress
+            amount, shift = animations.staggered_row_pose(now, self.rows_at, self.flipping_at, slot)
             card = self._card(canvas, button, point, now, alpha * amount, shift)
-            mini = 56.0 * (1.0 + 0.08 * self.focus[button.key].value(now))
+            mini = 56.0 * card.icon_scale
             center_y = button.rect[3] * 0.5
             mini_left, mini_top = 36.0 - mini * 0.5, center_y - mini * 0.5
             card.image("mini_frame", SOLID, (mini_left - 2, mini_top - 2, mini + 4, mini + 4), depth=5, tint=MINI_FRAME)
@@ -276,31 +265,30 @@ class SongSelect(object):
             for line, (text, y, tint) in enumerate(zip(self.details[index][0], (center_y - 23, center_y + 3), (INK, MUTED))):
                 card.image(("words", line), text, (74, y, 258, text.height * 0.5), depth=6, tint=tint)
             number = "{0:02d}".format(index + 1)
-            width = sum(glyph_advance(glyph) for glyph in number)
-            digits(card.image, "index", number, 424 - width, center_y + 3, MUTED)
+            width = sum(number_row_advance(glyph) for glyph in number)
+            draw_number_row(card.image, "index", number, 424 - width, center_y + 3, MUTED)
             status = ROW_CLEARED if self.records[index].get('cleared') else ROW_NEW
             width = status.label.width * 0.5
-            card.badge("status", status, (424 - width, center_y - 23, width, 22), 1.0 - auto, 6)
-            card.badge("auto", ROW_AUTO, (380, center_y - 27 + 4 * auto, 44, 22), auto, 7)
+            card.badge("status", status, (424 - width, center_y - 23, width, 22), 1.0, 6)
 
     def _draw_footer(self, canvas, point, now, alpha):
         """
         绘制页码和翻页按钮。
         """
         age = now - self.opened_at
-        footer = alpha * pager_enter(age - 0.35)
+        footer = alpha * animations.PAGER_FOOTER(age)
         for button, arrow, label, shift in zip(self.pager, PAGER_ARROWS, PAGER_LABELS, (7.5, -7.5)):
             card = self._card(canvas, button, point, now, footer)
             opacity = 1.0 if button.enabled else 0.38
             card.image("arrow", arrow, (-shift, 0, 92, 40), opacity)
             card.image("label", label, (shift, 0, 92, 40), opacity, tint=INK)
         text = "{0}/{1}".format(self.page + 1, self.pages) if self.pages else "0 / 0"
-        width = sum(glyph_advance(glyph) for glyph in text)
+        width = sum(number_row_advance(glyph) for glyph in text)
 
         def place(key, region, rect, tint):
-            image(canvas, key, region, rect, footer, tint=tint)
+            draw_clipped_image(canvas, key, region, rect, footer, tint=tint)
 
-        digits(place, "song_page", text, 514.0 - width * 0.5, 451, WHITE)
+        draw_number_row(place, "song_page", text, 514.0 - width * 0.5, 451, WHITE)
 
     def _draw_switches(self, canvas, point, now, alpha):
         """
@@ -332,27 +320,28 @@ class SongSelect(object):
                 notices += (MODE_TOASTS[song_mode][1],)
             self.toast = (notices, now, 1.6)
             self.song_mode = song_mode
-        self.auto.set(float(song_mode == "auto_play"), now)
-        auto = self.auto.value(now)
-        image(canvas, "songs_sky", SKY, (20, 20, 728, 472), depth=0)
-        image(canvas, "songs_stars", SKY_PULSE, (20, 20, 728, 472), (1.0 - cos(now * 1.8)) / 2.0, depth=1)
-        fade = cover_fade = 1.0
-        if self.launching_at is not None:
-            age = now - self.launching_at - PAGER_LEAVE_DELAY
-            fade = pager_leave(age)
-            cover_fade = 1.0 - smooth(age / 0.30)
-        title = 1.0 - (1.0 - unit((now - self.opened_at) / 0.30)) ** 3
-        image(canvas, "songs_title", WORLD_TITLES[self.world],
-              (36, 34 - 12.0 * (1 - title), 512, 44), fade * title, depth=6, tint=INK)
-        self._draw_feature(canvas, point, now, auto, cover_fade, 1.0 + 0.06 * (1.0 - cover_fade))
-        self._draw_rows(canvas, point, now, auto, fade)
+        draw_clipped_image(canvas, "songs_sky", SKY, (20, 20, 728, 472), depth=0)
+        draw_clipped_image(
+            canvas, "songs_stars", SKY_PULSE, (20, 20, 728, 472), animations.oscillate(now, animations.STARS_SPEED),
+            depth=1,
+        )
+        fade, cover_fade, cover_scale = animations.launch_pose(now, self.launching_at)
+        title, title_offset = animations.TITLE_ENTRANCE(now - self.opened_at)
+        draw_clipped_image(
+            canvas, "songs_title", WORLD_TITLES[self.world], (36, 34 + title_offset, 512, 44),
+            fade * title, depth=6, tint=INK,
+        )
+        self._draw_feature(canvas, point, now, cover_fade, cover_scale)
+        self._draw_rows(canvas, point, now, fade)
         self._draw_switches(canvas, point, now, fade * title)
         self._draw_footer(canvas, point, now, fade)
         notices, started, duration = self.toast
         if notices:
-            age = now - started
-            opacity = min(smooth(age / 0.18), 1.0 - smooth((age - duration) / 0.18))
+            opacity, offset = animations.toast_pose(now - started, duration)
+            place = partial(draw_clipped_image, canvas)
             for index, notice in enumerate(reversed(notices)):
-                rect = (252, 404 - 32 * index + 8.0 * (1 - opacity), 264, 29)
-                image(canvas, ("song_toast", index), notice.region, rect, opacity * fade, depth=9)
-                image(canvas, ("song_toast_text", index), notice.label, rect, opacity * fade, depth=10, tint=notice.tint)
+                rect = (252, 404 - 32 * index + offset, 264, 29)
+                notice.draw(
+                    place, ("song_toast", index), rect, opacity * fade, 9,
+                    text_key=("song_toast_text", index), text_depth=1,
+                )

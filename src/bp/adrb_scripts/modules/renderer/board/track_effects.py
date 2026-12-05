@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-12-01
+#   Date  : 2026-12-05
 #  ⠀
 # =================================================
 
@@ -14,13 +14,12 @@
 
 
 import re
-from collections import defaultdict, namedtuple
+from collections import defaultdict
 
 from ....lib.chart import TRACK_APPEARANCE_TYPES, _integer, _number
 from ..camera.cues import boolean, choice, vector
 
 
-Tween = namedtuple('Tween', 'at end initial target ease')
 FLASH_COLOR_CHANNELS = ('flash_r', 'flash_g', 'flash_b')
 EFFECT_CHANNELS = ('appear', 'disappear', 'bridge', 'flash', 'collect') + FLASH_COLOR_CHANNELS
 BRIDGE_FLASH_STEPS = 5
@@ -30,6 +29,20 @@ ANIMATION_FIELDS = (
     ('track_animation', APPEAR_TYPES), ('track_disappear_animation', DISAPPEAR_TYPES),
 )
 HEX_COLOR = re.compile(r"#?([0-9a-fA-F]{6})([0-9a-fA-F]{2})?\Z")
+
+
+class Tween(object):
+    """
+    保存地砖通道的一段补间及其缓动方式。
+    """
+    __slots__ = ('at', 'end', 'initial', 'target', 'ease')
+
+    def __init__(self, at, end, initial, target, ease):
+        self.at = at
+        self.end = end
+        self.initial = initial
+        self.target = target
+        self.ease = ease
 
 
 class TileEffects(object):

@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-12-04
+#   Date  : 2026-12-05
 #  ⠀
 # =================================================
 
@@ -14,7 +14,6 @@
 
 
 import math
-from collections import namedtuple
 
 from ....lib.chart import START_LEAD
 from ...arcade.config import FAIL_COLLISION_TIME
@@ -26,7 +25,20 @@ from .track import TRACK_NUMBERS, TrackLayout, direction_code
 WRONG_INPUT_DURATION = 0.42
 TEMPO_ICON_FPS = 5
 TEMPO_ICON_LOOP_FRAMES = 20
-BoardFrame = namedtuple("BoardFrame", "track orbit color trail wrong")
+
+
+class BoardFrame(object):
+    """
+    保存向屏幕渲染器提交的棋盘、绕行球和输入反馈数据。
+    """
+    __slots__ = ('track', 'orbit', 'color', 'trail', 'wrong')
+
+    def __init__(self, track, orbit, color, trail, wrong):
+        self.track = track
+        self.orbit = orbit
+        self.color = color
+        self.trail = trail
+        self.wrong = wrong
 
 
 def _opening_radius(elapsed, duration, from_flight=False):

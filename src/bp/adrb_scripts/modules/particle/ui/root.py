@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-12-04
+#   Date  : 2026-12-05
 #  ⠀
 # =================================================
 
@@ -13,18 +13,16 @@
 """
 
 
-from ....common.constant import Data, ScreenMode
+from ....common.constant import Data, ScreenMode, ORIENTATIONS
 from ....nuoyanlib import client as nyl
-from ...arcade.layout import ORIENTATIONS
-from ...arcade.page_transition import TILE_DOMINO
-from .calibration import CalibrationUI
-from .combo import ComboHUD
-from .domino import domino_sprites
-from .hud import reload_notice, song_hud
-from .pages import map_numbers, page_buttons
-from .settings import SettingsMenu
-from .song_select import SongSelect
-from .timeline import smooth
+from . import animations
+from .atlas import Sprite
+from .screens.calibration import CalibrationUI
+from .screens.combo import ComboHUD
+from .screens.hud import reload_notice, song_hud
+from .screens.pages import map_numbers, page_buttons
+from .screens.settings import SettingsMenu
+from .screens.song_select import SongSelect
 from .widgets import Canvas
 
 
@@ -66,8 +64,8 @@ class ParticleSurface(object):
         """
         在显示面内裁剪矩形，并同步变化的图集坐标、颜色和位置。
         """
-        region, bounds, color, layer = sprite
-        left, top, right, bottom = bounds
+        region = sprite.region
+        left, top, right, bottom = sprite.bounds
         a, b, c, d = max(left, 0.0), max(top, 0.0), min(right, 1.0), min(bottom, 1.0)
 
         atlas = region.atlas
@@ -76,11 +74,11 @@ class ParticleSurface(object):
         v = (region.y + 0.5 + (b - top) / (bottom - top) * (region.height - 1.0)) / atlas.height
         du = (c - a) / (right - left) * (region.width - 1.0) / atlas.width
         dv = (d - b) / (bottom - top) * (region.height - 1.0) / atlas.height
-        variables = ((c - a) * 1.5, d - b, u, v, du, dv) + color
+        variables = ((c - a) * 1.5, d - b, u, v, du, dv) + sprite.color
 
         x, y, z = self.center
         horizontal = (a + c - 1.0) * 1.5
-        depth = 0.512 + 0.004 * layer
+        depth = 0.512 + 0.004 * sprite.depth
         pos = (x + self.nz * horizontal + self.nx * depth, y + 1.0 - b - d,
                z - self.nx * horizontal + self.nz * depth)
         if prior:
@@ -181,9 +179,7 @@ class ScreenUI(object):
             return True, ()
         if mode == ScreenMode.SONGS:
             if self.songs:
-                row_step = {"up": -1, "down": 1}.get(kind, 0)
-                switch_step = {"decrease": -1, "increase": 1}.get(kind, 0)
-                button = self.songs.selected(row_step, switch_step)
+                button = self.songs.selected({"up": -1, "down": 1}.get(kind, 0))
                 if kind in ("previous", "next"):
                     button = self.songs.pager[int(kind == "next")]
                 elif kind in ("auto", "no_fail"):
@@ -223,7 +219,8 @@ class ScreenUI(object):
         point = self.menu.selected(state).center if keyboard and self.menu.page else None
 
         if mode in (ScreenMode.IDLE, ScreenMode.SELECT):
-            map_numbers(canvas, state, args.map_offset, args.map_reveal)
+            map_opacity = animations.smooth(args.map_reveal)
+            map_numbers(canvas, state, args.map_offset, map_opacity)
         elif mode == ScreenMode.SONGS:
             if not self.songs or self.songs_local != bool(local):
                 self.songs_local = bool(local)
@@ -251,7 +248,7 @@ class ScreenUI(object):
         if local:
             reload_notice(canvas, local.reload_status)
             if mode == ScreenMode.SELECT:
-                self.menu.draw_entry(canvas, now, args.map_reveal)
+                self.menu.draw_entry(canvas, now, map_opacity)
             offset_ms = int(round(local.input_offset * 1000.0))
             self._draw_menu(canvas, point, now, offset_ms)
         self.sprites = canvas.sprites
@@ -262,20 +259,7 @@ class ScreenUI(object):
             return
 
         effect, progress = transition
-        if effect == TILE_DOMINO:
-            self.surface.draw(domino_sprites(self.departure, self.sprites, progress))
-            return
-
-        if progress < 0.5:
-            sprites = self.departure
-            alpha = 1.0 - smooth(progress / 0.44)
-        else:
-            sprites = self.sprites
-            alpha = smooth((progress - 0.56) / (1.0 - 0.56))
-        self.surface.draw({
-            key: sprite._replace(color=sprite.color[:3] + (sprite.color[3] * alpha,))
-            for key, sprite in sprites.iteritems()
-        } if alpha > 0.0 else {})
+        self.surface.draw(animations.transition_sprites(self.departure, self.sprites, effect, progress))
 
     def _draw_menu(self, canvas, point, now, offset_ms):
         """
@@ -298,7 +282,7 @@ class ScreenUI(object):
             distance = 1.65 - (0.012 + 0.004 * sprite.depth)
             projection = (distance - 0.004 * lift) / distance
             bounds = tuple(0.5 + (edge - 0.5) * projection for edge in sprite.bounds)
-            canvas.sprites[key] = sprite._replace(bounds=bounds, depth=sprite.depth + lift)
+            canvas.sprites[key] = Sprite(sprite.region, bounds, sprite.color, sprite.depth + lift)
 
     def hide(self):
         """
