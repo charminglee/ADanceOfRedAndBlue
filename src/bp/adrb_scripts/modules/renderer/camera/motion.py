@@ -18,7 +18,7 @@ from heapq import heappop, heappush
 import math
 import random
 
-from ...arcade.menu import DIRECTIONS
+from ...arcade.menu import DIRECTIONS, menu_jump_progress
 from .cues import LAST_REFERENCES, CameraCue
 from .easing import ease_value
 
@@ -32,20 +32,33 @@ ZERO = (0.0, 0.0)
 NO_TIME = float("-inf")
 
 
-def menu_camera_offset(menu, elapsed):
+def _clamp_menu_camera(horizontal, vertical):
     """
-    取开始地图的镜头位置，供页面和双球的落点共用。
+    将开始地图的镜头偏移限制在中心九宫格死区之外。
     """
-    x, y, direction, turn = menu
-    travel = min(1.0, elapsed / 0.18)
-    remaining = 1.0 - travel * travel * (3.0 - 2.0 * travel) if turn else 0.0
-    dx, dy = DIRECTIONS[direction]
-    horizontal = x - remaining * dx
-    vertical = y - remaining * dy
     return (
         round(horizontal - min(1.0, max(-3.0, horizontal)), 4),
         round(vertical - min(2.0, max(0.0, vertical)), 4),
     )
+
+
+def menu_camera_offset(menu, elapsed, origin=()):
+    """
+    取开始地图的镜头位置，供页面和双球的落点共用。
+    """
+    x, y, direction, turn = menu
+    if origin:
+        progress = menu_jump_progress(origin, (x, y), elapsed)
+        start = _clamp_menu_camera(origin[0], origin[1])
+        end = _clamp_menu_camera(x, y)
+        return (
+            round(start[0] + (end[0] - start[0]) * progress, 4),
+            round(start[1] + (end[1] - start[1]) * progress, 4),
+        )
+    travel = min(1.0, elapsed / 0.18)
+    remaining = 1.0 - travel * travel * (3.0 - 2.0 * travel) if turn else 0.0
+    dx, dy = DIRECTIONS[direction]
+    return _clamp_menu_camera(x - remaining * dx, y - remaining * dy)
 
 
 def _lerp(start, end, ratio):

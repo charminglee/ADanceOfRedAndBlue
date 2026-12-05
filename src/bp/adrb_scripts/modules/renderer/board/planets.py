@@ -56,10 +56,12 @@ def opening_radius(elapsed, duration):
     return progress * progress * (3.0 - 2.0 * progress)
 
 
-def _smoke_link(heading, radius, previous_heading, previous_radius, orbit_radius):
+def _smoke_link(heading, radius, previous_heading, previous_radius, orbit_radius, arc=True):
     """
     用两位数表示相邻采样之间的直线或顺、逆时针短弧。
     """
+    if not arc:
+        return 1
     turn = heading - previous_heading
     if abs(turn) > math.pi:
         return 0
@@ -121,7 +123,7 @@ class SmokeTrail(object):
         y = pivot[1] + math.sin(heading) * radius
         self.samples[0] = (0, step, heading, radius, x, y, color, 0)
 
-    def frame(self, step, now, pivot, color, position_before, launch=False, orbit_radius=1.0, shrinking=False):
+    def frame(self, step, now, pivot, color, position_before, launch=False, orbit_radius=1.0, shrinking=False, arc=True):
         """
         返回从旧到新的粒子数据、寿命时钟和最新一段的曲线类型。
         """
@@ -153,7 +155,7 @@ class SmokeTrail(object):
                 neighbor = self.samples[(sample_tick - 1) % SMOKE_SAMPLES]
                 sample_link = 0
                 if neighbor and neighbor[:2] == (sample_tick - 1, step):
-                    sample_link = _smoke_link(heading, radius, neighbor[2], neighbor[3], orbit_radius)
+                    sample_link = _smoke_link(heading, radius, neighbor[2], neighbor[3], orbit_radius, arc)
                 x = pivot[0] + math.cos(heading) * radius
                 y = pivot[1] + math.sin(heading) * radius
                 self.samples[sample_tick % SMOKE_SAMPLES] = (
@@ -164,7 +166,7 @@ class SmokeTrail(object):
             newest = self.samples[tick % SMOKE_SAMPLES]
             if newest and newest[:2] == (tick, step):
                 heading, radius = position_before(0.0)
-                link = _smoke_link(heading, radius, newest[2], newest[3], orbit_radius)
+                link = _smoke_link(heading, radius, newest[2], newest[3], orbit_radius, arc)
 
         self.last_frame = (step if position_before is not None else None, tick, now)
 
@@ -221,16 +223,19 @@ class PlanetMotion(object):
         self.drawn_at = None
         self.dash_phase = 0.0
         self.smoke = SmokeTrail()
+        self.pivot_smoke = SmokeTrail()
 
     def sample(
         self, step, now, pivot, color, radius, dash_direction, position_before,
-        launch=False, orbit_radius=1.0, shrinking=False,
+        launch=False, orbit_radius=1.0, shrinking=False, arc=True,
     ):
         """
         为当前支点推进虚线交接，并采样绕行球的拖尾。
         """
         extent = self._extent(color, now, radius, dash_direction, orbit_radius)
-        trail = self.smoke.frame(step, now, pivot, 1 - color, position_before, launch, orbit_radius, shrinking=shrinking)
+        trail = self.smoke.frame(
+            step, now, pivot, 1 - color, position_before, launch, orbit_radius, shrinking=shrinking, arc=arc,
+        )
         return extent, trail
 
     def _extent(self, color, now, moving_radius, dash_direction, orbit_radius):

@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-12-02
+#   Date  : 2026-12-05
 #  ⠀
 # =================================================
 
@@ -29,6 +29,21 @@ UI_KEYS = {
     KeyBoardType.KEY_MOUSE_LEFT: "confirm",
     KeyBoardType.KEY_ESCAPE: "back",
     KeyBoardType.KEY_MOUSE_RIGHT: "back",
+}
+
+
+# 开始地图世界快捷跳转键位（主键盘 0–9）。
+MAP_JUMP_KEYS = {
+    KeyBoardType.KEY_0: 0,
+    KeyBoardType.KEY_1: 1,
+    KeyBoardType.KEY_2: 2,
+    KeyBoardType.KEY_3: 3,
+    KeyBoardType.KEY_4: 4,
+    KeyBoardType.KEY_5: 5,
+    KeyBoardType.KEY_6: 6,
+    KeyBoardType.KEY_7: 7,
+    KeyBoardType.KEY_8: 8,
+    KeyBoardType.KEY_9: 9,
 }
 
 

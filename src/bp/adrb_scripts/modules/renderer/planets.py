@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-12-04
+#   Date  : 2026-12-05
 #  ⠀
 # =================================================
 
@@ -18,7 +18,7 @@ from math import atan2, cos, hypot, pi, radians, sin
 from ...common.constant import ScreenMode
 from ..arcade.calibration import BEAT, PI
 from ..arcade.config import FAIL_ANIMATION_DURATION, FAIL_COLLISION_TIME
-from ..arcade.menu import ORBIT_PERIOD, orbit_heading, title_heading
+from ..arcade.menu import ORBIT_PERIOD, menu_jump_progress, orbit_heading, title_heading
 from .board.planets import REVOLUTION, SMOKE_LIFETIME, SMOKE_MIN_TRAVEL, SMOKE_PERIOD, SMOKE_SAMPLES, opening_radius
 from .camera.motion import menu_camera_offset
 from .judgments import pack_board_flight_tail
@@ -120,21 +120,46 @@ def _flight_point_fields(point, radius=0.0):
     return x, y, extent
 
 
-def _menu_frame(mode, now, elapsed, menu, launch, motion, map_view, landing):
+def _menu_frame(mode, now, elapsed, menu, launch, motion, map_view, landing, menu_from=()):
     """
     编码标题和开始地图共用的公转、虚线交接与拖尾。
     """
     x, y, direction, turn = menu
     idle = mode == ScreenMode.IDLE
     color = turn % 2
+    pivot = (float(x), float(y))
+    flying = False
+    start_heading = None
+    pivot_at = None
+    if not idle and len(menu_from) == 3:
+        prev_x, prev_y, theta = menu_from
+        start_x = prev_x + cos(theta)
+        start_y = prev_y + sin(theta)
+
+        def pivot_at(at_elapsed):
+            """
+            返回快捷飞行指定时刻的支点球世界坐标。
+            """
+            progress = menu_jump_progress(menu_from, (x, y), max(0.0, at_elapsed))
+            return (
+                start_x + (x - start_x) * progress,
+                start_y + (y - start_y) * progress,
+            )
+
+        progress = menu_jump_progress(menu_from, (x, y), elapsed)
+        flying = progress < 1.0
+        pivot = pivot_at(elapsed)
+        start_heading = theta + pi
 
     # 保留未取模的转角，采样跨过零度时仍可比较转动方向。
     launch_turn, launch_at = launch
     speed = REVOLUTION / ORBIT_PERIOD
-    heading = (
-        title_heading(launch_at) - speed * (now - launch_at)
-        if idle else orbit_heading(direction, 0.0) - speed * elapsed
-    )
+    if idle:
+        heading = title_heading(launch_at) - speed * (now - launch_at)
+    elif start_heading is not None:
+        heading = start_heading - speed * elapsed
+    else:
+        heading = orbit_heading(direction, 0.0) - speed * elapsed
     launch_elapsed = now - launch_at
     duration = ORBIT_PERIOD * 0.25
 
@@ -143,7 +168,13 @@ def _menu_frame(mode, now, elapsed, menu, launch, motion, map_view, landing):
         回溯菜单球位的转角和展开半径。
         """
         radius = opening_radius(launch_elapsed - age, duration) if turn == launch_turn else 1.0
-        return heading + speed * age, radius
+        past_heading = heading + speed * age
+        if pivot_at is not None and age > 0.0:
+            past_x, past_y = pivot_at(elapsed - age)
+            dx = past_x - pivot[0] + cos(past_heading) * radius
+            dy = past_y - pivot[1] + sin(past_heading) * radius
+            return atan2(dy, dx), hypot(dx, dy)
+        return past_heading, radius
 
     if landing:
         (land_x, land_y, land_direction, land_turn), land_elapsed, at = landing
@@ -153,18 +184,41 @@ def _menu_frame(mode, now, elapsed, menu, launch, motion, map_view, landing):
         )
 
     _, radius = position_before(0.0)
-    extent, (smoke, clock, link) = motion.sample(turn, now, (x, y), color, radius, 1, position_before)
+    extent, (smoke, clock, link) = motion.sample(
+        turn, now, pivot, color, radius, 1, position_before, arc=not flying,
+    )
     screen = pack_screen_word(mode, motion.dash_phase, color, heading % REVOLUTION / REVOLUTION, clock, link)
     if idle:
         return ((screen, smoke[0], extent, smoke[1]), (0.0, 0.0, smoke[2], smoke[3])), ()
+
+    pivot_trail = (1.0, 1.0, 1.0, 1.0)
+    if pivot_at is not None:
+        def pivot_before(age):
+            """
+            回溯支点球在直线飞行中的相对位置，复用同一拖尾编码格式。
+            """
+            past_x, past_y = pivot_at(elapsed - age)
+            dx, dy = past_x - pivot[0], past_y - pivot[1]
+            return atan2(dy, dx), hypot(dx, dy)
+
+        if not motion.pivot_smoke.last_frame and motion.smoke.last_frame:
+            motion.pivot_smoke.clock_start = motion.smoke.clock_start
+            motion.pivot_smoke.step_start = now
+            motion.pivot_smoke.last_frame = (turn, motion.smoke.last_frame[1], now)
+        pivot_trail = motion.pivot_smoke.frame(
+            turn, now, pivot, color, pivot_before if flying else None, arc=False,
+        )[0]
+    elif motion.pivot_smoke.last_frame:
+        motion.pivot_smoke.clear()
 
     offset, reveal, resume_world = map_view
     frame = (
         (screen, smoke[0], reveal, smoke[1]),
         (offset[0], smoke[2], smoke[3], extent),
-        (float(x), float(y), offset[1], float(resume_world)),
+        (pivot[0], pivot[1], offset[1], float(resume_world)),
+        pivot_trail,
     )
-    return frame, _map_balls((x, y), offset, heading, extent, color)
+    return frame, _map_balls(pivot, offset, heading, extent, color)
 
 
 def _board_frame(

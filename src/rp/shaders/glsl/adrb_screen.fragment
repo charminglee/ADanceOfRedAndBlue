@@ -156,7 +156,7 @@ float menuMapCode(highp vec2 tile) {
 
 vec3 drawMenuMap(
     vec2 p, highp vec4 session, highp vec3 screen, highp vec4 mapView, highp vec4 mapPosition,
-    bool planets, out highp vec2 planetPoint
+    highp vec4 pivotHistory, bool planets, out highp vec2 planetPoint
 ) {
     float reveal = session.z;
     float unfold = smoothstep(0.0, 1.0, reveal);
@@ -235,6 +235,13 @@ vec3 drawMenuMap(
     }
     planetPoint = grid - menuTile;
     if (planets) {
+        if (
+            any(greaterThan(abs(pivotHistory), vec4(1.0)))
+            && !any(lessThan(planetPoint, adrbTrailBounds.xy))
+            && !any(greaterThan(planetPoint, adrbTrailBounds.zw))
+        ) {
+            color = drawSmoke(color, planetPoint, vec2(0.0), pivotHistory, vec3(256.0, screen.y, screen.z), 2.0);
+        }
         vec2 orbit = planetOrbit(screen.y, mapView.w);
         highp vec4 history = vec4(session.y, session.w, mapView.yz);
         color = drawPlanets(color, planetPoint, orbit, screen, history, NO_PLANET_FLIGHT);
@@ -281,7 +288,8 @@ void main() {
     if (mode == 1.0) {
         color = drawTitleScreen(p, session, screen, scene.zw);
     } else if (mode == 2.0 && face.side == 1.0) {
-        color = drawMenuMap(face.point, session, screen, scene, EXTRA_ACTOR_UNIFORM3, !hasFlight, flightPoint);
+        highp vec4 pivotHistory = (domino || hasFlight) ? vec4(1.0) : motion;
+        color = drawMenuMap(face.point, session, screen, scene, EXTRA_ACTOR_UNIFORM3, pivotHistory, !hasFlight, flightPoint);
         if (hasFlight) {
             flightOrbit = planetOrbit(screen.y, mapTail ? scene.w : 1.0);
         }

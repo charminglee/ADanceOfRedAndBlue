@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-12-02
+#   Date  : 2026-12-05
 #  ⠀
 # =================================================
 
@@ -23,9 +23,8 @@ from ...nuoyanlib import server as nyl
 from ...nuoyanlib.server import CF, LvComp
 from .._base.server import BaseServer
 from .menu import (
-    CALIBRATION_TILE, DIRECTIONS, EXIT_TILE, INTRO_DURATION, MAP_TILES, MENU_SPAWN, TITLE_HEADING,
-    WORLD_TILES,
-    adjacent_tile, landing_direction,
+    CALIBRATION_TILE, DIRECTIONS, EXIT_TILE, INTRO_DURATION, JUMP_TILES, MAP_TILES, MENU_SPAWN, TITLE_HEADING,
+    WORLD_TILES, adjacent_tile, landing_direction, menu_jump_duration,
 )
 from ...common.worlds import WORLD_CHARTS, WORLD_IDS
 from .config import CLIENT_SYSTEM, SONG_PAGE_SIZE
@@ -346,6 +345,7 @@ class ArcadeServer(BaseServer):
                 tile = adjacent_tile(menu, direction)
                 screen['menu'] = tile + (direction, menu[3] + 1) if tile in MAP_TILES else MENU_SPAWN
             screen['menu_intro'] = action == "reveal"
+            screen['menu_from'] = ()
             screen['mode'] = ScreenMode.SELECT
             screen['chart'] = ""
             screen['interrupted'] = False
@@ -354,6 +354,9 @@ class ArcadeServer(BaseServer):
             screen['resume_world'] = WORLD_IDS.index(world) + 1 if world in WORLD_IDS else 0
         elif action == "move" and mode == ScreenMode.SELECT:
             if not self._move_on_map(screen, args):
+                return
+        elif action == "jump" and mode == ScreenMode.SELECT:
+            if not self._jump_on_map(screen, args):
                 return
         elif action == "song_page" and mode == ScreenMode.SONGS:
             page = args.page
@@ -422,9 +425,12 @@ class ArcadeServer(BaseServer):
         now = time.time()
         if screen['menu_intro'] and now - screen['menu_at'] < INTRO_DURATION:
             return False
+        if screen['menu_from'] and now - screen['menu_at'] < menu_jump_duration(screen['menu_from'], menu[:2]):
+            return False
         screen['menu'] = tile + (direction, menu[3] + 1)
         screen['menu_at'] = now
         screen['menu_intro'] = False
+        screen['menu_from'] = ()
         if tile == EXIT_TILE:
             self._release(screen)
         elif tile == CALIBRATION_TILE:
@@ -434,6 +440,38 @@ class ArcadeServer(BaseServer):
             screen['mode'] = ScreenMode.SONGS
             screen['song_page'] = 0
             screen['song_error'] = False
+        return True
+
+    def _jump_on_map(self, screen, args):
+        """
+        在开始地图内原地交换支点球并飞往地图中心或指定世界的入口下方。
+        """
+        menu = screen['menu']
+        target = args.target
+        heading = args.heading
+        if (
+            args.turn != menu[3]
+            or type(target) is not int
+            or target not in JUMP_TILES
+            or type(heading) not in (int, float)
+            or math.isnan(heading)
+            or math.isinf(heading)
+        ):
+            return False
+        tile = JUMP_TILES[target]
+        if tuple(menu[:2]) == tile:
+            return False
+
+        now = time.time()
+        if screen['menu_intro'] and now - screen['menu_at'] < INTRO_DURATION:
+            return False
+        if screen['menu_from'] and now - screen['menu_at'] < menu_jump_duration(screen['menu_from'], menu[:2]):
+            return False
+        heading = heading % (2.0 * math.pi)
+        screen['menu'] = tile + (landing_direction(heading), menu[3] + 1)
+        screen['menu_at'] = now
+        screen['menu_intro'] = False
+        screen['menu_from'] = (menu[0], menu[1], heading)
         return True
 
     def _enter_from_item_use(self, args):

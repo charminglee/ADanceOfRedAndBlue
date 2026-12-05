@@ -22,8 +22,10 @@ from ...common.constant import BlockId, ClientEvent, ClientModule, Data, ScreenM
 from ...nuoyanlib import client as nyl
 from ...nuoyanlib.client import LvComp, PlrComp, PLAYER_ID
 from .._base.client import BaseClient
+from ..keymap.config import MAP_JUMP_KEYS
 from .menu import (
-    CONTINUE_TILE, INTRO_DURATION, MAP_TILES, adjacent_tile, landing_direction, orbit_heading, title_heading,
+    CONTINUE_TILE, INTRO_DURATION, JUMP_TILES, MAP_TILES, adjacent_tile, landing_direction, menu_heading,
+    menu_jump_duration, title_heading,
 )
 from ...lib.chart import START_LEAD, load_chart
 from ...common.worlds import WORLD_CHARTS, WORLD_IDS
@@ -545,7 +547,11 @@ class ArcadeClient(BaseClient):
             mode == ScreenMode.FAIL and now - view.start - view.state['elapsed'] < FAIL_ANIMATION_DURATION
         )
         page_buttons = mode in BUTTON_MODES
-        map_opening = view.state['menu_intro'] and now - view.menu_at < INTRO_DURATION
+        menu_from = view.state['menu_from'] if 'menu_from' in view.state else ()
+        map_opening = (
+            view.state['menu_intro'] and now - view.menu_at < INTRO_DURATION
+            or bool(menu_from) and now - view.menu_at < menu_jump_duration(menu_from, view.state['menu'][:2])
+        )
         map_buttons = mode == ScreenMode.SELECT and not map_opening
         if (
             args.source == "touch" and (self.menu_open or page_buttons or map_buttons)
@@ -557,7 +563,12 @@ class ArcadeClient(BaseClient):
             if (self.menu_open or page_buttons) and command not in ("hit", "retry"):
                 if self._ui_input(view, command, None, now, page_buttons):
                     return
-            if mode in (ScreenMode.IDLE, ScreenMode.SELECT) and not hit and command != "confirm":
+            if (
+                mode in (ScreenMode.IDLE, ScreenMode.SELECT)
+                and not hit
+                and command != "confirm"
+                and not (mode == ScreenMode.SELECT and command == "jump")
+            ):
                 return
             if mode == ScreenMode.CALIBRATION and command != "confirm":
                 if not hit or not self.calibration or self.calibration.phase != CalibrationPhase.SAMPLING:
@@ -586,7 +597,10 @@ class ArcadeClient(BaseClient):
         elif mode == ScreenMode.IDLE:
             self._send("reveal", heading=title_heading(now), resume_world=self.last_run.get('world', ""))
         elif mode == ScreenMode.SELECT:
-            self._step_on_map(view, now)
+            if command == "jump":
+                self._jump_on_map(view, now, MAP_JUMP_KEYS[args.key])
+            else:
+                self._step_on_map(view, now)
         elif mode == ScreenMode.CALIBRATION:
             self.calibration_inputs.append(now)
 
@@ -595,7 +609,8 @@ class ArcadeClient(BaseClient):
         按当前绕行球的方位落到相邻砖；继续节点附带本地检查点。
         """
         menu = view.state['menu']
-        direction = landing_direction(orbit_heading(menu[2], max(0.0, now - view.menu_at)))
+        menu_from = view.state['menu_from'] if 'menu_from' in view.state else ()
+        direction = landing_direction(menu_heading(menu, max(0.0, now - view.menu_at), menu_from))
         tile = adjacent_tile(menu, direction)
         if tile not in MAP_TILES:
             return
@@ -610,6 +625,19 @@ class ArcadeClient(BaseClient):
                 self._prepare_song(view, state, path, now, saved_run=self.last_run)
                 return
         self._send("move", direction=direction, turn=menu[3])
+
+    def _jump_on_map(self, view, now, target):
+        """
+        在开始地图内按编号发起快捷飞行，已在目标砖或编号无效时忽略。
+        """
+        if target not in JUMP_TILES:
+            return
+        menu = view.state['menu']
+        if tuple(menu[:2]) == JUMP_TILES[target]:
+            return
+        menu_from = view.state['menu_from'] if 'menu_from' in view.state else ()
+        heading = menu_heading(menu, max(0.0, now - view.menu_at), menu_from)
+        self._send("jump", target=target, heading=heading, turn=menu[3])
 
     # region Engine Events ==================================================
 

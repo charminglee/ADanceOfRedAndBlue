@@ -17,7 +17,7 @@ from ...common.constant import ClientEvent, ClientModule, Data
 from ...nuoyanlib import client as nyl
 from ...nuoyanlib.client import LvComp, PlrComp
 from .._base.client import BaseClient
-from .config import DEFAULT_HIT_BINDINGS, HIT_BINDING_KEYS, MOUSE_KEYS, TOUCH_INPUT, UI_KEYS
+from .config import DEFAULT_HIT_BINDINGS, HIT_BINDING_KEYS, MAP_JUMP_KEYS, MOUSE_KEYS, TOUCH_INPUT, UI_KEYS
 
 
 arcade_event = nyl.event(sys_name=ClientModule.Arcade.value[0])
@@ -128,6 +128,8 @@ class KeymapClient(BaseClient):
             return
         now = self.clock()
         command = UI_KEYS.get(key) if self.is_windows else None
+        if not command and self.is_windows and key in MAP_JUMP_KEYS:
+            command = "jump"
         if source == "touch":
             command = "press"
         elif key == KeyBoardType.KEY_SPACE:

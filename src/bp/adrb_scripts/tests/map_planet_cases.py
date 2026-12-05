@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-11-25
+#   Date  : 2026-12-05
 #  ⠀
 # =================================================
 
@@ -13,10 +13,10 @@ import math
 from ..common.constant import BeatGrade, ScreenMode
 from ..lib.chart import Chart, START_LEAD
 from ..modules.arcade.menu import (
-    DIRECTIONS, EXIT_TILE, MAP_TILES, MENU_SPAWN, ORBIT_PERIOD, TITLE_HEADING,
-    _parse_layout, title_heading,
+    DIRECTIONS, EXIT_TILE, JUMP_TILES, MAP_TILES, MENU_SPAWN, ORBIT_PERIOD, TITLE_HEADING,
+    _build_jump_tiles, _parse_layout, menu_heading, menu_jump_duration, menu_jump_progress, title_heading,
 )
-from ..modules.arcade.page_transition import BALL_FLIGHT
+from ..modules.arcade.page_transition import BALL_FLIGHT, page_transition
 from ..modules.arcade.rhythm import RhythmRun
 from ..modules.arcade.session import initial_run, start_saved_run
 from ..modules.renderer.board.board import BoardChart, BoardLayer
@@ -43,6 +43,12 @@ def run_map_layout_cases():
         pass
     else:
         raise AssertionError("duplicate exit tiles must be rejected")
+
+    assert JUMP_TILES == {0: (0, 0), 1: (5, -2)}
+    multi_tiles, multi_worlds, _, _, _ = _parse_layout(("x w w w", "  o o  "), ("w1", "w2", "w3"))
+    assert _build_jump_tiles(multi_tiles, multi_worlds, ("w1", "w2", "w3")) == {
+        0: (0, 0), 1: (2, -1), 2: (4, -1),
+    }
 
     return {'ok': True}
 
@@ -72,6 +78,7 @@ def run_map_input_cases():
     client._press_screen = ArcadeClient._press_screen.im_func.__get__(client)
     keymap = make_keymap_probe(client.active, client.clock, ArcadeClient.AdrbKeymapInput.im_func.__get__(client))
     client._step_on_map = ArcadeClient._step_on_map.im_func.__get__(client)
+    client._jump_on_map = ArcadeClient._jump_on_map.im_func.__get__(client)
     client.last_run = {}
     actions = []
     client._send = lambda action, **data: actions.append((action, data))
@@ -102,6 +109,50 @@ def run_map_input_cases():
     keymap.held.clear()
     keymap.OnKeyPressInGame(args)
     assert actions == [("move", {'direction': 3, 'turn': MENU_SPAWN[3]})]
+    del actions[:]
+
+    # 标题页不响应数字跳转；地图内仅主键盘 0–9 触发，小键盘与无效/当前格忽略。
+    view.state['mode'] = ScreenMode.IDLE
+    for key in (KeyBoardType.KEY_0, KeyBoardType.KEY_1, KeyBoardType.KEY_NUMPAD1):
+        args.key = key
+        keymap.held.clear()
+        keymap.OnKeyPressInGame(args)
+    assert not actions
+
+    view.state['mode'] = ScreenMode.SELECT
+    view.state['menu'] = MENU_SPAWN
+    for key in (KeyBoardType.KEY_0, KeyBoardType.KEY_2, KeyBoardType.KEY_NUMPAD0, KeyBoardType.KEY_NUMPAD1):
+        args.key = key
+        keymap.held.clear()
+        keymap.OnKeyPressInGame(args)
+    assert not actions
+
+    args.key = KeyBoardType.KEY_1
+    keymap.held.clear()
+    keymap.OnKeyPressInGame(args)
+    expected_heading = menu_heading(MENU_SPAWN, max(0.0, now - view.menu_at))
+    assert actions == [("jump", {'target': 1, 'heading': expected_heading, 'turn': MENU_SPAWN[3]})]
+    del actions[:]
+
+    view.state['menu'] = JUMP_TILES[1] + (MENU_SPAWN[2], 1)
+    args.key = KeyBoardType.KEY_1
+    keymap.held.clear()
+    keymap.OnKeyPressInGame(args)
+    assert not actions
+
+    args.key = KeyBoardType.KEY_0
+    keymap.held.clear()
+    keymap.OnKeyPressInGame(args)
+    assert actions == [("jump", {'target': 0, 'heading': expected_heading, 'turn': 1})]
+
+    # 地图内快捷跳转不触发页面转场，由开始地图直接移动摄像机和小球。
+    previous = dict(view.state, menu=MENU_SPAWN, menu_from=())
+    jumped = dict(previous, menu=JUMP_TILES[1] + (MENU_SPAWN[2], 1), menu_from=MENU_SPAWN[:2])
+    assert not page_transition(previous, jumped, now)
+    duration = menu_jump_duration(MENU_SPAWN[:2], JUMP_TILES[1])
+    assert menu_jump_progress(MENU_SPAWN[:2], JUMP_TILES[1], 0.0) == 0.0
+    assert abs(menu_jump_progress(MENU_SPAWN[:2], JUMP_TILES[1], duration * 0.5) - 0.5) < 1e-6
+    assert menu_jump_progress(MENU_SPAWN[:2], JUMP_TILES[1], duration) == 1.0
     return {'ok': True, 'keys': len(keyboard), 'pages': len(cases)}
 
 

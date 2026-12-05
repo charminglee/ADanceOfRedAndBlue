@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-12-01
+#   Date  : 2026-12-05
 #  ⠀
 # =================================================
 
@@ -244,17 +244,18 @@ class ScreenView(object):
         state = self.state
         mode = state['mode']
         elapsed = max(0.0, now - self.menu_at)
+        menu_from = state['menu_from'] if 'menu_from' in state else ()
         map_view = None
         if mode == ScreenMode.IDLE:
             self.map_reveal = 0.0
         else:
             reveal = min(1.0, elapsed / INTRO_DURATION) if state['menu_intro'] else 1.0
-            self.map_offset = menu_camera_offset(state['menu'], elapsed)
+            self.map_offset = menu_camera_offset(state['menu'], elapsed, menu_from)
             self.map_reveal = reveal
             map_view = (self.map_offset, reveal, state['resume_world'])
 
         frame, self.ball_positions = draw_planets(
             mode, now=now, elapsed=elapsed, menu=state['menu'], launch=self.menu_launch,
-            motion=self.menu_planets, map_view=map_view, landing=landing,
+            motion=self.menu_planets, map_view=map_view, landing=landing, menu_from=menu_from,
         )
         return frame

@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-12-01
+#   Date  : 2026-12-05
 #  ⠀
 # =================================================
 
@@ -56,6 +56,43 @@ TITLE_HEADING = 0.52
 INTRO_DURATION = 0.42
 
 
+def _build_jump_tiles(tiles, worlds, world_ids):
+    """
+    为地图中心（0）与各世界入口正下方一格（1 起）建立快捷落点表。
+    """
+    world_positions = {world_id: tile for tile, world_id in worlds.items()}
+    targets = {0: MENU_SPAWN[:2]}
+    for index, world_id in enumerate(world_ids, 1):
+        if world_id not in world_positions:
+            continue
+        x, y = world_positions[world_id]
+        below = (x, y - 1)
+        if below in tiles:
+            targets[index] = below
+    return targets
+
+
+JUMP_TILES = _build_jump_tiles(MAP_TILES, WORLD_TILES, WORLD_IDS)
+
+
+def menu_jump_duration(origin, target):
+    """
+    返回开始地图快捷飞行的时长，与双球引路保持一致。
+    """
+    return 0.60
+
+
+def menu_jump_progress(origin, target, elapsed):
+    """
+    返回开始地图快捷飞行的缓动进度，到达后精确为 1。
+    """
+    duration = menu_jump_duration(origin, target)
+    if elapsed >= duration:
+        return 1.0
+    ratio = max(0.0, elapsed / duration)
+    return ratio * ratio * ratio * (ratio * (6.0 * ratio - 15.0) + 10.0)
+
+
 def title_heading(now):
     """
     给标题页绘制和首步输入使用同一绕行角度。
@@ -68,6 +105,15 @@ def orbit_heading(direction, elapsed):
     从上一块砖的方向开始顺时针绕行。
     """
     return ((direction + 2) % 4) * math.pi / 2.0 - (elapsed % ORBIT_PERIOD) * 2.0 * math.pi / ORBIT_PERIOD
+
+
+def menu_heading(menu, elapsed, origin=()):
+    """
+    返回开始地图当前绕行球的公转角度；快捷飞行后沿用交换时的精确相位。
+    """
+    if len(origin) == 3:
+        return origin[2] + math.pi - (elapsed % ORBIT_PERIOD) * 2.0 * math.pi / ORBIT_PERIOD
+    return orbit_heading(menu[2], elapsed)
 
 
 def landing_direction(heading):

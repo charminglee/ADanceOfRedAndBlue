@@ -197,6 +197,20 @@ void computeAdrbVaryings() {
             vsAccumulateHistoryBounds(
                 vec4(u1.y, u1.w, u2.yz), false, liveLink > 0.5, headPos, u1.y < 0.0, adrbTrailBounds
             );
+            if (!mapTail && any(greaterThan(abs(u4), vec4(1.0)))) {
+                highp vec4 pivotBounds;
+                vsAccumulateHistoryBounds(u4, false, true, vec2(0.0), false, pivotBounds);
+                if (pivotBounds.x <= pivotBounds.z) {
+                    if (adrbTrailBounds.x <= adrbTrailBounds.z) {
+                        adrbTrailBounds = vec4(
+                            min(adrbTrailBounds.xy, pivotBounds.xy),
+                            max(adrbTrailBounds.zw, pivotBounds.zw)
+                        );
+                    } else {
+                        adrbTrailBounds = pivotBounds;
+                    }
+                }
+            }
         } else if (mode == 3.0 || mode == 5.0) {
             bool shrinking = mode == 5.0;
             highp vec4 history = shrinking ? vec4(u1.y, u1.w, u2.z, u2.w) : vec4(u1.y, u1.w, u2.w, u2.y);
