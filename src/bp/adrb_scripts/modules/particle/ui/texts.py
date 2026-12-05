@@ -68,6 +68,7 @@ TEXTS = {
     'space_key': u"空格",
     'calibration_start': u"开始校准",
     'calibration_start_mobile': u"点击开始校准",
+    'calibration_offset_tip': u"判定过慢调大 (+)，判定过快调小 (-)。",
     'calibration_sampling': u"跟随节拍按键",
     'calibration_complete': u"校准完成",
     'calibration_overload': u"按得太快了",

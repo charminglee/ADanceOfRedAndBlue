@@ -47,6 +47,7 @@ START_PREFIX = label("press_key", 40, 28, TextRole.BODY, align=1.0)
 SPACE_KEY = label("space_key", 40, 24, TextRole.BODY)
 START_ACTION = label("calibration_start", 80, 28, TextRole.BODY, align=0.0)
 MOBILE_START = label("calibration_start_mobile", 120, 28, TextRole.MUTED)
+OFFSET_TIP = label("calibration_offset_tip", 420, 20, TextRole.CAPTION)
 MARKS = (calibration_region(468, 20, 9, 9), calibration_region(484, 20, 9, 9))
 OUTLIER_PIP = calibration_region(500, 20, 10, 10)
 SEGMENT_REGIONS = {SegmentState.OUTLIER: OUTLIER_PIP}
@@ -147,7 +148,8 @@ class CalibrationUI(object):
         if phase == CalibrationPhase.READY:
             _draw_header(canvas, age, alpha)
             self.adjustment.draw(canvas, calibration[1], now, point, pressed, alpha, shift)
-            y = 344.0
+            draw_overlay_image(canvas, "calibration_offset_tip", OFFSET_TIP, 384.0 + shift, 320.0, alpha)
+            y = 450.0
             if keyboard:
                 # 两侧文字按实际字宽居中，键帽沿用快捷键提示的灰蓝边框和加厚底边。
                 x = 384.0 + shift + (START_PREFIX.advance - START_ACTION.advance) * 0.5
