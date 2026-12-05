@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-12-04
+#   Date  : 2026-12-05
 #  ⠀
 # =================================================
 
@@ -20,6 +20,9 @@ from ....arcade.config import CALIBRATION_OFFSET_BUTTONS, CALIBRATION_ORBIT_CENT
 from .. import animations
 from ..atlas import SOLID, calibration_region
 from ..texts import CALIBRATION_RANKS
+from ..theme import (
+    AXIS_ALPHA, CALIBRATION_RANK_TONES, OVERLOAD_MARK_ALPHA, SUCCESS, SegmentState, TextRole, Tone,
+)
 from ..widgets.divider import draw_divider
 from ..widgets.image import draw_overlay_image
 from ..widgets.keycap import draw_keycap
@@ -28,7 +31,6 @@ from ..widgets.milliseconds import draw_milliseconds
 from ..widgets.offset_adjustment import OffsetAdjustment
 from ..widgets.offset_button import OffsetButton
 from ..widgets.segment_bar import draw_segment_bar
-from ..widgets.theme import BODY_SIZE, MUTED, SUBTITLE_SIZE, TITLE_SIZE, WHITE
 
 
 PANEL_LEFT = 388.0
@@ -38,46 +40,46 @@ PANEL_RIGHT = 594.0
 ORBIT_X = CALIBRATION_ORBIT_CENTER[0] * 768.0
 ORBIT_Y = CALIBRATION_ORBIT_CENTER[1] * 512.0
 ORBIT_RADIUS = 0.168 * 512.0
-INK = (242.0 / 255, 242.0 / 255, 235.0 / 255)
-TEAL = (102.0 / 255, 219.0 / 255, 176.0 / 255)
-EMPTY_PIP = (34.0 / 255, 41.0 / 255, 56.0 / 255)
 
 
-TITLE = label("calibration", 104, 48, TITLE_SIZE, shadow=True)
-START_PREFIX = label("press_key", 40, 28, BODY_SIZE, align=1.0)
-SPACE_KEY = label("space_key", 40, 24, BODY_SIZE)
-START_ACTION = label("calibration_start", 80, 28, BODY_SIZE, align=0.0)
-MOBILE_START = label("calibration_start_mobile", 120, 28, BODY_SIZE)
+TITLE = label("calibration", 104, 48, TextRole.TITLE)
+START_PREFIX = label("press_key", 40, 28, TextRole.BODY, align=1.0)
+SPACE_KEY = label("space_key", 40, 24, TextRole.BODY)
+START_ACTION = label("calibration_start", 80, 28, TextRole.BODY, align=0.0)
+MOBILE_START = label("calibration_start_mobile", 120, 28, TextRole.MUTED)
 MARKS = (calibration_region(468, 20, 9, 9), calibration_region(484, 20, 9, 9))
 OUTLIER_PIP = calibration_region(500, 20, 10, 10)
+SEGMENT_REGIONS = {SegmentState.OUTLIER: OUTLIER_PIP}
 HEADS = {
-    CalibrationPhase.SAMPLING: (label("calibration_sampling", 206, 30, SUBTITLE_SIZE, align=0.0), INK),
-    CalibrationPhase.COMPLETE: (label("calibration_complete", 206, 30, SUBTITLE_SIZE, align=0.0), TEAL),
-    CalibrationPhase.OVERLOAD: (label("calibration_overload", 206, 30, SUBTITLE_SIZE, align=0.0), (0.85, 0.35, 1.0)),
-    CalibrationPhase.OBSERVING: (label("calibration_observing", 206, 30, SUBTITLE_SIZE, align=0.0), (0.62, 0.69, 0.75)),
+    CalibrationPhase.SAMPLING: label("calibration_sampling", 206, 30, TextRole.SUBTITLE, align=0.0),
+    CalibrationPhase.COMPLETE: label("calibration_complete", 206, 30, TextRole.SUBTITLE, align=0.0, tone=Tone.SUCCESS),
+    CalibrationPhase.OVERLOAD: label("calibration_overload", 206, 30, TextRole.SUBTITLE, align=0.0, tone=Tone.FAULT),
+    CalibrationPhase.OBSERVING: label("calibration_observing", 206, 30, TextRole.SUBTITLE, align=0.0, tone=Tone.MUTED),
 }
 OVERLOAD_TIPS = tuple(
-    label(key, 260, 22, BODY_SIZE, align=0.0)
+    label(key, 260, 22, TextRole.MUTED, align=0.0)
     for key in ("calibration_overload_tip", "calibration_single_press")
 )
-OFFSET_LABELS = tuple(label(key, 96, 22, BODY_SIZE, align=0.0) for key in ("average_offset", "input_offset"))
-STABILITY = label("stability", 96, 22, BODY_SIZE, align=0.0)
-COUNT_PREFIX = label("samples", 40, 22, BODY_SIZE, align=0.0)
-COUNT_SUFFIX = label("sample_limit", 40, 22, BODY_SIZE, align=0.0)
-COUNT_DIGITS = tuple(Label(str(index), 12, 22, BODY_SIZE, align=0.0) for index in range(10))
-RANKS = tuple(Label(rank, 32, 36, SUBTITLE_SIZE, align=1.0) for rank in CALIBRATION_RANKS)
-RANK_TINTS = ((0.62, 0.69, 0.75),) * 3 + (INK, (0.50, 0.74, 0.92), INK, (0.62, 0.69, 0.75))
+OFFSET_LABELS = tuple(label(key, 96, 22, TextRole.MUTED, align=0.0) for key in ("average_offset", "input_offset"))
+STABILITY = label("stability", 96, 22, TextRole.MUTED, align=0.0)
+COUNT_PREFIX = label("samples", 40, 22, TextRole.MUTED, align=0.0)
+COUNT_SUFFIX = label("sample_limit", 40, 22, TextRole.MUTED, align=0.0)
+COUNT_DIGITS = tuple(Label(str(index), 12, 22, TextRole.BODY, align=0.0) for index in range(10))
+RANKS = tuple(
+    Label(rank, 32, 36, TextRole.SUBTITLE, align=1.0, tone=tone)
+    for rank, tone in zip(CALIBRATION_RANKS, CALIBRATION_RANK_TONES)
+)
 OFFSET_BUTTONS = tuple(
-    OffsetButton(("offset", delta), bounds, delta, SUBTITLE_SIZE, "calibration_offset")
+    OffsetButton(("offset", delta), bounds, delta, "calibration_offset")
     for delta, bounds in CALIBRATION_OFFSET_BUTTONS
 )
 
 
-def _place(canvas, key, region, left, top, alpha, tint=WHITE):
+def _place(canvas, key, region, left, top, alpha):
     """
     用设计稿左上角坐标放置字图。
     """
-    draw_overlay_image(canvas, key, region, left + region.width * 0.25, top + region.height * 0.25, alpha, tint=tint)
+    draw_overlay_image(canvas, key, region, left + region.width * 0.25, top + region.height * 0.25, alpha)
 
 
 def _draw_header(canvas, age, alpha):
@@ -153,29 +155,28 @@ class CalibrationUI(object):
                 draw_keycap(canvas, "space_key", SPACE_KEY, x, y, alpha, 40.0, 24.0)
                 draw_overlay_image(canvas, "start_action", START_ACTION, x + 66.0, y, alpha)
             elif mobile:
-                draw_overlay_image(canvas, "mobile_start", MOBILE_START, 384.0 + shift, y, alpha, tint=MUTED)
+                draw_overlay_image(canvas, "mobile_start", MOBILE_START, 384.0 + shift, y, alpha)
             return
 
         if phase == CalibrationPhase.OVERLOAD:
             shift += animations.REJECTION_SHAKE(age)
         left = PANEL_LEFT + shift
-        heading, tint = HEADS[phase]
-        _place(canvas, "calibration_head", heading, left, PANEL_TOP, alpha, tint)
+        _place(canvas, "calibration_head", HEADS[phase], left, PANEL_TOP, alpha)
         if phase == CalibrationPhase.SAMPLING:
             self._draw_progress(canvas, calibration[5], left, alpha)
         if phase in (CalibrationPhase.SAMPLING, CalibrationPhase.COMPLETE):
             complete = phase == CalibrationPhase.COMPLETE
             measured = complete or len(calibration[5]) >= 4
-            _place(canvas, "calibration_offset", OFFSET_LABELS[complete], left, 245.0, alpha, MUTED)
+            _place(canvas, "calibration_offset", OFFSET_LABELS[complete], left, 245.0, alpha)
             draw_milliseconds(
                 canvas, "milliseconds", calibration[1] if measured else None, PANEL_CENTER + shift, 293.0, alpha,
             )
-            _place(canvas, "calibration_stability", STABILITY, left, 332.0, alpha, MUTED)
+            _place(canvas, "calibration_stability", STABILITY, left, 332.0, alpha)
             rank = calibration[2] if measured else 6
-            _place(canvas, "rank_value", RANKS[rank], PANEL_RIGHT + shift - 32.0, 325.0, alpha, RANK_TINTS[rank])
+            _place(canvas, "rank_value", RANKS[rank], PANEL_RIGHT + shift - 32.0, 325.0, alpha)
         elif phase == CalibrationPhase.OVERLOAD:
             for index, region in enumerate(OVERLOAD_TIPS):
-                _place(canvas, ("overload_tip", index), region, left, 199.0 + index * 25.0, alpha, MUTED)
+                _place(canvas, ("overload_tip", index), region, left, 199.0 + index * 25.0, alpha)
 
     @staticmethod
     def _draw_progress(canvas, samples, left, alpha):
@@ -183,16 +184,16 @@ class CalibrationUI(object):
         用十五格进度区分有效样本与离群样本。
         """
         top = 192.0
-        _place(canvas, "sample_prefix", COUNT_PREFIX, left, top, alpha, MUTED)
+        _place(canvas, "sample_prefix", COUNT_PREFIX, left, top, alpha)
         x = left + COUNT_PREFIX.advance + 4.0
         for index, digit in enumerate(str(len(samples))):
             glyph = COUNT_DIGITS[int(digit)]
             _place(canvas, ("sample_count", index), glyph, x, top, alpha)
             x += glyph.advance
-        _place(canvas, "sample_limit", COUNT_SUFFIX, x + 4.0, top, alpha, MUTED)
-        segments = [(OUTLIER_PIP, WHITE) if outlier else (SOLID, INK) for _, outlier in samples[:15]]
-        segments.extend([(SOLID, EMPTY_PIP)] * (15 - len(segments)))
-        draw_segment_bar(canvas, "sample_pip", segments, left + 5.0, 228.0, 14.0, (10.0, 10.0), alpha)
+        _place(canvas, "sample_limit", COUNT_SUFFIX, x + 4.0, top, alpha)
+        states = [SegmentState.OUTLIER if outlier else SegmentState.FILLED for _, outlier in samples[:15]]
+        states.extend([SegmentState.EMPTY] * (15 - len(states)))
+        draw_segment_bar(canvas, "sample_pip", states, left + 5.0, 228.0, 14.0, (10.0, 10.0), alpha, SEGMENT_REGIONS)
 
     def _draw_samples(self, canvas, calibration, now, elapsed):
         """
@@ -209,9 +210,11 @@ class CalibrationUI(object):
                 if abs(index) < 3:
                     continue
                 fraction = index / 8.0
-                draw_overlay_image(canvas, ("average_axis", index), SOLID, ORBIT_X + dx * fraction, ORBIT_Y + dy * fraction,
-                       0.75, size=(3.0, 3.0), tint=TEAL)
-        alpha = 0.35 if phase == CalibrationPhase.OVERLOAD else 1.0
+                draw_overlay_image(
+                    canvas, ("average_axis", index), SOLID, ORBIT_X + dx * fraction, ORBIT_Y + dy * fraction,
+                    AXIS_ALPHA, size=(3.0, 3.0), tint=SUCCESS,
+                )
+        alpha = OVERLOAD_MARK_ALPHA if phase == CalibrationPhase.OVERLOAD else 1.0
         for index, (angle, outlier) in enumerate(samples):
             x = ORBIT_X + ORBIT_RADIUS * math.cos(angle)
             y = ORBIT_Y - ORBIT_RADIUS * math.sin(angle)

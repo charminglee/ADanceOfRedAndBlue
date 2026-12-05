@@ -17,16 +17,16 @@ from .....common.constant import ScreenMode
 from .....common.worlds import WORLD_CHARTS
 from .. import animations
 from ..atlas import MENU_ATLAS, Region
+from ..theme import TextRole, warning_tint
 from ..widgets.divider import draw_divider
 from ..widgets.geometry import centered
 from ..widgets.image import draw_overlay_image
 from ..widgets.label import Label, label
 from ..widgets.menu_card import MenuCard
-from ..widgets.theme import BODY_SIZE, TITLE_SIZE
 
 
 SONG_SUBTITLES = {
-    name: Label(name, 256, 22, BODY_SIZE)
+    name: Label(name, 256, 22, TextRole.BODY)
     for charts in WORLD_CHARTS.values()
     for name, _ in charts
 }
@@ -55,21 +55,21 @@ ICONS['start_no_fail'] = tuple(_region(frame * 34, 748, 32, 32) for frame in ran
 ICONS['stop_no_fail'] = ICONS['start_no_fail']
 LOCK = _region(232, 424, 14, 16)
 CARD_LABELS = {
-    'map': label("back", 96, 22, BODY_SIZE),
-    'start_auto': label("automatic", 96, 22, BODY_SIZE),
-    'stop_auto': label("stop_auto", 112, 22, BODY_SIZE),
-    'start_no_fail': label("no_fail", 96, 22, BODY_SIZE),
-    'stop_no_fail': label("stop_no_fail", 112, 22, BODY_SIZE),
-    'restart': label("restart", 96, 22, BODY_SIZE),
-    'details': label("settings", 96, 22, BODY_SIZE),
-    'exit': label("exit", 96, 22, BODY_SIZE),
-    'restart_checkpoint': label("restart_checkpoint", 96, 22, BODY_SIZE),
+    'map': label("back", 96, 22, TextRole.BODY),
+    'start_auto': label("automatic", 96, 22, TextRole.BODY),
+    'stop_auto': label("stop_auto", 112, 22, TextRole.BODY),
+    'start_no_fail': label("no_fail", 96, 22, TextRole.BODY),
+    'stop_no_fail': label("stop_no_fail", 112, 22, TextRole.BODY),
+    'restart': label("restart", 96, 22, TextRole.BODY),
+    'details': label("settings", 96, 22, TextRole.BODY),
+    'exit': label("exit", 96, 22, TextRole.BODY),
+    'restart_checkpoint': label("restart_checkpoint", 96, 22, TextRole.BODY),
 }
-BACK_LABEL = label("back_with_arrow", 96, 24, BODY_SIZE)
-TITLES = tuple(label(key, 104, 48, TITLE_SIZE, shadow=True) for key in ("pause", "menu", "settings"))
+BACK_LABEL = label("back_with_arrow", 96, 24, TextRole.BODY)
+TITLES = tuple(label(key, 104, 48, TextRole.TITLE) for key in ("pause", "menu", "settings"))
 MASK = _region(0, 680, 364, 6)
 MENU_DESCRIPTIONS = {
-    key: label(text, 384, 22, BODY_SIZE)
+    key: label(text, 384, 22, TextRole.BODY)
     for key, text in (
         ("restart", "pause_blocked"),
         ("restart_checkpoint", "pause_restart_checkpoint"),
@@ -84,15 +84,13 @@ MENU_DESCRIPTIONS = {
         ("calibration_offset", "pause_input_offset"),
     )
 }
-MAP_CONTEXT = label("pause_map", 256, 22, BODY_SIZE)
+MAP_CONTEXT = label("pause_map", 256, 22, TextRole.MUTED)
 PAGE_CONTEXTS = {
-    ScreenMode.SONGS: label("pause_songs", 256, 22, BODY_SIZE),
-    ScreenMode.CALIBRATION: label("calibration", 256, 22, BODY_SIZE),
+    ScreenMode.SONGS: label("pause_songs", 256, 22, TextRole.MUTED),
+    ScreenMode.CALIBRATION: label("calibration", 256, 22, TextRole.MUTED),
 }
-PROGRESS_PREFIX = label("pause_progress", 64, 22, BODY_SIZE)
-PROGRESS_SUFFIX = label("pause_interrupted", 112, 22, BODY_SIZE)
-CONTEXT_INK = (242.0 / 255, 242.0 / 255, 235.0 / 255)
-CONTEXT_MUTED = (158.0 / 255, 176.0 / 255, 191.0 / 255)
+PROGRESS_PREFIX = label("pause_progress", 64, 22, TextRole.MUTED)
+PROGRESS_SUFFIX = label("pause_interrupted", 112, 22, TextRole.MUTED)
 
 
 PAUSE_KEYS = ("restart", "restart_checkpoint", "start_auto", "start_no_fail", "details", "exit")
@@ -141,7 +139,7 @@ def main_cards(state):
         checkpoint = LOCKED_CHECKPOINT
     if state['auto_play']:
         auto = STOP_AUTO
-    if state.get('no_fail'):
+    if 'no_fail' in state and state['no_fail']:
         no_fail = STOP_NO_FAIL
     return restart, checkpoint, auto, no_fail, details, exit_card
 
@@ -173,27 +171,24 @@ def draw_context(canvas, state, chart, alpha, shift):
     """
     center, y = 384.0 + shift, 174.0
     if not chart:
-        draw_overlay_image(
-            canvas, "pause_context", PAGE_CONTEXTS.get(state['mode'], MAP_CONTEXT), center, y, alpha, tint=CONTEXT_MUTED,
-        )
+        mode = state['mode']
+        context = PAGE_CONTEXTS[mode] if mode in PAGE_CONTEXTS else MAP_CONTEXT
+        draw_overlay_image(canvas, "pause_context", context, center, y, alpha)
         return
 
     name = next(name for name, path in WORLD_CHARTS[state['world']] if path == state['chart'])
     song = SONG_SUBTITLES[name]
     cleared = state['mode'] == ScreenMode.CLEAR
     if not state['interrupted'] and not cleared:
-        draw_overlay_image(canvas, "pause_song", song, center, y, alpha, tint=CONTEXT_INK)
+        draw_overlay_image(canvas, "pause_song", song, center, y, alpha)
         return
 
     completion = 0 if cleared else (state['step'] - chart.first_step) * 100 // (chart.length - chart.first_step)
-    progress = Label(str(completion) + "%", 40, 22, BODY_SIZE)
+    progress = Label(str(completion) + "%", 40, 22, TextRole.MUTED)
     parts = (song, PROGRESS_PREFIX, progress, PROGRESS_SUFFIX)
     left = center - sum(part.advance for part in parts) * 0.5
     for index, part in enumerate(parts):
-        draw_overlay_image(
-            canvas, ("pause_context", index), part, left + part.advance * 0.5, y, alpha,
-            tint=CONTEXT_MUTED if index else CONTEXT_INK,
-        )
+        draw_overlay_image(canvas, ("pause_context", index), part, left + part.advance * 0.5, y, alpha)
         left += part.advance
 
 
@@ -201,5 +196,6 @@ def draw_description(canvas, key, alpha, shift, flash=0.0):
     """
     在菜单底部绘制当前按钮的说明。
     """
-    tint = animations.warning_tint(flash)
-    draw_overlay_image(canvas, "pause_description", MENU_DESCRIPTIONS[key], 384.0 + shift, 450.0, alpha, tint=tint)
+    draw_overlay_image(
+        canvas, "pause_description", MENU_DESCRIPTIONS[key], 384.0 + shift, 450.0, alpha, tint=warning_tint(flash),
+    )

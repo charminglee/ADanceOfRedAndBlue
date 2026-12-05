@@ -24,14 +24,13 @@ from ..widgets.card_button import CardButton
 from ..widgets.geometry import HEIGHT, WIDTH, centered
 from ..widgets.offset_adjustment import OffsetAdjustment
 from ..widgets.offset_button import OffsetButton
-from ..widgets.theme import BODY_SIZE
 
 
 ENTRY = CardButton("settings_entry", NO_FAIL_RECT, (MODE_ACTIVE,) + MODE_BUTTON[1:], "menu")
 PAUSE_OFFSET_BUTTONS = tuple(
     OffsetButton(
         ("pause_offset", delta), centered(x / WIDTH, 382.0 / HEIGHT, 34.0 / WIDTH, 34.0 / HEIGHT),
-        delta, BODY_SIZE, "calibration_offset",
+        delta, "calibration_offset", compact=True,
     )
     for delta, x in ((-10, 290.0), (-1, 332.0), (1, 436.0), (10, 478.0))
 )

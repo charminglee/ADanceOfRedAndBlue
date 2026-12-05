@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-12-04
+#   Date  : 2026-12-05
 #  ⠀
 # =================================================
 
@@ -18,22 +18,22 @@ import math
 from .....common.constant import ScreenMode
 from .....common.worlds import WORLD_CHARTS
 from .. import animations
-from .result import clear_result
+from ..theme import TextRole
 from ..widgets.geometry import centered
 from ..widgets.label import Label, label
-from ..widgets.theme import BODY_SIZE, INK, TEAL, TITLE_SIZE
+from .result import clear_result
 
 
-COUNTDOWN = tuple(Label(str(n), 65, 61, 54) for n in range(1, 4)) + (
-    label("prepare", 130, 61, 54),
-    label("start", 130, 61, 46),
+COUNTDOWN = tuple(Label(str(n), 65, 61, TextRole.COUNTDOWN) for n in range(1, 4)) + (
+    label("prepare", 130, 61, TextRole.COUNTDOWN),
+    label("start", 130, 61, TextRole.COUNTDOWN_START),
 )
-READY = label("ready", 353, 92, TITLE_SIZE)
-COMPLETION = label("completion", 189, 87, TITLE_SIZE)
-DIGITS = {char: Label(char, 47, 87, TITLE_SIZE) for char in "0123456789%"}
-RELOAD_LABELS = (label("reload_ok", 128, 22, BODY_SIZE), label("reload_unchanged", 128, 22, BODY_SIZE))
+READY = label("ready", 353, 92, TextRole.HEADLINE)
+COMPLETION = label("completion", 189, 87, TextRole.HEADLINE)
+DIGITS = {char: Label(char, 47, 87, TextRole.HEADLINE) for char in "0123456789%"}
+RELOAD_LABELS = (label("reload_ok", 128, 22, TextRole.BODY), label("reload_unchanged", 128, 22, TextRole.BODY))
 SONG_NAMES = {
-    name: Label(name, 668, 42, TITLE_SIZE)
+    name: Label(name, 668, 42, TextRole.HEADLINE)
     for charts in WORLD_CHARTS.values()
     for name, _ in charts
 }
@@ -76,7 +76,7 @@ def song_hud(canvas, state, chart, now, start, origin, input_offset, combo=None)
             text = COUNTDOWN[stage - 1]
             bounds = centered(0.495, 0.277, text.width / 1536.0, 0.12)
             # 切换阶段时先设好新发射器的尺寸和 UV，再发射粒子。
-            canvas.image(("countdown", stage), text, bounds, TEAL if stage == 5 else INK)
+            canvas.image(("countdown", stage), text, bounds)
         return
     opacity = 1.0
     if mode == ScreenMode.FAIL:

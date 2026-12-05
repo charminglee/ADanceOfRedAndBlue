@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-12-04
+#   Date  : 2026-12-05
 #  ⠀
 # =================================================
 
@@ -16,22 +16,21 @@
 from .....common.constant import ScreenMode
 from .. import animations
 from ..atlas import GRAPHICS_GLOW, Region
+from ..theme import BLUE, CAPTION_ALPHA, INK, MUTED, POLARITY, RED, TextRole, Tone, WHITE
 from ..widgets.image import draw_image
 from ..widgets.label import label
 from ..widgets.number import DIGIT_ADVANCE, DIGIT_HEIGHT, DIGIT_WIDTH, LARGE_DIGITS, draw_centered_digits
-from ..widgets.theme import BLUE, INK, MUTED, RED, SMALL_BODY_SIZE, WHITE
 
 
 CENTER_X = 384.0
 NUMBER_Y = 56.0
 LABEL_Y = 85.0
-MISS_INK = (217.0 / 255, 88.0 / 255, 1.0)
 HALO = Region(GRAPHICS_GLOW, 4, 780, 120, 80)
 DIAMOND = Region(GRAPHICS_GLOW, 132, 780, 48, 48)
 BAR = Region(GRAPHICS_GLOW, 188, 780, 64, 16)
 FLARE = Region(GRAPHICS_GLOW, 4, 868, 248, 32)
 RING = Region(GRAPHICS_GLOW, 4, 908, 200, 88)
-COMBO_LABEL = label("combo", 64, 18, SMALL_BODY_SIZE)
+COMBO_LABEL = label("combo", 64, 18, TextRole.CAPTION)
 
 
 def _milestone_level(combo):
@@ -138,8 +137,8 @@ class ComboHUD(object):
         tier = 4 if self.value >= 100 else (3 if self.value >= 50 else (2 if self.value >= 30 else int(self.value >= 10)))
         big = self.milestone >= 3
         mid = self.milestone in (1, 2)
-        accent = RED if self.polarity == 0 else BLUE
-        counter = BLUE if self.polarity == 0 else RED
+        accent = POLARITY[self.polarity]
+        counter = POLARITY[1 - self.polarity]
 
         self._draw_effects(canvas, text, now, age, tier, self.milestone, mid, big, accent, counter)
         self._draw_active_digits(canvas, text, age, tier, mid, big)
@@ -154,9 +153,9 @@ class ComboHUD(object):
         text = str(self.break_value)
         x, y = CENTER_X + shake, NUMBER_Y + drop
 
-        draw_centered_digits(canvas, "combo_break_r", text, x - split, y - 1.0, sx, sy, RED, alpha * 0.75, 3.0)
-        draw_centered_digits(canvas, "combo_break_b", text, x + split, y + 1.0, sx, sy, BLUE, alpha * 0.75, 3.5)
-        draw_centered_digits(canvas, "combo_break", text, x, y, sx, sy, MISS_INK, alpha, 4.0)
+        draw_centered_digits(canvas, "combo_break_r", text, x - split, y - 1.0, sx, sy, Tone.RED, alpha * 0.75, 3.0)
+        draw_centered_digits(canvas, "combo_break_b", text, x + split, y + 1.0, sx, sy, Tone.BLUE, alpha * 0.75, 3.5)
+        draw_centered_digits(canvas, "combo_break", text, x, y, sx, sy, Tone.FAULT, alpha, 4.0)
         _place(
             canvas, "combo_label", COMBO_LABEL, CENTER_X, LABEL_Y + drop * 0.6,
             64.0, 18.0, MUTED, alpha * 0.7, 4.0,
@@ -255,7 +254,7 @@ class ComboHUD(object):
         lift, scale, highlight, length, bar_alpha = animations.impact_caption(age, tier, big)
         y = LABEL_Y + lift
         tint = INK if highlight else MUTED
-        _place(canvas, "combo_label", COMBO_LABEL, CENTER_X, y, 64.0, 18.0, tint, 0.92, 4.0, scale, scale)
+        _place(canvas, "combo_label", COMBO_LABEL, CENTER_X, y, 64.0, 18.0, tint, CAPTION_ALPHA, 4.0, scale, scale)
 
         if tier < 1:
             return

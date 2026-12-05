@@ -19,14 +19,16 @@ import mod.client.extraClientApi as client_api
 from .....common.worlds import SONG_COVER_EFFECT_PREFIX, WORLD_CHARTS, WORLDS
 from ....arcade.config import SONG_PAGE_SIZE
 from .. import animations
-from ..atlas import Atlas, Region, SOLID
+from ..atlas import Atlas, Region
+from ..theme import (
+    DISABLED_ALPHA, GlowVariant, INACTIVE_ICON_ALPHA, Surface, TextRole, Tone, glow_text_tones,
+)
 from ..widgets.badge import Badge
 from ..widgets.card_button import CardButton
-from ..widgets.glow_frame import GLOW_FRAME_PHASE_STEP, GOLD_FRAME, PRISM_FRAME, draw_glow_frame
+from ..widgets.glow_frame import GLOW_FRAME_PHASE_STEP
 from ..widgets.image import draw_clipped_image
 from ..widgets.label import Label, label
 from ..widgets.number import draw_number_row, number_row_advance
-from ..widgets.theme import BODY_SIZE, SUBTITLE_SIZE, TITLE_SIZE, WHITE
 from .pause import ICONS
 
 
@@ -50,15 +52,6 @@ MODE_ICON_RECT = (
 )
 
 
-INK = (242 / 255.0, 242 / 255.0, 235 / 255.0)
-MUTED = (158 / 255.0, 176 / 255.0, 191 / 255.0)
-DIM = (94 / 255.0, 107 / 255.0, 125 / 255.0)
-NEW_INK = (1.0, 0.44, 0.49)
-CLEARED_INK = (0.40, 0.86, 0.69)
-MINI_FRAME = (38 / 255.0, 46 / 255.0, 64 / 255.0)
-EMPTY_COVER = (11 / 255.0, 14 / 255.0, 22 / 255.0)
-
-
 ART = Atlas("nuoyan:adrb_ui_song_select", 2048, 1024)
 SKY = Region(ART, 0, 0, 728, 472)
 SKY_PULSE = Region(ART, 0, 480, 728, 472)
@@ -72,30 +65,35 @@ PAGER = tuple(Region(ART, 736 + variant * 120, 716, 116, 64) for variant in rang
 MODE_BUTTON = tuple(Region(ART, 1720 + variant * 80, 716, 76, 64) for variant in range(3))
 MODE_ACTIVE = Region(ART, 1960, 716, 76, 64)
 PAGER_ARROWS = (Region(ART, 1544, 0, 184, 80), Region(ART, 1732, 0, 184, 80))
-PAGER_LABELS = tuple(label(key, 92, 40, BODY_SIZE) for key in ("previous_page", "next_page"))
+PAGER_LABELS = tuple(label(key, 92, 40, TextRole.BODY) for key in ("previous_page", "next_page"))
 MENU_ICON = Region(ART, 1888, 144, 64, 64)
-ROW_NEW = Badge(Region(ART, 1692, 92, 60, 32), label("new_song", 36, 22, BODY_SIZE), NEW_INK)
-ROW_CLEARED = Badge(Region(ART, 1756, 92, 76, 32), label("cleared_song", 52, 22, BODY_SIZE), CLEARED_INK)
-LAST_PLAYED = Badge(Region(ART, 1784, 268, 88, 32), label("last_played", 68, 22, BODY_SIZE), MUTED)
+ROW_NEW = Badge(Region(ART, 1692, 92, 60, 32), label("new_song", 36, 22, TextRole.BODY, tone=Tone.ALERT))
+ROW_CLEARED = Badge(Region(ART, 1756, 92, 76, 32), label("cleared_song", 52, 22, TextRole.BODY, tone=Tone.SUCCESS))
+LAST_PLAYED = Badge(Region(ART, 1784, 268, 88, 32), label("last_played", 68, 22, TextRole.MUTED))
 EMPTY = Region(ART, 1664, 324, 368, 202)
-EMPTY_LABEL = label("empty_songs", 208, 28, SUBTITLE_SIZE)
-EMPTY_HINT = label("empty_songs_hint", 208, 22, BODY_SIZE)
-EMPTY_DETAILS = (Label(u"—", 84, 28, SUBTITLE_SIZE), label("empty_song", 84, 24, BODY_SIZE))
-BEST_LABELS = tuple(label(key, 64, 24, BODY_SIZE) for key in ("best_accuracy", "max_combo"))
+EMPTY_LABEL = label("empty_songs", 208, 28, TextRole.SUBTITLE, tone=Tone.MUTED)
+EMPTY_HINT = label("empty_songs_hint", 208, 22, TextRole.DIM)
+EMPTY_DETAILS = (Label(u"—", 84, 28, TextRole.SUBTITLE), label("empty_song", 84, 24, TextRole.MUTED))
+BEST_LABELS = tuple(label(key, 64, 24, TextRole.MUTED) for key in ("best_accuracy", "max_combo"))
 TOASTS = tuple(
-    Badge(Region(ART, 1372, 788 + index * 59, 448, 58), label(key, 264, 29, BODY_SIZE), NEW_INK)
+    Badge(Region(ART, 1372, 788 + index * 59, 448, 58), label(key, 264, 29, TextRole.BODY, tone=Tone.ALERT))
     for index, key in enumerate(("song_error", "empty_songs", "first_page", "last_page"))
 )
 MODE_TOASTS = {
     'auto_play': tuple(
-        Badge(TOASTS[-1].region, label(key, 264, 29, BODY_SIZE), NEW_INK) for key in ("auto_off", "auto_on")
+        Badge(TOASTS[-1].region, label(key, 264, 29, TextRole.BODY, tone=Tone.ALERT))
+        for key in ("auto_off", "auto_on")
     ),
     'no_fail': tuple(
-        Badge(TOASTS[-1].region, label(key, 264, 29, BODY_SIZE), NEW_INK) for key in ("no_fail_off", "no_fail_on")
+        Badge(TOASTS[-1].region, label(key, 264, 29, TextRole.BODY, tone=Tone.ALERT))
+        for key in ("no_fail_off", "no_fail_on")
     ),
 }
 COVER_FRAME = Region(ART, 1832, 788, 214, 214)
-WORLD_TITLES = {world['id']: Label(world['name'], 512, 44, TITLE_SIZE, align=0.0, shadow=True) for world in WORLDS}
+WORLD_TITLES = {
+    world['id']: Label(world['name'], 512, 44, TextRole.TITLE, align=0.0, tone=Tone.INK)
+    for world in WORLDS
+}
 
 
 def _song_details(name, path):
@@ -105,8 +103,15 @@ def _song_details(name, path):
     settings = client_api.ImportModule(path).CHART['settings']
     artist = settings['artist'] if 'artist' in settings else ""
     bpm = "BPM {0:.6g}".format(settings['bpm'])
-    row = (Label(name, 258, 28, SUBTITLE_SIZE, align=0.0), Label(artist, 258, 22, BODY_SIZE, align=0.0))
-    feature = (Label(name, 220, 28, SUBTITLE_SIZE), Label(artist, 220, 22, BODY_SIZE), Label(bpm, 220, 22, BODY_SIZE))
+    row = (
+        Label(name, 258, 28, TextRole.SUBTITLE, align=0.0),
+        Label(artist, 258, 22, TextRole.MUTED, align=0.0),
+    )
+    feature = (
+        Label(name, 220, 28, TextRole.SUBTITLE),
+        Label(artist, 220, 22, TextRole.MUTED),
+        Label(bpm, 220, 22, TextRole.DIM),
+    )
     return row, feature, settings['note_count']
 
 
@@ -148,7 +153,7 @@ class SongSelect(object):
         metadata = tuple(_song_details(name, path) for name, path in charts)
         self.details = tuple((row, feature) for row, feature, _ in metadata)
         self.note_counts = tuple(note_count for _, _, note_count in metadata)
-        self.records = tuple(progress.get(chart_id, {}) for chart_id in chart_ids)
+        self.records = tuple(progress[chart_id] if chart_id in progress else {} for chart_id in chart_ids)
         self.count = len(charts)
         self.pages = (self.count + SONG_PAGE_SIZE - 1) // SONG_PAGE_SIZE
         self.last_played = chart_ids.index(last_chart) if last_chart in chart_ids else -1
@@ -232,7 +237,7 @@ class SongSelect(object):
             if not button.hit(point):
                 continue
             if not button.enabled:
-                notice = {"feature": NO_SONGS, "previous": FIRST_PAGE, "next": LAST_PAGE}
+                notice = {'feature': NO_SONGS, 'previous': FIRST_PAGE, 'next': LAST_PAGE}
                 self.rejected = (button.key, now)
                 self.toast = ((TOASTS[notice[button.key]],), now, 1.6)
                 return True, ()
@@ -298,15 +303,15 @@ class SongSelect(object):
         rect = (16 + shift, 14, 208, 208)
         card.image("cover_frame", COVER_FRAME, (13, 11, 214, 214), depth=7)
         if index < 0:
-            card.image("cover", SOLID, rect, opacity, tint=EMPTY_COVER)
-            for line, (text, y, tint) in enumerate(zip(EMPTY_DETAILS, (237, 265), (INK, MUTED))):
-                card.image(("empty_details", line), text, (78, y, 84, text.height * 0.5), depth=6, tint=tint)
+            card.surface("cover", rect, Surface.VOID, opacity)
+            for line, (text, y) in enumerate(zip(EMPTY_DETAILS, (237, 265))):
+                card.image(("empty_details", line), text, (78, y, 84, text.height * 0.5), depth=6)
         else:
             card.image("cover", self.covers[index], rect, opacity)
             if index == self.last_played:
                 card.badge("last_played", LAST_PLAYED, (16 + shift, 14, 68, 22), opacity, 8)
-            for line, (text, y, tint) in enumerate(zip(self.details[index][1], (231, 257, 277), (INK, MUTED, DIM))):
-                card.image(("details", line), text, (10 + shift, y, 220, text.height * 0.5), opacity, depth=6, tint=tint)
+            for line, (text, y) in enumerate(zip(self.details[index][1], (231, 257, 277))):
+                card.image(("details", line), text, (10 + shift, y, 220, text.height * 0.5), opacity, depth=6)
             self._draw_best(card, self.records[index], self.note_counts[index], shift, opacity, now)
 
     def _draw_best(self, card, record, note_count, shift, alpha, now):
@@ -317,35 +322,23 @@ class SongSelect(object):
         combo = str(record['max_combo']) if 'max_combo' in record else u"—"
         full_accuracy, full_combo = _achievements(record, note_count)
         rows = (
-            (BEST_LABELS[0], accuracy, PRISM_FRAME if full_accuracy else None),
-            (BEST_LABELS[1], combo, GOLD_FRAME if full_combo else None),
+            (BEST_LABELS[0], accuracy, GlowVariant.PRISM if full_accuracy else None),
+            (BEST_LABELS[1], combo, GlowVariant.GOLD if full_combo else None),
         )
-
-        def place(key, region, rect, tint, opacity=1.0, depth=6.0):
-            card.image(key, region, rect, alpha * opacity, depth=depth, tint=tint)
-
-        for index, (caption, text, style) in enumerate(rows):
+        for index, (caption, text, variant) in enumerate(rows):
             top = 310 + index * 36
             width = 73.0 + sum(number_row_advance(glyph) for glyph in text)
             left = 120.0 - width * 0.5 + shift
-            if style:
-                draw_glow_frame(
-                    place, ("best_glow", index), (left, top, width, 24), now, style,
-                    index * GLOW_FRAME_PHASE_STEP,
+            if variant:
+                card.glow_frame(
+                    ("best_glow", index), (left, top, width, 24), now, variant,
+                    index * GLOW_FRAME_PHASE_STEP, alpha,
                 )
-                label_tint, value_tint = style.label_tint, style.value_tint
             else:
-                edges = (
-                    (left, top, width, 1),
-                    (left, top + 23, width, 1),
-                    (left, top + 1, 1, 22),
-                    (left + width - 1, top + 1, 1, 22),
-                )
-                for edge, rect in enumerate(edges):
-                    place(("best_edge", index, edge), SOLID, rect, MUTED)
-                label_tint = value_tint = MUTED
-            place(("best_label", index), caption, (left, top, 64, 24), label_tint)
-            draw_number_row(place, ("best_number", index), text, left + 67, top + 1, value_tint)
+                card.outline(("best_edge", index), (left, top, width, 24), alpha=alpha)
+            label_tone, value_tone = glow_text_tones(variant)
+            card.text(("best_label", index), caption, (left, top, 64, 24), alpha, depth=6, tone=label_tone)
+            card.number_row(("best_number", index), text, left + 67, top + 1, alpha, depth=6, tone=value_tone)
 
     def _draw_rows(self, canvas, point, now, alpha):
         """
@@ -354,8 +347,8 @@ class SongSelect(object):
         if not self.rows:
             fade = animations.EMPTY_LIST_FADE(now - self.opened_at)
             draw_clipped_image(canvas, "songs_empty", EMPTY, (422, 201, 184, 101), alpha * fade)
-            draw_clipped_image(canvas, "songs_empty_label", EMPTY_LABEL, (410, 258, 208, 28), alpha * fade, tint=MUTED)
-            draw_clipped_image(canvas, "songs_empty_hint", EMPTY_HINT, (410, 287, 208, 22), alpha * fade, tint=DIM)
+            draw_clipped_image(canvas, "songs_empty_label", EMPTY_LABEL, (410, 258, 208, 28), alpha * fade)
+            draw_clipped_image(canvas, "songs_empty_hint", EMPTY_HINT, (410, 287, 208, 22), alpha * fade)
         for slot, button in enumerate(self.rows):
             index = button.value
             amount, shift = animations.staggered_row_pose(now, self.rows_at, self.flipping_at, slot)
@@ -363,29 +356,24 @@ class SongSelect(object):
             mini = 56.0 * card.icon_scale
             center_y = button.rect[3] * 0.5
             mini_left, mini_top = 36.0 - mini * 0.5, center_y - mini * 0.5
-            card.image("mini_frame", SOLID, (mini_left - 2, mini_top - 2, mini + 4, mini + 4), depth=5, tint=MINI_FRAME)
+            card.surface("mini_frame", (mini_left - 2, mini_top - 2, mini + 4, mini + 4), Surface.SUBTLE_FRAME, depth=5)
             card.image("mini", self.covers[index], (mini_left, mini_top, mini, mini), depth=6)
-            for line, (text, y, tint) in enumerate(zip(self.details[index][0], (center_y - 23, center_y + 3), (INK, MUTED))):
-                card.image(("words", line), text, (74, y, 258, text.height * 0.5), depth=6, tint=tint)
+            for line, (text, y) in enumerate(zip(self.details[index][0], (center_y - 23, center_y + 3))):
+                card.image(("words", line), text, (74, y, 258, text.height * 0.5), depth=6)
             number = "{0:02d}".format(index + 1)
             width = sum(number_row_advance(glyph) for glyph in number)
-            draw_number_row(card.image, "index", number, 424 - width, center_y + 3, MUTED)
+            card.number_row("index", number, 424 - width, center_y + 3, depth=5, tone=Tone.MUTED)
             record = self.records[index]
             cleared = 'cleared' in record and record['cleared']
             status = ROW_CLEARED if cleared else ROW_NEW
             width = status.label.width * 0.5
             badge_rect = (424 - width, center_y - 23, width, 22)
             full_accuracy, full_combo = _achievements(record, self.note_counts[index]) if cleared else (False, False)
-            style = PRISM_FRAME if full_accuracy else (GOLD_FRAME if full_combo else None)
-            if style:
-                def place(key, region, rect, tint, opacity=1.0, depth=6.0):
-                    card.image(key, region, rect, opacity, depth=depth, tint=tint)
-
-                draw_glow_frame(
-                    place, "status_glow", badge_rect, now, style,
-                    (slot + 2) * GLOW_FRAME_PHASE_STEP,
-                )
-                place("status_text", status.label, badge_rect, style.value_tint)
+            variant = GlowVariant.PRISM if full_accuracy else (GlowVariant.GOLD if full_combo else None)
+            if variant:
+                card.glow_frame("status_glow", badge_rect, now, variant, (slot + 2) * GLOW_FRAME_PHASE_STEP)
+                _, value_tone = glow_text_tones(variant)
+                card.text("status_text", status.label, badge_rect, depth=6, tone=value_tone)
             else:
                 card.badge("status", status, badge_rect, 1.0, 6)
 
@@ -395,18 +383,14 @@ class SongSelect(object):
         """
         age = now - self.opened_at
         footer = alpha * animations.PAGER_FOOTER(age)
-        for button, arrow, label, shift in zip(self.pager, PAGER_ARROWS, PAGER_LABELS, (7.5, -7.5)):
+        for button, arrow, label_text, shift in zip(self.pager, PAGER_ARROWS, PAGER_LABELS, (7.5, -7.5)):
             card = self._card(canvas, button, point, now, footer)
-            opacity = 1.0 if button.enabled else 0.38
+            opacity = 1.0 if button.enabled else DISABLED_ALPHA
             card.image("arrow", arrow, (-shift, 0, 92, 40), opacity)
-            card.image("label", label, (shift, 0, 92, 40), opacity, tint=INK)
+            card.image("label", label_text, (shift, 0, 92, 40), opacity)
         text = "{0}/{1}".format(self.page + 1, self.pages) if self.pages else "0 / 0"
         width = sum(number_row_advance(glyph) for glyph in text)
-
-        def place(key, region, rect, tint):
-            draw_clipped_image(canvas, key, region, rect, footer, tint=tint)
-
-        draw_number_row(place, "song_page", text, 514.0 - width * 0.5, 451, WHITE)
+        draw_number_row(canvas, "song_page", text, 514.0 - width * 0.5, 451, footer, tone=Tone.WHITE)
 
     def _draw_switches(self, canvas, point, now, alpha):
         """
@@ -417,7 +401,7 @@ class SongSelect(object):
             card = self._card(canvas, button, point, now, alpha)
             enabled = button.action == self.song_mode
             card.frame("active", MODE_ACTIVE, float(enabled), depth=2.5)
-            card.image("icon", icon, MODE_ICON_RECT, 1.0 if enabled else 0.62, depth=6)
+            card.image("icon", icon, MODE_ICON_RECT, 1.0 if enabled else INACTIVE_ICON_ALPHA, depth=6)
 
     def draw(self, canvas, point, now, song_mode):
         """
@@ -447,7 +431,7 @@ class SongSelect(object):
         title, title_offset = animations.TITLE_ENTRANCE(now - self.opened_at)
         draw_clipped_image(
             canvas, "songs_title", WORLD_TITLES[self.world], (36, 34 + title_offset, 512, 44),
-            fade * title, depth=6, tint=INK,
+            fade * title, depth=6,
         )
         self._draw_feature(canvas, point, now, cover_fade, cover_scale)
         self._draw_rows(canvas, point, now, fade)
