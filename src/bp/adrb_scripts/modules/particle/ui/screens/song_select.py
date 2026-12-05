@@ -9,35 +9,113 @@
 
 
 """
-按设计稿绘制选曲页，并将封面、列表、翻页和开关接到街机操作。
+按设计稿绘制选曲页，管理图集、文案、徽标及封面、列表、翻页和开关的街机交互。
 """
 
 
 from functools import partial
+import mod.client.extraClientApi as client_api
 
-from .....common.worlds import WORLD_CHARTS
+from .....common.worlds import SONG_COVER_EFFECT_PREFIX, WORLD_CHARTS, WORLDS
 from ....arcade.config import SONG_PAGE_SIZE
 from .. import animations
-from ..atlas import SOLID
+from ..atlas import Atlas, Region, SOLID
+from ..widgets.badge import Badge
 from ..widgets.card_button import CardButton
 from ..widgets.glow_frame import GLOW_FRAME_PHASE_STEP, GOLD_FRAME, PRISM_FRAME, draw_glow_frame
 from ..widgets.image import draw_clipped_image
+from ..widgets.label import Label, label
 from ..widgets.number import draw_number_row, number_row_advance
-from ..widgets.theme import WHITE
+from ..widgets.theme import BODY_SIZE, SUBTITLE_SIZE, TITLE_SIZE, WHITE
 from .pause import ICONS
-from .song_select_art import (
-    BEST_LABELS, BUTTON_HEIGHT, COVER_FRAME, DIM, EMPTY, EMPTY_COVER,
-    EMPTY_DETAILS, EMPTY_HINT, EMPTY_LABEL, FEATURE, INK, LAST_PLAYED, MINI_FRAME, MODE_ACTIVE, MODE_BUTTON,
-    MODE_ICON_RECT, MODE_TOASTS, MUTED, NO_FAIL_RECT, PAGER, PAGER_ARROWS, PAGER_LABELS, ROW,
-    ROW_CLEARED, ROW_NEW, ROW_RIGHT, SKY, SKY_PULSE, TOASTS, WORLD_TITLES, cover, song_details,
-)
 
 
 LOAD_ERROR, NO_SONGS, FIRST_PAGE, LAST_PAGE = range(4)
+
+
 ROW_LEFT = 296
+ROW_RIGHT = 732
 ROW_HEIGHT = 76.5
 ROW_GAP = 10
+BUTTON_HEIGHT = 40
+MODE_BUTTON_WIDTH = 52
 MODE_BUTTON_GAP = 12
+MODE_ICON_SIZE = 25
+NO_FAIL_RECT = (ROW_RIGHT - MODE_BUTTON_WIDTH, 38, MODE_BUTTON_WIDTH, BUTTON_HEIGHT)
+MODE_ICON_RECT = (
+    (MODE_BUTTON_WIDTH - MODE_ICON_SIZE) * 0.5,
+    (BUTTON_HEIGHT - MODE_ICON_SIZE) * 0.5,
+    MODE_ICON_SIZE,
+    MODE_ICON_SIZE,
+)
+
+
+INK = (242 / 255.0, 242 / 255.0, 235 / 255.0)
+MUTED = (158 / 255.0, 176 / 255.0, 191 / 255.0)
+DIM = (94 / 255.0, 107 / 255.0, 125 / 255.0)
+NEW_INK = (1.0, 0.44, 0.49)
+CLEARED_INK = (0.40, 0.86, 0.69)
+MINI_FRAME = (38 / 255.0, 46 / 255.0, 64 / 255.0)
+EMPTY_COVER = (11 / 255.0, 14 / 255.0, 22 / 255.0)
+
+
+ART = Atlas("nuoyan:adrb_ui_song_select", 2048, 1024)
+SKY = Region(ART, 0, 0, 728, 472)
+SKY_PULSE = Region(ART, 0, 480, 728, 472)
+FEATURE = tuple(Region(ART, 736 + variant * 268, 0, 264, 410) for variant in range(3))
+ROW = tuple(
+    tuple(Region(ART, 736 + color * 464, 416 + variant * 100, 460, 96) for variant in range(3))
+    for color in range(2)
+)
+PAGER = tuple(Region(ART, 736 + variant * 120, 716, 116, 64) for variant in range(4))
+# 模式按钮使用整块卡面，避免按压缩放时出现切片接缝。
+MODE_BUTTON = tuple(Region(ART, 1720 + variant * 80, 716, 76, 64) for variant in range(3))
+MODE_ACTIVE = Region(ART, 1960, 716, 76, 64)
+PAGER_ARROWS = (Region(ART, 1544, 0, 184, 80), Region(ART, 1732, 0, 184, 80))
+PAGER_LABELS = tuple(label(key, 92, 40, BODY_SIZE) for key in ("previous_page", "next_page"))
+MENU_ICON = Region(ART, 1888, 144, 64, 64)
+ROW_NEW = Badge(Region(ART, 1692, 92, 60, 32), label("new_song", 36, 22, BODY_SIZE), NEW_INK)
+ROW_CLEARED = Badge(Region(ART, 1756, 92, 76, 32), label("cleared_song", 52, 22, BODY_SIZE), CLEARED_INK)
+LAST_PLAYED = Badge(Region(ART, 1784, 268, 88, 32), label("last_played", 68, 22, BODY_SIZE), MUTED)
+EMPTY = Region(ART, 1664, 324, 368, 202)
+EMPTY_LABEL = label("empty_songs", 208, 28, SUBTITLE_SIZE)
+EMPTY_HINT = label("empty_songs_hint", 208, 22, BODY_SIZE)
+EMPTY_DETAILS = (Label(u"—", 84, 28, SUBTITLE_SIZE), label("empty_song", 84, 24, BODY_SIZE))
+BEST_LABELS = tuple(label(key, 64, 24, BODY_SIZE) for key in ("best_accuracy", "max_combo"))
+TOASTS = tuple(
+    Badge(Region(ART, 1372, 788 + index * 59, 448, 58), label(key, 264, 29, BODY_SIZE), NEW_INK)
+    for index, key in enumerate(("song_error", "empty_songs", "first_page", "last_page"))
+)
+MODE_TOASTS = {
+    'auto_play': tuple(
+        Badge(TOASTS[-1].region, label(key, 264, 29, BODY_SIZE), NEW_INK) for key in ("auto_off", "auto_on")
+    ),
+    'no_fail': tuple(
+        Badge(TOASTS[-1].region, label(key, 264, 29, BODY_SIZE), NEW_INK) for key in ("no_fail_off", "no_fail_on")
+    ),
+}
+COVER_FRAME = Region(ART, 1832, 788, 214, 214)
+WORLD_TITLES = {world['id']: Label(world['name'], 512, 44, TITLE_SIZE, align=0.0, shadow=True) for world in WORLDS}
+
+
+def _song_details(name, path):
+    """
+    直接从谱面配置读取作者、BPM 与物量，并排版列表与封面下方的详情文字。
+    """
+    settings = client_api.ImportModule(path).CHART['settings']
+    artist = settings['artist'] if 'artist' in settings else ""
+    bpm = "BPM {0:.6g}".format(settings['bpm'])
+    row = (Label(name, 258, 28, SUBTITLE_SIZE, align=0.0), Label(artist, 258, 22, BODY_SIZE, align=0.0))
+    feature = (Label(name, 220, 28, SUBTITLE_SIZE), Label(artist, 220, 22, BODY_SIZE), Label(bpm, 220, 22, BODY_SIZE))
+    return row, feature, settings['note_count']
+
+
+def _cover(chart_id):
+    """
+    用谱面 ID 定位独立封面粒子，大封面和缩略图采样整张贴图。
+    """
+    atlas = Atlas(SONG_COVER_EFFECT_PREFIX + chart_id, 208, 208)
+    return Region(atlas, 0, 0, atlas.width, atlas.height)
 
 
 def _format_accuracy(value):
@@ -57,8 +135,8 @@ class SongSelect(object):
         self.world = state['world']
         charts = WORLD_CHARTS[self.world]
         chart_ids = tuple(path.rsplit(".", 1)[-1] for _, path in charts)
-        self.covers = tuple(cover(chart_id) for chart_id in chart_ids)
-        metadata = tuple(song_details(name, path) for name, path in charts)
+        self.covers = tuple(_cover(chart_id) for chart_id in chart_ids)
+        metadata = tuple(_song_details(name, path) for name, path in charts)
         self.details = tuple((row, feature) for row, feature, _ in metadata)
         self.note_counts = tuple(note_count for _, _, note_count in metadata)
         self.records = tuple(progress.get(chart_id, {}) for chart_id in chart_ids)

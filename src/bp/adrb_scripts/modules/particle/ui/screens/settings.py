@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-12-04
+#   Date  : 2026-12-05
 #  ⠀
 # =================================================
 
@@ -19,7 +19,7 @@ from .pause import (
     BACK,
     draw_context, draw_description, draw_heading, draw_mask, is_pause_page, main_cards,
 )
-from .song_select_art import MENU_ICON, MODE_ACTIVE, MODE_BUTTON, MODE_ICON_RECT, NO_FAIL_RECT
+from .song_select import MENU_ICON, MODE_ACTIVE, MODE_BUTTON, MODE_ICON_RECT, NO_FAIL_RECT
 from ..widgets.card_button import CardButton
 from ..widgets.geometry import HEIGHT, WIDTH, centered
 from ..widgets.offset_adjustment import OffsetAdjustment
