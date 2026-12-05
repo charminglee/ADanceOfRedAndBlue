@@ -18,6 +18,7 @@
 from .. import animations
 from ..atlas import calibration_region, glow
 from ..font_layout import FONT_SIZE
+from ..theme import BODY_SIZE, SUBTITLE_SIZE, TextRole
 from .button import Button
 from .geometry import HEIGHT, WIDTH
 from .image import draw_overlay_image
@@ -33,8 +34,10 @@ class OffsetButton(Button):
     """
     绑定步长、命中区域和刻角按键反馈。
     """
-    def __init__(self, key, bounds, delta, size, action):
-        sign = Label("-10" if delta == 10 else "%+d" % delta, 44, 44, size)
+    def __init__(self, key, bounds, delta, action, compact=False):
+        role = TextRole.BODY if compact else TextRole.SUBTITLE
+        size = BODY_SIZE if compact else SUBTITLE_SIZE
+        sign = Label("-10" if delta == 10 else "%+d" % delta, 44, 44, role)
         if delta == 10:
             # 十毫秒按钮共用数字位置，对齐加减号的可见左缘。
             _, left, top, right, bottom = sign.placements[0]
@@ -47,7 +50,7 @@ class OffsetButton(Button):
 
     def draw(self, canvas, alpha, shift, focus, pressed, now):
         """
-        绘制按钮面、焦点光与按压反馈，文字沿用各页面的字号。
+        绘制按钮面、焦点光与按压反馈，文字沿用主题密度字号。
         """
         x, y = self.center
         x = x * WIDTH + shift
@@ -58,7 +61,11 @@ class OffsetButton(Button):
         accent = int(self.value > 0)
         draw_overlay_image(canvas, (self.key, "face"), BUTTON_FACE, x, y, alpha, 9, scale, self.face_size)
         if focus:
-            draw_overlay_image(canvas, (self.key, "focus"), BUTTON_FOCUS[accent], x, y, alpha * focus, 10, scale, self.face_size)
+            draw_overlay_image(
+                canvas, (self.key, "focus"), BUTTON_FOCUS[accent], x, y, alpha * focus, 10, scale, self.face_size,
+            )
         if pressed_key == self.key and now - pressed_at < animations.PRESS_FLASH_DURATION:
-            draw_overlay_image(canvas, (self.key, "flash"), BUTTON_FLASH[accent], x, y, alpha * flash, 11, scale, self.face_size)
+            draw_overlay_image(
+                canvas, (self.key, "flash"), BUTTON_FLASH[accent], x, y, alpha * flash, 11, scale, self.face_size,
+            )
         draw_overlay_image(canvas, (self.key, "sign"), self.label, x, y, alpha, 12, scale)

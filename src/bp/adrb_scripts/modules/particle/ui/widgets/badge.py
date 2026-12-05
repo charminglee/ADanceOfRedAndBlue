@@ -11,20 +11,19 @@
 
 
 """
-在图集底板上绘制带颜色的徽标文字。
+在图集底板上绘制徽标文字，文字颜色由文字自身的主题角色决定。
 """
 
 
 class Badge(object):
     """
-    保存徽标的底图、文字与文字颜色。
+    保存徽标的底图与带主题样式的文字。
     """
-    __slots__ = ('region', 'label', 'tint')
+    __slots__ = ('region', 'label')
 
-    def __init__(self, region, label, tint):
+    def __init__(self, region, label):
         self.region = region
         self.label = label
-        self.tint = tint
 
     def draw(self, place, key, rect, alpha, depth, text_key=None, text_depth=0.5):
         """
@@ -33,4 +32,4 @@ class Badge(object):
         place(key, self.region, rect, alpha, depth)
         if text_key is None:
             text_key = (key, "text")
-        place(text_key, self.label, rect, alpha, depth + text_depth, self.tint)
+        place(text_key, self.label, rect, alpha, depth + text_depth)

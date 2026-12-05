@@ -16,9 +16,9 @@
 
 
 from ..atlas import Region
+from ..theme import WHITE
 from .geometry import HEIGHT, WIDTH, centered
 from .label import Label
-from .theme import WHITE
 
 
 def _perspective(depth):
@@ -28,7 +28,7 @@ def _perspective(depth):
     return 1.0 - (0.012 + 0.004 * depth) / 1.65
 
 
-def draw_image(canvas, key, region, x, y, alpha=1.0, depth=3, scale=1.0, tint=WHITE, size=None, projection=None):
+def draw_image(canvas, key, region, x, y, alpha=1.0, depth=3, scale=1.0, tint=None, size=None, projection=None):
     """
     用设计像素给图块居中，默认按深度补偿正面机位的透视放大。
     """
@@ -45,14 +45,14 @@ def draw_image(canvas, key, region, x, y, alpha=1.0, depth=3, scale=1.0, tint=WH
     canvas.image(key, region, bounds, tint, alpha, depth)
 
 
-def draw_overlay_image(canvas, key, region, x, y, alpha, depth=9, scale=1.0, size=None, tint=WHITE):
+def draw_overlay_image(canvas, key, region, x, y, alpha, depth=9, scale=1.0, size=None, tint=None):
     """
     以固定投影倍率绘制覆盖层，令相邻深度的图块共用同一平面比例。
     """
     draw_image(canvas, key, region, x, y, alpha, depth, scale, tint, size, projection=0.973)
 
 
-def draw_clipped_image(canvas, key, region, rect, alpha=1.0, depth=5, tint=WHITE):
+def draw_clipped_image(canvas, key, region, rect, alpha=1.0, depth=5, tint=None):
     """
     从设计像素定位粒子，抵消粒子层相对屏面的透视放大。
     """
@@ -65,7 +65,7 @@ def draw_clipped_image(canvas, key, region, rect, alpha=1.0, depth=5, tint=WHITE
         for suffix, glyph, box, ink, layer in region.layout(bounds, tint, depth):
             _draw_clipped_region(canvas, (key, suffix), glyph, box, alpha, layer, ink)
         return
-    _draw_clipped_region(canvas, key, region, bounds, alpha, depth, tint)
+    _draw_clipped_region(canvas, key, region, bounds, alpha, depth, WHITE if tint is None else tint)
 
 
 def _draw_clipped_region(canvas, key, region, bounds, alpha, depth, tint):

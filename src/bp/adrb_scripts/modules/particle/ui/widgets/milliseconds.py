@@ -15,15 +15,15 @@
 """
 
 
+from ..theme import TextRole
 from .image import draw_overlay_image
 from .label import Label, label
-from .theme import BODY_SIZE, MUTED, SMALL_BODY_SIZE, TITLE_SIZE
 
 
-OFFSET_GLYPHS = {char: Label(char, 40, 44, TITLE_SIZE, align=0.0) for char in u"+-0123456789—"}
-SMALL_OFFSET_GLYPHS = {char: Label(char, 40, 44, BODY_SIZE, align=0.0) for char in OFFSET_GLYPHS}
-UNIT = label("milliseconds", 26, 44, BODY_SIZE, align=0.0)
-SMALL_UNIT = label("milliseconds", 26, 44, SMALL_BODY_SIZE, align=0.0)
+OFFSET_GLYPHS = {char: Label(char, 40, 44, TextRole.HEADLINE, align=0.0) for char in u"+-0123456789—"}
+SMALL_OFFSET_GLYPHS = {char: Label(char, 40, 44, TextRole.BODY, align=0.0) for char in OFFSET_GLYPHS}
+UNIT = label("milliseconds", 26, 44, TextRole.MUTED, align=0.0)
+SMALL_UNIT = label("milliseconds", 26, 44, TextRole.CAPTION, align=0.0)
 UNIT_GAP = 4.0
 
 
@@ -43,4 +43,4 @@ def draw_milliseconds(canvas, key, value, x, y, alpha, roll=(0.0, 1.0), compact=
         draw_overlay_image(canvas, (key, index), glyph, left + glyph.width * 0.25, y + roll[0], alpha * roll[1])
         left += glyph.advance
     unit_y = y + (1.25 if compact else 7.0)
-    draw_overlay_image(canvas, key + "_unit", suffix, left + UNIT_GAP + suffix.width * 0.25, unit_y, alpha, tint=MUTED)
+    draw_overlay_image(canvas, key + "_unit", suffix, left + UNIT_GAP + suffix.width * 0.25, unit_y, alpha)

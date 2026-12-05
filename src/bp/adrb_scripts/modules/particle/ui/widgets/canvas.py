@@ -16,8 +16,8 @@
 
 
 from ..atlas import GlowAtlas, Sprite
+from ..theme import WHITE
 from .label import Label
-from .theme import INK
 
 
 class Canvas(object):
@@ -27,15 +27,16 @@ class Canvas(object):
     def __init__(self):
         self.sprites = {}
 
-    def image(self, key, region, bounds, tint=INK, alpha=1.0, depth=1):
+    def image(self, key, region, bounds, tint=None, alpha=1.0, depth=1):
         """
-        放置图集区域。
+        放置图集区域；未指定颜色时文字沿用主题色，贴图沿用纯白。
         """
         if isinstance(region, Label):
             for suffix, glyph, rect, ink, layer in region.layout(bounds, tint, depth):
                 self.sprites[(key, suffix)] = Sprite(glyph, rect, ink + (alpha,), layer)
             return
-        sprite = Sprite(region, bounds, tint + (alpha,), depth)
+        color = WHITE if tint is None else tint
+        sprite = Sprite(region, bounds, color + (alpha,), depth)
         self.sprites[key] = sprite
         if isinstance(region.atlas, GlowAtlas):
             core = region.with_atlas(region.atlas.core)

@@ -11,16 +11,21 @@
 
 
 """
-排列一组独立着色的进度格。
+按语义状态排列一组进度格，颜色统一由主题映射。
 """
 
 
+from ..atlas import SOLID
+from ..theme import SEGMENT_COLORS
 from .image import draw_overlay_image
 
 
-def draw_segment_bar(canvas, key, segments, x, y, pitch, size, alpha):
+def draw_segment_bar(canvas, key, states, x, y, pitch, size, alpha, regions=None):
     """
-    以首格中心为起点排布进度格，调用方指定每格的图块与颜色。
+    以首格中心为起点排布进度格，按语义状态查找主题颜色和可选图块。
     """
-    for index, (region, tint) in enumerate(segments):
-        draw_overlay_image(canvas, (key, index), region, x + index * pitch, y, alpha, size=size, tint=tint)
+    for index, state in enumerate(states):
+        region = regions[state] if regions and state in regions else SOLID
+        draw_overlay_image(
+            canvas, (key, index), region, x + index * pitch, y, alpha, size=size, tint=SEGMENT_COLORS[state],
+        )

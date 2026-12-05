@@ -17,6 +17,7 @@
 
 from .. import animations
 from ..atlas import glow
+from ..theme import DISABLED_ALPHA
 from .button import Button
 from .geometry import HEIGHT, WIDTH
 from .image import draw_overlay_image
@@ -54,7 +55,7 @@ class MenuCard(Button):
         if not self.icon_frames:
             draw_overlay_image(canvas, (self.key, "label"), self.label, x, y, alpha, 12, scale)
         else:
-            ink = alpha if self.enabled else alpha * 0.38
+            ink = alpha if self.enabled else alpha * DISABLED_ALPHA
             # 图标与名称组成一组，悬浮放大时也围绕卡片中心排布。
             gap = 6.0
             icon_size = 48.0 * icon_scale

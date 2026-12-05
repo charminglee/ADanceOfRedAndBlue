@@ -16,11 +16,13 @@
 
 
 from .. import animations
-from ..atlas import glow
+from ..atlas import SOLID, glow
+from ..theme import Surface, Tone, surface_color, tone_color
 from .button import Button
 from .geometry import HEIGHT, WIDTH
+from .glow_frame import draw_glow_frame
 from .image import draw_clipped_image
-from .theme import WHITE
+from .number import layout_number_row
 
 
 class CardButton(Button):
@@ -68,21 +70,75 @@ class CardPose(object):
         self.frame("hover", skin[1], focus, depth=3)
         self.frame("flash", skin[2], flash, depth=4)
 
-    def frame(self, key, region, alpha=1.0, depth=2):
+    def _place(self, key, region, rect, alpha=1.0, depth=5, tint=None):
         """
-        用同一矩形绘制卡面的各层。
-        """
-        self.image(key, region, self.frame_rect, alpha, depth)
-
-    def image(self, key, region, rect, alpha=1.0, depth=5, tint=WHITE):
-        """
-        在卡片相对坐标中放置一个图块。
+        在卡片相对坐标中放置带可选主题颜色的图块或文字。
         """
         x, y, width, height = rect
         bounds = (
             self.left + x * self.scale, self.top + y * self.scale, width * self.scale, height * self.scale,
         )
         draw_clipped_image(self.canvas, (self.key, key), region, bounds, self.alpha * alpha, depth, tint)
+
+    def frame(self, key, region, alpha=1.0, depth=2):
+        """
+        用同一矩形绘制卡面的各层。
+        """
+        self._place(key, region, self.frame_rect, alpha, depth)
+
+    def image(self, key, region, rect, alpha=1.0, depth=5):
+        """
+        在卡片相对坐标中放置图块或自带主题色的文字。
+        """
+        self._place(key, region, rect, alpha, depth)
+
+    def text(self, key, label, rect, alpha=1.0, depth=6, tone=None):
+        """
+        在卡片相对坐标中放置文字，可按语义色调覆写字色。
+        """
+        tint = None if tone is None else tone_color(tone)
+        self._place(key, label, rect, alpha, depth, tint)
+
+    def surface(self, key, rect, surface, alpha=1.0, depth=5):
+        """
+        在卡片相对坐标中绘制主题语义纯色块。
+        """
+        self._place(key, SOLID, rect, alpha, depth, surface_color(surface))
+
+    def outline(self, key, rect, surface=Surface.MUTED_OUTLINE, alpha=1.0, depth=6):
+        """
+        在卡片相对坐标中绘制 1 像素空心矩形框。
+        """
+        left, top, width, height = rect
+        tint = surface_color(surface)
+        edges = (
+            (left, top, width, 1),
+            (left, top + height - 1, width, 1),
+            (left, top + 1, 1, height - 2),
+            (left + width - 1, top + 1, 1, height - 2),
+        )
+        for index, edge in enumerate(edges):
+            self._place((key, index), SOLID, edge, alpha, depth, tint)
+
+    def glow_frame(self, key, rect, now, variant, phase_offset=0.0, alpha=1.0, depth=6.0):
+        """
+        在卡片相对坐标中按成就变体绘制流光边框。
+        """
+        def place(part_key, region, part_rect, tint, opacity=1.0, layer=depth):
+            """
+            将流光边框各图元换算到卡片局部坐标系并提交绘制。
+            """
+            self._place(part_key, region, part_rect, alpha * opacity, layer, tint)
+
+        draw_glow_frame(place, key, rect, now, variant, phase_offset, depth)
+
+    def number_row(self, key, text, left, top, alpha=1.0, depth=6, tone=Tone.MUTED):
+        """
+        在卡片相对坐标中沿同一行排版语义着色的数字与标点。
+        """
+        tint = tone_color(tone)
+        for index, glyph, rect in layout_number_row(text, left, top):
+            self._place((key, index), glyph, rect, alpha, depth, tint)
 
     def badge(self, key, badge, rect, alpha, depth):
         """

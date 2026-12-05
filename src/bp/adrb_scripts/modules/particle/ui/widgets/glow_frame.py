@@ -13,13 +13,13 @@
 """
 
 
-from math import floor, pi, sin
+from math import pi, sin
 
 from ..atlas import GRAPHICS_GLOW, Region, SOLID
-from .theme import WHITE
+from ..theme import GLOW_ALPHA_CAP, WHITE, glow_frame_style, mix_color, sample_palette
 
 
-# region Style and Sampling ==================================================
+# region Sampling ==================================================
 
 
 GLOW_FRAME_PHASE_STEP = 0.37
@@ -38,7 +38,6 @@ _CORNER_TL = Region(GRAPHICS_GLOW, 4, 780, 61, 41)
 _CORNER_TR = Region(GRAPHICS_GLOW, 64, 780, 60, 41)
 _CORNER_BR = Region(GRAPHICS_GLOW, 64, 820, 60, 40)
 _CORNER_BL = Region(GRAPHICS_GLOW, 4, 820, 61, 40)
-_GLOW_ALPHA_CAP = 0.96
 _VERTICAL_SEGMENTS = 2
 _AIR_VERTICAL = 2
 _CORNER_PHASES = (0.0, 1.5, 3.0, 4.5)
@@ -48,113 +47,6 @@ _MOTE_SPECS = (
     (0.52, 1.0, 2.5, 2.0),
     (0.90, 1.0, 2.9, 0.6),
 )
-
-
-def _rgb(red, green, blue):
-    """
-    将 8 位 RGB 通道换算为归一化颜色元组。
-    """
-    return red / 255.0, green / 255.0, blue / 255.0
-
-
-class GlowFrameStyle(object):
-    """
-    保存流光边框的色板、底板配色、柔晕强度与文字提亮色。
-    """
-    __slots__ = (
-        'stops', 'highlight', 'plate_color', 'plate_alpha',
-        'halo_alpha', 'halo_spread', 'air_alpha', 'air_spread',
-        'radiant', 'label_tint', 'value_tint',
-    )
-
-    def __init__(
-        self,
-        stops,
-        highlight,
-        plate_color,
-        plate_alpha,
-        halo_alpha,
-        halo_spread,
-        air_alpha,
-        air_spread,
-        radiant,
-        label_tint,
-        value_tint,
-    ):
-        self.stops = stops
-        self.highlight = highlight
-        self.plate_color = plate_color
-        self.plate_alpha = plate_alpha
-        self.halo_alpha = halo_alpha
-        self.halo_spread = halo_spread
-        self.air_alpha = air_alpha
-        self.air_spread = air_spread
-        self.radiant = radiant
-        self.label_tint = label_tint
-        self.value_tint = value_tint
-
-
-PRISM_FRAME = GlowFrameStyle(
-    stops=(
-        _rgb(255, 226, 98),
-        _rgb(255, 76, 146),
-        _rgb(188, 78, 255),
-        _rgb(58, 200, 255),
-        _rgb(86, 255, 212),
-    ),
-    highlight=_rgb(255, 253, 240),
-    plate_color=_rgb(18, 12, 26),
-    plate_alpha=0.84,
-    halo_alpha=0.20,
-    halo_spread=4.5,
-    air_alpha=0.095,
-    air_spread=12.0,
-    radiant=True,
-    label_tint=_rgb(250, 249, 245),
-    value_tint=_rgb(255, 233, 153),
-)
-
-GOLD_FRAME = GlowFrameStyle(
-    stops=(
-        _rgb(255, 224, 128),
-        _rgb(248, 174, 62),
-        _rgb(242, 102, 118),
-        _rgb(255, 196, 88),
-        _rgb(255, 238, 170),
-    ),
-    highlight=_rgb(255, 250, 224),
-    plate_color=_rgb(38, 26, 14),
-    plate_alpha=0.82,
-    halo_alpha=0.14,
-    halo_spread=3.5,
-    air_alpha=0.065,
-    air_spread=9.5,
-    radiant=False,
-    label_tint=_rgb(247, 237, 212),
-    value_tint=_rgb(255, 218, 120),
-)
-
-
-def _mix_color(left, right, amount):
-    """
-    在两个 RGB 颜色之间按比例做线性插值。
-    """
-    t = max(0.0, min(1.0, amount))
-    return (
-        left[0] + (right[0] - left[0]) * t,
-        left[1] + (right[1] - left[1]) * t,
-        left[2] + (right[2] - left[2]) * t,
-    )
-
-
-def _sample_palette(stops, phase):
-    """
-    在循环色板中按归一化相位采样平滑过渡的 RGB 颜色。
-    """
-    count = len(stops)
-    scaled = (phase % 1.0) * count
-    index = int(scaled) % count
-    return _mix_color(stops[index], stops[(index + 1) % count], scaled - floor(scaled))
 
 
 def _frame_shift(now, radiant, phase_offset):
@@ -170,7 +62,7 @@ def _frame_color(now, stops, ratio, radiant, phase_offset):
     采样流光边框指定周长比例处的实时光谱颜色。
     """
     shift = _frame_shift(now, radiant, phase_offset)
-    return _sample_palette(stops, ratio - shift)
+    return sample_palette(stops, ratio - shift)
 
 
 def _corner_samples(now, stops, corner_ratios, highlight, radiant, phase_offset):
@@ -186,9 +78,9 @@ def _corner_samples(now, stops, corner_ratios, highlight, radiant, phase_offset)
     result = []
     for ratio, phase in zip(corner_ratios, _CORNER_PHASES):
         breathe = 0.25 + 0.75 * (0.5 + 0.5 * sin(now * 3.1 + phase))
-        color = _sample_palette(stops, ratio - shift)
+        color = sample_palette(stops, ratio - shift)
         star_arm, star_alpha = 0.0, 0.0
-        star_color = _mix_color(color, WHITE, 0.55)
+        star_color = mix_color(color, WHITE, 0.55)
         if breathe > 0.58:
             strength = (breathe - 0.58) / 0.42
             star_arm = 2.0 if strength > 0.45 else 1.0
@@ -208,8 +100,8 @@ def _mote_samples(now, stops, phase_offset):
         life = sin(progress * pi)
         if life <= 0.08:
             continue
-        color = _sample_palette(stops, rx - shift)
-        core_color = _mix_color(color, WHITE, 0.5)
+        color = sample_palette(stops, rx - shift)
+        core_color = mix_color(color, WHITE, 0.5)
         drift_x = sin(progress * 4.0 + offset) * 1.5
         drift_y = side * (progress * 3.5)
         motes.append((index, rx, side, drift_x, drift_y, life, core_color, color))
@@ -293,11 +185,11 @@ def _draw_halos(place, key, rect, now, style, phase_offset, depth):
     side_span = height - 1.0
     perimeter = 2.0 * (top_span + side_span)
     spread = style.halo_spread
-    alpha = min(_GLOW_ALPHA_CAP, style.halo_alpha)
+    alpha = min(GLOW_ALPHA_CAP, style.halo_alpha)
     segments, air_count, _ = _horizontal_counts(width)
 
     # 外围宽幅空气长尾：高交叠双轴柔光向外平滑化开，彻底消除外轮廓硬边与色阶切缝。
-    air_alpha = min(_GLOW_ALPHA_CAP, style.air_alpha)
+    air_alpha = min(GLOW_ALPHA_CAP, style.air_alpha)
     air_span = style.air_spread * 2.0
     air_w = (width / float(air_count)) * 3.0
     for index in range(air_count):
@@ -448,20 +340,23 @@ def _draw_corners(place, key, rect, now, style, phase_offset, depth):
         if not style.radiant:
             place(
                 (key, "corner", index), _DIAMOND, _centered_rect(cx, cy, 7.0, 7.0),
-                halo_color, min(_GLOW_ALPHA_CAP, halo_alpha), depth,
+                halo_color, min(GLOW_ALPHA_CAP, halo_alpha), depth,
             )
             continue
 
         place(
             (key, "corner_halo", index), _HALO, _centered_rect(cx, cy, 13.0, 13.0),
-            halo_color, min(_GLOW_ALPHA_CAP, halo_alpha * 0.60), depth,
+            halo_color, min(GLOW_ALPHA_CAP, halo_alpha * 0.60), depth,
         )
         if star_arm > 0.0:
             span = star_arm * 2.0 + 1.0
-            clamped = min(_GLOW_ALPHA_CAP, star_alpha)
+            clamped = min(GLOW_ALPHA_CAP, star_alpha)
             place((key, "corner_hx", index), _SOLID_GLOW, _centered_rect(cx, cy, span, 1.0), star_color, clamped, depth)
             place((key, "corner_hy", index), _SOLID_GLOW, _centered_rect(cx, cy, 1.0, span), star_color, clamped, depth)
-            place((key, "corner_core", index), _SOLID_GLOW, _centered_rect(cx, cy, 1.0, 1.0), WHITE, clamped, depth + 0.05)
+            place(
+                (key, "corner_core", index), _SOLID_GLOW, _centered_rect(cx, cy, 1.0, 1.0),
+                WHITE, clamped, depth + 0.05,
+            )
 
 
 def _draw_motes(place, key, rect, now, style, phase_offset, depth):
@@ -475,23 +370,24 @@ def _draw_motes(place, key, rect, now, style, phase_offset, depth):
         cx = left + rx * width + drift_x
         cy = (top - 2.0 if side < 0.0 else top + height + 1.5) + drift_y
         if life > 0.65:
-            halo_alpha = min(_GLOW_ALPHA_CAP, (life - 0.65) * 0.55)
+            halo_alpha = min(GLOW_ALPHA_CAP, (life - 0.65) * 0.55)
             place((key, "mote_halo", index), _HALO, _centered_rect(cx, cy, 5.0, 5.0), halo_color, halo_alpha, depth)
         place(
             (key, "mote", index), _SOLID_GLOW, _centered_rect(cx, cy, 1.0, 1.0),
-            core_color, min(_GLOW_ALPHA_CAP, life * 0.90), depth + 0.05,
+            core_color, min(GLOW_ALPHA_CAP, life * 0.90), depth + 0.05,
         )
 
 
-def draw_glow_frame(place, key, rect, now, style, phase_offset=0.0, depth=6.0):
+def draw_glow_frame(place, key, rect, now, variant, phase_offset=0.0, depth=6.0):
     """
-    在指定矩形绘制流光边框，所有前景文字可放置在 depth 所在层之上。
+    按成就语义变体在指定矩形绘制流光边框，所有前景文字可放置在 depth 所在层之上。
     """
+    style = glow_frame_style(variant)
     left, top, width, height = rect
     # 暗色半透明底板压暗背景星点，抬高高亮标签与数值的可读性。
     place(
         (key, "plate"), _SOLID_GLOW, (left + 1.0, top + 1.0, width - 2.0, height - 2.0),
-        style.plate_color, min(_GLOW_ALPHA_CAP, style.plate_alpha), depth - 0.7,
+        style.plate_color, min(GLOW_ALPHA_CAP, style.plate_alpha), depth - 0.7,
     )
     if style.radiant:
         _draw_aurora(place, key, rect, now, style, phase_offset, depth - 0.55)
