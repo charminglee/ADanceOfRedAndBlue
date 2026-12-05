@@ -20,6 +20,7 @@ from ....arcade.config import SONG_PAGE_SIZE
 from .. import animations
 from ..atlas import SOLID
 from ..widgets.card_button import CardButton
+from ..widgets.glow_frame import GLOW_FRAME_PHASE_STEP, GOLD_FRAME, PRISM_FRAME, draw_glow_frame
 from ..widgets.image import draw_clipped_image
 from ..widgets.number import draw_number_row, number_row_advance
 from ..widgets.theme import WHITE
@@ -219,32 +220,46 @@ class SongSelect(object):
                 card.badge("last_played", LAST_PLAYED, (16 + shift, 14, 68, 22), opacity, 8)
             for line, (text, y, tint) in enumerate(zip(self.details[index][1], (231, 257, 277), (INK, MUTED, DIM))):
                 card.image(("details", line), text, (10 + shift, y, 220, text.height * 0.5), opacity, depth=6, tint=tint)
-            self._draw_best(card, self.records[index], shift, opacity)
+            self._draw_best(card, self.records[index], self.note_counts[index], shift, opacity, now)
 
-    def _draw_best(self, card, record, shift, alpha):
+    def _draw_best(self, card, record, note_count, shift, alpha, now):
         """
-        在封面下方逐行居中绘制最佳准度和最高连击，缺少记录的项目显示占位符。
+        在封面下方逐行居中绘制最佳准度和最高连击，满成绩标签展示流光边框。
         """
         accuracy = _format_accuracy(record['x_accuracy'] / 100.0) + "%" if 'x_accuracy' in record else u"—"
         combo = str(record['max_combo']) if 'max_combo' in record else u"—"
+        full_accuracy = 'x_accuracy' in record and record['x_accuracy'] >= 10000
+        full_combo = 'max_combo' in record and note_count > 0 and record['max_combo'] >= note_count
+        rows = (
+            (BEST_LABELS[0], accuracy, PRISM_FRAME if full_accuracy else None),
+            (BEST_LABELS[1], combo, GOLD_FRAME if full_combo else None),
+        )
 
-        def place(key, region, rect, tint):
-            card.image(key, region, rect, alpha, depth=6, tint=tint)
+        def place(key, region, rect, tint, opacity=1.0, depth=6.0):
+            card.image(key, region, rect, alpha * opacity, depth=depth, tint=tint)
 
-        for index, (caption, text) in enumerate(zip(BEST_LABELS, (accuracy, combo))):
+        for index, (caption, text, style) in enumerate(rows):
             top = 304 + index * 28
             width = 73.0 + sum(number_row_advance(glyph) for glyph in text)
             left = 120.0 - width * 0.5 + shift
-            edges = (
-                (left, top, width, 1),
-                (left, top + 23, width, 1),
-                (left, top + 1, 1, 22),
-                (left + width - 1, top + 1, 1, 22),
-            )
-            for edge, rect in enumerate(edges):
-                place(("best_edge", index, edge), SOLID, rect, MUTED)
-            place(("best_label", index), caption, (left, top, 64, 24), MUTED)
-            draw_number_row(place, ("best_number", index), text, left + 67, top + 1, MUTED)
+            if style:
+                draw_glow_frame(
+                    place, ("best_glow", index), (left, top, width, 24), now, style,
+                    index * GLOW_FRAME_PHASE_STEP,
+                )
+                label_tint, value_tint = style.label_tint, style.value_tint
+            else:
+                edges = (
+                    (left, top, width, 1),
+                    (left, top + 23, width, 1),
+                    (left, top + 1, 1, 22),
+                    (left + width - 1, top + 1, 1, 22),
+                )
+                for edge, rect in enumerate(edges):
+                    place(("best_edge", index, edge), SOLID, rect, MUTED)
+                label_tint = value_tint = MUTED
+            place(("best_label", index), caption, (left, top, 64, 24), label_tint)
+            draw_number_row(place, ("best_number", index), text, left + 67, top + 1, value_tint)
 
     def _draw_rows(self, canvas, point, now, alpha):
         """
