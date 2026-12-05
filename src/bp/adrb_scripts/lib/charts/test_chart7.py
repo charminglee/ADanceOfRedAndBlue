@@ -25,6 +25,7 @@ CHART = {
     'settings': {
         'bpm': 160.0,
         'artist': "Cadence Hira",
+        'note_count': 196,
         'offset': 0.0,
         'countdown_ticks': 4,
         'separate_countdown_time': True,

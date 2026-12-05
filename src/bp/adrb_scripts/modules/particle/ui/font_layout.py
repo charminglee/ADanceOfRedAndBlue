@@ -259,17 +259,3 @@ GLYPH_UVS = {
     u'\uff01': (0.0, 0.4375, 51.0),
     u'\uff0c': (0.0625, 0.4375, 51.0),
 }
-SONG_CREDITS = {
-    'adrb_scripts.lib.charts.test_chart1': (u'Hafiz Azman', u'BPM 150'),
-    'adrb_scripts.lib.charts.test_chart10': (u'Riya', u'BPM 210'),
-    'adrb_scripts.lib.charts.test_chart11': (u'Yooh', u'BPM 96.5'),
-    'adrb_scripts.lib.charts.test_chart12': (u'Riya', u'BPM 160'),
-    'adrb_scripts.lib.charts.test_chart2': (u'Hafiz Azman', u'BPM 160'),
-    'adrb_scripts.lib.charts.test_chart3': (u'Hafiz Azman', u'BPM 170'),
-    'adrb_scripts.lib.charts.test_chart4': (u'Jade Kim', u'BPM 85'),
-    'adrb_scripts.lib.charts.test_chart5': (u'Jade Kim', u'BPM 170'),
-    'adrb_scripts.lib.charts.test_chart6': (u'Jade Kim', u'BPM 175'),
-    'adrb_scripts.lib.charts.test_chart7': (u'Cadence Hira', u'BPM 160'),
-    'adrb_scripts.lib.charts.test_chart8': (u'Jade Kim & Hafiz Azman', u'BPM 200'),
-    'adrb_scripts.lib.charts.test_chart9': (u'cYsmix', u'BPM 140'),
-}

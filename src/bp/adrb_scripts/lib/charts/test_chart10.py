@@ -32,6 +32,7 @@ CHART = {
     'settings': {
         'bpm': 210.0,
         'artist': "Riya",
+        'note_count': 283,
         'offset': 0.0,
         'countdown_ticks': 4,
         'separate_countdown_time': True,

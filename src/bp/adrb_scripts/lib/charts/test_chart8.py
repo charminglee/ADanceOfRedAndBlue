@@ -35,6 +35,7 @@ CHART = {
     'settings': {
         'bpm': 200.0,
         'artist': "Jade Kim & Hafiz Azman",
+        'note_count': 318,
         'offset': 0.0,
         'countdown_ticks': 4,
         'separate_countdown_time': False,

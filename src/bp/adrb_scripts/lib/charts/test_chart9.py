@@ -35,6 +35,7 @@ CHART = {
     'settings': {
         'bpm': 140.0,
         'artist': "cYsmix",
+        'note_count': 319,
         'offset': 0.0,
         'countdown_ticks': 4,
         'separate_countdown_time': False,

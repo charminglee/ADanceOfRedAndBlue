@@ -419,6 +419,7 @@ def main():
     except (OSError, KeyError, ValueError) as error:
         parser.error("{0} 的谱面读取或校验失败（{1}）".format(args.source, error))
 
+    data['settings']['note_count'] = chart.note_count
     if args.audio_segments:
         settings = data['settings']
         del settings['song_filename']

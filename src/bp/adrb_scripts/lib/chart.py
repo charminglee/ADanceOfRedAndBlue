@@ -241,6 +241,13 @@ class Chart(object):
         for step in range(self.length - 2, -1, -1):
             self.next_steps[step] = self.next_steps[step + 1] if self.arcs[step + 1].auto else step + 1
         self.first_step = self.next_steps[0] if self.arcs[0].auto else 0
+        playable = sum(not arc.auto for arc in self.arcs)
+        if 'note_count' in settings:
+            self.note_count = _integer(settings['note_count'], "settings.note_count", 1)
+            if self.note_count != playable:
+                raise ValueError("settings.note_count does not match playable arcs")
+        else:
+            self.note_count = playable
         self.checkpoint_targets = {
             trigger: self.next_steps[step] if self.arcs[step].auto else step
             for trigger, step in self.checkpoint_targets.items()

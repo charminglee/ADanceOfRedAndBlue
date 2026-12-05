@@ -160,16 +160,14 @@ def build_font(charts, source, stage):
     """
     保存字形图集，以及 Python 粒子和 GLSL 共用的 UV 与进位。
     """
-    credits = {
-        path: (chart.artist, "BPM {0:.6g}".format(60.0 / chart.base_beat))
-        for path, chart in sorted(charts.items())
-    }
     requested = set(TITLE + DYNAMIC_GLYPHS + CALIBRATION_RANKS + "".join(JUDGMENTS) + "".join(TEXTS.values()))
     for world in WORLDS:
         requested.update(world['name'])
         for name, path in world['charts']:
+            chart = charts[path]
             requested.update(name)
-            requested.update("".join(credits[path]))
+            requested.update(chart.artist)
+            requested.update("BPM {0:.6g}".format(60.0 / chart.base_beat))
 
     signature = (sha256(FONT.read_bytes()).hexdigest(), ATLAS_SIZE, FONT_SIZE, CELL_SIZE, LEFT, BASELINE)
     atlas, glyphs = _load_cache(source, signature)
@@ -183,6 +181,11 @@ def build_font(charts, source, stage):
         "# -*- coding: utf-8 -*-",
         "# 由 tools/build_font.py 生成。UV 为图格左上角坐标，进位以生成时的像素计。",
         "",
+        '"""',
+        "登记字体图集签名、尺寸、基线、字形 UV 与字宽，为粒子文字和数字排版提供生成后的静态度量数据。",
+        '"""',
+        "",
+        "",
         "FONT_SIGNATURE = {0!r}".format(signature),
         "ATLAS_SHA256 = {0!r}".format(sha256(target.read_bytes()).hexdigest()),
         "ATLAS_SIZE = {0!r}".format(ATLAS_SIZE),
@@ -194,9 +197,6 @@ def build_font(charts, source, stage):
     ]
     for char, entry in sorted(glyphs.items()):
         lines.append("    u{0}: {1!r},".format(ascii(char), entry))
-    lines.extend(("}", "SONG_CREDITS = {"))
-    for path, (artist, bpm) in credits.items():
-        lines.append("    {0!r}: (u{1}, u{2}),".format(path, ascii(artist), ascii(bpm)))
     lines.extend(("}", ""))
     (stage / UV_PATH).write_text("\n".join(lines), encoding="utf-8")
     (stage / SHADER_PATH).write_text(_shader_layout(glyphs), encoding="utf-8")

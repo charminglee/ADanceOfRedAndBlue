@@ -13,9 +13,10 @@
 """
 
 
+import mod.client.extraClientApi as client_api
+
 from .....common.worlds import SONG_COVER_EFFECT_PREFIX, WORLDS
 from ..atlas import Atlas, Region
-from ..font_layout import SONG_CREDITS
 from ..widgets.badge import Badge
 from ..widgets.label import Label, label
 from ..widgets.theme import BODY_SIZE, SUBTITLE_SIZE, TITLE_SIZE
@@ -79,12 +80,14 @@ WORLD_TITLES = {world['id']: Label(world['name'], 512, 44, TITLE_SIZE, align=0.0
 
 def song_details(name, path):
     """
-    分别排版列表文字和封面下方的标题、作者及 BPM。
+    直接从谱面配置读取作者、BPM 与物量，并排版列表与封面下方的详情文字。
     """
-    artist, bpm = SONG_CREDITS[path]
+    settings = client_api.ImportModule(path).CHART['settings']
+    artist = settings['artist'] if 'artist' in settings else ""
+    bpm = "BPM {0:.6g}".format(settings['bpm'])
     row = (Label(name, 258, 28, SUBTITLE_SIZE, align=0.0), Label(artist, 258, 22, BODY_SIZE, align=0.0))
     feature = (Label(name, 220, 28, SUBTITLE_SIZE), Label(artist, 220, 22, BODY_SIZE), Label(bpm, 220, 22, BODY_SIZE))
-    return row, feature
+    return row, feature, settings['note_count']
 
 
 def cover(chart_id):

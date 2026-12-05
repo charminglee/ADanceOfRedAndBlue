@@ -57,7 +57,9 @@ class SongSelect(object):
         charts = WORLD_CHARTS[self.world]
         chart_ids = tuple(path.rsplit(".", 1)[-1] for _, path in charts)
         self.covers = tuple(cover(chart_id) for chart_id in chart_ids)
-        self.details = tuple(song_details(name, path) for name, path in charts)
+        metadata = tuple(song_details(name, path) for name, path in charts)
+        self.details = tuple((row, feature) for row, feature, _ in metadata)
+        self.note_counts = tuple(note_count for _, _, note_count in metadata)
         self.records = tuple(progress.get(chart_id, {}) for chart_id in chart_ids)
         self.count = len(charts)
         self.pages = (self.count + SONG_PAGE_SIZE - 1) // SONG_PAGE_SIZE
