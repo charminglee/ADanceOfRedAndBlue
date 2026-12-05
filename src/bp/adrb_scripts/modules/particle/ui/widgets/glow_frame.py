@@ -29,12 +29,18 @@ _RADIANT_SPEED = 0.34
 _SOLID_GLOW = SOLID.with_atlas(GRAPHICS_GLOW)
 _HALO = Region(GRAPHICS_GLOW, 4, 780, 120, 80)
 _DIAMOND = Region(GRAPHICS_GLOW, 132, 780, 48, 48)
+# 截取 HALO 的 1D 羽化切片和四个 1/4 圆角象限，无缝拼接连续等厚的外发光带。
+_OUT_TOP = Region(GRAPHICS_GLOW, 64, 780, 1, 41)
+_OUT_BOTTOM = Region(GRAPHICS_GLOW, 64, 820, 1, 40)
+_OUT_LEFT = Region(GRAPHICS_GLOW, 4, 820, 61, 1)
+_OUT_RIGHT = Region(GRAPHICS_GLOW, 64, 820, 60, 1)
+_CORNER_TL = Region(GRAPHICS_GLOW, 4, 780, 61, 41)
+_CORNER_TR = Region(GRAPHICS_GLOW, 64, 780, 60, 41)
+_CORNER_BR = Region(GRAPHICS_GLOW, 64, 820, 60, 40)
+_CORNER_BL = Region(GRAPHICS_GLOW, 4, 820, 61, 40)
 _GLOW_ALPHA_CAP = 0.96
 _HORIZONTAL_SEGMENTS = 10
 _VERTICAL_SEGMENTS = 2
-_BEVEL_SEGMENTS = 4
-_AURORA_BANDS = 4
-_HALO_EDGE_SLOTS = (0.18, 0.50, 0.82)
 _CORNER_PHASES = (0.0, 1.5, 3.0, 4.5)
 _MOTE_SPECS = (
     (0.18, -1.0, 2.3, 0.1),
@@ -56,7 +62,7 @@ class GlowFrameStyle(object):
     保存流光边框的色板、底板配色、柔晕强度与文字提亮色。
     """
     __slots__ = (
-        'stops', 'highlight', 'plate_color', 'plate_alpha', 'halo_alpha',
+        'stops', 'highlight', 'plate_color', 'plate_alpha', 'halo_alpha', 'halo_spread',
         'radiant', 'label_tint', 'value_tint',
     )
 
@@ -67,6 +73,7 @@ class GlowFrameStyle(object):
         plate_color,
         plate_alpha,
         halo_alpha,
+        halo_spread,
         radiant,
         label_tint,
         value_tint,
@@ -76,6 +83,7 @@ class GlowFrameStyle(object):
         self.plate_color = plate_color
         self.plate_alpha = plate_alpha
         self.halo_alpha = halo_alpha
+        self.halo_spread = halo_spread
         self.radiant = radiant
         self.label_tint = label_tint
         self.value_tint = value_tint
@@ -92,7 +100,8 @@ PRISM_FRAME = GlowFrameStyle(
     highlight=_rgb(255, 253, 240),
     plate_color=_rgb(18, 12, 26),
     plate_alpha=0.84,
-    halo_alpha=0.30,
+    halo_alpha=0.44,
+    halo_spread=7.5,
     radiant=True,
     label_tint=_rgb(250, 249, 245),
     value_tint=_rgb(255, 233, 153),
@@ -109,7 +118,8 @@ GOLD_FRAME = GlowFrameStyle(
     highlight=_rgb(255, 250, 224),
     plate_color=_rgb(38, 26, 14),
     plate_alpha=0.82,
-    halo_alpha=0.18,
+    halo_alpha=0.30,
+    halo_spread=5.5,
     radiant=False,
     label_tint=_rgb(247, 237, 212),
     value_tint=_rgb(255, 218, 120),
@@ -152,15 +162,6 @@ def _frame_color(now, stops, ratio, radiant, phase_offset):
     """
     shift = _frame_shift(now, radiant, phase_offset)
     return _sample_palette(stops, ratio - shift)
-
-
-def _aurora_colors(now, stops, count, phase_offset):
-    """
-    采样满准度框内部流动极光底纹各分区的实时颜色。
-    """
-    shift = _frame_shift(now, True, phase_offset)
-    step = 0.65 / float(count)
-    return tuple(_sample_palette(stops, (index + 0.5) * step - shift * 0.85) for index in range(count))
 
 
 def _corner_samples(now, stops, corner_ratios, highlight, radiant, phase_offset):
@@ -221,91 +222,91 @@ def _centered_rect(cx, cy, width, height):
 
 def _draw_aurora(place, key, rect, now, style, phase_offset, depth):
     """
-    在满准度框内部叠加随动极光底纹与上下内侧倒角光边。
+    在满准度框上下内侧绘制连续羽化的光谱内透光，消除离散光斑。
     """
     left, top, width, height = rect
     inner_w = width - 2.0
-    inner_h = height - 2.0
-    perimeter = 2.0 * (width + height - 2.0)
+    top_span = width - 1.0
+    side_span = height - 1.0
+    perimeter = 2.0 * (top_span + side_span)
+    reach = (height - 2.0) * 0.52
 
-    # 框内横向柔光分区形成低明度流动极光底纹，不干扰前景文字对比度。
-    colors = _aurora_colors(now, style.stops, _AURORA_BANDS, phase_offset)
-    band_w = inner_w * 0.46
-    for index, color in enumerate(colors):
-        cx = left + 1.0 + inner_w * (index + 0.5) / float(_AURORA_BANDS)
-        place(
-            (key, "aurora", index), _HALO, _centered_rect(cx, top + height * 0.5, band_w, inner_h),
-            color, 0.24, depth,
-        )
-
-    # 紧贴上下边内侧的细倒角反光，强化棱镜水晶边缘感。
-    for index in range(_BEVEL_SEGMENTS):
-        start = inner_w * index / float(_BEVEL_SEGMENTS)
-        end = inner_w * (index + 1) / float(_BEVEL_SEGMENTS)
+    # 上下两条内透光与边框分段严格对齐，向文字中心平滑衰减。
+    for index in range(_HORIZONTAL_SEGMENTS):
+        start = inner_w * index / float(_HORIZONTAL_SEGMENTS)
+        end = inner_w * (index + 1) / float(_HORIZONTAL_SEGMENTS)
         mid = (start + end) * 0.5 + 1.0
         top_ratio = mid / perimeter
-        bottom_ratio = ((width - 1.0) + (height - 1.0) + (width - 1.0 - mid)) / perimeter
+        bottom_ratio = (top_span + side_span + (width - mid)) / perimeter
         top_color = _frame_color(now, style.stops, top_ratio, True, phase_offset)
         bottom_color = _frame_color(now, style.stops, bottom_ratio, True, phase_offset)
         place(
-            (key, "bevel_t", index), _SOLID_GLOW, (left + 1.0 + start, top + 1.0, end - start, 1.0),
-            top_color, 0.22, depth,
+            (key, "aurora_t", index), _OUT_BOTTOM, (left + 1.0 + start, top + 1.0, end - start, reach),
+            top_color, 0.24, depth,
         )
         place(
-            (key, "bevel_b", index), _SOLID_GLOW, (left + 1.0 + start, top + height - 2.0, end - start, 1.0),
-            bottom_color, 0.22, depth,
+            (key, "aurora_b", index), _OUT_TOP, (left + 1.0 + start, top + height - 1.0 - reach, end - start, reach),
+            bottom_color, 0.24, depth,
         )
 
 
 def _draw_halos(place, key, rect, now, style, phase_offset, depth):
     """
-    沿四条边铺设随动光谱柔晕，满准度额外叠加外层宽幅霓虹扩散。
+    用 1D 羽化带和四个 1/4 圆角象限沿全周无缝拼接连续外发光。
     """
     left, top, width, height = rect
     top_span = width - 1.0
     side_span = height - 1.0
     perimeter = 2.0 * (top_span + side_span)
+    spread = style.halo_spread
     alpha = min(_GLOW_ALPHA_CAP, style.halo_alpha)
 
-    # 满准度外层宽幅柔扩散晕，模拟双层霓虹辉光。
-    if style.radiant:
-        spread_w = width * 0.72
-        spread_h = height + 16.0
-        for index, anchor in enumerate((0.28, 0.72)):
-            ratio = (top_span * anchor) / perimeter
-            color = _frame_color(now, style.stops, ratio, True, phase_offset)
-            place(
-                (key, "halo_wide", index), _HALO,
-                _centered_rect(left + width * anchor, top + height * 0.5, spread_w, spread_h),
-                color, 0.14, depth - 0.05,
-            )
-
-    # 贴边柔光按周长采样，随边框色带同步流动。
-    edge_w = width * 0.46
-    for index, slot in enumerate(_HALO_EDGE_SLOTS):
-        cx = left + width * slot
-        top_ratio = (top_span * slot) / perimeter
-        bottom_ratio = (top_span + side_span + top_span * (1.0 - slot)) / perimeter
+    # 上下外发光带与 1 像素边框分段对齐，横向等厚无波谷。
+    for index in range(_HORIZONTAL_SEGMENTS):
+        start = width * index / float(_HORIZONTAL_SEGMENTS)
+        end = width * (index + 1) / float(_HORIZONTAL_SEGMENTS)
+        mid = (start + end) * 0.5
+        top_ratio = mid / perimeter
+        bottom_ratio = (top_span + side_span + (width - mid)) / perimeter
         top_color = _frame_color(now, style.stops, top_ratio, style.radiant, phase_offset)
         bottom_color = _frame_color(now, style.stops, bottom_ratio, style.radiant, phase_offset)
-        place((key, "halo_t", index), _HALO, _centered_rect(cx, top + 0.5, edge_w, 10.0), top_color, alpha, depth)
         place(
-            (key, "halo_b", index), _HALO, _centered_rect(cx, top + height - 0.5, edge_w, 10.0),
+            (key, "halo_t", index), _OUT_TOP, (left + start, top - spread, end - start, spread),
+            top_color, alpha, depth,
+        )
+        place(
+            (key, "halo_b", index), _OUT_BOTTOM, (left + start, top + height, end - start, spread),
             bottom_color, alpha, depth,
         )
 
-    right_ratio = (top_span + side_span * 0.5) / perimeter
-    left_ratio = (2.0 * top_span + side_span * 1.5) / perimeter
-    right_color = _frame_color(now, style.stops, right_ratio, style.radiant, phase_offset)
-    left_color = _frame_color(now, style.stops, left_ratio, style.radiant, phase_offset)
-    place(
-        (key, "halo_r"), _HALO, _centered_rect(left + width - 0.5, top + height * 0.5, 10.0, height + 6.0),
-        right_color, alpha, depth,
+    # 左右外发光带与竖直边框分段对齐。
+    for index in range(_VERTICAL_SEGMENTS):
+        start = height * index / float(_VERTICAL_SEGMENTS)
+        end = height * (index + 1) / float(_VERTICAL_SEGMENTS)
+        mid = (start + end) * 0.5
+        right_ratio = (top_span + mid) / perimeter
+        left_ratio = (2.0 * top_span + side_span + (height - mid)) / perimeter
+        right_color = _frame_color(now, style.stops, right_ratio, style.radiant, phase_offset)
+        left_color = _frame_color(now, style.stops, left_ratio, style.radiant, phase_offset)
+        place(
+            (key, "halo_r", index), _OUT_RIGHT, (left + width, top + start, spread, end - start),
+            right_color, alpha, depth,
+        )
+        place(
+            (key, "halo_l", index), _OUT_LEFT, (left - spread, top + start, spread, end - start),
+            left_color, alpha, depth,
+        )
+
+    # 四个 1/4 圆角象限补齐外角，与四条外半带像素级连续衔接。
+    corners = (
+        ("tl", _CORNER_TL, (left - spread, top - spread, spread, spread), 0.0),
+        ("tr", _CORNER_TR, (left + width, top - spread, spread, spread), top_span / perimeter),
+        ("br", _CORNER_BR, (left + width, top + height, spread, spread), (top_span + side_span) / perimeter),
+        ("bl", _CORNER_BL, (left - spread, top + height, spread, spread), (2.0 * top_span + side_span) / perimeter),
     )
-    place(
-        (key, "halo_l"), _HALO, _centered_rect(left + 0.5, top + height * 0.5, 10.0, height + 6.0),
-        left_color, alpha, depth,
-    )
+    for tag, region, box, ratio in corners:
+        color = _frame_color(now, style.stops, ratio, style.radiant, phase_offset)
+        place((key, "halo_c", tag), region, box, color, alpha, depth)
 
 
 def _draw_border(place, key, rect, now, style, phase_offset, depth):
