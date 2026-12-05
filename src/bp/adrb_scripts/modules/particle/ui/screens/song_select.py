@@ -317,7 +317,7 @@ class SongSelect(object):
             card.image(key, region, rect, alpha * opacity, depth=depth, tint=tint)
 
         for index, (caption, text, style) in enumerate(rows):
-            top = 304 + index * 28
+            top = 310 + index * 36
             width = 73.0 + sum(number_row_advance(glyph) for glyph in text)
             left = 120.0 - width * 0.5 + shift
             if style:
