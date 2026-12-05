@@ -1,0 +1,121 @@
+{
+    "angleData": [0, 0, 0, 90, 180, 270, 0, 0, 0, 0, 0, 90, 180, 270, 0, 90, 180, 270, 0, 270, 0, 0, 0, 60, 120, 180, 240, 300, 0, 0, 0, 0, 0, 60, 120, 180, 240, 300, 0, 60, 120, 180, 240, 300, 0],
+    "settings": {
+        "version": 15,
+        "song": "AR-3 Double Up",
+        "artist": "",
+        "author": "",
+        "songFilename": "Libertas_3.ogg",
+        "bpm": 280,
+        "offset": 48,
+        "pitch": 100,
+        "countdownTicks": 4,
+        "separateCountdownTime": true,
+        "difficulty": 1,
+        "tileShape": "Long",
+        "stickToFloors": false
+    },
+    "actions": [
+        {
+            "floor": 11,
+            "eventType": "AnimateTrack",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "Fade",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 15,
+            "eventType": "PositionTrack",
+            "positionOffset": [0.5, -0.5],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "opacity": 50,
+            "justThisTile": true,
+            "editorOnly": false
+        },
+        {
+            "floor": 16,
+            "eventType": "PositionTrack",
+            "positionOffset": [0.5, 0.5],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "opacity": 50,
+            "justThisTile": true,
+            "editorOnly": false
+        },
+        {
+            "floor": 17,
+            "eventType": "PositionTrack",
+            "positionOffset": [-0.5, 0.5],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "opacity": 50,
+            "justThisTile": true,
+            "editorOnly": false
+        },
+        {
+            "floor": 18,
+            "eventType": "PositionTrack",
+            "positionOffset": [-0.5, -0.5],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "opacity": 50,
+            "justThisTile": true,
+            "editorOnly": false
+        },
+        {
+            "floor": 19,
+            "eventType": "AnimateTrack",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "None",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 33,
+            "eventType": "AnimateTrack",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "Fade",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 39,
+            "eventType": "PositionTrack",
+            "positionOffset": [0.5, 0.5],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "opacity": 50,
+            "justThisTile": false,
+            "editorOnly": false,
+            "stickToFloors": false
+        },
+        {
+            "floor": 45,
+            "eventType": "PositionTrack",
+            "positionOffset": [-0.5, -0.5],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "opacity": 100,
+            "justThisTile": false,
+            "editorOnly": false
+        },
+        {
+            "floor": 45,
+            "eventType": "AnimateTrack",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "None",
+            "beatsBehind": 0
+        }
+    ]
+}

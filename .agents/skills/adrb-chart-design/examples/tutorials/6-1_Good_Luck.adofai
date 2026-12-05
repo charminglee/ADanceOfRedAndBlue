@@ -1,0 +1,19 @@
+{
+    "angleData": [0, 0, 0, 90, 180, 270, 270, 270, 0, 0, 0, 90, 180, 270, 270, 270, 0],
+    "settings": {
+        "version": 15,
+        "song": "6-1 Good Luck",
+        "artist": "",
+        "author": "",
+        "songFilename": "6-1.wav",
+        "bpm": 140,
+        "offset": 0,
+        "pitch": 100,
+        "countdownTicks": 4,
+        "separateCountdownTime": false,
+        "difficulty": 1,
+        "tileShape": "Short",
+        "stickToFloors": true
+    },
+    "actions": []
+}

@@ -1,0 +1,19 @@
+{
+    "angleData": [0, 45, 315, 45, 135, 270, 0, 45, 315, 45, 135, 270, 0, 45, 315, 45, 135, 270, 0, 45, 0, 90, 225, 0, 0],
+    "settings": {
+        "version": 15,
+        "song": "AR-2 Barbed Wire",
+        "artist": "",
+        "author": "",
+        "songFilename": "Libertas_2.ogg",
+        "bpm": 120,
+        "offset": 250,
+        "pitch": 100,
+        "countdownTicks": 4,
+        "separateCountdownTime": true,
+        "difficulty": 1,
+        "tileShape": "Long",
+        "stickToFloors": true
+    },
+    "actions": []
+}

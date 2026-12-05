@@ -1,0 +1,40 @@
+{
+    "angleData": [0, 300, 0, 300, 0, 300, 0, 300, 0, 300, 0, 60, 0, 60, 0, 60, 0, 60, 0, 300, 240, 180, 240, 300, 0, 300, 0, 300, 0, 300, 0, 300, 0, 300, 0, 60, 0, 60, 0, 60, 0, 60, 0, 300, 240, 180, 240, 300, 0],
+    "settings": {
+        "version": 11,
+        "song": "The Fuzzy Snake",
+        "artist": "XN-3",
+        "author": "megaminerzero",
+        "songFilename": "XN-3.ogg",
+        "bpm": 110,
+        "offset": 0,
+        "pitch": 100,
+        "countdownTicks": 3,
+        "separateCountdownTime": "Disabled",
+        "difficulty": 1,
+        "stickToFloors": "Enabled"
+    },
+    "actions": [
+        {
+            "floor": 0,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, 0],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 0,
+            "scale": 90,
+            "opacity": 100,
+            "justThisTile": "Disabled",
+            "editorOnly": "Disabled"
+        },
+        {
+            "floor": 1,
+            "eventType": "SetSpeed",
+            "speedType": "Multiplier",
+            "beatsPerMinute": 100,
+            "bpmMultiplier": 2
+        }
+    ]
+}

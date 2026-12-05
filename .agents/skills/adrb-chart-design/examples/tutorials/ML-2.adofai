@@ -1,0 +1,19 @@
+{
+    "angleData": [0, 0, 0, 0, 60, 180, 60, 180, 270, 270, 240, 0, 0, 0, 60, 180, 60, 180, 270, 270, 270, 240, 0, 60, 180, 240, 0, 0, 0, 0, 0, 240, 0, 0, 60, 180, 60, 180, 270, 270, 240, 0, 0, 0, 60, 180, 60, 180, 270, 270, 270, 240, 0, 60, 180, 240, 0, 0, 0, 0, 0, 60, 180, 270],
+    "settings": {
+        "version": 15,
+        "song": "",
+        "artist": "",
+        "author": "",
+        "songFilename": "ML-2.wav",
+        "bpm": 175,
+        "offset": 0,
+        "pitch": 100,
+        "countdownTicks": 4,
+        "separateCountdownTime": true,
+        "difficulty": 1,
+        "tileShape": "Long",
+        "stickToFloors": true
+    },
+    "actions": []
+}

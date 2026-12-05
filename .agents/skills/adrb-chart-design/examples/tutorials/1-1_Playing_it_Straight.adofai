@@ -1,0 +1,19 @@
+{
+    "angleData": [0, 0, 0, 0, 0, 0, 0, 0, 0],
+    "settings": {
+        "version": 15,
+        "song": "1-1 Playing it Straight",
+        "artist": "",
+        "author": "",
+        "songFilename": "1-1.mp3",
+        "bpm": 140,
+        "offset": 0,
+        "pitch": 80,
+        "countdownTicks": 4,
+        "separateCountdownTime": false,
+        "difficulty": 1,
+        "tileShape": "Short",
+        "stickToFloors": true
+    },
+    "actions": []
+}

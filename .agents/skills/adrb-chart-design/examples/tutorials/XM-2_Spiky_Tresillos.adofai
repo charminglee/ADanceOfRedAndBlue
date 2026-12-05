@@ -1,0 +1,42 @@
+{
+    "angleData": [0, 0, 0, 0, 90, 180, 999, 45, 90, 180, 999, 0, 90, 180, 180, 90, 0, 0, 90, 180, 999, 45, 90, 180, 999, 0, 90, 180, 180, 90, 0, 0, 90, 180, 999, 45, 90, 180, 999, 0, 0],
+    "settings": {
+        "version": 13,
+        "song": "XM-2 Spiky Tresillos ",
+        "artist": "",
+        "author": "Rikri",
+        "songFilename": "XM-2.wav",
+        "bpm": 126,
+        "offset": 238,
+        "pitch": 100,
+        "countdownTicks": 4,
+        "separateCountdownTime": true,
+        "difficulty": 1,
+        "stickToFloors": true
+    },
+    "actions": [
+        {
+            "floor": 1,
+            "eventType": "SetHitsound",
+            "gameSound": "Midspin",
+            "hitsound": "ReverbClack",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 14,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 17,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 28,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 31,
+            "eventType": "Twirl"
+        }
+    ]
+}

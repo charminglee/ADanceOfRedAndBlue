@@ -1,0 +1,28 @@
+{
+    "angleData": [0, 0, 0, 0, 0, 270, 0, 270, 0, 0, 0, 0, 0, 0, 0],
+    "settings": {
+        "version": 15,
+        "song": "1-6 Get Ready",
+        "artist": "",
+        "author": "",
+        "songFilename": "1-6.wav",
+        "bpm": 142,
+        "offset": 0,
+        "pitch": 80,
+        "countdownTicks": 4,
+        "separateCountdownTime": false,
+        "difficulty": 1,
+        "tileShape": "Short",
+        "stickToFloors": true
+    },
+    "actions": [
+        {
+            "floor": 13,
+            "eventType": "SetSpeed",
+            "speedType": "Bpm",
+            "beatsPerMinute": 71,
+            "bpmMultiplier": 1,
+            "angleOffset": 0
+        }
+    ]
+}

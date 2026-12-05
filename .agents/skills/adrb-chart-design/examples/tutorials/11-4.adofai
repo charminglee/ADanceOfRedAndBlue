@@ -1,0 +1,60 @@
+{
+    "angleData": [0, 0, 0, 60, 120, 180, 90, 0, 0, 0, 60, 120, 180, 90, 0, 0, 0, 60, 120, 180, 90, 0],
+    "settings": {
+        "version": 15,
+        "song": "",
+        "artist": "",
+        "author": "",
+        "songFilename": "11-4.ogg",
+        "bpm": 175,
+        "offset": 20,
+        "pitch": 100,
+        "countdownTicks": 4,
+        "separateCountdownTime": true,
+        "difficulty": 1,
+        "tileShape": "Long",
+        "stickToFloors": true
+    },
+    "actions": [
+        {
+            "floor": 6,
+            "eventType": "SetSpeed",
+            "speedType": "Bpm",
+            "beatsPerMinute": 131.25,
+            "bpmMultiplier": 1,
+            "angleOffset": 0
+        },
+        {
+            "floor": 8,
+            "eventType": "SetSpeed",
+            "speedType": "Bpm",
+            "beatsPerMinute": 175,
+            "bpmMultiplier": 1,
+            "angleOffset": 0
+        },
+        {
+            "floor": 13,
+            "eventType": "SetSpeed",
+            "speedType": "Bpm",
+            "beatsPerMinute": 131.25,
+            "bpmMultiplier": 1,
+            "angleOffset": 0
+        },
+        {
+            "floor": 15,
+            "eventType": "SetSpeed",
+            "speedType": "Bpm",
+            "beatsPerMinute": 175,
+            "bpmMultiplier": 1,
+            "angleOffset": 0
+        },
+        {
+            "floor": 20,
+            "eventType": "SetSpeed",
+            "speedType": "Bpm",
+            "beatsPerMinute": 131.25,
+            "bpmMultiplier": 1,
+            "angleOffset": 0
+        }
+    ]
+}

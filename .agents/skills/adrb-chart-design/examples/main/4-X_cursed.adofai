@@ -1,0 +1,390 @@
+{
+    "angleData": [0, 45, 0, 0, 0, 45, 0, 0, 0, 45, 0, 0, 0, 45, 0, 0, 0, 45, 90, 0, 0, 45, 90, 0, 0, 45, 90, 0, 0, 45, 90, 0, 0, 45, 0, 45, 180, 270, 0, 45, 0, 45, 180, 270, 0, 45, 0, 45, 180, 270, 0, 45, 0, 45, 180, 270, 0, 45, 0, 45, 180, 270, 0, 45, 0, 0, 0, 90, 180, 270, 0, 0, 0, 90, 180, 270, 0, 0, 0, 0, 45, 90, 180, 180, 180, 135, 90, 0, 0, 0, 45, 90, 180, 180, 180, 135, 90, 0, 0, 0, 45, 90, 180, 180, 180, 135, 90, 0, 0, 0, 90, 135, 135, 135, 180, 270, 0, 90, 180, 180, 180, 225, 225, 270, 0, 90, 180, 225, 225, 270, 0, 90, 180, 225, 225, 270, 0, 90, 180, 225, 225, 270, 0, 90, 180, 225, 225, 270, 0, 90, 180, 225, 225, 270, 0, 90, 180, 225, 225, 270, 0, 90, 180, 225, 225, 270, 180, 60, 300, 270, 180, 180, 180, 180, 180, 180, 270, 180, 270, 180, 180, 180, 180, 135, 45, 315, 270, 180, 180, 135, 45, 315, 270, 180, 180, 135, 45, 315, 270, 180, 180, 135, 45, 315, 270, 180, 180, 135, 45, 315, 270, 180, 180, 135, 45, 315, 270, 180, 180, 180, 180, 180, 180, 90, 180, 180, 180, 135, 180, 180, 180, 135, 90, 0, 0, 0, 45, 90, 180, 180, 180, 135, 90, 0, 270, 180, 180, 180, 135, 0, 270, 180, 180, 180, 135, 0, 270, 180, 180, 135, 180, 180, 180, 135, 180, 180, 180, 135, 90, 0, 0, 0, 45, 0, 90, 180, 135, 0, 135, 0, 135, 0, 135, 0, 0, 270, 225, 225, 225, 180, 90, 0, 270, 180, 180, 180, 135, 135, 90, 0, 270, 180, 135, 135, 90, 0, 270, 180, 135, 135, 90, 0, 270, 180, 135, 135, 90, 0, 270, 180, 135, 135, 90, 0, 270, 180, 135, 135, 90, 0, 270, 180, 135, 135, 90, 0, 270, 180, 135, 135, 90, 0],
+    "settings": {
+        "version": 15,
+        "song": "4-X? [[4J-X.title]]",
+        "artist": "",
+        "author": "Firestix",
+        "songFilename": "LoveLettersButIHaveFlashbacksAboutClassicPursuit.ogg",
+        "bpm": 85,
+        "offset": 2870,
+        "pitch": 100,
+        "countdownTicks": 4,
+        "separateCountdownTime": true,
+        "difficulty": 4,
+        "stickToFloors": false
+    },
+    "actions": [
+        {
+            "floor": 33,
+            "eventType": "SetSpeed",
+            "speedType": "Bpm",
+            "beatsPerMinute": 140,
+            "bpmMultiplier": 1,
+            "angleOffset": 0
+        },
+        {
+            "floor": 33,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Kick",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 33,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "Extend",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "None",
+            "beatsBehind": 4
+        },
+        {
+            "floor": 35,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "None",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "None",
+            "beatsBehind": 4
+        },
+        {
+            "floor": 79,
+            "eventType": "SetSpeed",
+            "speedType": "Bpm",
+            "beatsPerMinute": 85,
+            "bpmMultiplier": 1,
+            "angleOffset": 0
+        },
+        {
+            "floor": 79,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "None",
+            "hitsoundVolume": 1
+        },
+        {
+            "floor": 79,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "Extend",
+            "beatsAhead": 2,
+            "beatsBehind": 4
+        },
+        {
+            "floor": 81,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "None",
+            "beatsAhead": 3,
+            "beatsBehind": 4
+        },
+        {
+            "floor": 84,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 89,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 94,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 99,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 104,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 109,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 110,
+            "eventType": "SetSpeed",
+            "speedType": "Bpm",
+            "beatsPerMinute": 140,
+            "bpmMultiplier": 1,
+            "angleOffset": 0
+        },
+        {
+            "floor": 110,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Kick",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 110,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "Extend",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "None",
+            "beatsBehind": 4
+        },
+        {
+            "floor": 112,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "None",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "None",
+            "beatsBehind": 4
+        },
+        {
+            "floor": 164,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "None",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "None",
+            "beatsBehind": 4
+        },
+        {
+            "floor": 166,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 166,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "Extend",
+            "beatsAhead": 2,
+            "beatsBehind": 4
+        },
+        {
+            "floor": 167,
+            "eventType": "SetSpeed",
+            "speedType": "Bpm",
+            "beatsPerMinute": 85,
+            "bpmMultiplier": 1,
+            "angleOffset": 0
+        },
+        {
+            "floor": 167,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "None",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 170,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "None",
+            "beatsAhead": 3,
+            "beatsBehind": 4
+        },
+        {
+            "floor": 172,
+            "eventType": "SetSpeed",
+            "speedType": "Multiplier",
+            "beatsPerMinute": 21.235,
+            "bpmMultiplier": 0.25,
+            "angleOffset": 0
+        },
+        {
+            "floor": 176,
+            "eventType": "SetSpeed",
+            "speedType": "Multiplier",
+            "beatsPerMinute": 42.47,
+            "bpmMultiplier": 2,
+            "angleOffset": 0
+        },
+        {
+            "floor": 182,
+            "eventType": "SetSpeed",
+            "speedType": "Bpm",
+            "beatsPerMinute": 140,
+            "bpmMultiplier": 1,
+            "angleOffset": 0
+        },
+        {
+            "floor": 182,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Kick",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 226,
+            "eventType": "SetSpeed",
+            "speedType": "Bpm",
+            "beatsPerMinute": 85,
+            "bpmMultiplier": 1,
+            "angleOffset": 0
+        },
+        {
+            "floor": 226,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "None",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 226,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "Extend",
+            "beatsAhead": 2,
+            "beatsBehind": 4
+        },
+        {
+            "floor": 228,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "None",
+            "beatsAhead": 3,
+            "beatsBehind": 4
+        },
+        {
+            "floor": 235,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 240,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 245,
+            "eventType": "SetSpeed",
+            "speedType": "Bpm",
+            "beatsPerMinute": 140,
+            "bpmMultiplier": 1,
+            "angleOffset": 0
+        },
+        {
+            "floor": 245,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Kick",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 245,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "Extend",
+            "beatsAhead": 2,
+            "beatsBehind": 4
+        },
+        {
+            "floor": 247,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "None",
+            "beatsAhead": 3,
+            "beatsBehind": 4
+        },
+        {
+            "floor": 258,
+            "eventType": "SetSpeed",
+            "speedType": "Bpm",
+            "beatsPerMinute": 85,
+            "bpmMultiplier": 1,
+            "angleOffset": 0
+        },
+        {
+            "floor": 258,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "None",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 258,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "Extend",
+            "beatsAhead": 2,
+            "beatsBehind": 4
+        },
+        {
+            "floor": 260,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "None",
+            "beatsAhead": 3,
+            "beatsBehind": 4
+        },
+        {
+            "floor": 271,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 276,
+            "eventType": "SetSpeed",
+            "speedType": "Bpm",
+            "beatsPerMinute": 140,
+            "bpmMultiplier": 1,
+            "angleOffset": 0
+        },
+        {
+            "floor": 276,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Kick",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 276,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 276,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "Fade",
+            "beatsAhead": 2.5,
+            "trackDisappearAnimation": "Scatter",
+            "beatsBehind": 2
+        },
+        {
+            "floor": 296,
+            "eventType": "SetSpeed",
+            "speedType": "Bpm",
+            "beatsPerMinute": 156,
+            "bpmMultiplier": 1,
+            "angleOffset": 0
+        },
+        {
+            "floor": 320,
+            "eventType": "SetSpeed",
+            "speedType": "Bpm",
+            "beatsPerMinute": 174,
+            "bpmMultiplier": 1,
+            "angleOffset": 0
+        },
+        {
+            "floor": 320,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "None",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "Scatter",
+            "beatsBehind": 2
+        },
+        {
+            "floor": 321,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "Fade",
+            "beatsAhead": 2.5,
+            "trackDisappearAnimation": "Scatter",
+            "beatsBehind": 2
+        },
+        {
+            "floor": 342,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Hat",
+            "hitsoundVolume": 1
+        },
+        {
+            "floor": 342,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "None",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "None",
+            "beatsBehind": 4
+        },
+        {
+            "floor": 342,
+            "eventType": "PositionTrack",
+            "positionOffset": [13.265, -12.02],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "justThisTile": true,
+            "editorOnly": false
+        }
+    ]
+}

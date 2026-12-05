@@ -1,0 +1,52 @@
+{
+    "angleData": [0, 90, 180, 180, 90, 0, 180, 135, 90, 0, 180, 135, 90, 0, 180, 135, 90, 0, 0, 90, 180, 999, 45, 90, 180, -90, 0, 90, 180, 180, 180, 180, 90, 0, 999, 135, 90, 0, -90, 180, 90, 0, 0, 0],
+    "settings": {
+        "version": 13,
+        "song": "XM-4 Turnarounds and Midspins",
+        "artist": "",
+        "author": "Rikri",
+        "songFilename": "XM-4.wav",
+        "bpm": 126,
+        "offset": 0,
+        "pitch": 100,
+        "countdownTicks": 4,
+        "separateCountdownTime": true,
+        "difficulty": 1,
+        "stickToFloors": true
+    },
+    "actions": [
+        {
+            "floor": 3,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 7,
+            "eventType": "SetHitsound",
+            "gameSound": "Midspin",
+            "hitsound": "ReverbClack",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 7,
+            "eventType": "PositionTrack",
+            "positionOffset": [1, 1.5],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 0,
+            "scale": 100,
+            "opacity": 100,
+            "justThisTile": false,
+            "editorOnly": true
+        },
+        {
+            "floor": 18,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 31,
+            "eventType": "Twirl"
+        }
+    ]
+}

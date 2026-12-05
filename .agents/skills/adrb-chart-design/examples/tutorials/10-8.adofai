@@ -1,0 +1,52 @@
+{
+    "angleData": [0, 0, 0, 0, 0, 0, 240, 0, 240, 0, 0, 45, 90, 0, 0, 0, 0, 0, 0, 0, 240, 0, 240, 0, 0, 45, 90, 0, 0],
+    "settings": {
+        "version": 15,
+        "song": "",
+        "artist": "",
+        "author": "",
+        "songFilename": "10-8.ogg",
+        "bpm": 190,
+        "offset": 20,
+        "pitch": 100,
+        "countdownTicks": 4,
+        "separateCountdownTime": true,
+        "difficulty": 1,
+        "tileShape": "Long",
+        "stickToFloors": true
+    },
+    "actions": [
+        {
+            "floor": 1,
+            "eventType": "SetSpeed",
+            "speedType": "Bpm",
+            "beatsPerMinute": 95,
+            "bpmMultiplier": 1,
+            "angleOffset": 0
+        },
+        {
+            "floor": 3,
+            "eventType": "SetSpeed",
+            "speedType": "Bpm",
+            "beatsPerMinute": 190,
+            "bpmMultiplier": 1,
+            "angleOffset": 0
+        },
+        {
+            "floor": 15,
+            "eventType": "SetSpeed",
+            "speedType": "Bpm",
+            "beatsPerMinute": 95,
+            "bpmMultiplier": 1,
+            "angleOffset": 0
+        },
+        {
+            "floor": 17,
+            "eventType": "SetSpeed",
+            "speedType": "Bpm",
+            "beatsPerMinute": 190,
+            "bpmMultiplier": 1,
+            "angleOffset": 0
+        }
+    ]
+}

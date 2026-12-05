@@ -1,0 +1,121 @@
+{
+    "angleData": [0, 0, 0, 90, 90, 90, 0, 90, 90, 180, 180, 180, 270, 270, 270, 180, 270, 270, 0, 0, 0, 90, 90, 90, 0, 90, 90, 180, 180, 180, 270, 270, 270, 180, 270, 270, 0, 0, 0, 90, 90, 90, 0, 90, 90, 180],
+    "settings": {
+        "version": 6,
+        "song": "The Loop's Brother",
+        "artist": "RJ-5",
+        "author": "Author",
+        "songFilename": "RJ-5.ogg",
+        "bpm": 170,
+        "offset": 0,
+        "pitch": 100,
+        "countdownTicks": 4,
+        "separateCountdownTime": "Disabled",
+        "difficulty": 1,
+        "stickToFloors": "Disabled"
+    },
+    "actions": [
+        {
+            "floor": 1,
+            "eventType": "SetHitsound",
+            "gameSound": "Midspin",
+            "hitsound": "SnareAcoustic2",
+            "hitsoundVolume": 55
+        },
+        {
+            "floor": 3,
+            "eventType": "Multitap",
+            "taps": 2
+        },
+        {
+            "floor": 5,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "Fade",
+            "beatsAhead": 4,
+            "trackDisappearAnimation": "Fade",
+            "beatsBehind": 5
+        },
+        {
+            "floor": 7,
+            "eventType": "Multitap",
+            "taps": 2
+        },
+        {
+            "floor": 9,
+            "eventType": "Multitap",
+            "taps": 2
+        },
+        {
+            "floor": 12,
+            "eventType": "Multitap",
+            "taps": 2
+        },
+        {
+            "floor": 16,
+            "eventType": "Multitap",
+            "taps": 2
+        },
+        {
+            "floor": 18,
+            "eventType": "Multitap",
+            "taps": 2
+        },
+        {
+            "floor": 19,
+            "eventType": "PositionTrack",
+            "positionOffset": [8, 0],
+            "editorOnly": "Enabled"
+        },
+        {
+            "floor": 21,
+            "eventType": "Multitap",
+            "taps": 2
+        },
+        {
+            "floor": 25,
+            "eventType": "Multitap",
+            "taps": 2
+        },
+        {
+            "floor": 27,
+            "eventType": "Multitap",
+            "taps": 2
+        },
+        {
+            "floor": 30,
+            "eventType": "Multitap",
+            "taps": 2
+        },
+        {
+            "floor": 34,
+            "eventType": "Multitap",
+            "taps": 2
+        },
+        {
+            "floor": 36,
+            "eventType": "Multitap",
+            "taps": 2
+        },
+        {
+            "floor": 37,
+            "eventType": "PositionTrack",
+            "positionOffset": [8, 0],
+            "editorOnly": "Enabled"
+        },
+        {
+            "floor": 39,
+            "eventType": "Multitap",
+            "taps": 2
+        },
+        {
+            "floor": 43,
+            "eventType": "Multitap",
+            "taps": 2
+        },
+        {
+            "floor": 45,
+            "eventType": "Multitap",
+            "taps": 2
+        }
+    ]
+}

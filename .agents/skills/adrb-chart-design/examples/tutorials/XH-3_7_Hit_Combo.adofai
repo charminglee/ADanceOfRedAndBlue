@@ -1,0 +1,43 @@
+{
+    "angleData": [0, 0, 0, 0, 0, 0, 90, 180, 270, 0, 90, 180, 180, 180, 180, 180, 180, 90, 0, 270, 180, 90, 0, 0, 0, 0, 0, 0, 90, 180, 270, 0, 90, 180, 180, 180, 180, 180, 180, 90, 0, 270, 180, 90, 0, 0, 0, 0, 0],
+    "settings": {
+        "version": 15,
+        "song": "7 Hit Combo",
+        "artist": "XH-3",
+        "author": "Author",
+        "songFilename": "XH-3.ogg",
+        "bpm": 220,
+        "offset": 10,
+        "pitch": 100,
+        "countdownTicks": 4,
+        "separateCountdownTime": true,
+        "difficulty": 1,
+        "tileShape": "Long",
+        "stickToFloors": false
+    },
+    "actions": [
+        {
+            "floor": 1,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "Fade",
+            "beatsAhead": 4,
+            "beatsBehind": 4
+        },
+        {
+            "floor": 14,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 25,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 36,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 47,
+            "eventType": "Twirl"
+        }
+    ]
+}

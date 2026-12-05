@@ -1,0 +1,40 @@
+{
+    "angleData": [0, 0, 0, 0, 0, 0, 0, 0, 0, 90, 0, 90, 0, 90, 180, 180, 270, 180, 90, 180, 90, 180, 90, 0, 0, 270, 0, 90, 0, 90, 0, 90, 180, 180, 270, 180, 90, 180, 90, 180, 90, 0, 0],
+    "settings": {
+        "version": 15,
+        "song": "AR-8 Fire Escape",
+        "artist": "",
+        "author": "",
+        "songFilename": "Libertas_8.ogg",
+        "bpm": 145,
+        "offset": 103,
+        "pitch": 100,
+        "countdownTicks": 4,
+        "separateCountdownTime": true,
+        "difficulty": 1,
+        "tileShape": "Long",
+        "stickToFloors": true
+    },
+    "actions": [
+        {
+            "floor": 3,
+            "eventType": "SetSpeed",
+            "speedType": "Multiplier",
+            "beatsPerMinute": 100,
+            "bpmMultiplier": 2,
+            "angleOffset": 0
+        },
+        {
+            "floor": 15,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 24,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 33,
+            "eventType": "Twirl"
+        }
+    ]
+}

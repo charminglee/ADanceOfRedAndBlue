@@ -1,0 +1,19 @@
+{
+    "angleData": [0, 45, 180, 270, 225, 0, 0, 45, 180, 270, 225, 0, 0, 45, 180, 270, 225, 0, 0],
+    "settings": {
+        "version": 15,
+        "song": "AR-4 ZZZ",
+        "artist": "",
+        "author": "",
+        "songFilename": "Libertas_5.ogg",
+        "bpm": 110,
+        "offset": 137,
+        "pitch": 100,
+        "countdownTicks": 4,
+        "separateCountdownTime": true,
+        "difficulty": 1,
+        "tileShape": "Long",
+        "stickToFloors": false
+    },
+    "actions": []
+}

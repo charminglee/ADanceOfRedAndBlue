@@ -1,0 +1,19 @@
+{
+    "angleData": [0, 0, 0, 0, 90, 180, 270, 0, 0, 0, 0, 270, 180, 90, 0, 0, 0, 0, 90, 180, 270, 0, 0, 0, 0, 270, 180, 90, 0, 0, 0],
+    "settings": {
+        "version": 15,
+        "song": "5-1 Skewed Step",
+        "artist": "",
+        "author": "",
+        "songFilename": "7-3.wav",
+        "bpm": 150,
+        "offset": 0,
+        "pitch": 100,
+        "countdownTicks": 4,
+        "separateCountdownTime": true,
+        "difficulty": 1,
+        "tileShape": "Long",
+        "stickToFloors": true
+    },
+    "actions": []
+}

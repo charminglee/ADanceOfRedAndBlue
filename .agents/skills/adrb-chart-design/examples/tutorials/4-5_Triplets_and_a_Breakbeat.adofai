@@ -1,0 +1,19 @@
+{
+    "angleData": [0, 0, 0, 120, 240, 270, 0, 0, 0, 120, 240, 270, 0],
+    "settings": {
+        "version": 15,
+        "song": "4-5 Triplets and a Breakbeat",
+        "artist": "",
+        "author": "",
+        "songFilename": "4-5.wav",
+        "bpm": 85,
+        "offset": 0,
+        "pitch": 100,
+        "countdownTicks": 4,
+        "separateCountdownTime": false,
+        "difficulty": 1,
+        "tileShape": "Long",
+        "stickToFloors": true
+    },
+    "actions": []
+}

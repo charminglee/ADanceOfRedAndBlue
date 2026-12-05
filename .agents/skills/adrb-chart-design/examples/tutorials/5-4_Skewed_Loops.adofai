@@ -1,0 +1,19 @@
+{
+    "angleData": [0, 0, 0, 0, 60, 180, 240, 240, 0, 0, 0, 0, 60, 180, 240, 240, 0, 0, 0, 0, 60, 180, 240, 240, 0],
+    "settings": {
+        "version": 15,
+        "song": "5-4 Skewed Loops",
+        "artist": "",
+        "author": "",
+        "songFilename": "5-4.wav",
+        "bpm": 140,
+        "offset": 0,
+        "pitch": 100,
+        "countdownTicks": 4,
+        "separateCountdownTime": false,
+        "difficulty": 1,
+        "tileShape": "Long",
+        "stickToFloors": true
+    },
+    "actions": []
+}

@@ -1,0 +1,19 @@
+{
+    "angleData": [0, 45, 135, 225, 315, 0, 0, 45, 135, 225, 315, 0, 0, 45, 135, 225, 315, 0, 0, 45, 135, 225, 315, 0],
+    "settings": {
+        "version": 15,
+        "song": "Diamonds",
+        "artist": "XT-1",
+        "author": "Author",
+        "songFilename": "XT-1.ogg",
+        "bpm": 87,
+        "offset": 0,
+        "pitch": 100,
+        "countdownTicks": 4,
+        "separateCountdownTime": true,
+        "difficulty": 1,
+        "tileShape": "Long",
+        "stickToFloors": false
+    },
+    "actions": []
+}

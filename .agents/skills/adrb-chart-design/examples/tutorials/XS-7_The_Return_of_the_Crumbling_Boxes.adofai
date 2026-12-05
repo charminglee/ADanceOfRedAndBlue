@@ -1,0 +1,69 @@
+{
+    "angleData": [0, 0, 0, 0, 270, 0, 0, 90, 90, 180, 180, 270, 270, 0, 0, 90, 90, 180, 180, 270, 270, 0, 0, 0, 270, 0, 0, 90, 90, 180, 180, 270, 270, 0, 0, 90, 90, 180, 180, 270, 270, 0, 0, 0, 270, 0, 0, 90, 90, 180, 180, 270, 270, 0, 0, 90, 90, 180, 180, 270, 270, 0, 0, 0, 0],
+    "settings": {
+        "version": 15,
+        "song": "XS-7 The Return of the Crumbling Boxes",
+        "artist": "",
+        "author": "",
+        "songFilename": "Party of spirits - 7 (The return of the crumbling boxes).wav",
+        "bpm": 210,
+        "offset": 0,
+        "pitch": 100,
+        "countdownTicks": 4,
+        "separateCountdownTime": false,
+        "difficulty": 1,
+        "stickToFloors": true
+    },
+    "actions": [
+        {
+            "floor": 4,
+            "eventType": "AnimateTrack",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "Shrink_Spin",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 23,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "Grow_Spin",
+            "beatsAhead": 6,
+            "beatsBehind": 0
+        },
+        {
+            "floor": 24,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "None",
+            "beatsAhead": 3,
+            "beatsBehind": 0
+        },
+        {
+            "floor": 43,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "Grow_Spin",
+            "beatsAhead": 6,
+            "beatsBehind": 0
+        },
+        {
+            "floor": 44,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "None",
+            "beatsAhead": 3,
+            "beatsBehind": 0
+        },
+        {
+            "floor": 63,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "Grow_Spin",
+            "beatsAhead": 6,
+            "trackDisappearAnimation": "None",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 64,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "None",
+            "beatsAhead": 6,
+            "beatsBehind": 0
+        }
+    ]
+}

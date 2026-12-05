@@ -1,0 +1,52 @@
+{
+    "angleData": [0, 0, 0, 0, 0, 0, 0, 0, 0, 180, 180, 180, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 180, 180, 180, 0, 180, 180, 180, 180, 180, 180, 180, 180, 180, 0, 0, 0, 0, 0, 0, 0, 180, 180, 180, 180, 180, 180, 180, 0, 0, 180, 0, 0],
+    "settings": {
+        "version": 15,
+        "song": "One forgotten night (Extra)",
+        "artist": "Quree",
+        "author": "Star4th",
+        "songFilename": "XO-1.wav",
+        "bpm": 262,
+        "offset": 0,
+        "pitch": 100,
+        "countdownTicks": 4,
+        "separateCountdownTime": true,
+        "difficulty": 1,
+        "tileShape": "Long",
+        "stickToFloors": false
+    },
+    "actions": [
+        {
+            "floor": 27,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "None",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "Fade",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 28,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "Fade",
+            "beatsAhead": 4,
+            "trackDisappearAnimation": "Fade",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 53,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "None",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "Fade",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 54,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "Fade",
+            "beatsAhead": 4,
+            "trackDisappearAnimation": "Fade",
+            "beatsBehind": 0
+        }
+    ]
+}

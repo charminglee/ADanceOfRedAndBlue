@@ -1,0 +1,40 @@
+{
+    "angleData": [0, 45, 90, 60, 180, 180, 135, 90, 120, 0, 0, 45, 90, 60, 180, 180, 135, 90, 120, 0, 0, 45, 90, 60, 180, 180, 135, 90, 120, 0, 0, 0, 0, 0, 0],
+    "settings": {
+        "version": 15,
+        "song": "",
+        "artist": "",
+        "author": "",
+        "songFilename": "10-5.ogg",
+        "bpm": 160,
+        "offset": 20,
+        "pitch": 100,
+        "countdownTicks": 4,
+        "separateCountdownTime": true,
+        "difficulty": 1,
+        "tileShape": "Long",
+        "stickToFloors": true
+    },
+    "actions": [
+        {
+            "floor": 5,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 10,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 15,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 20,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 25,
+            "eventType": "Twirl"
+        }
+    ]
+}

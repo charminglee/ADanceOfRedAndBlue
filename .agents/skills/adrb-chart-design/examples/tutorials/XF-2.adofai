@@ -1,0 +1,19 @@
+{
+    "angleData": [0, 0, 0, 0, 0, 0, 0, 270, 270, 270, 270, 270, 270, 270, 180, 180, 180, 180, 180, 180, 180, 90],
+    "settings": {
+        "version": 15,
+        "song": "2-2 Big Step",
+        "artist": "",
+        "author": "",
+        "songFilename": "XF-2.wav",
+        "bpm": 160,
+        "offset": 0,
+        "pitch": 100,
+        "countdownTicks": 4,
+        "separateCountdownTime": false,
+        "difficulty": 1,
+        "tileShape": "Short",
+        "stickToFloors": true
+    },
+    "actions": []
+}

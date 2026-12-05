@@ -1,0 +1,19 @@
+{
+    "angleData": [0, 0, 0, 0, 60, 60, 0, 0, 0, 0],
+    "settings": {
+        "version": 15,
+        "song": "5-2 Bigger Skewed Step",
+        "artist": "",
+        "author": "",
+        "songFilename": "5-2.wav",
+        "bpm": 120,
+        "offset": 0,
+        "pitch": 80,
+        "countdownTicks": 4,
+        "separateCountdownTime": false,
+        "difficulty": 1,
+        "tileShape": "Long",
+        "stickToFloors": true
+    },
+    "actions": []
+}

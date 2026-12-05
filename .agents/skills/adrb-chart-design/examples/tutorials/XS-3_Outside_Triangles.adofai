@@ -1,0 +1,18 @@
+{
+    "angleData": [0, 0, 0, 0, 0, 0, 0, 0, 0, 240, 120, 0, 0, 0, 0, 240, 120, 0, 0, 0, 0],
+    "settings": {
+        "version": 15,
+        "song": "XS-3 Outside Triangles",
+        "artist": "",
+        "author": "",
+        "songFilename": "Party of spirits - 3 (Triangles, outside edition).wav",
+        "bpm": 210,
+        "offset": 0,
+        "pitch": 100,
+        "countdownTicks": 4,
+        "separateCountdownTime": false,
+        "difficulty": 1,
+        "stickToFloors": true
+    },
+    "actions": []
+}

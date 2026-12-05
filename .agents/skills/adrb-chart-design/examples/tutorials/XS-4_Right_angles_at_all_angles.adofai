@@ -1,0 +1,18 @@
+{
+    "angleData": [0, 0, 90, 225, 0, 0, 0, 270, 0, 90, 225, 0, 0, 45, 90, 135, 180, 270, 0],
+    "settings": {
+        "version": 15,
+        "song": "XS-4 Right angles at all angles",
+        "artist": "",
+        "author": "",
+        "songFilename": "Party of spirits - 4 (Right angles at all angles).wav",
+        "bpm": 120,
+        "offset": 0,
+        "pitch": 100,
+        "countdownTicks": 4,
+        "separateCountdownTime": false,
+        "difficulty": 1,
+        "stickToFloors": true
+    },
+    "actions": []
+}

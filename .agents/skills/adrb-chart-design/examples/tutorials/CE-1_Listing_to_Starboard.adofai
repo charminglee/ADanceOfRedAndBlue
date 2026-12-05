@@ -1,0 +1,83 @@
+{
+    "angleData": [0, 45, 90, 180, 0, 45, 90, 180, 0, 45, 90, 180, 135, 90, 0, 45, 90, 180, 135, 90, 0, 90, 180, 90, 0, 90, 180, 90, 0, 90, 180, 90, 0, 90, 180, 90, 0, -180, 135, 90, 0],
+    "settings": {
+        "version": 18,
+        "song": "CE-1 Listing to Starboard",
+        "artist": "",
+        "author": "",
+        "songFilename": "DETutorial1.ogg",
+        "bpm": 132,
+        "offset": 0,
+        "pitch": 100,
+        "countdownTicks": 4,
+        "separateCountdownTime": true,
+        "difficulty": 1,
+        "tileShape": "Long",
+        "stickToFloors": true
+    },
+    "actions": [
+        {
+            "floor": 12,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 15,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 18,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 21,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 23,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 25,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 27,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 29,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 31,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 33,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 35,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 37,
+            "eventType": "Hold",
+            "active": false,
+            "duration": 0,
+            "distanceMultiplier": 100,
+            "landingAnimation": false
+        },
+        {
+            "floor": 38,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, 1],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "justThisTile": false,
+            "editorOnly": false
+        }
+    ]
+}

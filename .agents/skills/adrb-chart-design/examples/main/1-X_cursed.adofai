@@ -1,0 +1,253 @@
+{
+    "angleData": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 180, 180, 180, 180, 180, 180, 180, 180, 180, 180, 180, 180, 180, 180, 180, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 180, 180, 180, 180, 180, 180, 180, 180, 180, 180, 180, 180, 180, 180, 180, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 180, 180, 180, 180, 180, 180, 180, 180, 180, 180, 180, 180, 180, 0, 180, 180, 180, 180, 180, 180, 180, 180, 180, 0, 180, 0, 180, 180, 180, 180, 180, 180, 180, 180, 180, 180, 180, 180, 180, 0, 180, 180, 180, 180, 180, 180, 180, 180, 180, 90, 180, 225, 270, 180, 90, 225, 0, 90, 225, 0, 90, 225, 315, 45, 180, 180, 180, 180, 180, 180],
+    "settings": {
+        "version": 15,
+        "song": "1-X? [[1J-X.title]]",
+        "artist": "",
+        "author": "Firestix",
+        "songFilename": "1-x_but_cursed.ogg",
+        "bpm": 150,
+        "offset": 30,
+        "pitch": 100,
+        "countdownTicks": 4,
+        "separateCountdownTime": true,
+        "difficulty": 5,
+        "stickToFloors": false
+    },
+    "actions": [
+        {
+            "floor": 1,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Kick",
+            "hitsoundVolume": 1
+        },
+        {
+            "floor": 32,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, 1],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "opacity": 0,
+            "justThisTile": false,
+            "editorOnly": true
+        },
+        {
+            "floor": 33,
+            "eventType": "PositionTrack",
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "opacity": 0,
+            "justThisTile": false,
+            "editorOnly": false
+        },
+        {
+            "floor": 47,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, 1],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "justThisTile": false,
+            "editorOnly": true
+        },
+        {
+            "floor": 62,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, 1],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "justThisTile": false,
+            "editorOnly": true
+        },
+        {
+            "floor": 77,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, 1],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "justThisTile": false,
+            "editorOnly": true
+        },
+        {
+            "floor": 92,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, 1],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "justThisTile": false,
+            "editorOnly": true
+        },
+        {
+            "floor": 105,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, 1],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "justThisTile": false,
+            "editorOnly": true
+        },
+        {
+            "floor": 106,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, 1],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "justThisTile": false,
+            "editorOnly": true
+        },
+        {
+            "floor": 115,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, 1],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "justThisTile": false,
+            "editorOnly": true
+        },
+        {
+            "floor": 116,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, 1],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "justThisTile": false,
+            "editorOnly": true
+        },
+        {
+            "floor": 117,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, 1],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "justThisTile": false,
+            "editorOnly": true
+        },
+        {
+            "floor": 118,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, 1],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "justThisTile": false,
+            "editorOnly": true
+        },
+        {
+            "floor": 131,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, 1],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "justThisTile": false,
+            "editorOnly": true
+        },
+        {
+            "floor": 132,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, 1],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "justThisTile": false,
+            "editorOnly": true
+        },
+        {
+            "floor": 140,
+            "eventType": "AnimateTrack",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "Fade",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 144,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 146,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 155,
+            "eventType": "Checkpoint",
+            "tileOffset": 0
+        },
+        {
+            "floor": 155,
+            "eventType": "AnimateTrack",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "None",
+            "beatsBehind": 4
+        },
+        {
+            "floor": 156,
+            "eventType": "SetSpeed",
+            "speedType": "Bpm",
+            "beatsPerMinute": 37.5,
+            "bpmMultiplier": 1,
+            "angleOffset": 0
+        },
+        {
+            "floor": 160,
+            "eventType": "SetSpeed",
+            "speedType": "Bpm",
+            "beatsPerMinute": 30,
+            "bpmMultiplier": 1,
+            "angleOffset": 0
+        },
+        {
+            "floor": 160,
+            "eventType": "Pause",
+            "duration": 12,
+            "countdownTicks": 0,
+            "angleCorrectionDir": "None"
+        },
+        {
+            "floor": 160,
+            "eventType": "PositionTrack",
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "justThisTile": false,
+            "editorOnly": false,
+            "stickToFloors": true
+        },
+        {
+            "floor": 161,
+            "eventType": "PositionTrack",
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "opacity": 100,
+            "justThisTile": false,
+            "editorOnly": false
+        }
+    ]
+}

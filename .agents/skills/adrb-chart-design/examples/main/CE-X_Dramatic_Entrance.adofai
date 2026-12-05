@@ -1,0 +1,1259 @@
+{
+    "angleData": [0, 0, 0, 45, 90, 90, 135, 180, 225, 270, 0, 0, 0, 45, 90, 90, 135, 180, 225, 270, 0, 0, 0, 45, 90, 90, 180, 180, 135, 90, 0, -315, -270, 180, 135, 90, 0, 0, 90, 90, 225, 0, 90, 180, 90, 90, 225, 0, 90, 180, 180, 90, 90, -45, 180, 90, 0, 90, 90, -45, 180, 90, 0, 0, 90, 90, 225, 0, 90, 180, 180, 180, 45, 315, 180, 90, 0, 0, 0, 135, 225, 0, 90, 180, 180, 180, 45, 315, 180, 90, 0, 180, 0, 0, 90, -135, 0, 135, -135, 0, 90, 180, 180, 90, -45, 180, 45, -45, 180, 90, 0, 0, 90, -135, 0, 135, -135, 0, 90, 180, 135, 90, 90, -45, 180, 180, 180, 90, -45, 180, 45, -45, 180, 90, 0, 0, 90, -135, 0, 135, -135, 0, 90, 180, 90, -135, 0, 135, -135, 0, 90, 180, 0, 90, 180, 90, 0, 0, 90, 225, 0, 135, 225, 0, 90, 180, 135, 90, 0, 45, 90, 180, 180, 90, 315, 180, 45, 315, 180, 90, 0, 45, 90, 180, 180, 180, 90, 315, 180, 45, 315, 180, 135, 90, 0, 90, 225, 0, 135, 225, 0, 45, 90, 180, 180, 90, 90, 0, 270, 180, 135, 90, 0, 0, 0, 90, 0, 0, 90, 180, 180, 90, 0, 0, 0, 0, 90, 90, 180, 270, 0, 45, 90, 180, 180, 180, 0, 45, 90, 180, 0, 45, 90, 180, 180, 90, 90, 0, 270, 180, 135, 90, 0, 0, 90, 180, 90, 0, 90, 225, 315, 90, 180, 90, 0, 90, 180, 90, 315, 225, 90, 0, 90, 180, 90, 0, 90, 225, 315, 90, 180, 90, 0, 0, 90, 90, 180, 90, 0, 90, 180, 90, 315, 225, 90, 0, 90, 180, 90, 0, 90, 225, 315, 90, 180, 90, 0, 90, 180, 90, 315, 225, 90, 0, 90, 90, 180, 180, 180, 180, 90, 180, 180, 90, 0, 90, 0, 0, 90, 180, 90, 180, 180, 90, 0, 0, 90, 90, 0, 90, 180, 90, -45, -135, 90, 0, 90, 180, 90, 0, 90, -135, -45, 90, 180, 90, 0, 180, 135, 90, 0, 180, 90, 0, 90, 180, 180, 90, 315, 180, 45, 315, 180, 90, 0, 90, 180, 90, -45, 180, 45, -45, 180, 90, 0, 90, 180, 90, -45, 180, 45, -45, 180, 90, 0, 45, 90, 135, 180, 90, 0, 90, 225, 0, 135, 225, 0, 90, 180, 90, 90, -45, 180, 45, -45, 180, 90, 0, 90, 180, 90, 0, 90, 180, 135, 90, 0, 0, 0, 90, 0, 0, 90, 180, 180, 90, 0, 0, 0, 0, 90, 90, 180, 270, 0, 45, 90, 180, 180, 180, 90, -135, 0, 135, -135, 0, 90, 180, 90, -135, 0, 135, -135, 0, 90, 180, 180, 90, 90, 0, 270, 180, 135, 90, 0, 180],
+    "settings": {
+        "version": 19,
+        "song": "CE-X Dramatic Entrance!",
+        "artist": "",
+        "author": "Rikri, prod, TeoC",
+        "songFilename": "dramaticentrance_cut.ogg",
+        "bpm": 160,
+        "offset": 3000,
+        "pitch": 100,
+        "countdownTicks": 4,
+        "separateCountdownTime": true,
+        "difficulty": 1,
+        "tileShape": "Long",
+        "stickToFloors": true
+    },
+    "actions": [
+        {
+            "floor": 27,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 31,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 34,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 37,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 37,
+            "eventType": "EditorComment",
+            "comment": "for this entire section, perhaps decrease the volume of uncharted notes"
+        },
+        {
+            "floor": 37,
+            "eventType": "Bookmark"
+        },
+        {
+            "floor": 40,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Chuck",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 43,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Kick",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 46,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Chuck",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 49,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Kick",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 50,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 53,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Chuck",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 56,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Kick",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 59,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Chuck",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 62,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Kick",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 63,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 66,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Chuck",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 69,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Kick",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 70,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 72,
+            "eventType": "EditorComment",
+            "comment": "add this rhythm into song"
+        },
+        {
+            "floor": 72,
+            "eventType": "SetHitsound",
+            "active": false,
+            "gameSound": "Hitsound",
+            "hitsound": "Kick",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 76,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Kick",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 77,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 79,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Kick",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 83,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Kick",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 84,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 86,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Kick",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 90,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Kick",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 90,
+            "eventType": "Checkpoint",
+            "tileOffset": 0
+        },
+        {
+            "floor": 91,
+            "eventType": "Hold",
+            "active": false,
+            "duration": 0,
+            "distanceMultiplier": 100,
+            "landingAnimation": false
+        },
+        {
+            "floor": 92,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, 1],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "justThisTile": false,
+            "editorOnly": false
+        },
+        {
+            "floor": 93,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, 1],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "justThisTile": false,
+            "editorOnly": false
+        },
+        {
+            "floor": 93,
+            "eventType": "Bookmark"
+        },
+        {
+            "floor": 93,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 95,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Chuck",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 97,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Kick",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 101,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Kick",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 102,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 104,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Chuck",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 106,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Kick",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 110,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Kick",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 111,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 113,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Chuck",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 115,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Kick",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 119,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Kick",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 120,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 123,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Chuck",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 126,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Kick",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 128,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Chuck",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 130,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Kick",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 134,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Kick",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 135,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 137,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Chuck",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 139,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Kick",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 143,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Kick",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 145,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Chuck",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 147,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Kick",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 151,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Kick",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 152,
+            "eventType": "Hold",
+            "active": false,
+            "duration": 0,
+            "distanceMultiplier": 100,
+            "landingAnimation": false
+        },
+        {
+            "floor": 153,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, 2],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "justThisTile": false,
+            "editorOnly": false
+        },
+        {
+            "floor": 155,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 156,
+            "eventType": "Bookmark"
+        },
+        {
+            "floor": 157,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 159,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Chuck",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 161,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Kick",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 165,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Kick",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 166,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 169,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 172,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 174,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Chuck",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 176,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Kick",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 180,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Kick",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 181,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 184,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 185,
+            "eventType": "EditorComment",
+            "comment": "replace with single note"
+        },
+        {
+            "floor": 187,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Chuck",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 189,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Kick",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 193,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Kick",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 195,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 196,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Chuck",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 198,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Kick",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 201,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Kick",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 204,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 210,
+            "eventType": "SetPlanetRotation",
+            "ease": "InSine",
+            "easeParts": 1,
+            "easePartBehavior": "Mirror"
+        },
+        {
+            "floor": 215,
+            "eventType": "EditorComment",
+            "comment": "~~remove offbeat kick~~\n\nedit: i made it work :3"
+        },
+        {
+            "floor": 215,
+            "eventType": "SetPlanetRotation",
+            "ease": "InSine",
+            "easeParts": 1,
+            "easePartBehavior": "Mirror"
+        },
+        {
+            "floor": 215,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Kick",
+            "hitsoundVolume": 60
+        },
+        {
+            "floor": 216,
+            "eventType": "SetPlanetRotation",
+            "ease": "Linear",
+            "easeParts": 1,
+            "easePartBehavior": "Mirror"
+        },
+        {
+            "floor": 217,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 220,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 223,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 224,
+            "eventType": "Checkpoint",
+            "tileOffset": 0
+        },
+        {
+            "floor": 225,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Kick",
+            "hitsoundVolume": 95
+        },
+        {
+            "floor": 235,
+            "eventType": "Bookmark"
+        },
+        {
+            "floor": 244,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 244,
+            "eventType": "Bookmark"
+        },
+        {
+            "floor": 244,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Kick",
+            "hitsoundVolume": 70
+        },
+        {
+            "floor": 253,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 256,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 256,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Kick",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 258,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 259,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Kick",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 263,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 263,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Kick",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 265,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 267,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 268,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Kick",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 272,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 272,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Kick",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 274,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 276,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 277,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Kick",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 281,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 281,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Kick",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 283,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 287,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 287,
+            "eventType": "EditorComment",
+            "comment": "decrease emphasis on uncharted notes, or remove them outright?"
+        },
+        {
+            "floor": 289,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 291,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 292,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Kick",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 296,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 296,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Kick",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 298,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 300,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 301,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Kick",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 305,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 305,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Kick",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 307,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 309,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 310,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Kick",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 314,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 314,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Kick",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 317,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Kick",
+            "hitsoundVolume": 80
+        },
+        {
+            "floor": 319,
+            "eventType": "Bookmark"
+        },
+        {
+            "floor": 322,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 322,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Kick",
+            "hitsoundVolume": 80
+        },
+        {
+            "floor": 327,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 332,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 334,
+            "eventType": "Checkpoint",
+            "tileOffset": 0
+        },
+        {
+            "floor": 335,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 339,
+            "eventType": "EditorComment",
+            "comment": "decrease volume of uncharted lead"
+        },
+        {
+            "floor": 340,
+            "eventType": "Bookmark"
+        },
+        {
+            "floor": 341,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 342,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Kick",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 346,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 346,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Kick",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 348,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 350,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 351,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Kick",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 355,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 355,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Kick",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 357,
+            "eventType": "SetPlanetRotation",
+            "ease": "InQuart",
+            "easeParts": 1,
+            "easePartBehavior": "Mirror"
+        },
+        {
+            "floor": 358,
+            "eventType": "SetPlanetRotation",
+            "ease": "Linear",
+            "easeParts": 1,
+            "easePartBehavior": "Mirror"
+        },
+        {
+            "floor": 361,
+            "eventType": "Hold",
+            "active": false,
+            "duration": 0,
+            "distanceMultiplier": 100,
+            "landingAnimation": false
+        },
+        {
+            "floor": 361,
+            "eventType": "SetPlanetRotation",
+            "ease": "InQuad",
+            "easeParts": 1,
+            "easePartBehavior": "Mirror"
+        },
+        {
+            "floor": 362,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, 1],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "justThisTile": false,
+            "editorOnly": false
+        },
+        {
+            "floor": 362,
+            "eventType": "SetPlanetRotation",
+            "ease": "Linear",
+            "easeParts": 1,
+            "easePartBehavior": "Mirror"
+        },
+        {
+            "floor": 364,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 365,
+            "eventType": "Bookmark"
+        },
+        {
+            "floor": 366,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 368,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Chuck",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 370,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Kick",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 374,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Kick",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 375,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 376,
+            "eventType": "EditorComment",
+            "comment": "shuffle notes around to sync better"
+        },
+        {
+            "floor": 377,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 378,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Chuck",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 380,
+            "eventType": "EditorComment",
+            "comment": "add note here"
+        },
+        {
+            "floor": 380,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Kick",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 383,
+            "eventType": "EditorComment",
+            "comment": "add note"
+        },
+        {
+            "floor": 384,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Kick",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 385,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 387,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 388,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Chuck",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 390,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Kick",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 394,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Kick",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 395,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 399,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 400,
+            "eventType": "EditorComment",
+            "comment": "remove uncharted note"
+        },
+        {
+            "floor": 401,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 402,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Chuck",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 404,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Kick",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 408,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Kick",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 409,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 411,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Chuck",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 413,
+            "eventType": "EditorComment",
+            "comment": "add note"
+        },
+        {
+            "floor": 413,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Kick",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 414,
+            "eventType": "EditorComment",
+            "comment": "shuffle notes to sync better"
+        },
+        {
+            "floor": 416,
+            "eventType": "EditorComment",
+            "comment": "add note"
+        },
+        {
+            "floor": 417,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Kick",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 418,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 424,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 428,
+            "eventType": "Bookmark"
+        },
+        {
+            "floor": 429,
+            "eventType": "EditorComment",
+            "comment": "remove extra kick"
+        },
+        {
+            "floor": 429,
+            "eventType": "SetPlanetRotation",
+            "ease": "InQuad",
+            "easeParts": 1,
+            "easePartBehavior": "Mirror"
+        },
+        {
+            "floor": 429,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Kick",
+            "hitsoundVolume": 80
+        },
+        {
+            "floor": 430,
+            "eventType": "SetPlanetRotation",
+            "ease": "Linear",
+            "easeParts": 1,
+            "easePartBehavior": "Mirror"
+        },
+        {
+            "floor": 431,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 434,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 437,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 445,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Kick",
+            "hitsoundVolume": 90
+        },
+        {
+            "floor": 451,
+            "eventType": "EditorComment",
+            "comment": "add emphasis on this rhythm in the bassline, possibly alter lead to match"
+        },
+        {
+            "floor": 451,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Chuck",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 453,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Kick",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 457,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Kick",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 459,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Chuck",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 461,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Kick",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 465,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Kick",
+            "hitsoundVolume": 90
+        },
+        {
+            "floor": 466,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 475,
+            "eventType": "Hold",
+            "active": false,
+            "duration": 0,
+            "distanceMultiplier": 100,
+            "landingAnimation": false
+        },
+        {
+            "floor": 475,
+            "eventType": "SetPlanetRotation",
+            "ease": "OutCirc",
+            "easeParts": 2,
+            "easePartBehavior": "Mirror"
+        },
+        {
+            "floor": 476,
+            "eventType": "PositionTrack",
+            "positionOffset": [0.5, 1],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "justThisTile": false,
+            "editorOnly": false
+        },
+        {
+            "floor": 476,
+            "eventType": "SetPlanetRotation",
+            "ease": "Linear",
+            "easeParts": 1,
+            "easePartBehavior": "Mirror"
+        },
+        {
+            "floor": 476,
+            "eventType": "ScaleRadius",
+            "scale": 100
+        }
+    ]
+}

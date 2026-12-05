@@ -1,0 +1,18 @@
+{
+    "angleData": [0, 0, 0, 60, 180, 240, 240, 0, 0, 0, 0, 0, 60, 60, 180, 240, 240, 240, 0, 0, 0, 240, 240, 180, 60, 60, 0, 0, 0, 60, 180, 240, 0, 0, 0],
+    "settings": {
+        "version": 15,
+        "song": "XS-1 Trapezoidal Loops",
+        "artist": "",
+        "author": "",
+        "songFilename": "t1a.wav",
+        "bpm": 200,
+        "offset": 0,
+        "pitch": 100,
+        "countdownTicks": 4,
+        "separateCountdownTime": false,
+        "difficulty": 1,
+        "stickToFloors": true
+    },
+    "actions": []
+}

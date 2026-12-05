@@ -1,0 +1,28 @@
+{
+    "angleData": [0, 0, 0, 0, 0, 60, 120, 180, 240, 300, 0, 0, 0, 0, 0, 0, 0, 60, 120, 180, 180, 180, 120, 60, 0, 0, 0, 0, 0, 60, 120, 180, 240, 300, 0, 0],
+    "settings": {
+        "version": 15,
+        "song": "",
+        "artist": "",
+        "author": "",
+        "songFilename": "8-4.wav",
+        "bpm": 150,
+        "offset": 0,
+        "pitch": 100,
+        "countdownTicks": 4,
+        "separateCountdownTime": true,
+        "difficulty": 1,
+        "tileShape": "Long",
+        "stickToFloors": true
+    },
+    "actions": [
+        {
+            "floor": 21,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 28,
+            "eventType": "Twirl"
+        }
+    ]
+}

@@ -1,0 +1,18 @@
+{
+    "angleData": [0, 0, 90, 225, 0, 0, 0, 135, 270, 0, 0, 135, 270, 0, 0, 0, 90, 225, 0, 0, 0, 135, 270, 0, 0, 0],
+    "settings": {
+        "version": 2,
+        "song": "XR-2 울타리 (XR-2 Fence)",
+        "artist": "",
+        "author": "",
+        "songFilename": "XR-2.ogg",
+        "bpm": 125,
+        "offset": 0,
+        "pitch": 100,
+        "countdownTicks": 4,
+        "separateCountdownTime": "Enabled",
+        "difficulty": 1,
+        "stickToFloors": "Disabled"
+    },
+    "actions": []
+}

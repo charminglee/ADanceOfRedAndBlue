@@ -1,0 +1,52 @@
+{
+    "angleData": [0, 300, 0, 60, 120, 180, 0, 300, 0, 60, 120, 180, 0, 300, 0, 60, 120, 180, 0, 300, 0, 60, 120, 180, 180, 90, 0, 300, 0, 60, 120, 180, 0, 300, 0, 60, 120, 180, 0, 300, 0, 60, 120, 180, 0, 300, 0, 60, 120, 180, 180, 90, 0],
+    "settings": {
+        "version": 11,
+        "song": "Waves of the Astral Shore",
+        "artist": "XN-1",
+        "author": "megaminerzero",
+        "songFilename": "XN-1.ogg",
+        "bpm": 100,
+        "offset": 0,
+        "pitch": 100,
+        "countdownTicks": 3,
+        "separateCountdownTime": "Disabled",
+        "difficulty": 1,
+        "stickToFloors": "Enabled"
+    },
+    "actions": [
+        {
+            "floor": 0,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, 0],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 0,
+            "scale": 90,
+            "opacity": 100,
+            "justThisTile": "Disabled",
+            "editorOnly": "Disabled"
+        },
+        {
+            "floor": 1,
+            "eventType": "SetSpeed",
+            "speedType": "Multiplier",
+            "beatsPerMinute": 100,
+            "bpmMultiplier": 2
+        },
+        {
+            "floor": 24,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 27,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 50,
+            "eventType": "Twirl"
+        }
+    ]
+}

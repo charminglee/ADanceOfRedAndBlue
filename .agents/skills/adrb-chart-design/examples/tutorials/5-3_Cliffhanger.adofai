@@ -1,0 +1,19 @@
+{
+    "angleData": [0, 0, 0, 0, 240, 240, 0, 0, 0, 0],
+    "settings": {
+        "version": 15,
+        "song": "5-3 Cliffhanger",
+        "artist": "",
+        "author": "",
+        "songFilename": "5-3.wav",
+        "bpm": 140,
+        "offset": 0,
+        "pitch": 80,
+        "countdownTicks": 4,
+        "separateCountdownTime": false,
+        "difficulty": 1,
+        "tileShape": "Long",
+        "stickToFloors": true
+    },
+    "actions": []
+}

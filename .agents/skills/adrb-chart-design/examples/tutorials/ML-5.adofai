@@ -1,0 +1,36 @@
+{
+    "angleData": [0, 0, 60, 180, 300, 60, 180, 180, 180, 120, 180, 180, 180, 120, 0, 240, 120, 0, 0, 60, 60, 0, 0, 0, 60, 180, 300, 60, 180, 180, 180, 120, 180, 180, 180, 120, 0, 240, 120, 0, 0, 60, 60],
+    "settings": {
+        "version": 15,
+        "song": "",
+        "artist": "",
+        "author": "",
+        "songFilename": "ML-5.wav",
+        "bpm": 175,
+        "offset": 685,
+        "pitch": 100,
+        "countdownTicks": 4,
+        "separateCountdownTime": true,
+        "difficulty": 1,
+        "tileShape": "Long",
+        "stickToFloors": true
+    },
+    "actions": [
+        {
+            "floor": 8,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 19,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 30,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 41,
+            "eventType": "Twirl"
+        }
+    ]
+}

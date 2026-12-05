@@ -1,0 +1,40 @@
+{
+    "angleData": [0, 270, 180, 270, 0, 0, 0, 270, 180, 270, 0, 0, 0, 270, 180, 270, 0, 0, 0],
+    "settings": {
+        "version": 15,
+        "song": "5-1 Skewed Step",
+        "artist": "",
+        "author": "",
+        "songFilename": "7-1.wav",
+        "bpm": 140,
+        "offset": 0,
+        "pitch": 100,
+        "countdownTicks": 4,
+        "separateCountdownTime": true,
+        "difficulty": 1,
+        "tileShape": "Long",
+        "stickToFloors": true
+    },
+    "actions": [
+        {
+            "floor": 3,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 7,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 9,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 13,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 15,
+            "eventType": "Twirl"
+        }
+    ]
+}

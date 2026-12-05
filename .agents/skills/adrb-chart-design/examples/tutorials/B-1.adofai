@@ -1,0 +1,36 @@
+{
+    "angleData": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    "settings": {
+        "version": 15,
+        "song": "6-3 You Brave Soul",
+        "artist": "",
+        "author": "",
+        "songFilename": "B-1.wav",
+        "bpm": 145,
+        "offset": 0,
+        "pitch": 100,
+        "countdownTicks": 4,
+        "separateCountdownTime": false,
+        "difficulty": 1,
+        "tileShape": "Short",
+        "stickToFloors": true
+    },
+    "actions": [
+        {
+            "floor": 9,
+            "eventType": "SetSpeed",
+            "speedType": "Bpm",
+            "beatsPerMinute": 290,
+            "bpmMultiplier": 1,
+            "angleOffset": 0
+        },
+        {
+            "floor": 25,
+            "eventType": "SetSpeed",
+            "speedType": "Bpm",
+            "beatsPerMinute": 145,
+            "bpmMultiplier": 1,
+            "angleOffset": 0
+        }
+    ]
+}

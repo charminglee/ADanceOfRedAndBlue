@@ -1,0 +1,19 @@
+{
+    "angleData": [0, 270, 225, 315, 0, 60, 120, 45, 0, 270, 225, 315, 0, 60, 120, 45, 0],
+    "settings": {
+        "version": 15,
+        "song": "The Drunken Python",
+        "artist": "XT-8",
+        "author": "Author",
+        "songFilename": "XT-8.ogg",
+        "bpm": 160,
+        "offset": 1500,
+        "pitch": 100,
+        "countdownTicks": 4,
+        "separateCountdownTime": true,
+        "difficulty": 1,
+        "tileShape": "Long",
+        "stickToFloors": false
+    },
+    "actions": []
+}

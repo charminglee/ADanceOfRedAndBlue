@@ -1,0 +1,27 @@
+{
+    "angleData": [0, 0, 0, 0, 0, 270, 180, 270, 0, 0, 0, 0, 90, 180, 90, 0, 0, 0, 0, 0, 0, 270, 180, 270, 0, 0, 0, 0, 90, 180, 90, 0, 0, 0, 0, 0, 0],
+    "settings": {
+        "version": 15,
+        "song": "3-3 Serpentine",
+        "artist": "",
+        "author": "",
+        "songFilename": "3-3.wav",
+        "bpm": 150,
+        "offset": 190,
+        "pitch": 100,
+        "countdownTicks": 4,
+        "separateCountdownTime": false,
+        "difficulty": 1,
+        "tileShape": "Short",
+        "stickToFloors": true
+    },
+    "actions": [
+        {
+            "floor": 1,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Sizzle",
+            "hitsoundVolume": 100
+        }
+    ]
+}

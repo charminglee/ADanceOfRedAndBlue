@@ -1,0 +1,19 @@
+{
+    "angleData": [0, 0, 90, 0, 0, 72, 144, 216, 288, 360, 0, 0, 90, 0, 0, 72, 144, 216, 288, 360, 0, 0, 90, 0, 0, 72, 144, 216, 288, 360, 0, 0, 90, 0, 0],
+    "settings": {
+        "version": 15,
+        "song": "Pentagons?!",
+        "artist": "XT-7",
+        "author": "Author",
+        "songFilename": "XT-7.ogg",
+        "bpm": 160,
+        "offset": 1500,
+        "pitch": 100,
+        "countdownTicks": 4,
+        "separateCountdownTime": true,
+        "difficulty": 1,
+        "tileShape": "Long",
+        "stickToFloors": false
+    },
+    "actions": []
+}

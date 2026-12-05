@@ -1,0 +1,1217 @@
+{
+    "angleData": [0, 270, 0, 0, 90, 180, 0, 90, 180, 180, 90, 0, 0, 0, 0, 45, 135, 225, 270, 0, 0, 90, 225, 270, 0, 45, 0, 90, 225, 270, 0, 45, 0, 45, 0, 90, 225, 0, 0, 0, 0, 0, 0, 45, 90, 135, 270, 0, 0, 45, 90, 135, 270, 0, 0, 45, 90, 135, 270, 0, 0, 45, 90, 135, 270, 0, 0, 45, 315, 45, 135, 270, 0, 45, 315, 45, 135, 270, 0, 0, 0, 0, 0, 90, 180, 270, 0, 90, 180, 270, 0, 0, 0, 0, -180, -360, 90, 180, 270, 0, 270, 0, 0, 0, 270, 0, 270, 180, 270, 0, 0, 0, 0, 0, 90, 180, 270, 0, 90, 90, 0, 0, 90, 90, 180, 270, 0, 0, 60, 120, 180, 240, 300, 0, 0, 0, 90, 180, 270, 0, 270, 0, 0, 0, 270, 0, 270, 180, 270, 0, 0, 0, 0, 90, 90, 180, 270, 0, 0, 0, 90, 225, 0, 0, 0, -180, 90, 0, 270, 180, 180, 90, 180, 90, 0, 0, 90, 180, 180, 90, 0, 90, 180, 180, 90, 0, 270, 180, 90, 90, 0, 0, 90, 90, 180, 270, 0, 0, 0, 0, 0, 270, 180, 270, 0, 270, 180, 270, 0, 0, 0, 0, 0, 270, 180, 270, 0, 0, 0, 0, 0, 60, 120, 180, 240, 300, 0, 60, 120, 180, 240, 300, 0, 180, 270, 0, 0, 0, 0, 0, 0, 0, 0, 90, 180, 270, 270, 270, 270, 270, 270, 0, 0, 0, 0, 45, 180, 270, 225, 0, 0, 45, 180, 270, 225, 0, 0, 0, 0, 0, 0, 90, 180, 315, 0, 0, 0, 0, 135, 270, 315, 45, 0, 0, 135, 270, 315, 45, 0, 0, 135, 270, 315, 45, 0, 0, 135, 270, 0, 0, 0, 0, 0, 0, 0, 90, 180, 270, 0, 90, 180, 270, 0, 0, 0, 0, 0, 90, 180, 270, 0, 90, 180, 270, 0, 0, 0, 0, 0, 90, 180, 270, 0, 90, 180, 270, 0, 0, 0, 0, 180, 0, 90, 180, 180, 270, 270, 270, 0, 0, 180, 90, 0, 0, 270, 270, 270, 180, 180, 0, 90, 180, 180, 270, 270, 0, 0, 270, 180, 0, 270, 180, 180, 270, 0, 270, 180, 270, 0, -90, 180, 0, 90, 180, 180, -90, -90, -90, 0, 0, 180, 90, 0, 0, -90, -90, 180, 180, -90, 0, -90, 180, 90, 0, 0, 0, 0, 90, 90, 90, 180, -90, 0, 0, 0, 0, 0, 0, 90, 0, 90, 0, 90, 180, 180, 270, 180, 90, 180, 90, 180, 90, 0, 0, 270, 0, 90, 0, 90, 0, 90, 180, 180, 180, 90, 0, 0, 90, 180, 90, 0, 0, 270, 0, 0, 90, 225, 0, 0, 90, 0, 120, 240, 0, 0, 0, 0, 0, 90, 180, 270, 0, 90, 180, 270, 0, 0, 0, 0, 0, 0, 90, 180, 270, 270, 0, 0, 0, 90, 0, 90, 180, 180, 270, 0, 0, 0, 270, 270, 270, 0, 270, 0, 0, 0, 90, 180, 270, 0, 0, 0, 270, 180, 270, 0, 0, 0, 90, 180, 270, 0, 0, 90, 180, 90, 0, 90, 180, 90, 0, 90, 180, 90, 0, 90, 90, 180, 270, 0, 0, 0, 90, 90, 180, 90, 180, 270, 0, 90, 180, 180, 180, 120, 60, 0, 300, 240, 180, 120, 60, 0, 0, 0, 90, 90, 180, 180, 180, 90, 90, 0, 270, 180, 180, 90, 90, 0, 0, 0, 90, 90, 180, 270, 0, 0, 0, 0, 90, 180, 180, 270, 0, 0, 0, 0, 270, 0, 270, 0, 270, 180, 270, 0, 45, 90, 225, 0, 45, 90, 180, 225, 270, 315, 0, 0, 0, 300, 0, 60, 120, 180, 240, 300, 0, 0, 0, 270, 0, 0, 0, 90, 225, 270, 0, 90, 0, 90, 225, 270, 0, 0, 0, 45, 0, 90, 225, 0, 0, 0, 0, 0, 0, 999],
+    "settings": {
+        "version": 15,
+        "song": "AR-X Libertas",
+        "artist": "",
+        "author": "hyonsu, Firestix",
+        "songFilename": "libertas - master.ogg",
+        "bpm": 160,
+        "offset": 1500,
+        "pitch": 100,
+        "countdownTicks": 4,
+        "separateCountdownTime": true,
+        "difficulty": 1,
+        "tileShape": "Long",
+        "stickToFloors": true
+    },
+    "actions": [
+        {
+            "floor": 9,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 12,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 15,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Kick",
+            "hitsoundVolume": 90
+        },
+        {
+            "floor": 79,
+            "eventType": "SetSpeed",
+            "speedType": "Multiplier",
+            "beatsPerMinute": 100,
+            "bpmMultiplier": 2,
+            "angleOffset": 0
+        },
+        {
+            "floor": 83,
+            "eventType": "AnimateTrack",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "Fade",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 83,
+            "eventType": "PositionTrack",
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "justThisTile": false,
+            "editorOnly": false,
+            "stickToFloors": false
+        },
+        {
+            "floor": 87,
+            "eventType": "PositionTrack",
+            "positionOffset": [0.6, -0.6],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "opacity": 50,
+            "justThisTile": true,
+            "editorOnly": false,
+            "stickToFloors": false
+        },
+        {
+            "floor": 88,
+            "eventType": "PositionTrack",
+            "positionOffset": [0.6, 0.6],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "opacity": 50,
+            "justThisTile": true,
+            "editorOnly": false,
+            "stickToFloors": false
+        },
+        {
+            "floor": 89,
+            "eventType": "PositionTrack",
+            "positionOffset": [-0.6, 0.6],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "opacity": 50,
+            "justThisTile": true,
+            "editorOnly": false,
+            "stickToFloors": false
+        },
+        {
+            "floor": 90,
+            "eventType": "PositionTrack",
+            "positionOffset": [-0.6, -0.6],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "opacity": 50,
+            "justThisTile": true,
+            "editorOnly": false,
+            "stickToFloors": false
+        },
+        {
+            "floor": 91,
+            "eventType": "Pause",
+            "duration": 3,
+            "countdownTicks": 4,
+            "angleCorrectionDir": "Backward"
+        },
+        {
+            "floor": 91,
+            "eventType": "PositionTrack",
+            "positionOffset": [1.2, -1.2],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "justThisTile": true,
+            "editorOnly": false,
+            "stickToFloors": true
+        },
+        {
+            "floor": 91,
+            "eventType": "Checkpoint",
+            "tileOffset": 0
+        },
+        {
+            "floor": 91,
+            "eventType": "Checkpoint",
+            "tileOffset": 0
+        },
+        {
+            "floor": 91,
+            "eventType": "AnimateTrack",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "Fade",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 92,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, 0],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "justThisTile": false,
+            "editorOnly": false,
+            "stickToFloors": true
+        },
+        {
+            "floor": 95,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, 0.75],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "justThisTile": false,
+            "editorOnly": false
+        },
+        {
+            "floor": 96,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, 0.75],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "justThisTile": false,
+            "editorOnly": false
+        },
+        {
+            "floor": 96,
+            "eventType": "AnimateTrack",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "Fade",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 100,
+            "eventType": "AnimateTrack",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "None",
+            "beatsBehind": 4
+        },
+        {
+            "floor": 100,
+            "eventType": "AnimateTrack",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "None",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 100,
+            "eventType": "AnimateTrack",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "None",
+            "beatsBehind": 4
+        },
+        {
+            "floor": 114,
+            "eventType": "AnimateTrack",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "Fade",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 114,
+            "eventType": "AnimateTrack",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "Fade",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 118,
+            "eventType": "AnimateTrack",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "None",
+            "beatsBehind": 4
+        },
+        {
+            "floor": 118,
+            "eventType": "AnimateTrack",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "None",
+            "beatsBehind": 4
+        },
+        {
+            "floor": 123,
+            "eventType": "AnimateTrack",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "Fade",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 123,
+            "eventType": "AnimateTrack",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "Fade",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 133,
+            "eventType": "AnimateTrack",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "None",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 134,
+            "eventType": "AnimateTrack",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "None",
+            "beatsBehind": 4
+        },
+        {
+            "floor": 134,
+            "eventType": "AnimateTrack",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "None",
+            "beatsBehind": 4
+        },
+        {
+            "floor": 136,
+            "eventType": "AnimateTrack",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "Fade",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 136,
+            "eventType": "AnimateTrack",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "Fade",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 140,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "None",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "None",
+            "beatsBehind": 4
+        },
+        {
+            "floor": 140,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "None",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "None",
+            "beatsBehind": 4
+        },
+        {
+            "floor": 152,
+            "eventType": "SetSpeed",
+            "speedType": "Multiplier",
+            "beatsPerMinute": 100,
+            "bpmMultiplier": 0.5,
+            "angleOffset": 0
+        },
+        {
+            "floor": 163,
+            "eventType": "SetSpeed",
+            "speedType": "Multiplier",
+            "beatsPerMinute": 100,
+            "bpmMultiplier": 2,
+            "angleOffset": 0
+        },
+        {
+            "floor": 165,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 165,
+            "eventType": "AnimateTrack",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "Fade",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 165,
+            "eventType": "SetPlanetRotation",
+            "ease": "InBack",
+            "easeParts": 1,
+            "easePartBehavior": "Mirror"
+        },
+        {
+            "floor": 166,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, 0.75],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "justThisTile": false,
+            "editorOnly": false
+        },
+        {
+            "floor": 166,
+            "eventType": "SetPlanetRotation",
+            "ease": "Linear",
+            "easeParts": 1,
+            "easePartBehavior": "Mirror"
+        },
+        {
+            "floor": 170,
+            "eventType": "AnimateTrack",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "None",
+            "beatsBehind": 4
+        },
+        {
+            "floor": 175,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 178,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 184,
+            "eventType": "AnimateTrack",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "Fade",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 188,
+            "eventType": "AnimateTrack",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "None",
+            "beatsBehind": 4
+        },
+        {
+            "floor": 191,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 220,
+            "eventType": "AnimateTrack",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "Fade",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 221,
+            "eventType": "PositionTrack",
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "justThisTile": false,
+            "editorOnly": false,
+            "stickToFloors": false
+        },
+        {
+            "floor": 227,
+            "eventType": "PositionTrack",
+            "positionOffset": [0.5, 0.5],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "opacity": 50,
+            "justThisTile": false,
+            "editorOnly": false,
+            "stickToFloors": false
+        },
+        {
+            "floor": 233,
+            "eventType": "SetSpeed",
+            "speedType": "Multiplier",
+            "beatsPerMinute": 100,
+            "bpmMultiplier": 0.5,
+            "angleOffset": 0
+        },
+        {
+            "floor": 233,
+            "eventType": "PositionTrack",
+            "positionOffset": [1, 0],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "justThisTile": true,
+            "editorOnly": false,
+            "stickToFloors": false
+        },
+        {
+            "floor": 233,
+            "eventType": "AnimateTrack",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "None",
+            "beatsBehind": 4
+        },
+        {
+            "floor": 233,
+            "eventType": "AnimateTrack",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "None",
+            "beatsBehind": 4
+        },
+        {
+            "floor": 234,
+            "eventType": "PositionTrack",
+            "positionOffset": [-0.5, -0.5],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "justThisTile": false,
+            "editorOnly": false
+        },
+        {
+            "floor": 234,
+            "eventType": "PositionTrack",
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "opacity": 100,
+            "justThisTile": false,
+            "editorOnly": false
+        },
+        {
+            "floor": 236,
+            "eventType": "Checkpoint",
+            "tileOffset": 0
+        },
+        {
+            "floor": 236,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "ShakerLoud",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 255,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Kick",
+            "hitsoundVolume": 90
+        },
+        {
+            "floor": 269,
+            "eventType": "PositionTrack",
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "justThisTile": false,
+            "editorOnly": false,
+            "stickToFloors": true
+        },
+        {
+            "floor": 277,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Kick",
+            "hitsoundVolume": 95
+        },
+        {
+            "floor": 301,
+            "eventType": "SetSpeed",
+            "speedType": "Multiplier",
+            "beatsPerMinute": 100,
+            "bpmMultiplier": 2,
+            "angleOffset": 0
+        },
+        {
+            "floor": 305,
+            "eventType": "AnimateTrack",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "Fade",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 305,
+            "eventType": "PositionTrack",
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "justThisTile": false,
+            "editorOnly": false,
+            "stickToFloors": false
+        },
+        {
+            "floor": 309,
+            "eventType": "PositionTrack",
+            "positionOffset": [0.6, -0.6],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "opacity": 50,
+            "justThisTile": true,
+            "editorOnly": false,
+            "stickToFloors": true
+        },
+        {
+            "floor": 310,
+            "eventType": "PositionTrack",
+            "positionOffset": [0.6, 0.6],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "opacity": 50,
+            "justThisTile": true,
+            "editorOnly": false,
+            "stickToFloors": false
+        },
+        {
+            "floor": 311,
+            "eventType": "PositionTrack",
+            "positionOffset": [-0.6, 0.6],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "opacity": 50,
+            "justThisTile": true,
+            "editorOnly": false,
+            "stickToFloors": false
+        },
+        {
+            "floor": 312,
+            "eventType": "PositionTrack",
+            "positionOffset": [-0.6, -0.6],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "opacity": 50,
+            "justThisTile": true,
+            "editorOnly": false,
+            "stickToFloors": false
+        },
+        {
+            "floor": 313,
+            "eventType": "AnimateTrack",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "None",
+            "beatsBehind": 4
+        },
+        {
+            "floor": 317,
+            "eventType": "AnimateTrack",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "Fade",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 317,
+            "eventType": "PositionTrack",
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "justThisTile": false,
+            "editorOnly": false,
+            "stickToFloors": false
+        },
+        {
+            "floor": 321,
+            "eventType": "PositionTrack",
+            "positionOffset": [0.6, -0.6],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "opacity": 50,
+            "justThisTile": true,
+            "editorOnly": false,
+            "stickToFloors": false
+        },
+        {
+            "floor": 322,
+            "eventType": "PositionTrack",
+            "positionOffset": [0.6, 0.6],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "opacity": 50,
+            "justThisTile": true,
+            "editorOnly": false,
+            "stickToFloors": false
+        },
+        {
+            "floor": 323,
+            "eventType": "PositionTrack",
+            "positionOffset": [-0.6, 0.6],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "opacity": 50,
+            "justThisTile": true,
+            "editorOnly": false,
+            "stickToFloors": false
+        },
+        {
+            "floor": 324,
+            "eventType": "PositionTrack",
+            "positionOffset": [-0.6, -0.6],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "opacity": 50,
+            "justThisTile": true,
+            "editorOnly": false,
+            "stickToFloors": false
+        },
+        {
+            "floor": 325,
+            "eventType": "AnimateTrack",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "None",
+            "beatsBehind": 4
+        },
+        {
+            "floor": 329,
+            "eventType": "AnimateTrack",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "Fade",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 329,
+            "eventType": "PositionTrack",
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "justThisTile": false,
+            "editorOnly": false,
+            "stickToFloors": false
+        },
+        {
+            "floor": 333,
+            "eventType": "PositionTrack",
+            "positionOffset": [0.6, -0.6],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "opacity": 50,
+            "justThisTile": true,
+            "editorOnly": false,
+            "stickToFloors": false
+        },
+        {
+            "floor": 334,
+            "eventType": "PositionTrack",
+            "positionOffset": [0.6, 0.6],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "opacity": 50,
+            "justThisTile": true,
+            "editorOnly": false,
+            "stickToFloors": false
+        },
+        {
+            "floor": 335,
+            "eventType": "PositionTrack",
+            "positionOffset": [-0.6, 0.6],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "opacity": 50,
+            "justThisTile": true,
+            "editorOnly": false,
+            "stickToFloors": false
+        },
+        {
+            "floor": 336,
+            "eventType": "PositionTrack",
+            "positionOffset": [-0.6, -0.6],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "opacity": 50,
+            "justThisTile": true,
+            "editorOnly": false,
+            "stickToFloors": false
+        },
+        {
+            "floor": 337,
+            "eventType": "Pause",
+            "duration": 3,
+            "countdownTicks": 4,
+            "angleCorrectionDir": "Backward"
+        },
+        {
+            "floor": 337,
+            "eventType": "PositionTrack",
+            "positionOffset": [1.2, -1.2],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "justThisTile": true,
+            "editorOnly": false,
+            "stickToFloors": true
+        },
+        {
+            "floor": 337,
+            "eventType": "Checkpoint",
+            "tileOffset": 0
+        },
+        {
+            "floor": 338,
+            "eventType": "PositionTrack",
+            "positionOffset": [2, 0],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "justThisTile": false,
+            "editorOnly": false,
+            "stickToFloors": true
+        },
+        {
+            "floor": 341,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, 0.75],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "justThisTile": false,
+            "editorOnly": false
+        },
+        {
+            "floor": 341,
+            "eventType": "AnimateTrack",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "None",
+            "beatsBehind": 4
+        },
+        {
+            "floor": 350,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 359,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 366,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 373,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 373,
+            "eventType": "AnimateTrack",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "Fade",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 375,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 377,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 379,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 381,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 381,
+            "eventType": "AnimateTrack",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "None",
+            "beatsBehind": 4
+        },
+        {
+            "floor": 390,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 397,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 398,
+            "eventType": "AnimateTrack",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "Fade",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 404,
+            "eventType": "AnimateTrack",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "None",
+            "beatsBehind": 4
+        },
+        {
+            "floor": 424,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 433,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 442,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 446,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 452,
+            "eventType": "AnimateTrack",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "Fade",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 452,
+            "eventType": "SetSpeed",
+            "speedType": "Multiplier",
+            "beatsPerMinute": 100,
+            "bpmMultiplier": 0.5,
+            "angleOffset": 0
+        },
+        {
+            "floor": 461,
+            "eventType": "AnimateTrack",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "Fade",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 464,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, -0.5],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "opacity": 50,
+            "justThisTile": true,
+            "editorOnly": false,
+            "stickToFloors": false
+        },
+        {
+            "floor": 464,
+            "eventType": "AnimateTrack",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "Fade",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 464,
+            "eventType": "SetSpeed",
+            "speedType": "Multiplier",
+            "beatsPerMinute": 100,
+            "bpmMultiplier": 2,
+            "angleOffset": 0
+        },
+        {
+            "floor": 468,
+            "eventType": "PositionTrack",
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "justThisTile": false,
+            "editorOnly": false,
+            "stickToFloors": false
+        },
+        {
+            "floor": 468,
+            "eventType": "AnimateTrack",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "Fade",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 472,
+            "eventType": "PositionTrack",
+            "positionOffset": [0.6, -0.6],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "opacity": 50,
+            "justThisTile": true,
+            "editorOnly": false,
+            "stickToFloors": false
+        },
+        {
+            "floor": 473,
+            "eventType": "PositionTrack",
+            "positionOffset": [0.6, 0.6],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "opacity": 50,
+            "justThisTile": true,
+            "editorOnly": false,
+            "stickToFloors": false
+        },
+        {
+            "floor": 474,
+            "eventType": "PositionTrack",
+            "positionOffset": [-0.6, 0.6],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "opacity": 50,
+            "justThisTile": true,
+            "editorOnly": false,
+            "stickToFloors": false
+        },
+        {
+            "floor": 475,
+            "eventType": "PositionTrack",
+            "positionOffset": [-0.6, -0.6],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "opacity": 50,
+            "justThisTile": true,
+            "editorOnly": false,
+            "stickToFloors": false
+        },
+        {
+            "floor": 476,
+            "eventType": "Pause",
+            "duration": 7,
+            "countdownTicks": 4,
+            "angleCorrectionDir": "Backward"
+        },
+        {
+            "floor": 476,
+            "eventType": "PositionTrack",
+            "positionOffset": [1.2, -1.2],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "justThisTile": true,
+            "editorOnly": false,
+            "stickToFloors": true
+        },
+        {
+            "floor": 476,
+            "eventType": "Checkpoint",
+            "tileOffset": 0
+        },
+        {
+            "floor": 476,
+            "eventType": "Checkpoint",
+            "tileOffset": 0
+        },
+        {
+            "floor": 477,
+            "eventType": "AnimateTrack",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "None",
+            "beatsBehind": 4
+        },
+        {
+            "floor": 517,
+            "eventType": "AnimateTrack",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "Fade",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 521,
+            "eventType": "AnimateTrack",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "None",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 524,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 526,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 528,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 530,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 532,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 534,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 551,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 552,
+            "eventType": "AnimateTrack",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "Fade",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 552,
+            "eventType": "PositionTrack",
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "justThisTile": false,
+            "editorOnly": false,
+            "stickToFloors": false
+        },
+        {
+            "floor": 558,
+            "eventType": "PositionTrack",
+            "positionOffset": [-0.5, 0.5],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "opacity": 50,
+            "justThisTile": false,
+            "editorOnly": false,
+            "stickToFloors": false
+        },
+        {
+            "floor": 558,
+            "eventType": "AnimateTrack",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "None",
+            "beatsBehind": 4
+        },
+        {
+            "floor": 561,
+            "eventType": "PositionTrack",
+            "positionOffset": [0.5, -0.5],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "opacity": 100,
+            "justThisTile": false,
+            "editorOnly": false
+        },
+        {
+            "floor": 562,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 566,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 577,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 603,
+            "eventType": "SetSpeed",
+            "speedType": "Multiplier",
+            "beatsPerMinute": 100,
+            "bpmMultiplier": 0.5,
+            "angleOffset": 0
+        },
+        {
+            "floor": 603,
+            "eventType": "AnimateTrack",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "None",
+            "beatsBehind": 4
+        },
+        {
+            "floor": 614,
+            "eventType": "SetSpeed",
+            "speedType": "Multiplier",
+            "beatsPerMinute": 100,
+            "bpmMultiplier": 2,
+            "angleOffset": 0
+        },
+        {
+            "floor": 626,
+            "eventType": "SetSpeed",
+            "speedType": "Multiplier",
+            "beatsPerMinute": 100,
+            "bpmMultiplier": 0.5,
+            "angleOffset": 0
+        },
+        {
+            "floor": 651,
+            "eventType": "PositionTrack",
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "opacity": 0,
+            "justThisTile": false,
+            "editorOnly": false
+        },
+        {
+            "floor": 652,
+            "eventType": "AutoPlayTiles",
+            "enabled": true,
+            "showStatusText": false,
+            "safetyTiles": false
+        },
+        {
+            "floor": 652,
+            "eventType": "SetHitsound",
+            "gameSound": "Midspin",
+            "hitsound": "None",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 653,
+            "eventType": "PositionTrack",
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "opacity": 100,
+            "justThisTile": false,
+            "editorOnly": false
+        },
+        {
+            "floor": 653,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "None",
+            "hitsoundVolume": 100
+        }
+    ]
+}

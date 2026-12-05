@@ -1,0 +1,26 @@
+{
+    "angleData": [0, 0, 90, 180, 999, 0, 0, 0, 90, 180, 999, 0, 0, 0, 90, 180, 999, 0, 0, 45, 90, 180],
+    "settings": {
+        "version": 13,
+        "song": "XM-1 Hello Again, Midspin Tiles",
+        "artist": "",
+        "author": "Rikri",
+        "songFilename": "XM-1.wav",
+        "bpm": 126,
+        "offset": 238,
+        "pitch": 100,
+        "countdownTicks": 4,
+        "separateCountdownTime": true,
+        "difficulty": 1,
+        "stickToFloors": true
+    },
+    "actions": [
+        {
+            "floor": 1,
+            "eventType": "SetHitsound",
+            "gameSound": "Midspin",
+            "hitsound": "ReverbClack",
+            "hitsoundVolume": 100
+        }
+    ]
+}

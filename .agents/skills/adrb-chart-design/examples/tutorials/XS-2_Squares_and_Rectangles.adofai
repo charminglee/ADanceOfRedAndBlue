@@ -1,0 +1,18 @@
+{
+    "angleData": [0, 0, 0, 90, 180, 270, 0, 0, 0, 0, 0, 270, 180, 90, 0, 0, 0, 0, 90, 180, 180, 270, 0, 0, 0, 0, 0, 0, 90, 180, 180, 270, 0, 0, 0, 0, 0],
+    "settings": {
+        "version": 15,
+        "song": "XS-2 Squares & Rectangles",
+        "artist": "",
+        "author": "",
+        "songFilename": "Party of spirits - 2 (Squares and rectangles).wav",
+        "bpm": 210,
+        "offset": 0,
+        "pitch": 100,
+        "countdownTicks": 4,
+        "separateCountdownTime": false,
+        "difficulty": 1,
+        "stickToFloors": true
+    },
+    "actions": []
+}

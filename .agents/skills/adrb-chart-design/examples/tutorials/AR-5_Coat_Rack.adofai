@@ -1,0 +1,19 @@
+{
+    "angleData": [0, 0, 135, 270, 315, 45, 0, 0, 135, 270, 315, 45, 0, 0, 135, 270, 315, 45, 0, 0, 135, 270, 315, 45, 0],
+    "settings": {
+        "version": 15,
+        "song": "AR-5 Coat Rack",
+        "artist": "",
+        "author": "",
+        "songFilename": "Libertas_4.ogg",
+        "bpm": 130,
+        "offset": 117,
+        "pitch": 100,
+        "countdownTicks": 4,
+        "separateCountdownTime": true,
+        "difficulty": 1,
+        "tileShape": "Long",
+        "stickToFloors": false
+    },
+    "actions": []
+}

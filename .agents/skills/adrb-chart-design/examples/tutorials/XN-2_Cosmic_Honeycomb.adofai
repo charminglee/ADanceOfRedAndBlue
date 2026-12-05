@@ -1,0 +1,112 @@
+{
+    "angleData": [0, 300, 0, 60, 120, 180, 240, 180, 120, 60, 0, 300, 0, 60, 120, 180, 240, 180, 120, 60, 0, 300, 0, 60, 120, 180, 240, 180, 120, 60, 0, 300, 0, 60, 120, 180, 240, 180, 120, 60, 0, 300, 0, 60, 120, 180, 240, 180, 120, 60, 0, 300, 0, 60, 120, 180, 240, 180, 120, 60, 120, 60, 120, 180, 120, 60, 0],
+    "settings": {
+        "version": 11,
+        "song": "Cosmic Honeycomb",
+        "artist": "XN-2",
+        "author": "megaminerzero",
+        "songFilename": "XN-2.ogg",
+        "bpm": 105,
+        "offset": 0,
+        "pitch": 100,
+        "countdownTicks": 3,
+        "separateCountdownTime": "Disabled",
+        "difficulty": 1,
+        "stickToFloors": "Enabled"
+    },
+    "actions": [
+        {
+            "floor": 0,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, 0],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 0,
+            "scale": 90,
+            "opacity": 100,
+            "justThisTile": "Disabled",
+            "editorOnly": "Disabled"
+        },
+        {
+            "floor": 1,
+            "eventType": "SetSpeed",
+            "speedType": "Multiplier",
+            "beatsPerMinute": 100,
+            "bpmMultiplier": 2
+        },
+        {
+            "floor": 6,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 7,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, 0],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 0,
+            "scale": 90,
+            "opacity": 0,
+            "justThisTile": "Disabled",
+            "editorOnly": "Disabled"
+        },
+        {
+            "floor": 11,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 16,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 21,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 26,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 31,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 36,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 41,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 46,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 51,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 56,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 61,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, 0],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 0,
+            "scale": 90,
+            "opacity": 100,
+            "justThisTile": "Disabled",
+            "editorOnly": "Disabled"
+        }
+    ]
+}

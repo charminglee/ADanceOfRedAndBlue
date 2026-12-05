@@ -1,0 +1,96 @@
+{
+    "angleData": [0, 0, 90, 90, 180, 180, 180, 180, 300, 180, 300, 180, 300, 180, 180, 90, 90, 0, 0, 0, 0, 240, 0, 240, 0, 240, 0, 0, 90, 90, 180, 180, 180, 180, 300, 180, 300, 180, 300, 180, 180, 90, 90, 0, 0, 0, 0, 240, 0, 240],
+    "settings": {
+        "version": 18,
+        "song": "",
+        "artist": "",
+        "author": "",
+        "songFilename": "MO-2.wav",
+        "bpm": 230,
+        "offset": 0,
+        "pitch": 100,
+        "countdownTicks": 4,
+        "separateCountdownTime": true,
+        "difficulty": 1,
+        "tileShape": "Long",
+        "stickToFloors": false
+    },
+    "actions": [
+        {
+            "floor": 1,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "Grow_Spin",
+            "beatsAhead": 5,
+            "trackDisappearAnimation": "Shrink_Spin",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 9,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 10,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 11,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 12,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 13,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 22,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 23,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 24,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 25,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 26,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 35,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 36,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 37,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 38,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 39,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 48,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 49,
+            "eventType": "Twirl"
+        }
+    ]
+}

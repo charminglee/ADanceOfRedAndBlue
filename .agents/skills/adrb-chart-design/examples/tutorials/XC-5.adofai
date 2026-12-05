@@ -1,0 +1,64 @@
+{
+    "angleData": [0, 45, 135, 180, 135, 45, 0, 45, 135, 180, 90, 0, 270, 180, 135, 45, 0, 45, 135, 180, 135, 45, 0, 90, 180, 270, 0, 45, 135, 180, 135, 45, 0, 45, 135, 180, 90, 0, 270, 180, 135, 45, 0, 45, 135, 180, 135, 45, 0],
+    "settings": {
+        "version": 15,
+        "song": "",
+        "artist": "",
+        "author": "",
+        "songFilename": "XC-5.wav",
+        "bpm": 155,
+        "offset": 0,
+        "pitch": 100,
+        "countdownTicks": 4,
+        "separateCountdownTime": false,
+        "difficulty": 1,
+        "tileShape": "Long",
+        "stickToFloors": true
+    },
+    "actions": [
+        {
+            "floor": 4,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 7,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 10,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 17,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 20,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 23,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 30,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 33,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 36,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 43,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 46,
+            "eventType": "Twirl"
+        }
+    ]
+}

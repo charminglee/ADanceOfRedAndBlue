@@ -1,0 +1,786 @@
+{
+    "angleData": [0, 0, 0, 90, 180, 270, 0, 90, 90, 180, 90, 90, 90, 180, 180, 90, 0, 270, 180, 90, 90, 90, 90, 180, 90, 0, 90, 90, 0, 90, 180, 90, 90, 180, 180, 90, 90, 0, 0, 0, 0, 0, 0, 0, 0, 90, 180, 315, 45, 90, 180, 315, 45, 90, 180, 315, 45, 90, 180, 315, 45, 0, 90, 180, 270, 0, 90, 90, 180, 90, 315, 180, 90, 0, 0, 90, 180, 315, 45, 90, 180, 315, 45, 90, 180, 315, 45, 90, 180, 315, 45, 0, 90, 225, 0, 90, 225, 0, 90, 180, 225, 270, 315, 0, 0, 90, 180, 90, 0, 90, 180, 90, 0, 90, 180, 90, 90, 90, 90, 0, 90, 180, 90, 0, 90, 180, 90, 0, 90, 180, 180, 90, 90, 0, 90, 180, 90, 0, 90, 180, 90, 0, 90, 90, 180, 90, 180, 135, 45, 0, 90, 0, 45, 135, 180, 90, 90, 0, 90, 180, 90, 0, 90, 180, 90, 0, 90, 90, 90, 90, 180, 90, 0, 90, 180, 90, 0, 90, 180, 90, 90, 90, 90, 0, 90, 180, 90, 0, 90, 180, 90, 0, 90, 90, 180, 90, 180, 135, 45, 0, 90, 0, 45, 135, 180, 270, 0, 0, 0, 0, 90, 90, 90, 180, -90, -90, 0, 0, 0, 90, 90, 0, 0, 90, 180, -90, 0, 0, 0, 0, 90, 90, 90, 90, 180, -90, 0, 0, 90, -135, 0, 0, 90, -135, 0, 0, 0, 135, -90, 0, 0, 0, 0, 90, 180, 270, 270, 270, 270, 270, 0, 0, 0, 90, 90, 0, 0, 90, 180, 270, 0, 0, 0, 270, 270, 0, 90, 90, 90, 0, 45, 90, 225, 0, 90, 225, 0, 0, 0, 135, 270, 0, 0, 0, 0, 0, 0, 0, 0, 45, 90, 180, 135, 90, 0, 90, 180, -90, 0, 45, 90, 90, 180, -90, 0, 0, 0, 0, 90, 180, 90, 0, 90, 180, 180, 90, 0, 90, 180, 90, 0, 0, 0, 90, 90, 180, 180, 180, 0, 0, 0, 90, 90, 90, 90, 90, 90, 90, 180, 90, 90, 0, 90, 90, 180, -90, 0, 90, 90, 90, 180, 90, 0, -90, 180, 90, 90, 0, 90, 180, -90, 0, 90, 90, 180, -90, 0, 90, 90, 180, 0, 0, 0, 0, 0, 90, 90, 90, 90, 90, 90, 90, 180, 90, 90, 0, -90, 180, 180, 180, 90, 0, 90, 90, 180, 90, 0, -90, 180, 90, 90, 0, 90, 180, -90, 0, 90, 90, 180, -90, 0, 90, 90, 180, 0, 0, 0, 0, 0, 90, -180, -90, -90, -90, -90, -90, -90, 0, -90, -180, 90, 0, -90, -90, -90, -90, -90, -90, -180, -90, 0, 90, -180, -90, -90, 0, -270, -180, -90, -90, -90, -90, -90, -90, 0, 0, 0, 0, 0, 0, 90, 180, 315, 45, 90, 180, 315, 45, 90, 180, 315, 45, 90, 180, 315, 45, 0, 90, 180, 270, 0, 90, 90, 180, 90, 315, 180, 90, 0, 0, 90, 180, 315, 45, 90, 180, 315, 45, 90, 180, 315, 45, 90, 180, 315, 45, 0, 90, 225, 0, 90, 225, 0, 0, 90, 999, 0, 90, 999, 0, 90, 999, 0, 90, 999, 0, 90, 180, 315, 45, 90, 180, 315, 45, 90, 180, 315, 45, 90, 180, 315, 45, 0, 90, 180, 270, 0, 90, 90, 180, 90, 315, 180, 90, 0, 0, 90, 180, 315, 45, 90, 180, 315, 45, 90, 180, 315, 45, 90, 180, 315, 45, 0, 90, 225, 0, 90, 225, 0, 90, 180, 225, 270, 315, 0, 0, 90, 225, 0, 90, 225, 0, 0, 90, 180, 225, 270, 315, 0],
+    "settings": {
+        "version": 19,
+        "song": "<size=70> CI-X REINCARNA†ION!! Idol Graduation </size>",
+        "artist": "",
+        "author": "Team P.A.L. (CV: rKizCora), 빙수 (CV: Bingsu), Den (CV: 04_1008), TeoC (CV: TeoC Perfect Form)",
+        "songFilename": "REINCARNATION!! Idol Graduation.ogg",
+        "bpm": 90,
+        "offset": 2520,
+        "pitch": 100,
+        "countdownTicks": 4,
+        "separateCountdownTime": true,
+        "difficulty": 1,
+        "tileShape": "Long",
+        "stickToFloors": true
+    },
+    "actions": [
+        {
+            "floor": 1,
+            "eventType": "Bookmark"
+        },
+        {
+            "floor": 1,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Kick",
+            "hitsoundVolume": 1
+        },
+        {
+            "floor": 2,
+            "eventType": "SetSpeed",
+            "speedType": "Multiplier",
+            "beatsPerMinute": 100,
+            "bpmMultiplier": 2,
+            "angleOffset": 0
+        },
+        {
+            "floor": 2,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Sizzle",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 9,
+            "eventType": "PositionTrack",
+            "positionOffset": [10, 0],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 0,
+            "scale": 100,
+            "opacity": 100,
+            "justThisTile": false,
+            "editorOnly": false
+        },
+        {
+            "floor": 9,
+            "eventType": "PositionTrack",
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "opacity": 0,
+            "justThisTile": false,
+            "editorOnly": false
+        },
+        {
+            "floor": 9,
+            "eventType": "PositionTrack",
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "opacity": 100,
+            "justThisTile": false,
+            "editorOnly": true
+        },
+        {
+            "floor": 10,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 26,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 31,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 38,
+            "eventType": "SetSpeed",
+            "speedType": "Multiplier",
+            "beatsPerMinute": 100,
+            "bpmMultiplier": 0.5,
+            "angleOffset": 0
+        },
+        {
+            "floor": 38,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Sizzle",
+            "hitsoundVolume": 15
+        },
+        {
+            "floor": 39,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 40,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 41,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 42,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 43,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 44,
+            "eventType": "SetSpeed",
+            "speedType": "Multiplier",
+            "beatsPerMinute": 100,
+            "bpmMultiplier": 2,
+            "angleOffset": 0
+        },
+        {
+            "floor": 44,
+            "eventType": "Pause",
+            "duration": 7,
+            "countdownTicks": 4,
+            "angleCorrectionDir": "Backward"
+        },
+        {
+            "floor": 45,
+            "eventType": "PositionTrack",
+            "positionOffset": [8, 0],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 0,
+            "scale": 100,
+            "opacity": 100,
+            "justThisTile": false,
+            "editorOnly": false
+        },
+        {
+            "floor": 45,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Kick",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 45,
+            "eventType": "Bookmark"
+        },
+        {
+            "floor": 69,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 74,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 100,
+            "eventType": "Checkpoint",
+            "tileOffset": -1
+        },
+        {
+            "floor": 104,
+            "eventType": "SetPlanetRotation",
+            "ease": "OutElastic",
+            "easeParts": 6,
+            "easePartBehavior": "Repeat"
+        },
+        {
+            "floor": 105,
+            "eventType": "EditorComment",
+            "comment": "tfw it gets desync from here... how"
+        },
+        {
+            "floor": 105,
+            "eventType": "SetPlanetRotation",
+            "ease": "Linear",
+            "easeParts": 1,
+            "easePartBehavior": "Mirror"
+        },
+        {
+            "floor": 106,
+            "eventType": "PositionTrack",
+            "positionOffset": [1, 0],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "scale": 155,
+            "justThisTile": true,
+            "editorOnly": true
+        },
+        {
+            "floor": 107,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 108,
+            "eventType": "Bookmark"
+        },
+        {
+            "floor": 109,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 111,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 113,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 115,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 120,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 122,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 124,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 126,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 128,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 130,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 134,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 136,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 138,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 140,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 142,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 145,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 150,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 155,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 158,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 160,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 162,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 164,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 166,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 171,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 173,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 175,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 177,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 179,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 184,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 186,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 188,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 190,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 192,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 195,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 200,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 205,
+            "eventType": "SetPlanetRotation",
+            "ease": "OutElastic",
+            "easeParts": 6,
+            "easePartBehavior": "Repeat"
+        },
+        {
+            "floor": 206,
+            "eventType": "Bookmark"
+        },
+        {
+            "floor": 207,
+            "eventType": "SetPlanetRotation",
+            "ease": "Linear",
+            "easeParts": 1,
+            "easePartBehavior": "Mirror"
+        },
+        {
+            "floor": 207,
+            "eventType": "Checkpoint",
+            "tileOffset": -3
+        },
+        {
+            "floor": 238,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "KickRupture",
+            "hitsoundVolume": 50
+        },
+        {
+            "floor": 251,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Kick",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 280,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "KickRupture",
+            "hitsoundVolume": 50
+        },
+        {
+            "floor": 289,
+            "eventType": "SetPlanetRotation",
+            "ease": "OutElastic",
+            "easeParts": 6,
+            "easePartBehavior": "Repeat"
+        },
+        {
+            "floor": 292,
+            "eventType": "Bookmark"
+        },
+        {
+            "floor": 292,
+            "eventType": "Checkpoint",
+            "tileOffset": 0
+        },
+        {
+            "floor": 293,
+            "eventType": "SetSpeed",
+            "speedType": "Bpm",
+            "beatsPerMinute": 50,
+            "bpmMultiplier": 0.25,
+            "angleOffset": 0
+        },
+        {
+            "floor": 293,
+            "eventType": "SetPlanetRotation",
+            "ease": "Linear",
+            "easeParts": 1,
+            "easePartBehavior": "Mirror"
+        },
+        {
+            "floor": 294,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Shaker",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 297,
+            "eventType": "Pause",
+            "duration": 1,
+            "countdownTicks": 1,
+            "angleCorrectionDir": "Backward"
+        },
+        {
+            "floor": 297,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Kick",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 298,
+            "eventType": "Pause",
+            "duration": 7.08,
+            "countdownTicks": 4,
+            "angleCorrectionDir": "Backward"
+        },
+        {
+            "floor": 298,
+            "eventType": "PositionTrack",
+            "positionOffset": [1, 0],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "justThisTile": false,
+            "editorOnly": false
+        },
+        {
+            "floor": 298,
+            "eventType": "SetSpeed",
+            "speedType": "Bpm",
+            "beatsPerMinute": 200,
+            "bpmMultiplier": 1,
+            "angleOffset": 0
+        },
+        {
+            "floor": 299,
+            "eventType": "PositionTrack",
+            "positionOffset": [1, 0],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "justThisTile": false,
+            "editorOnly": false
+        },
+        {
+            "floor": 299,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "KickRupture",
+            "hitsoundVolume": 50
+        },
+        {
+            "floor": 299,
+            "eventType": "Bookmark"
+        },
+        {
+            "floor": 302,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 305,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 317,
+            "eventType": "Pause",
+            "duration": 3,
+            "countdownTicks": 4,
+            "angleCorrectionDir": "Backward"
+        },
+        {
+            "floor": 318,
+            "eventType": "PositionTrack",
+            "positionOffset": [4, 0],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 0,
+            "scale": 100,
+            "opacity": 100,
+            "justThisTile": false,
+            "editorOnly": false
+        },
+        {
+            "floor": 320,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 322,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 324,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 327,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 329,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 331,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 337,
+            "eventType": "SetSpeed",
+            "speedType": "Multiplier",
+            "beatsPerMinute": 100,
+            "bpmMultiplier": 0.25,
+            "angleOffset": 0
+        },
+        {
+            "floor": 338,
+            "eventType": "Pause",
+            "duration": 10,
+            "countdownTicks": 4,
+            "angleCorrectionDir": "Backward"
+        },
+        {
+            "floor": 338,
+            "eventType": "SetSpeed",
+            "speedType": "Bpm",
+            "beatsPerMinute": 200,
+            "bpmMultiplier": 2,
+            "angleOffset": 0
+        },
+        {
+            "floor": 338,
+            "eventType": "Bookmark"
+        },
+        {
+            "floor": 338,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Kick",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 339,
+            "eventType": "PositionTrack",
+            "positionOffset": [5, 0],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 0,
+            "scale": 100,
+            "opacity": 100,
+            "justThisTile": false,
+            "editorOnly": false
+        },
+        {
+            "floor": 339,
+            "eventType": "PositionTrack",
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "scale": 0,
+            "opacity": 100,
+            "justThisTile": false,
+            "editorOnly": false
+        },
+        {
+            "floor": 339,
+            "eventType": "PositionTrack",
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "scale": 100,
+            "opacity": 100,
+            "justThisTile": false,
+            "editorOnly": true
+        },
+        {
+            "floor": 339,
+            "eventType": "Checkpoint",
+            "tileOffset": -1
+        },
+        {
+            "floor": 343,
+            "eventType": "PositionTrack",
+            "positionOffset": [1, 0],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "scale": 155,
+            "justThisTile": true,
+            "editorOnly": true
+        },
+        {
+            "floor": 344,
+            "eventType": "PositionTrack",
+            "positionOffset": [1, 0],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "scale": 155,
+            "justThisTile": true,
+            "editorOnly": true
+        },
+        {
+            "floor": 349,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 352,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 359,
+            "eventType": "PositionTrack",
+            "positionOffset": [1, 0],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "scale": 155,
+            "justThisTile": true,
+            "editorOnly": true
+        },
+        {
+            "floor": 361,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 368,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 379,
+            "eventType": "Bookmark"
+        },
+        {
+            "floor": 393,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 402,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 405,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 412,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 426,
+            "eventType": "Bookmark"
+        },
+        {
+            "floor": 438,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 449,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 469,
+            "eventType": "Pause",
+            "duration": 7.03,
+            "countdownTicks": 4,
+            "angleCorrectionDir": "Backward"
+        },
+        {
+            "floor": 469,
+            "eventType": "Checkpoint",
+            "tileOffset": 0
+        },
+        {
+            "floor": 470,
+            "eventType": "PositionTrack",
+            "positionOffset": [20, 0],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 0,
+            "scale": 100,
+            "opacity": 100,
+            "justThisTile": false,
+            "editorOnly": false
+        },
+        {
+            "floor": 470,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Kick",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 470,
+            "eventType": "Bookmark"
+        },
+        {
+            "floor": 494,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 499,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 524,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "KickRupture",
+            "hitsoundVolume": 75
+        },
+        {
+            "floor": 536,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Kick",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 560,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 565,
+            "eventType": "Twirl"
+        }
+    ]
+}

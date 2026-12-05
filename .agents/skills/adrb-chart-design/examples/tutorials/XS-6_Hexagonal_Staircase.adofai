@@ -1,0 +1,43 @@
+{
+    "angleData": [0, 300, 0, 300, 0, 300, 0, 300, 240, 180, 240, 180, 240, 180, 240, 180, 240, 300, 0, 300, 0, 300, 240, 180, 240, 180, 240, 300, 0, 300, 240, 180, 240, 300, 0, 300, 0],
+    "settings": {
+        "version": 15,
+        "song": "XS-6 Hexagonal Staircase ",
+        "artist": "",
+        "author": "",
+        "songFilename": "Party of spirits - 6 (Hexagonal Stairs).wav",
+        "bpm": 210,
+        "offset": 0,
+        "pitch": 100,
+        "countdownTicks": 4,
+        "separateCountdownTime": false,
+        "difficulty": 1,
+        "stickToFloors": true
+    },
+    "actions": [
+        {
+            "floor": 7,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 16,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 21,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 26,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 29,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 32,
+            "eventType": "Twirl"
+        }
+    ]
+}

@@ -1,0 +1,19 @@
+{
+    "angleData": [0, 0, 0, 0, 90, 180, 225, 270, 315, 0, 0, 0, 90, 225, 0, 90, 225, 0, 90, 180, 225, 270, 315, 0, 0, 90, 225, 0, 90, 225, 0, 0, 90, 180, 225, 270, 315, 0, 0],
+    "settings": {
+        "version": 18,
+        "song": "CI-2 Wotagei Routine",
+        "artist": "",
+        "author": "Team P.A.L. (CV: rKizCora) | Tutorial Music: Riya (CV: Riya 440Hz)",
+        "songFilename": "RIGtutorial2.ogg",
+        "bpm": 155,
+        "offset": 0,
+        "pitch": 100,
+        "countdownTicks": 4,
+        "separateCountdownTime": true,
+        "difficulty": 1,
+        "tileShape": "Long",
+        "stickToFloors": true
+    },
+    "actions": []
+}

@@ -1,0 +1,346 @@
+{
+    "angleData": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 60, 60, 180, 180, 180, 180, 180, 180, 240, 0, 60, 180, 180, 180, 180, 180, 180, 180, 180, 120, 120, 0, 0, 0, 0, 300, 180, 120, 120, 0, 0, 0, 0, 0, 0, 0, 0, 0, 60, 60, 180, 180, 180, 180, 180, 180, 180, 120, 0, 0, 0, 0, 0, 60, 60, 180, 180, 180, 180, 240, 0, 60, 60, 180, 180, 180, 180, 180, 180, 180, 180, 180, 120, 120, 0, 0, 0, 0, 0, 0, 300, 180, 120, 0, 0, 0, 0, 0, 0, 0, 0, 60, 60, 180, 180, 180, 180, 240, 0, 60, 60, 0, 0, 0, 0, 0, 0, 0, 0, 60, 60, 180, 180, 180, 180, 180, 180, 180, 120, 0, 0, 0, 0, 0, 0, 0, 0, 60, 60, 180, 180, 180, 180, 180, 180, 120, 0, 0, 0, 0, 240, 180, 240, 0, 0, 60, 60, 60, 0, 0, 60, 0, 0, 0, 60, 120, 180, 120, 60, 0, 60, 120, 180, 180, 120, 0, 0, 0, 0, 0, 0, 0, 240, 0, 0, 60, 60, 180, 240, 240, 240, 0, 240, 240, 240, 180, 180, 240, 0, 0, 240, 240, 180, 60, 60, 0, 0, 0, 60, 180, 240, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 60, 60, 180, 180, 240, 240, 240, 240, 0, 0, 0, 0, 240, 120, 0, 0, 60, 180, 240, 0, 300, 0, 300, 240, 180, 240, 180, 240, 300, 0, 300, 0, 300, 0, 300, 0, 300, 240, 180, 240, 180, 240, 300, 0, 300, 0, 300, 0, 300, 0, 300, 0, 300, 0, 0, 120, 240, 0, 0, 0, 120, 240, 0, 0, 0, 0, 270, 180, 90, 0, 0, 0, 90, 180, 270, 0, 0, 0, 0, 0, 0, 0, 270, 180, 90, 0, 0, 0, 90, 180, 270, 0, 0, 0, 0, 0, 0, 270, 0, 0, 90, 90, 180, 180, 270, 270, 0, 0, 90, 90, 180, 180, 270, 270, 0, 0, 0, 270, 0, 0, 90, 90, 180, 180, 270, 270, 0, 0, 90, 90, 180, 180, 270, 270, 0, 0, 0, 270, 0, 0, 90, 90, 180, 180, 270, 270, 0, 0, 90, 90, 180, 180, 270, 270, 0, 0, 0, 270, 0, 0, 90, 90, 180, 180, 270, 270, 0, 0, 90, 90, 180, 180, 270, 270, 0, 0, 0, 0, 0, 270, 0, 90, 225, 0, 0, 90, 0, 0, 45, 90, 135, 180, 270, 0, 0, 0, 90, 90, 225, 0, 90, 180, 90, 0, 0, 90, 225, 0, 0, 0, 0, 90, 180, 270, 0, 0, 0, 0, 0, 90, 180, 180, 270, 0, 0, 0, 0, 0, 0, 270, 0, 90, 225, 0, 0, 90, 0, 0, 45, 90, 135, 180, 270, 0, 0, 0, 90, 90, 225, 0, 90, 180, 90, 0, 0, 90, 225, 0, 0, 0, 0, 90, 180, 270, 0, 0, 0, 0, 0, 90, 180, 180, 270, 0, 0, 0, 0, 0, 0, 0, 240, 240, 180, 180, 240, 0, 0, 0, 240, 240, 180, 180, 240, 0, 0, 0, 240, 240, 180, 180, 240, 0, 0, 0, 240, 240, 180, 180, 240, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 90],
+    "settings": {
+        "version": 15,
+        "song": "XS-X Party of spirits",
+        "artist": "",
+        "author": "NumbEr07 + Firestix",
+        "songFilename": "Party_of_Spirits_ADOFAI_edit.ogg",
+        "bpm": 130,
+        "offset": 0,
+        "pitch": 100,
+        "countdownTicks": 4,
+        "separateCountdownTime": true,
+        "difficulty": 1,
+        "stickToFloors": false
+    },
+    "actions": [
+        {
+            "floor": 5,
+            "eventType": "SetSpeed",
+            "speedType": "Multiplier",
+            "beatsPerMinute": 100,
+            "bpmMultiplier": 2,
+            "angleOffset": 0
+        },
+        {
+            "floor": 25,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 43,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 53,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 61,
+            "eventType": "SetSpeed",
+            "speedType": "Bpm",
+            "beatsPerMinute": 130,
+            "bpmMultiplier": 1,
+            "angleOffset": 0
+        },
+        {
+            "floor": 62,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 64,
+            "eventType": "SetSpeed",
+            "speedType": "Multiplier",
+            "beatsPerMinute": 100,
+            "bpmMultiplier": 2,
+            "angleOffset": 0
+        },
+        {
+            "floor": 77,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 97,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 114,
+            "eventType": "Checkpoint",
+            "tileOffset": -1
+        },
+        {
+            "floor": 124,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 132,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 142,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 145,
+            "eventType": "Bookmark"
+        },
+        {
+            "floor": 149,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 150,
+            "eventType": "SetSpeed",
+            "speedType": "Bpm",
+            "beatsPerMinute": 130,
+            "bpmMultiplier": 1,
+            "angleOffset": 0
+        },
+        {
+            "floor": 152,
+            "eventType": "SetSpeed",
+            "speedType": "Multiplier",
+            "beatsPerMinute": 100,
+            "bpmMultiplier": 2,
+            "angleOffset": 0
+        },
+        {
+            "floor": 169,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 172,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 175,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 178,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 216,
+            "eventType": "SetSpeed",
+            "speedType": "Multiplier",
+            "beatsPerMinute": 100,
+            "bpmMultiplier": 0.5,
+            "angleOffset": 0
+        },
+        {
+            "floor": 217,
+            "eventType": "SetSpeed",
+            "speedType": "Bpm",
+            "beatsPerMinute": 260,
+            "bpmMultiplier": 1,
+            "angleOffset": 0
+        },
+        {
+            "floor": 220,
+            "eventType": "Checkpoint",
+            "tileOffset": 0
+        },
+        {
+            "floor": 245,
+            "eventType": "Bookmark"
+        },
+        {
+            "floor": 253,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 258,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 267,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 272,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 285,
+            "eventType": "SetSpeed",
+            "speedType": "Bpm",
+            "beatsPerMinute": 130,
+            "bpmMultiplier": 1,
+            "angleOffset": 0
+        },
+        {
+            "floor": 290,
+            "eventType": "SetSpeed",
+            "speedType": "Multiplier",
+            "beatsPerMinute": 100,
+            "bpmMultiplier": 0.5,
+            "angleOffset": 0
+        },
+        {
+            "floor": 291,
+            "eventType": "SetSpeed",
+            "speedType": "Multiplier",
+            "beatsPerMinute": 100,
+            "bpmMultiplier": 2,
+            "angleOffset": 0
+        },
+        {
+            "floor": 297,
+            "eventType": "SetSpeed",
+            "speedType": "Bpm",
+            "beatsPerMinute": 260,
+            "bpmMultiplier": 1,
+            "angleOffset": 0
+        },
+        {
+            "floor": 325,
+            "eventType": "Bookmark"
+        },
+        {
+            "floor": 347,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "Fade",
+            "beatsAhead": 6,
+            "trackDisappearAnimation": "None",
+            "beatsBehind": 4
+        },
+        {
+            "floor": 347,
+            "eventType": "Bookmark"
+        },
+        {
+            "floor": 348,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "None",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "None",
+            "beatsBehind": 4
+        },
+        {
+            "floor": 367,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "Fade",
+            "beatsAhead": 6,
+            "trackDisappearAnimation": "None",
+            "beatsBehind": 4
+        },
+        {
+            "floor": 367,
+            "eventType": "Bookmark"
+        },
+        {
+            "floor": 368,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "None",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "None",
+            "beatsBehind": 4
+        },
+        {
+            "floor": 387,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "Fade",
+            "beatsAhead": 6,
+            "trackDisappearAnimation": "None",
+            "beatsBehind": 4
+        },
+        {
+            "floor": 387,
+            "eventType": "Bookmark"
+        },
+        {
+            "floor": 388,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "None",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "None",
+            "beatsBehind": 4
+        },
+        {
+            "floor": 407,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "Fade",
+            "beatsAhead": 6,
+            "trackDisappearAnimation": "None",
+            "beatsBehind": 4
+        },
+        {
+            "floor": 408,
+            "eventType": "Checkpoint",
+            "tileOffset": 0
+        },
+        {
+            "floor": 408,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "None",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "None",
+            "beatsBehind": 4
+        },
+        {
+            "floor": 409,
+            "eventType": "SetSpeed",
+            "speedType": "Bpm",
+            "beatsPerMinute": 130,
+            "bpmMultiplier": 1,
+            "angleOffset": 0
+        },
+        {
+            "floor": 431,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 433,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 439,
+            "eventType": "SetSpeed",
+            "speedType": "Multiplier",
+            "beatsPerMinute": 100,
+            "bpmMultiplier": 2,
+            "angleOffset": 0
+        },
+        {
+            "floor": 459,
+            "eventType": "SetSpeed",
+            "speedType": "Bpm",
+            "beatsPerMinute": 130,
+            "bpmMultiplier": 1,
+            "angleOffset": 0
+        },
+        {
+            "floor": 481,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 483,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 489,
+            "eventType": "SetSpeed",
+            "speedType": "Multiplier",
+            "beatsPerMinute": 100,
+            "bpmMultiplier": 2,
+            "angleOffset": 0
+        },
+        {
+            "floor": 541,
+            "eventType": "SetSpeed",
+            "speedType": "Bpm",
+            "beatsPerMinute": 130,
+            "bpmMultiplier": 1,
+            "angleOffset": 0
+        },
+        {
+            "floor": 541,
+            "eventType": "Bookmark"
+        },
+        {
+            "floor": 557,
+            "eventType": "Bookmark"
+        }
+    ]
+}

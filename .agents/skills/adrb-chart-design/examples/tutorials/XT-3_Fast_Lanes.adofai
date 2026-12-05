@@ -1,0 +1,92 @@
+{
+    "angleData": [0, 0, 135, 270, 0, 90, 90, 90, 225, 0, 90, 180, 180, 180, 180, 180, 180, 45, 270, 180, 90, 90, 90, 315, 180, 90, 0, 0, 0, 0, 0, 0, 135, 270, 0, 90, 90, 90, 225, 0, 90, 180, 180, 180, 180, 180, 180, 45, 270, 180, 90, 90, 90, 315, 180, 90, 0, 0, 0, 0, 90, 180],
+    "settings": {
+        "version": 15,
+        "song": "Fast Lanes",
+        "artist": "XT-3",
+        "author": "Author",
+        "songFilename": "XT-3.ogg",
+        "bpm": 150,
+        "offset": 0,
+        "pitch": 100,
+        "countdownTicks": 4,
+        "separateCountdownTime": true,
+        "difficulty": 1,
+        "tileShape": "Long",
+        "stickToFloors": false
+    },
+    "actions": [
+        {
+            "floor": 12,
+            "eventType": "SetSpeed",
+            "speedType": "Multiplier",
+            "beatsPerMinute": 100,
+            "bpmMultiplier": 2,
+            "angleOffset": 0
+        },
+        {
+            "floor": 14,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 16,
+            "eventType": "SetSpeed",
+            "speedType": "Multiplier",
+            "beatsPerMinute": 100,
+            "bpmMultiplier": 0.5,
+            "angleOffset": 0
+        },
+        {
+            "floor": 27,
+            "eventType": "SetSpeed",
+            "speedType": "Multiplier",
+            "beatsPerMinute": 1,
+            "bpmMultiplier": 2,
+            "angleOffset": 0
+        },
+        {
+            "floor": 29,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 31,
+            "eventType": "SetSpeed",
+            "speedType": "Multiplier",
+            "beatsPerMinute": 100,
+            "bpmMultiplier": 0.5,
+            "angleOffset": 0
+        },
+        {
+            "floor": 42,
+            "eventType": "SetSpeed",
+            "speedType": "Multiplier",
+            "beatsPerMinute": 1,
+            "bpmMultiplier": 2,
+            "angleOffset": 0
+        },
+        {
+            "floor": 44,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 46,
+            "eventType": "SetSpeed",
+            "speedType": "Multiplier",
+            "beatsPerMinute": 100,
+            "bpmMultiplier": 0.5,
+            "angleOffset": 0
+        },
+        {
+            "floor": 57,
+            "eventType": "SetSpeed",
+            "speedType": "Multiplier",
+            "beatsPerMinute": 1,
+            "bpmMultiplier": 2,
+            "angleOffset": 0
+        },
+        {
+            "floor": 58,
+            "eventType": "Twirl"
+        }
+    ]
+}

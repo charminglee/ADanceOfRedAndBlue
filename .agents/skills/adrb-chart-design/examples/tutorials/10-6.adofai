@@ -1,0 +1,19 @@
+{
+    "angleData": [0, 0, 45, 90, 135, 180, 60, 0, 0, 0, 45, 90, 135, 180, 60, 0, 0, 0, 0, 0, 0, 240, 240, 240, 180, 225, 270, 315, 0, 240, 240, 240, 180, 225, 270, 315, 0, 0],
+    "settings": {
+        "version": 15,
+        "song": "",
+        "artist": "",
+        "author": "",
+        "songFilename": "10-6.ogg",
+        "bpm": 160,
+        "offset": 20,
+        "pitch": 100,
+        "countdownTicks": 4,
+        "separateCountdownTime": true,
+        "difficulty": 1,
+        "tileShape": "Long",
+        "stickToFloors": true
+    },
+    "actions": []
+}

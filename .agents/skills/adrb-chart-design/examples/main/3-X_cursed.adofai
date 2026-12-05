@@ -1,0 +1,941 @@
+{
+    "angleData": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 270, 180, 180, 180, 180, 180, 180, 180, 180, 270, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 999, 180, 180, 180, 180, 180, 180, 180, 180, 180, 90, 0, 0, 0, 0, 0, 0, 0, 0, 90, 180, 180, 180, 180, 180, 180, 180, 180, 180, 180, 180, 180, 180, 999, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 270, 180, 180, 180, 180, 180, 180, 180, 180, 270, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 270, 180, 270, 0, 270, 180, 270, 0, 270, 180, 270, 0, 0, 0, 0, 0, 270, 180, 270, 0, 270, 180, 270, 0, 270, 180, 270, 0, 0, 0, 0, 0, 999, 180, 180, 180, 180, 90, 0, 90, 180, 90, 0, 90, 180, 90, 0, 90, 180, 180, 180, 180, 180, 999, 0, 0, 0, 0, 270, 180, 270, 0, 270, 180, 270, 0, 270, 180, 270, 0, 0, 0, 0, 0, 90, 0, 270, 0, 90, 0, 270, 0, 90, 0, 270, 0, 90, 0, 270, 0, 90, 0, 270, 0, 90, 0, 270, 0, 90, 0, 0, 0, 999, 180, 180, 270, 180, 90, 180, 270, 180, 90, 180, 270, 180, 90, 180, 270, 180, 90, 180, 270, 180, 90, 180, 270, 180, 90, 180, 270, 180, 180, 180, 180, 180, 999, 0, 0, 0, 0, 999, 180, 180, 180, 180, 90, 0, 90, 180, 90, 0, 90, 180, 90, 0, 90, 180, 180, 180, 180, 180, 999, 0, 0, 0, 0, 270, 180, 270, 0, 270, 180, 270, 0, 270, 180, 270, 0, 0, 0, 0, 0, 90, 0, 270, 0, 90, 0, 270, 0, 90, 0, 270, 0, 90, 0, 270, 0, 90, 0, 270, 0, 90, 0, 270, 0, 90, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 270, 180, 270, 0, 0, 0, 0, 999, 180, 180, 180, 90, 0, 90, 180, 180, 180, 180, 999, 0, 0, 0, 270, 180, 270, 0, 0, 0, 0, 0, 270, 180, 270, 0, 0, 0, 0, 0, 270, 180, 270, 0, 0, 0, 0, 0, 270, 180, 999, 90, 180, 180, 180, 180, 180, 90, 0, 90, 180, 180, 180, 180, 180, 999, 0, 0, 0, 0, 270, 180, 270, 0, 0, 0, 0, 0, 270, 180, 270, 0, 0, 90, 0, 0, 270, 180, 270, 0, 0, 90, 0, 0, 270, 180, 270, 0, 0, 90, 0, 0, 270, 180, 270, 0, 0, 90, 0, 0, 270, 180, 999, 90, 180, 180, 270, 180, 180, 90, 0, 90, 180, 180, 270, 180, 180, 90, 0, 90, 180, 180, 270, 180, 180, 90, 0, 90, 180, 180, 270, 180, 180, 90, 0, 90, 180, 180, 180, 180, 180, 90, 0, 90, 180, 180, 180, 180, 180, 90, 0, 90, 180, 180, 180, 180, 180, 90, 0, 90, 180, 180, 180, 180, 180, 180, 180, 180, 180, 180, 180, 180, 270, 180, 90, 180, 270, 180, 90, 180, 270, 180, 90, 180, 270, 180, 90, 180, 270, 180, 90, 180, 270, 180, 90, 180, 270, 180, 180, 180, 180, 180, 90, 0, 90, 180, 90, 0, 90, 180, 90, 0, 90, 180, 180, 180, 180, 180, 90, 0, 90, 180, 90, 0, 90, 180, 90, 0, 90, 180, 180, 180, 180, 180, 180, 180, 180, 180, 180, 90, 0, 0, 0, 0, 0, 0, 0, 0, 90, 180, 180, 180, 180, 180, 180, 180, 180, 180, 180, 180, 180, 180, 999, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 270, 180, 180, 180, 180, 180, 180, 180, 180, 270, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 270, 180, 270, 0, 270, 180, 270, 0, 270, 180, 270, 0, 0, 0, 0, 0, 270, 180, 270, 0, 270, 180, 270, 0, 270, 180, 270, 0, 0, 0, 0, 0, 90, 0, 270, 0, 90, 0, 270, 0, 90, 0, 270, 0, 90, 0, 270, 0, 90, 0, 270, 0, 90, 0, 270, 0, 90, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 270, 180, 270, 0, 0, 0, 0, 0, 270, 180, 270, 0, 0, 0, 0, 0, 270, 180, 270, 0, 0, 0, 0, 0, 270, 180, 270, 0, 0, 90, 0, 0, 270, 180, 270, 0, 0, 90, 0, 0, 270, 180, 270, 0, 0, 90, 0, 0, 270, 180, 270, 0, 0, 90, 0, 0, 270, 180],
+    "settings": {
+        "version": 15,
+        "song": "3-X? [[3J-X.title]]",
+        "artist": "",
+        "author": "Firestix",
+        "songFilename": "3-x_vhs_final.ogg",
+        "bpm": 180,
+        "offset": 8000,
+        "pitch": 100,
+        "countdownTicks": 4,
+        "separateCountdownTime": true,
+        "difficulty": 5,
+        "stickToFloors": false
+    },
+    "actions": [
+        {
+            "floor": 1,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "None",
+            "hitsoundVolume": 1
+        },
+        {
+            "floor": 32,
+            "eventType": "SetPlanetRotation",
+            "ease": "OutSine",
+            "easeParts": 1,
+            "easePartBehavior": "Mirror"
+        },
+        {
+            "floor": 33,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 33,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "Extend",
+            "beatsAhead": 4,
+            "trackDisappearAnimation": "Fade",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 33,
+            "eventType": "SetPlanetRotation",
+            "ease": "InSine",
+            "easeParts": 1,
+            "easePartBehavior": "Mirror"
+        },
+        {
+            "floor": 34,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "None",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "Fade",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 34,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, -3],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 0,
+            "scale": 100,
+            "opacity": 100,
+            "justThisTile": false,
+            "editorOnly": true
+        },
+        {
+            "floor": 35,
+            "eventType": "SetPlanetRotation",
+            "ease": "Linear",
+            "easeParts": 1,
+            "easePartBehavior": "Mirror"
+        },
+        {
+            "floor": 65,
+            "eventType": "SetPlanetRotation",
+            "ease": "OutSine",
+            "easeParts": 1,
+            "easePartBehavior": "Mirror"
+        },
+        {
+            "floor": 65,
+            "eventType": "SetSpeed",
+            "speedType": "Bpm",
+            "beatsPerMinute": 180,
+            "bpmMultiplier": 1,
+            "angleOffset": 0
+        },
+        {
+            "floor": 66,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 66,
+            "eventType": "SetPlanetRotation",
+            "ease": "InSine",
+            "easeParts": 1,
+            "easePartBehavior": "Mirror"
+        },
+        {
+            "floor": 67,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "None",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "None",
+            "beatsBehind": 4
+        },
+        {
+            "floor": 67,
+            "eventType": "SetSpeed",
+            "speedType": "Bpm",
+            "beatsPerMinute": 180,
+            "bpmMultiplier": 1,
+            "angleOffset": 0
+        },
+        {
+            "floor": 67,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, -3],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 0,
+            "scale": 100,
+            "opacity": 100,
+            "justThisTile": false,
+            "editorOnly": true
+        },
+        {
+            "floor": 68,
+            "eventType": "SetPlanetRotation",
+            "ease": "Linear",
+            "easeParts": 1,
+            "easePartBehavior": "Mirror"
+        },
+        {
+            "floor": 110,
+            "eventType": "SetSpeed",
+            "speedType": "Bpm",
+            "beatsPerMinute": 180,
+            "bpmMultiplier": 1,
+            "angleOffset": 0
+        },
+        {
+            "floor": 130,
+            "eventType": "SetPlanetRotation",
+            "ease": "OutSine",
+            "easeParts": 1,
+            "easePartBehavior": "Mirror"
+        },
+        {
+            "floor": 130,
+            "eventType": "SetSpeed",
+            "speedType": "Bpm",
+            "beatsPerMinute": 180,
+            "bpmMultiplier": 1,
+            "angleOffset": 0
+        },
+        {
+            "floor": 131,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 131,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "Extend",
+            "beatsAhead": 4,
+            "trackDisappearAnimation": "Fade",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 131,
+            "eventType": "SetPlanetRotation",
+            "ease": "InSine",
+            "easeParts": 1,
+            "easePartBehavior": "Mirror"
+        },
+        {
+            "floor": 132,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "None",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "Fade",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 132,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, -7],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 0,
+            "scale": 100,
+            "opacity": 100,
+            "justThisTile": false,
+            "editorOnly": true
+        },
+        {
+            "floor": 133,
+            "eventType": "SetPlanetRotation",
+            "ease": "Linear",
+            "easeParts": 1,
+            "easePartBehavior": "Mirror"
+        },
+        {
+            "floor": 151,
+            "eventType": "SetPlanetRotation",
+            "ease": "OutSine",
+            "easeParts": 1,
+            "easePartBehavior": "Mirror"
+        },
+        {
+            "floor": 152,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 152,
+            "eventType": "SetPlanetRotation",
+            "ease": "InSine",
+            "easeParts": 1,
+            "easePartBehavior": "Mirror"
+        },
+        {
+            "floor": 153,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "None",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "None",
+            "beatsBehind": 4
+        },
+        {
+            "floor": 153,
+            "eventType": "SetPlanetRotation",
+            "ease": "Linear",
+            "easeParts": 1,
+            "easePartBehavior": "Mirror"
+        },
+        {
+            "floor": 153,
+            "eventType": "SetSpeed",
+            "speedType": "Bpm",
+            "beatsPerMinute": 180,
+            "bpmMultiplier": 1,
+            "angleOffset": 0
+        },
+        {
+            "floor": 153,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, -7],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 0,
+            "scale": 100,
+            "opacity": 100,
+            "justThisTile": false,
+            "editorOnly": true
+        },
+        {
+            "floor": 168,
+            "eventType": "SetSpeed",
+            "speedType": "Bpm",
+            "beatsPerMinute": 180,
+            "bpmMultiplier": 1,
+            "angleOffset": 0
+        },
+        {
+            "floor": 200,
+            "eventType": "SetPlanetRotation",
+            "ease": "OutSine",
+            "easeParts": 1,
+            "easePartBehavior": "Mirror"
+        },
+        {
+            "floor": 200,
+            "eventType": "SetSpeed",
+            "speedType": "Bpm",
+            "beatsPerMinute": 180,
+            "bpmMultiplier": 1,
+            "angleOffset": 0
+        },
+        {
+            "floor": 201,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 201,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "Extend",
+            "beatsAhead": 4,
+            "trackDisappearAnimation": "Fade",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 201,
+            "eventType": "SetPlanetRotation",
+            "ease": "InSine",
+            "easeParts": 1,
+            "easePartBehavior": "Mirror"
+        },
+        {
+            "floor": 202,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "None",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "Fade",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 202,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, -2],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 0,
+            "scale": 100,
+            "opacity": 100,
+            "justThisTile": false,
+            "editorOnly": true
+        },
+        {
+            "floor": 203,
+            "eventType": "SetPlanetRotation",
+            "ease": "Linear",
+            "easeParts": 1,
+            "easePartBehavior": "Mirror"
+        },
+        {
+            "floor": 233,
+            "eventType": "SetPlanetRotation",
+            "ease": "OutSine",
+            "easeParts": 1,
+            "easePartBehavior": "Mirror"
+        },
+        {
+            "floor": 234,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 234,
+            "eventType": "SetPlanetRotation",
+            "ease": "InSine",
+            "easeParts": 1,
+            "easePartBehavior": "Mirror"
+        },
+        {
+            "floor": 235,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "None",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "None",
+            "beatsBehind": 4
+        },
+        {
+            "floor": 235,
+            "eventType": "SetSpeed",
+            "speedType": "Bpm",
+            "beatsPerMinute": 180,
+            "bpmMultiplier": 1,
+            "angleOffset": 0
+        },
+        {
+            "floor": 235,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, -1],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 0,
+            "scale": 100,
+            "opacity": 100,
+            "justThisTile": false,
+            "editorOnly": true
+        },
+        {
+            "floor": 236,
+            "eventType": "SetPlanetRotation",
+            "ease": "Linear",
+            "easeParts": 1,
+            "easePartBehavior": "Mirror"
+        },
+        {
+            "floor": 238,
+            "eventType": "SetPlanetRotation",
+            "ease": "OutSine",
+            "easeParts": 1,
+            "easePartBehavior": "Mirror"
+        },
+        {
+            "floor": 238,
+            "eventType": "SetSpeed",
+            "speedType": "Bpm",
+            "beatsPerMinute": 180,
+            "bpmMultiplier": 1,
+            "angleOffset": 0
+        },
+        {
+            "floor": 238,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "None",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "Fade",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 239,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 239,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "Fade",
+            "beatsAhead": 8,
+            "trackDisappearAnimation": "Fade",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 239,
+            "eventType": "SetPlanetRotation",
+            "ease": "InSine",
+            "easeParts": 1,
+            "easePartBehavior": "Mirror"
+        },
+        {
+            "floor": 240,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "None",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "Fade",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 240,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, -7],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 0,
+            "scale": 100,
+            "opacity": 100,
+            "justThisTile": false,
+            "editorOnly": true
+        },
+        {
+            "floor": 241,
+            "eventType": "SetPlanetRotation",
+            "ease": "Linear",
+            "easeParts": 1,
+            "easePartBehavior": "Mirror"
+        },
+        {
+            "floor": 259,
+            "eventType": "SetPlanetRotation",
+            "ease": "OutSine",
+            "easeParts": 1,
+            "easePartBehavior": "Mirror"
+        },
+        {
+            "floor": 260,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 260,
+            "eventType": "SetPlanetRotation",
+            "ease": "InSine",
+            "easeParts": 1,
+            "easePartBehavior": "Mirror"
+        },
+        {
+            "floor": 261,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "None",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "None",
+            "beatsBehind": 4
+        },
+        {
+            "floor": 261,
+            "eventType": "SetSpeed",
+            "speedType": "Bpm",
+            "beatsPerMinute": 180,
+            "bpmMultiplier": 1,
+            "angleOffset": 0
+        },
+        {
+            "floor": 261,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, -7],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 0,
+            "scale": 100,
+            "opacity": 100,
+            "justThisTile": false,
+            "editorOnly": true
+        },
+        {
+            "floor": 262,
+            "eventType": "SetPlanetRotation",
+            "ease": "Linear",
+            "easeParts": 1,
+            "easePartBehavior": "Mirror"
+        },
+        {
+            "floor": 312,
+            "eventType": "Checkpoint",
+            "tileOffset": 0
+        },
+        {
+            "floor": 314,
+            "eventType": "SetSpeed",
+            "speedType": "Bpm",
+            "beatsPerMinute": 180,
+            "bpmMultiplier": 1,
+            "angleOffset": 0
+        },
+        {
+            "floor": 324,
+            "eventType": "SetPlanetRotation",
+            "ease": "OutSine",
+            "easeParts": 1,
+            "easePartBehavior": "Mirror"
+        },
+        {
+            "floor": 324,
+            "eventType": "SetSpeed",
+            "speedType": "Bpm",
+            "beatsPerMinute": 180,
+            "bpmMultiplier": 1,
+            "angleOffset": 0
+        },
+        {
+            "floor": 325,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 325,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "Extend",
+            "beatsAhead": 4,
+            "trackDisappearAnimation": "Fade",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 325,
+            "eventType": "SetPlanetRotation",
+            "ease": "InSine",
+            "easeParts": 1,
+            "easePartBehavior": "Mirror"
+        },
+        {
+            "floor": 326,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "None",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "Fade",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 326,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, -3],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 0,
+            "scale": 100,
+            "opacity": 100,
+            "justThisTile": false,
+            "editorOnly": true
+        },
+        {
+            "floor": 327,
+            "eventType": "SetPlanetRotation",
+            "ease": "Linear",
+            "easeParts": 1,
+            "easePartBehavior": "Mirror"
+        },
+        {
+            "floor": 335,
+            "eventType": "SetPlanetRotation",
+            "ease": "OutSine",
+            "easeParts": 1,
+            "easePartBehavior": "Mirror"
+        },
+        {
+            "floor": 336,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 336,
+            "eventType": "SetPlanetRotation",
+            "ease": "InSine",
+            "easeParts": 1,
+            "easePartBehavior": "Mirror"
+        },
+        {
+            "floor": 337,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "None",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "None",
+            "beatsBehind": 4
+        },
+        {
+            "floor": 337,
+            "eventType": "SetSpeed",
+            "speedType": "Bpm",
+            "beatsPerMinute": 180,
+            "bpmMultiplier": 1,
+            "angleOffset": 0
+        },
+        {
+            "floor": 337,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, -3],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 0,
+            "scale": 100,
+            "opacity": 100,
+            "justThisTile": false,
+            "editorOnly": true
+        },
+        {
+            "floor": 338,
+            "eventType": "SetPlanetRotation",
+            "ease": "Linear",
+            "easeParts": 1,
+            "easePartBehavior": "Mirror"
+        },
+        {
+            "floor": 351,
+            "eventType": "SetSpeed",
+            "speedType": "Bpm",
+            "beatsPerMinute": 180,
+            "bpmMultiplier": 1,
+            "angleOffset": 0
+        },
+        {
+            "floor": 365,
+            "eventType": "SetPlanetRotation",
+            "ease": "OutSine",
+            "easeParts": 1,
+            "easePartBehavior": "Mirror"
+        },
+        {
+            "floor": 365,
+            "eventType": "SetSpeed",
+            "speedType": "Bpm",
+            "beatsPerMinute": 180,
+            "bpmMultiplier": 1,
+            "angleOffset": 0
+        },
+        {
+            "floor": 366,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 366,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "Extend",
+            "beatsAhead": 4,
+            "trackDisappearAnimation": "Fade",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 366,
+            "eventType": "SetPlanetRotation",
+            "ease": "InSine",
+            "easeParts": 1,
+            "easePartBehavior": "Mirror"
+        },
+        {
+            "floor": 367,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "None",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "Fade",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 367,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, -3],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 0,
+            "scale": 100,
+            "opacity": 100,
+            "justThisTile": false,
+            "editorOnly": true
+        },
+        {
+            "floor": 368,
+            "eventType": "SetPlanetRotation",
+            "ease": "Linear",
+            "easeParts": 1,
+            "easePartBehavior": "Mirror"
+        },
+        {
+            "floor": 380,
+            "eventType": "SetPlanetRotation",
+            "ease": "OutSine",
+            "easeParts": 1,
+            "easePartBehavior": "Mirror"
+        },
+        {
+            "floor": 381,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 381,
+            "eventType": "SetPlanetRotation",
+            "ease": "InSine",
+            "easeParts": 1,
+            "easePartBehavior": "Mirror"
+        },
+        {
+            "floor": 382,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "None",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "None",
+            "beatsBehind": 4
+        },
+        {
+            "floor": 382,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, -3],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 0,
+            "scale": 100,
+            "opacity": 100,
+            "justThisTile": false,
+            "editorOnly": true
+        },
+        {
+            "floor": 383,
+            "eventType": "SetPlanetRotation",
+            "ease": "Linear",
+            "easeParts": 1,
+            "easePartBehavior": "Mirror"
+        },
+        {
+            "floor": 427,
+            "eventType": "SetPlanetRotation",
+            "ease": "OutSine",
+            "easeParts": 1,
+            "easePartBehavior": "Mirror"
+        },
+        {
+            "floor": 427,
+            "eventType": "Checkpoint",
+            "tileOffset": 0
+        },
+        {
+            "floor": 428,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 428,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "Extend",
+            "beatsAhead": 4,
+            "trackDisappearAnimation": "Fade",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 428,
+            "eventType": "SetPlanetRotation",
+            "ease": "InSine",
+            "easeParts": 1,
+            "easePartBehavior": "Mirror"
+        },
+        {
+            "floor": 429,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "None",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "Fade",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 429,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, -3],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 0,
+            "scale": 100,
+            "opacity": 100,
+            "justThisTile": false,
+            "editorOnly": true
+        },
+        {
+            "floor": 430,
+            "eventType": "SetPlanetRotation",
+            "ease": "Linear",
+            "easeParts": 1,
+            "easePartBehavior": "Mirror"
+        },
+        {
+            "floor": 492,
+            "eventType": "Checkpoint",
+            "tileOffset": -1
+        },
+        {
+            "floor": 587,
+            "eventType": "SetPlanetRotation",
+            "ease": "OutSine",
+            "easeParts": 1,
+            "easePartBehavior": "Mirror"
+        },
+        {
+            "floor": 587,
+            "eventType": "Checkpoint",
+            "tileOffset": 0
+        },
+        {
+            "floor": 588,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 588,
+            "eventType": "SetPlanetRotation",
+            "ease": "InSine",
+            "easeParts": 1,
+            "easePartBehavior": "Mirror"
+        },
+        {
+            "floor": 589,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "None",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "None",
+            "beatsBehind": 4
+        },
+        {
+            "floor": 589,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, -7],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 0,
+            "scale": 100,
+            "opacity": 100,
+            "justThisTile": false,
+            "editorOnly": true
+        },
+        {
+            "floor": 590,
+            "eventType": "SetPlanetRotation",
+            "ease": "Linear",
+            "easeParts": 1,
+            "easePartBehavior": "Mirror"
+        },
+        {
+            "floor": 617,
+            "eventType": "SetSpeed",
+            "speedType": "Bpm",
+            "beatsPerMinute": 220,
+            "bpmMultiplier": 1,
+            "angleOffset": 0
+        },
+        {
+            "floor": 617,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "Extend",
+            "beatsAhead": 4,
+            "trackDisappearAnimation": "None",
+            "beatsBehind": 4
+        },
+        {
+            "floor": 618,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "None",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "None",
+            "beatsBehind": 4
+        },
+        {
+            "floor": 684,
+            "eventType": "Checkpoint",
+            "tileOffset": 0
+        },
+        {
+            "floor": 732,
+            "eventType": "SetSpeed",
+            "speedType": "Bpm",
+            "beatsPerMinute": 180,
+            "bpmMultiplier": 1,
+            "angleOffset": 0
+        },
+        {
+            "floor": 732,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "Extend",
+            "beatsAhead": 4,
+            "trackDisappearAnimation": "None",
+            "beatsBehind": 4
+        },
+        {
+            "floor": 733,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "None",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "None",
+            "beatsBehind": 4
+        }
+    ]
+}

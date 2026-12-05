@@ -1,0 +1,131 @@
+{
+    "angleData": [0, 0, 0, 0, 0, 0, 0, 180, 180, 180, 180, 180, 0, 180, 180, 180, 180, 180, 0, 180, 0, 0, 180, 0, 0],
+    "settings": {
+        "version": 11,
+        "song": "XI-3 Turnaround Ladder",
+        "artist": "",
+        "author": "Rikri",
+        "songFilename": "2.ogg",
+        "bpm": 250,
+        "offset": 0,
+        "pitch": 100,
+        "countdownTicks": 4,
+        "separateCountdownTime": "Enabled",
+        "difficulty": 1,
+        "stickToFloors": "Enabled"
+    },
+    "actions": [
+        {
+            "floor": 8,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, 1],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 0,
+            "scale": 100,
+            "opacity": 100,
+            "justThisTile": "Disabled",
+            "editorOnly": "Disabled"
+        },
+        {
+            "floor": 13,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, 1],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 0,
+            "scale": 100,
+            "opacity": 100,
+            "justThisTile": "Disabled",
+            "editorOnly": "Disabled"
+        },
+        {
+            "floor": 14,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, 1],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 0,
+            "scale": 100,
+            "opacity": 100,
+            "justThisTile": "Disabled",
+            "editorOnly": "Disabled"
+        },
+        {
+            "floor": 19,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, 1],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 0,
+            "scale": 100,
+            "opacity": 100,
+            "justThisTile": "Disabled",
+            "editorOnly": "Disabled"
+        },
+        {
+            "floor": 20,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, 1],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 0,
+            "scale": 100,
+            "opacity": 100,
+            "justThisTile": "Disabled",
+            "editorOnly": "Disabled"
+        },
+        {
+            "floor": 21,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, 1],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 0,
+            "scale": 100,
+            "opacity": 100,
+            "justThisTile": "Disabled",
+            "editorOnly": "Disabled"
+        },
+        {
+            "floor": 23,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, 1],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 0,
+            "scale": 100,
+            "opacity": 100,
+            "justThisTile": "Disabled",
+            "editorOnly": "Disabled"
+        },
+        {
+            "floor": 24,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, 1],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 0,
+            "scale": 100,
+            "opacity": 100,
+            "justThisTile": "Disabled",
+            "editorOnly": "Disabled"
+        }
+    ]
+}

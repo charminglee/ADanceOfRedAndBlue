@@ -1,0 +1,172 @@
+{
+    "angleData": [0, 0, 90, 180, 180, 180, 180, 270, 0, 90, 90, 180, 0, 0, 0, 270, 0, 0, 270, 180, 180, 180, 0, 0, 0, 270, 0, 60, 120, 180, 180, 180, 0, 0, 0, 180, 0, 90, 180, 180, 180, 0, 180, 180, 270, 0, 0, 180, 0, 180, 270, 0, 0, 0, 180, 0, 90, 180, 180, 180, 180, 180, 180, 90, 0],
+    "settings": {
+        "version": 15,
+        "song": "Unlimited Flexibility",
+        "artist": "XT-6",
+        "author": "Author",
+        "songFilename": "XT-6.ogg",
+        "bpm": 250,
+        "offset": 960,
+        "pitch": 100,
+        "countdownTicks": 4,
+        "separateCountdownTime": true,
+        "difficulty": 1,
+        "tileShape": "Long",
+        "stickToFloors": true
+    },
+    "actions": [
+        {
+            "floor": 13,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, 2],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "justThisTile": false,
+            "editorOnly": false
+        },
+        {
+            "floor": 20,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "Fade",
+            "beatsAhead": 6,
+            "trackDisappearAnimation": "None",
+            "beatsBehind": 4
+        },
+        {
+            "floor": 23,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, 3],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "justThisTile": false,
+            "editorOnly": false
+        },
+        {
+            "floor": 33,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, 1],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "justThisTile": false,
+            "editorOnly": false
+        },
+        {
+            "floor": 36,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, 1],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "justThisTile": false,
+            "editorOnly": false
+        },
+        {
+            "floor": 37,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, 1],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "justThisTile": false,
+            "editorOnly": false
+        },
+        {
+            "floor": 42,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, 1],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "justThisTile": false,
+            "editorOnly": false
+        },
+        {
+            "floor": 43,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, 2],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "justThisTile": false,
+            "editorOnly": false
+        },
+        {
+            "floor": 48,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, 2],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "justThisTile": false,
+            "editorOnly": false
+        },
+        {
+            "floor": 49,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, 1],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "justThisTile": false,
+            "editorOnly": false
+        },
+        {
+            "floor": 50,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, 2],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "justThisTile": false,
+            "editorOnly": false
+        },
+        {
+            "floor": 55,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, 1],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "justThisTile": false,
+            "editorOnly": false
+        },
+        {
+            "floor": 56,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, 1],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "justThisTile": false,
+            "editorOnly": false
+        },
+        {
+            "floor": 60,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "None",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "None",
+            "beatsBehind": 4
+        },
+        {
+            "floor": 62,
+            "eventType": "Twirl"
+        }
+    ]
+}

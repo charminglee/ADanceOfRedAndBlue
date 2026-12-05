@@ -1,0 +1,39 @@
+{
+    "angleData": [0, 0, 0, 90, 180, 270, 0, 60, 120, 180, 180, 180, 120, 60, 0, 60, 120, 180, 270, 0, 90, 180, 90, 180, 180, 270, 0, 60, 120, 180, 120, 60, 0, 60, 120, 180, 270, 0, 0, 60, 120, 180, 120, 60, 0],
+    "settings": {
+        "version": 11,
+        "song": "XI-5 Quick Rhythm Switchup",
+        "artist": "",
+        "author": "Rikri",
+        "songFilename": "3b.ogg",
+        "bpm": 250,
+        "offset": 0,
+        "pitch": 100,
+        "countdownTicks": 4,
+        "separateCountdownTime": "Enabled",
+        "difficulty": 1,
+        "stickToFloors": "Enabled"
+    },
+    "actions": [
+        {
+            "floor": 10,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 15,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 30,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 33,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 42,
+            "eventType": "Twirl"
+        }
+    ]
+}

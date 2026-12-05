@@ -1,0 +1,1176 @@
+{
+    "angleData": [0, 0, 0, 45, 90, 90, 135, 180, 225, 270, 0, 0, 0, 45, 90, 90, 135, 180, 225, 270, 0, 157.5, 0, -180, 90, 0, 157.5, 0, 157.5, 180, 22.5, 180, 90, 0, 0, 157.5, 90, 0, 0, 157.5, 90, 0, 0, 157.5, -90, 0, 0, 0, 0, 0, 0, 0, 0, 157.5, 999, 0, 0, 0, 0, 0, 0, 0, 0, 157.5, 999, 0, 0, 0, 0, 0, 0, 0, 0, 157.5, 999, 0, 0, 0, 0, 0, 0, 0, 0, 157.5, 999, 0, 0, 0, 0, 0, 0, 0, 0, 157.5, 270, 0, 270, 180, 270, 0, 270, 180, 22.5, 270, 180, 270, 0, 270, 180, 270, 0, 157.5, 270, 0, 270, 180, 270, 0, 270, 180, 22.5, 270, 180, 270, 0, 270, 180, 270, 0, 150, 999, 0, 0, 0, 0, 150, 999, 0, 0, 0, 0, 150, 999, 0, 0, 150, 999, 0, 0, 150, 999, 0, 0, 150, 999, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 90, 180, 90, 0, 90, 180, 90, 0, 157.5, 0, 157.5, 180, 90, 0, -157.5, 90, 90, 0, -157.5, 90, 0, 90, 180, 337.5, 90, 90, 180, 337.5, 90, 180, 90, 0, -157.5, 90, 90, 0, -157.5, 90, 0, 0, 157.5, 0, 157.5, 180, 90, 0, -157.5, 90, 90, 0, -157.5, 90, 0, 0, 157.5, 90, 247.5, 180, 22.5, 0, 135, 0, 135, 0, 90, 180, 0, 157.5, 0, 157.5, 180, 90, 0, -157.5, 90, 90, 0, -157.5, 90, 0, 90, 180, 337.5, 90, 90, 180, 337.5, 90, 180, 90, 0, -157.5, 90, 90, 0, -157.5, 90, 0, 0, 157.5, 0, 0, 90, 180, 337.5, 90, 90, 180, 180, 180, 22.5, 0, 90, 90, 180, 270, 0, 0, 0, 0, 0, -180, -337.5, 0, 90, 180, 337.5, 90, 90, 180, 22.5, 0, 0, 157.5, 90, 180, -337.5, 0, 0, 157.5, 90, 180, -337.5, 0, 0, 157.5, 0, 157.5, 180, 90, 0, -157.5, 90, 90, 0, 157.5, 180, 180, 22.5, 90, 0, 157.5, 180, 180, 22.5, 180, 30, 0, 0, 0, 0, -157.5, 90, 0, 90, 180, 337.5, 90, 90, 180, 22.5, 90, 0, 157.5, 180, 180, 337.5, 90, 180, 90, 0, -157.5, 90, 90, 0, 157.5, 90, 180, 22.5, 0, 0, 157.5, 0, 0, 157.5, 0, 0, 157.5, 180, 180, 22.5, 90, -67.5, 0, 157.5, 180, 45, 180, 45, 180, 180, 22.5, 180, 22.5, 0, 157.5, 180, 22.5, 0, 0, 157.5, 0, 157.5, 180, 180, 22.5, 180, 22.5, 0, 0, 157.5, 0, 157.5, 0, 157.5, 0, 0, 157.5, 0, 0, 157.5, 180, 22.5, 0, 0, 90, 180, -337.5, 0, 0, 157.5, 0, 157.5, 180, 180, 22.5, 0, 0, 157.5, 180, 180, 22.5, 0, 90, 180, 22.5, 0, 0, 157.5, 180, 180, 22.5, 0, 0, 157.5, 180, 90, 0, 157.5, 180, 180, 180, 90, 90, 0, 270, 180, 135, 90, 0, 0, 0, 150, 180, 30, 180, 180, 30, 0, 0, 150, 180, 180, 180, 30, 0, 0, 150, 180, 30, 180, 30, 0, 0, 150, 180, 180, 30, 0, 0, 150, 180, 180, 30, 0, 0, 0, 150, 180, 180, 30, 0, 150, 180, 180, 30, 0, 0, 150, 180, 180, 0, 150, 180, 180, 30, 0, 0, 0, 150, 180, 180, 30, 0, 150, 0, 150, 180, 180, 22.5, 90, -67.5, 0, 157.5, 180, 45, 180, 45, 180, 90, 0, 180, 30, 0, -180, 180, 180, 180, 30, 0, 0, 0, 150, 180, 180, 30, 0, 150, 0, 150, 180, 180, 30, 0, 0, 150, 180, 180, 30, 0, 0, 150, 180, 180, 180, 30, 0, 0, 150, 180, 30, 0, 0, 150, 180, 180, 22.5, 90, -67.5, 0, 157.5, 180, 22.5, 90, -67.5, 0, 157.5, 180, 22.5, 90, -67.5, 0, 157.5, 180, 180, 90, 0, 0, 0, 157.5, 180, 180, 22.5, 0, 0, 157.5, 180, 180, 22.5, 0, 0, 157.5, 180, 180, 22.5, 0, 0, 157.5, 180, 180, 22.5, 0, 0, 157.5, 180, 180, 22.5, 0, 0, 157.5, 180, 180, 22.5, 0, 0, 157.5, 180, 180, 22.5, 0, 0, 157.5, 180, 180, 22.5, 0, 0, 150, 0, 150, 0, 150, 0, 150, 0, 150, 0, 150, 0, 150, 0, 150, 0, 150, 0, 150, 0, 150, 0, 150, 0, 150, 0, 150, 0, 150, 0, 150, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 90, 180, 90, 0, 90, 180, 90, 0, 90, 180, 90, 0, 0, 0, 157.5, 180, 180, 22.5, 0, 90, 180, 337.5, 90, 180, 90, 0, 157.5, 180, 180, 22.5, 0, 0, 157.5, 180, 90, 0, -157.5, 90, 0, 90, 180, 22.5, 0, 0, 157.5, 0, 157.5, 180, 90, 0, -157.5, 90, 0, 0, 157.5, 180, 180, 22.5, 180, 22.5, 0, 0, 157.5, 180, 180, 337.5, 90, 180, 337.5, 90, 180, 22.5, 0, 0, 157.5, 180, 90, 0, -157.5, 90, 0, 90, 180, 22.5, 0, 0, 157.5, 180, 180, 22.5, 0, 90, 180, 337.5, 90, 180, 90, 0, 157.5, 180, 180, 22.5, 180, 22.5, 90, -67.5, 0, 157.5, 180, 22.5, 0, 157.5, 0, 157.5, 180, 22.5, 180, 45, 180, 45, 180, 90, 0, 157.5, 180, 22.5, 0, 157.5, 0, 157.5, 180, 90, 0, 157.5, 0, 157.5, 180, 180, 22.5, 180, 22.5, 0, 90, 180, 22.5, 180, 22.5, 0, 0, 157.5, 0, 157.5, 180, 180, 22.5, 180, 22.5, 0, 0, 157.5, 0, 157.5, 180, 22.5, 180, 22.5, 0, 157.5, 180, 22.5, 0, 157.5, 0, 157.5, 180, 90, 0, 157.5, 0, 157.5, 180, 180, 22.5, 180, 22.5, 0, 90, 180, 22.5, 180, 22.5, 0, 0, 157.5, 180, 22.5, 0, 157.5, 180, 22.5, 0, 157.5, 90, 247.5, 180, 22.5, 0, 157.5, 0, 0, 0, 0, 0, 0, 0, 157.5, 0, 157.5, 180, 90, 0, -157.5, 90, 90, 0, 157.5, 180, 180, 22.5, 0, 90, 180, 337.5, 90, 180, 90, 0, -157.5, 90, 90, 0, 157.5, 180, 180, 22.5, 0, 0, 157.5, 180, 90, 0, -157.5, 90, 90, 0, 157.5, 180, 180, 22.5, 90, 0, 157.5, 180, 180, 337.5, 90, 0, 157.5, 180, 90, 0, 157.5, 180, 90, 0, -157.5, 90, 90, 0, -157.5, 90, 0, 0, 157.5, 180, 45, 0, 157.5, 180, 90, 0, -157.5, 90, 0, 90, 180, 22.5, 0, 0, 157.5, 180, 180, 22.5, 180, 180, 60, 300, 180, 180, 60, 300, 180, 180, 60, 300, 180, 22.5, 90, -67.5, 0, 157.5, 180, 45, 180, 45, 180, 90, 0, 157.5, 0, 157.5, 180, 22.5, 0, 157.5, 180, 180, 22.5, 180, 22.5, 0, 0, 157.5, 0, 157.5, 180, 180, 22.5, 180, 22.5, 180, 22.5, 180, 22.5, 0, 0, 157.5, 180, 180, 22.5, 0, 0, 157.5, 90, 180, 22.5, 0, 0, 157.5, 0, 157.5, 0, 157.5, 0, 0, 0, 90, 180, 22.5, 0, 157.5, 0, 0, 0, 157.5, 90, 247.5, 180, 22.5, 0, 150, 0, 150, 0, 150, 0, 150, 0, 150, 0, 150, 0, 150, 0, 150, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    "settings": {
+        "version": 19,
+        "song": "CE-TX Dramatic Entrance!",
+        "artist": "",
+        "author": "SaJabe, ChyaRyam, TeoC",
+        "songFilename": "dramaticentrance.ogg",
+        "bpm": 160,
+        "offset": 3000,
+        "pitch": 100,
+        "countdownTicks": 4,
+        "separateCountdownTime": true,
+        "difficulty": 1,
+        "tileShape": "Long",
+        "stickToFloors": true
+    },
+    "actions": [
+        {
+            "floor": 21,
+            "eventType": "SetSpeed",
+            "speedType": "Multiplier",
+            "beatsPerMinute": 100,
+            "bpmMultiplier": 2,
+            "angleOffset": 0
+        },
+        {
+            "floor": 30,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 32,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 96,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 98,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 100,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 105,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 107,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 109,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 114,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 116,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 118,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 123,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 125,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 127,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 129,
+            "eventType": "SetSpeed",
+            "speedType": "Multiplier",
+            "beatsPerMinute": 100,
+            "bpmMultiplier": 2,
+            "angleOffset": 0
+        },
+        {
+            "floor": 165,
+            "eventType": "SetSpeed",
+            "speedType": "Multiplier",
+            "beatsPerMinute": 100,
+            "bpmMultiplier": 0.5,
+            "angleOffset": 0
+        },
+        {
+            "floor": 167,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 169,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 171,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 172,
+            "eventType": "Checkpoint",
+            "tileOffset": 0
+        },
+        {
+            "floor": 173,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 177,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 186,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 195,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 205,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 209,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 219,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 223,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 225,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 226,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 227,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 228,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 229,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 236,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 245,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 254,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 264,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 275,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 277,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 285,
+            "eventType": "Checkpoint",
+            "tileOffset": 0
+        },
+        {
+            "floor": 286,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 289,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 295,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 298,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 301,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 304,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 307,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 310,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 314,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 320,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 323,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 326,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 329,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 331,
+            "eventType": "SetSpeed",
+            "speedType": "Multiplier",
+            "beatsPerMinute": 100,
+            "bpmMultiplier": 2,
+            "angleOffset": 0
+        },
+        {
+            "floor": 336,
+            "eventType": "SetSpeed",
+            "speedType": "Multiplier",
+            "beatsPerMinute": 100,
+            "bpmMultiplier": 0.5,
+            "angleOffset": 0
+        },
+        {
+            "floor": 339,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 345,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 348,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 354,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 360,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 363,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 366,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 375,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 379,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 381,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 382,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 383,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 384,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 386,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 390,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 392,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 395,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 400,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 405,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 417,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 420,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 422,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 425,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 430,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 433,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 436,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 438,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 440,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 443,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 446,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 449,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 451,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 453,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 456,
+            "eventType": "SetSpeed",
+            "speedType": "Multiplier",
+            "beatsPerMinute": 100,
+            "bpmMultiplier": 0.5,
+            "angleOffset": 0
+        },
+        {
+            "floor": 457,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 465,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 466,
+            "eventType": "Checkpoint",
+            "tileOffset": 0
+        },
+        {
+            "floor": 467,
+            "eventType": "SetSpeed",
+            "speedType": "Multiplier",
+            "beatsPerMinute": 100,
+            "bpmMultiplier": 4,
+            "angleOffset": 0
+        },
+        {
+            "floor": 469,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 475,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 479,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 482,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 484,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 489,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 492,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 495,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 498,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 502,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 505,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 507,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 510,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 513,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 520,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 524,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 527,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 529,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 534,
+            "eventType": "SetSpeed",
+            "speedType": "Multiplier",
+            "beatsPerMinute": 100,
+            "bpmMultiplier": 0.5,
+            "angleOffset": 0
+        },
+        {
+            "floor": 534,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 538,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 540,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 541,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 542,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 543,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 544,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 547,
+            "eventType": "SetSpeed",
+            "speedType": "Multiplier",
+            "beatsPerMinute": 100,
+            "bpmMultiplier": 2,
+            "angleOffset": 0
+        },
+        {
+            "floor": 547,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, 0.5],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "justThisTile": false,
+            "editorOnly": false
+        },
+        {
+            "floor": 557,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 560,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 562,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 567,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 570,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 573,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 576,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 580,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 583,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 585,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 588,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 591,
+            "eventType": "SetSpeed",
+            "speedType": "Multiplier",
+            "beatsPerMinute": 100,
+            "bpmMultiplier": 0.5,
+            "angleOffset": 0
+        },
+        {
+            "floor": 591,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 595,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 597,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 601,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 603,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 607,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 610,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 614,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 617,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 620,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 623,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 626,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 629,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 632,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 635,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 638,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 641,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 644,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 647,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 650,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 653,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 656,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 659,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 661,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 662,
+            "eventType": "SetSpeed",
+            "speedType": "Multiplier",
+            "beatsPerMinute": 100,
+            "bpmMultiplier": 2,
+            "angleOffset": 0
+        },
+        {
+            "floor": 710,
+            "eventType": "SetSpeed",
+            "speedType": "Multiplier",
+            "beatsPerMinute": 100,
+            "bpmMultiplier": 0.5,
+            "angleOffset": 0
+        },
+        {
+            "floor": 712,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 714,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 716,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 718,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 720,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 723,
+            "eventType": "Checkpoint",
+            "tileOffset": 0
+        },
+        {
+            "floor": 724,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 727,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 729,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 734,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 736,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 739,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 742,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 744,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 749,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 751,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 754,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 758,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 764,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 767,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 772,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 781,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 784,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 786,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 791,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 793,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 796,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 799,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 801,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 806,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 808,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 811,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 817,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 819,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 821,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 825,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 828,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 829,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 830,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 831,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 833,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 835,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 837,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 841,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 843,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 848,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 852,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 854,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 859,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 864,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 869,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 873,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 877,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 879,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 881,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 885,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 887,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 892,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 896,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 898,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 903,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 905,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 907,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 909,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 911,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 915,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 917,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 924,
+            "eventType": "Checkpoint",
+            "tileOffset": 0
+        },
+        {
+            "floor": 929,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 935,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 938,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 940,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 945,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 951,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 954,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 957,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 959,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 965,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 968,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 971,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 979,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 981,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 983,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 993,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 995,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 997,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 999,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 1004,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 1006,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 1009,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 1012,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 1030,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 1032,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 1033,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 1034,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 1035,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 1036,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 1038,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 1042,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 1044,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 1047,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 1052,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 1057,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 1066,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 1069,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 1072,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 1075,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 1078,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 1086,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 1090,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 1098,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 1100,
+            "eventType": "SetSpeed",
+            "speedType": "Multiplier",
+            "beatsPerMinute": 100,
+            "bpmMultiplier": 2,
+            "angleOffset": 0
+        },
+        {
+            "floor": 1100,
+            "eventType": "Twirl"
+        }
+    ]
+}

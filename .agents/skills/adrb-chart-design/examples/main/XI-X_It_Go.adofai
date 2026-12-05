@@ -1,0 +1,1644 @@
+{
+    "angleData": [0, 0, 0, 90, 180, 270, 270, 0, 0, 270, 180, 90, 0, 270, 180, 180, 180, 270, 270, 0, 90, 180, 270, 0, 0, 0, 90, 0, 0, 270, 270, 0, 0, 90, 90, 0, 0, 90, 180, 270, 270, 270, 270, 0, 0, 90, 180, 270, 270, 0, 0, 270, 180, 90, 0, 270, 180, 180, 180, 270, 270, 0, 90, 180, 270, 0, 0, 0, 90, 0, 0, 270, 270, 270, 180, 270, 0, 0, 0, 90, 180, 270, 270, 270, 0, 0, 0, 90, 180, 270, 270, 0, 0, 270, 180, 90, 0, 270, 180, 180, 180, 270, 270, 0, 90, 180, 270, 0, 0, 0, 90, 0, 0, 270, 270, 0, 0, 90, 90, 0, 0, 90, 180, 270, 270, 270, 270, 0, 0, 90, 180, 270, 270, 0, 0, 270, 180, 90, 0, 270, 180, 180, 180, 270, 270, 0, 90, 180, 270, 0, 0, 0, 90, 0, 0, 270, 0, 270, 315, 0, 45, 90, 270, 225, 0, 225, 0, 0, 0, 180, 90, 0, 0, 90, 0, 270, 0, 90, 0, 270, 0, 90, 0, 0, 0, 0, 0, 180, 0, 270, 180, 180, 180, 270, 0, 0, 180, 0, 270, 180, 270, 270, 0, 90, 0, 270, 0, 90, 0, 270, 0, 0, 270, 180, 180, 270, 0, 270, 180, 180, 180, 180, 0, 180, 270, 0, 270, 270, 0, 90, 180, 180, 180, 180, 180, 180, 180, 270, 0, 0, 0, 270, 180, 90, 0, 0, 0, 0, 0, 0, 0, 270, 0, 0, 0, 270, 180, 180, 180, 180, 180, 180, 180, 270, 0, 0, 270, 180, 180, 180, 180, 180, 180, 90, 0, 270, 180, 180, 180, 270, 0, 0, 0, 0, 0, 180, 180, 270, 0, 90, 180, 180, 270, 180, 180, 90, 180, 270, 180, 90, 180, 180, 180, 180, 270, 0, 0, 270, 180, 0, 0, 0, 180, 270, 0, 0, 0, 0, 0, 0, 0, 270, 0, 180, 270, 0, 90, 180, 180, 180, 180, 180, 180, 0, 180, 180, 0, 0, 0, 0, 180, 270, 0, 0, 0, 0, 0, 0, 0, 270, 0, 180, 270, 0, 270, 180, 180, 180, 180, 180, 180, 180, 180, 270, 0, 0, 270, 180, 270, 0, 180, 270, 0, 0, 0, 0, 0, 0, 0, 270, 0, 180, 270, 0, 90, 180, 180, 180, 180, 180, 180, 0, 0, 270, 180, 270, 0, 270, 180, 270, 0, 270, 180, 270, 0, 270, 180, 0, 90, 180, 180, 180, 180, 180, 180, 180, 90, 180, 0, 270, 180, 270, 180, 180, 180, 180, 180, 180, 180, 180, 180, 180, 180, 180, 180, 180, 225, 270, 270, 270, 0, 45, 90, 180, 180, 180, 225, 270, 270, 0, 90, 180, 270, 315, 0, 0, 0, 315, 270, 180, 180, 90, 0, 270, 225, 180, 270, 315, 0, 270, 45, 180, 270, 0, 0, 0, 135, 270, 0, 0, 0, 0, 0, 0, 0, 270, 180, 0, 0, 0, 0, 270, 180, 180, 270, 0, 0, 270, 180, 0, 0, 0, 0, 0, 90, 0, 0, 0, 0, 0, 180, 0, 0, 180, 0, 180, 0, 0, 0, 0, 0, 180, 0, 0, 0, 0, 0, 180, 0, 0, 0, 90, 0, 60, 120, 180, 270, 0, 90, 180, 180, 180, 180, 90, 0, 0, 90, 180, 270, 0, 90, 180, 180, 90, 90, 180, 180, 270, 0, 60, 120, 180, 120, 60, 0, 60, 120, 180, 90, 180, 180, 180, 180, 180, 180, 180, 180, 180, 180, 180, 180, 180, 180, 180, 0, 180, 180, 180, 180, 180, 180, 180, 180, 0, 0, 0, 0, 0, 0, 180, 180, 90, 0, 0, 90, 180, 180, 90, 0, 270, 180, 90, 0, 0, 90, 180, 180, 90, 0, 0, 90, 180, 180, 180, 180, 90, 0, 0, 90, 180, 180, 90, 0, 270, 180, 90, 0, 0, 90, 180, 180, 180, 180, 180, 270, 0, 90, 180, 180, 90, 0, 0, 90, 180, 180, 90, 0, 270, 180, 90, 0, 0, 90, 180, 180, 90, 0, 0, 90, 180, 180, 90, 0, 0, 90, 180, 180, 90, 0, 270, 180, 90, 0, 0, 90, 180, 180, 90, 0, 0, 90, 180, 180, 90, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 90, 0, 270, 0, 90, 0, 270, 0, 0, 0, 180, 270, 0, 0, 0, 0, 0, 0, 0, 270, 0, 180, 270, 0, 90, 180, 180, 180, 180, 180, 180, 0, 180, 180, 0, 0, 0, 0, 180, 270, 0, 0, 0, 0, 0, 0, 0, 270, 0, 180, 270, 0, 270, 180, 180, 180, 180, 180, 180, 180, 180, 270, 0, 0, 270, 180, 270, 0, 180, 270, 0, 0, 0, 0, 0, 0, 0, 270, 0, 180, 270, 0, 90, 180, 180, 180, 180, 180, 180, 0, 0, 270, 180, 270, 0, 270, 180, 270, 0, 270, 180, 270, 0, 270, 180, 0, 90, 180, 180, 180, 180, 180, 180, 180, 90, 180, 0, 270, 180, 270, 180, 180, 180, 180, 180, 180, 180, 180, 180, 270, 0, 270, 180, 270, 0, 270, 180, 270, 0, 0, 0, 90, 180, 270, 270, 0, 0, 270, 180, 90, 0, 270, 180, 180, 180, 270, 270, 0, 90, 180, 270, 0, 0, 0, 90, 0, 0, 270, 270, 0, 0, 90, 90, 0, 0, 90, 180, 270, 270, 270, 270, 0, 0, 90, 180, 270, 270, 0, 0, 270, 180, 90, 0, 270, 180, 180, 180, 270, 270, 0, 90, 180, 270, 0, 0, 0, 90, 0, 0, 270, 0, 180, 180, 270, 0, 270, 180, 180, 180, 180, 0, 90, 180, 180, 90, 180, 270, 180, 90, 180, 270, 180, 90, 180, 180, 180, 180, 180, 0, 180, 270, 0, 0, 0, 270, 180, 180, 0, 180, 270, 0, 270, 270, 180, 90, 180, 270, 180, 90, 180, 270, 180, 180, 270, 0, 0, 270, 180, 270, 0, 0, 0, 0, 180, 0, 270, 180, 270, 270, 180, 90, 0, 0, 0, 0, 0, 0, 0, 180, 180, 270, 0, 90, 180, 180, 180, 180, 180, 180, 180, 270, 180, 180, 180, 270, 0, 0, 0, 0, 0, 0, 0, 270, 180, 180, 270, 0, 0, 0, 0, 0, 0, 90, 180, 270, 0, 0, 0, 270, 180, 180, 180, 180, 180, 0, 0, 270, 180, 90, 0, 0, 270, 0, 0, 90, 0, 270, 0, 90, 0, 0, 0, 0, 270, 180, 180, 270, 0, 300, 240, 180, 240, 300, 0, 180, 270, 0, 0, 0, 0, 0, 0, 0, 270, 0, 180, 270, 0, 90, 180, 180, 180, 180, 180, 180, 0, 180, 180, 0, 0, 0, 0, 180, 270, 0, 0, 0, 0, 0, 0, 0, 270, 0, 180, 270, 0, 270, 180, 180, 180, 180, 180, 180, 180, 180, 270, 0, 0, 270, 180, 270, 0, 180, 270, 0, 0, 0, 0, 0, 0, 0, 270, 0, 180, 270, 0, 90, 180, 180, 180, 180, 180, 180, 0, 0, 270, 180, 270, 0, 270, 180, 270, 0, 270, 180, 270, 0, 270, 180, 0, 90, 180, 180, 180, 180, 180, 180, 180, 90, 180, 0, 270, 180, 270, 180, 180, 180, 180, 180, 180, 180, 180, 180, 270, 0, 270, 180, 270, 0, 270, 180, 270, 0, 0, 0, 90, 180, 270, 270, 0, 0, 270, 180, 90, 0, 270, 180, 180, 180, 270, 270, 0, 90, 180, 270, 0, 0],
+    "settings": {
+        "version": 11,
+        "song": "XI-X It Go",
+        "artist": "",
+        "author": "Rikri",
+        "songFilename": "itgo_fix_q10.ogg",
+        "bpm": 320.474,
+        "offset": 0,
+        "pitch": 100,
+        "countdownTicks": 4,
+        "separateCountdownTime": "Enabled",
+        "difficulty": 8,
+        "stickToFloors": "Enabled"
+    },
+    "actions": [
+        {
+            "floor": 8,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 16,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 50,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 58,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 83,
+            "eventType": "Bookmark"
+        },
+        {
+            "floor": 92,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 100,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 134,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 142,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 157,
+            "eventType": "SetSpeed",
+            "speedType": "Multiplier",
+            "beatsPerMinute": 100,
+            "bpmMultiplier": 0.5
+        },
+        {
+            "floor": 157,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "None",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "None",
+            "beatsBehind": 4
+        },
+        {
+            "floor": 159,
+            "eventType": "Checkpoint",
+            "tileOffset": 0
+        },
+        {
+            "floor": 159,
+            "eventType": "Bookmark"
+        },
+        {
+            "floor": 162,
+            "eventType": "SetSpeed",
+            "speedType": "Multiplier",
+            "beatsPerMinute": 100,
+            "bpmMultiplier": 0.5
+        },
+        {
+            "floor": 165,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 166,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 167,
+            "eventType": "SetSpeed",
+            "speedType": "Multiplier",
+            "beatsPerMinute": 100,
+            "bpmMultiplier": 4
+        },
+        {
+            "floor": 168,
+            "eventType": "Checkpoint",
+            "tileOffset": 0
+        },
+        {
+            "floor": 168,
+            "eventType": "Bookmark"
+        },
+        {
+            "floor": 170,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, 1],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 0,
+            "scale": 100,
+            "opacity": 100,
+            "justThisTile": "Disabled",
+            "editorOnly": "Disabled"
+        },
+        {
+            "floor": 174,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 176,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 178,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 180,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 182,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 188,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, -1],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 0,
+            "scale": 100,
+            "opacity": 100,
+            "justThisTile": "Disabled",
+            "editorOnly": "Disabled"
+        },
+        {
+            "floor": 189,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, -1],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 0,
+            "scale": 100,
+            "opacity": 100,
+            "justThisTile": "Disabled",
+            "editorOnly": "Disabled"
+        },
+        {
+            "floor": 197,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, -1],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 0,
+            "scale": 100,
+            "opacity": 100,
+            "justThisTile": "Disabled",
+            "editorOnly": "Disabled"
+        },
+        {
+            "floor": 198,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, -1],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 0,
+            "scale": 100,
+            "opacity": 100,
+            "justThisTile": "Disabled",
+            "editorOnly": "Disabled"
+        },
+        {
+            "floor": 200,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 204,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 206,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 208,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 210,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 214,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 219,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 223,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, -1],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 0,
+            "scale": 100,
+            "opacity": 100,
+            "justThisTile": "Disabled",
+            "editorOnly": "Disabled"
+        },
+        {
+            "floor": 224,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, -1],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 0,
+            "scale": 100,
+            "opacity": 100,
+            "justThisTile": "Disabled",
+            "editorOnly": "Disabled"
+        },
+        {
+            "floor": 226,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "Fade",
+            "beatsAhead": 8,
+            "trackDisappearAnimation": "Fade",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 234,
+            "eventType": "Checkpoint",
+            "tileOffset": 0
+        },
+        {
+            "floor": 234,
+            "eventType": "Bookmark"
+        },
+        {
+            "floor": 235,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "None",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "None",
+            "beatsBehind": 4
+        },
+        {
+            "floor": 235,
+            "eventType": "EditorComment",
+            "comment": "rat1: 39.2 -37.4nnrat2: 40.3 -38.2nnrat3: 41.4 -39"
+        },
+        {
+            "floor": 240,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 259,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 265,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 286,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, -1],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 0,
+            "scale": 100,
+            "opacity": 100,
+            "justThisTile": "Disabled",
+            "editorOnly": "Disabled"
+        },
+        {
+            "floor": 286,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 293,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 296,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 298,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 300,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 306,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 311,
+            "eventType": "Checkpoint",
+            "tileOffset": 0
+        },
+        {
+            "floor": 311,
+            "eventType": "Bookmark"
+        },
+        {
+            "floor": 323,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 324,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, -1],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 0,
+            "scale": 100,
+            "opacity": 100,
+            "justThisTile": "Disabled",
+            "editorOnly": "Disabled"
+        },
+        {
+            "floor": 334,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, -1],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 0,
+            "scale": 100,
+            "opacity": 100,
+            "justThisTile": "Disabled",
+            "editorOnly": "Disabled"
+        },
+        {
+            "floor": 335,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, -1],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 0,
+            "scale": 100,
+            "opacity": 100,
+            "justThisTile": "Disabled",
+            "editorOnly": "Disabled"
+        },
+        {
+            "floor": 337,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, -1],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 0,
+            "scale": 100,
+            "opacity": 100,
+            "justThisTile": "Disabled",
+            "editorOnly": "Disabled"
+        },
+        {
+            "floor": 340,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 351,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 361,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 368,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 370,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 370,
+            "eventType": "Bookmark"
+        },
+        {
+            "floor": 381,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 382,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, -1],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 0,
+            "scale": 100,
+            "opacity": 100,
+            "justThisTile": "Disabled",
+            "editorOnly": "Disabled"
+        },
+        {
+            "floor": 389,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 395,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 397,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 399,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 401,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 403,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 405,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 422,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 435,
+            "eventType": "Checkpoint",
+            "tileOffset": 0
+        },
+        {
+            "floor": 435,
+            "eventType": "Bookmark"
+        },
+        {
+            "floor": 436,
+            "eventType": "SetSpeed",
+            "speedType": "Multiplier",
+            "beatsPerMinute": 100,
+            "bpmMultiplier": 0.5
+        },
+        {
+            "floor": 455,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 466,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 480,
+            "eventType": "Checkpoint",
+            "tileOffset": 0
+        },
+        {
+            "floor": 481,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "None",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "None",
+            "beatsBehind": 4
+        },
+        {
+            "floor": 481,
+            "eventType": "SetSpeed",
+            "speedType": "Bpm",
+            "beatsPerMinute": 320.5,
+            "bpmMultiplier": 1
+        },
+        {
+            "floor": 482,
+            "eventType": "Bookmark"
+        },
+        {
+            "floor": 493,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 496,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 511,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, 1],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 0,
+            "scale": 100,
+            "opacity": 100,
+            "justThisTile": "Disabled",
+            "editorOnly": "Disabled"
+        },
+        {
+            "floor": 512,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, 1],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 0,
+            "scale": 100,
+            "opacity": 100,
+            "justThisTile": "Disabled",
+            "editorOnly": "Disabled"
+        },
+        {
+            "floor": 514,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, 1],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 0,
+            "scale": 100,
+            "opacity": 100,
+            "justThisTile": "Disabled",
+            "editorOnly": "Disabled"
+        },
+        {
+            "floor": 515,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, 1],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 0,
+            "scale": 100,
+            "opacity": 100,
+            "justThisTile": "Disabled",
+            "editorOnly": "Disabled"
+        },
+        {
+            "floor": 516,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, 1],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 0,
+            "scale": 100,
+            "opacity": 100,
+            "justThisTile": "Disabled",
+            "editorOnly": "Disabled"
+        },
+        {
+            "floor": 517,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, 1],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 0,
+            "scale": 100,
+            "opacity": 100,
+            "justThisTile": "Disabled",
+            "editorOnly": "Disabled"
+        },
+        {
+            "floor": 522,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, 1],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 0,
+            "scale": 100,
+            "opacity": 100,
+            "justThisTile": "Disabled",
+            "editorOnly": "Disabled"
+        },
+        {
+            "floor": 523,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, 1],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 0,
+            "scale": 100,
+            "opacity": 100,
+            "justThisTile": "Disabled",
+            "editorOnly": "Disabled"
+        },
+        {
+            "floor": 528,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, 1],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 0,
+            "scale": 100,
+            "opacity": 100,
+            "justThisTile": "Disabled",
+            "editorOnly": "Disabled"
+        },
+        {
+            "floor": 528,
+            "eventType": "Checkpoint",
+            "tileOffset": 0
+        },
+        {
+            "floor": 528,
+            "eventType": "Bookmark"
+        },
+        {
+            "floor": 529,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, 1],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 0,
+            "scale": 100,
+            "opacity": 100,
+            "justThisTile": "Disabled",
+            "editorOnly": "Disabled"
+        },
+        {
+            "floor": 542,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 545,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 562,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 565,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 570,
+            "eventType": "Bookmark"
+        },
+        {
+            "floor": 585,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, 1],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 0,
+            "scale": 100,
+            "opacity": 100,
+            "justThisTile": "Disabled",
+            "editorOnly": "Disabled"
+        },
+        {
+            "floor": 586,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, 1],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 0,
+            "scale": 100,
+            "opacity": 100,
+            "justThisTile": "Disabled",
+            "editorOnly": "Disabled"
+        },
+        {
+            "floor": 594,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, 1],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 0,
+            "scale": 100,
+            "opacity": 100,
+            "justThisTile": "Disabled",
+            "editorOnly": "Disabled"
+        },
+        {
+            "floor": 599,
+            "eventType": "Checkpoint",
+            "tileOffset": 0
+        },
+        {
+            "floor": 599,
+            "eventType": "Bookmark"
+        },
+        {
+            "floor": 600,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, 1],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 0,
+            "scale": 100,
+            "opacity": 100,
+            "justThisTile": "Disabled",
+            "editorOnly": "Disabled"
+        },
+        {
+            "floor": 600,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 603,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 606,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 614,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 616,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 619,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 624,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 627,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 630,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 638,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 649,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 651,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 654,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 662,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 664,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 667,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 670,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 673,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 676,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 684,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 686,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 689,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 692,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 695,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 696,
+            "eventType": "Checkpoint",
+            "tileOffset": 0
+        },
+        {
+            "floor": 699,
+            "eventType": "SetSpeed",
+            "speedType": "Multiplier",
+            "beatsPerMinute": 100,
+            "bpmMultiplier": 2
+        },
+        {
+            "floor": 699,
+            "eventType": "Bookmark"
+        },
+        {
+            "floor": 707,
+            "eventType": "Bookmark"
+        },
+        {
+            "floor": 715,
+            "eventType": "Bookmark"
+        },
+        {
+            "floor": 723,
+            "eventType": "Bookmark"
+        },
+        {
+            "floor": 731,
+            "eventType": "Bookmark"
+        },
+        {
+            "floor": 739,
+            "eventType": "Bookmark"
+        },
+        {
+            "floor": 747,
+            "eventType": "Bookmark"
+        },
+        {
+            "floor": 755,
+            "eventType": "Bookmark"
+        },
+        {
+            "floor": 763,
+            "eventType": "Bookmark"
+        },
+        {
+            "floor": 771,
+            "eventType": "Bookmark"
+        },
+        {
+            "floor": 779,
+            "eventType": "Bookmark"
+        },
+        {
+            "floor": 787,
+            "eventType": "Bookmark"
+        },
+        {
+            "floor": 795,
+            "eventType": "Bookmark"
+        },
+        {
+            "floor": 803,
+            "eventType": "Bookmark"
+        },
+        {
+            "floor": 806,
+            "eventType": "Checkpoint",
+            "tileOffset": 8
+        },
+        {
+            "floor": 807,
+            "eventType": "SetSpeed",
+            "speedType": "Multiplier",
+            "beatsPerMinute": 100,
+            "bpmMultiplier": 0.5
+        },
+        {
+            "floor": 808,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 810,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 812,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 814,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 815,
+            "eventType": "SetSpeed",
+            "speedType": "Multiplier",
+            "beatsPerMinute": 100,
+            "bpmMultiplier": 0.5
+        },
+        {
+            "floor": 816,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 817,
+            "eventType": "SetSpeed",
+            "speedType": "Multiplier",
+            "beatsPerMinute": 100,
+            "bpmMultiplier": 2
+        },
+        {
+            "floor": 817,
+            "eventType": "Bookmark"
+        },
+        {
+            "floor": 828,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 829,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, -1],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 0,
+            "scale": 100,
+            "opacity": 100,
+            "justThisTile": "Disabled",
+            "editorOnly": "Disabled"
+        },
+        {
+            "floor": 839,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, -1],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 0,
+            "scale": 100,
+            "opacity": 100,
+            "justThisTile": "Disabled",
+            "editorOnly": "Disabled"
+        },
+        {
+            "floor": 840,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, -1],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 0,
+            "scale": 100,
+            "opacity": 100,
+            "justThisTile": "Disabled",
+            "editorOnly": "Disabled"
+        },
+        {
+            "floor": 842,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, -1],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 0,
+            "scale": 100,
+            "opacity": 100,
+            "justThisTile": "Disabled",
+            "editorOnly": "Disabled"
+        },
+        {
+            "floor": 845,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 856,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 866,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 873,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 875,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 875,
+            "eventType": "Bookmark"
+        },
+        {
+            "floor": 886,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 887,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, -1],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 0,
+            "scale": 100,
+            "opacity": 100,
+            "justThisTile": "Disabled",
+            "editorOnly": "Disabled"
+        },
+        {
+            "floor": 894,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 900,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 902,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 904,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 906,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 908,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 910,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 927,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 938,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 940,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 942,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 944,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 946,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "Fade",
+            "beatsAhead": 16,
+            "trackDisappearAnimation": "Fade",
+            "beatsBehind": 4
+        },
+        {
+            "floor": 946,
+            "eventType": "Checkpoint",
+            "tileOffset": -1
+        },
+        {
+            "floor": 946,
+            "eventType": "Bookmark"
+        },
+        {
+            "floor": 953,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 961,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 995,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 1003,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 1018,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "None",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "None",
+            "beatsBehind": 4
+        },
+        {
+            "floor": 1018,
+            "eventType": "Checkpoint",
+            "tileOffset": 0
+        },
+        {
+            "floor": 1018,
+            "eventType": "Bookmark"
+        },
+        {
+            "floor": 1019,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, -1],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 0,
+            "scale": 100,
+            "opacity": 100,
+            "justThisTile": "Disabled",
+            "editorOnly": "Disabled"
+        },
+        {
+            "floor": 1019,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 1022,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 1025,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 1025,
+            "eventType": "Bookmark"
+        },
+        {
+            "floor": 1031,
+            "eventType": "Bookmark"
+        },
+        {
+            "floor": 1032,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 1034,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 1036,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 1038,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 1040,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 1044,
+            "eventType": "Bookmark"
+        },
+        {
+            "floor": 1046,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, -1],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 0,
+            "scale": 100,
+            "opacity": 100,
+            "justThisTile": "Disabled",
+            "editorOnly": "Disabled"
+        },
+        {
+            "floor": 1047,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, -1],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 0,
+            "scale": 100,
+            "opacity": 100,
+            "justThisTile": "Disabled",
+            "editorOnly": "Disabled"
+        },
+        {
+            "floor": 1051,
+            "eventType": "Bookmark"
+        },
+        {
+            "floor": 1055,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, -1],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 0,
+            "scale": 100,
+            "opacity": 100,
+            "justThisTile": "Disabled",
+            "editorOnly": "Disabled"
+        },
+        {
+            "floor": 1056,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, -1],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 0,
+            "scale": 100,
+            "opacity": 100,
+            "justThisTile": "Disabled",
+            "editorOnly": "Disabled"
+        },
+        {
+            "floor": 1056,
+            "eventType": "Bookmark"
+        },
+        {
+            "floor": 1058,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 1062,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 1064,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 1066,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 1068,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 1070,
+            "eventType": "Bookmark"
+        },
+        {
+            "floor": 1072,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 1077,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 1077,
+            "eventType": "Bookmark"
+        },
+        {
+            "floor": 1081,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, -1],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 0,
+            "scale": 100,
+            "opacity": 100,
+            "justThisTile": "Disabled",
+            "editorOnly": "Disabled"
+        },
+        {
+            "floor": 1082,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, -1],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 0,
+            "scale": 100,
+            "opacity": 100,
+            "justThisTile": "Disabled",
+            "editorOnly": "Disabled"
+        },
+        {
+            "floor": 1084,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "Fade",
+            "beatsAhead": 8,
+            "trackDisappearAnimation": "None",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 1084,
+            "eventType": "Bookmark"
+        },
+        {
+            "floor": 1093,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "None",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "None",
+            "beatsBehind": 4
+        },
+        {
+            "floor": 1093,
+            "eventType": "Bookmark"
+        },
+        {
+            "floor": 1096,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, -1],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 0,
+            "scale": 100,
+            "opacity": 100,
+            "justThisTile": "Disabled",
+            "editorOnly": "Disabled"
+        },
+        {
+            "floor": 1096,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 1102,
+            "eventType": "Bookmark"
+        },
+        {
+            "floor": 1115,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 1121,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 1142,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, -1],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 0,
+            "scale": 100,
+            "opacity": 100,
+            "justThisTile": "Disabled",
+            "editorOnly": "Disabled"
+        },
+        {
+            "floor": 1142,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 1149,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 1152,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 1154,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 1156,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 1162,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 1165,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 1168,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 1170,
+            "eventType": "Checkpoint",
+            "tileOffset": 0
+        },
+        {
+            "floor": 1171,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 1171,
+            "eventType": "Bookmark"
+        },
+        {
+            "floor": 1182,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 1183,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, -1],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 0,
+            "scale": 100,
+            "opacity": 100,
+            "justThisTile": "Disabled",
+            "editorOnly": "Disabled"
+        },
+        {
+            "floor": 1193,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, -1],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 0,
+            "scale": 100,
+            "opacity": 100,
+            "justThisTile": "Disabled",
+            "editorOnly": "Disabled"
+        },
+        {
+            "floor": 1194,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, -1],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 0,
+            "scale": 100,
+            "opacity": 100,
+            "justThisTile": "Disabled",
+            "editorOnly": "Disabled"
+        },
+        {
+            "floor": 1196,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, -1],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 0,
+            "scale": 100,
+            "opacity": 100,
+            "justThisTile": "Disabled",
+            "editorOnly": "Disabled"
+        },
+        {
+            "floor": 1199,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 1210,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 1220,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 1227,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 1229,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 1229,
+            "eventType": "Bookmark"
+        },
+        {
+            "floor": 1240,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 1241,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, -1],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 0,
+            "scale": 100,
+            "opacity": 100,
+            "justThisTile": "Disabled",
+            "editorOnly": "Disabled"
+        },
+        {
+            "floor": 1248,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 1254,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 1256,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 1258,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 1260,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 1262,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 1264,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 1281,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 1292,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 1294,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 1296,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 1298,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 1300,
+            "eventType": "Bookmark"
+        },
+        {
+            "floor": 1307,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 1315,
+            "eventType": "Twirl"
+        }
+    ]
+}

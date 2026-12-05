@@ -1,0 +1,55 @@
+{
+    "angleData": [0, 90, 999, 0, 270, 999, 0, 90, 999, 0, 270, 999, 0, 90, 999, 0, 270, 999, 0, 90, 999, 0, 270, 999, 0],
+    "settings": {
+        "version": 15,
+        "song": "",
+        "artist": "",
+        "author": "",
+        "songFilename": "MN-4.wav",
+        "bpm": 132,
+        "offset": 0,
+        "pitch": 100,
+        "countdownTicks": 4,
+        "separateCountdownTime": true,
+        "difficulty": 1,
+        "tileShape": "Long",
+        "stickToFloors": true
+    },
+    "actions": [
+        {
+            "floor": 1,
+            "eventType": "SetHitsound",
+            "gameSound": "Midspin",
+            "hitsound": "ReverbClack",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 4,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 7,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 10,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 13,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 16,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 19,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 22,
+            "eventType": "Twirl"
+        }
+    ]
+}

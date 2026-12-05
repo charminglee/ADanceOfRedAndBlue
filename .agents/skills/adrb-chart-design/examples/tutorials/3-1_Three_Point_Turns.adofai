@@ -1,0 +1,27 @@
+{
+    "angleData": [0, 0, 0, 0, 0, 270, 180, 180, 180, 180, 180, 180, 270, 0, 0, 0, 0],
+    "settings": {
+        "version": 15,
+        "song": "3-1 Three Point Turns",
+        "artist": "",
+        "author": "",
+        "songFilename": "3-1.wav",
+        "bpm": 140,
+        "offset": 100,
+        "pitch": 100,
+        "countdownTicks": 4,
+        "separateCountdownTime": false,
+        "difficulty": 1,
+        "tileShape": "Short",
+        "stickToFloors": true
+    },
+    "actions": [
+        {
+            "floor": 1,
+            "eventType": "SetHitsound",
+            "gameSound": "Hitsound",
+            "hitsound": "Sizzle",
+            "hitsoundVolume": 100
+        }
+    ]
+}

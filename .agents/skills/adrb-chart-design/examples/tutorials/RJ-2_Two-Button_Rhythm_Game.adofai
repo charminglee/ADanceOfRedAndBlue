@@ -1,0 +1,66 @@
+{
+    "angleData": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 90],
+    "settings": {
+        "version": 6,
+        "song": "Two-Button Rhythm Game",
+        "artist": "RJ-2",
+        "author": "Author",
+        "songFilename": "RJ-2.ogg",
+        "bpm": 130,
+        "offset": 0,
+        "pitch": 100,
+        "countdownTicks": 4,
+        "separateCountdownTime": "Disabled",
+        "difficulty": 1,
+        "stickToFloors": "Disabled"
+    },
+    "actions": [
+        {
+            "floor": 1,
+            "eventType": "SetHitsound",
+            "gameSound": "Midspin",
+            "hitsound": "SnareAcoustic2",
+            "hitsoundVolume": 70
+        },
+        {
+            "floor": 3,
+            "eventType": "Multitap",
+            "taps": 2
+        },
+        {
+            "floor": 7,
+            "eventType": "Multitap",
+            "taps": 2
+        },
+        {
+            "floor": 11,
+            "eventType": "Multitap",
+            "taps": 2
+        },
+        {
+            "floor": 15,
+            "eventType": "Multitap",
+            "taps": 2
+        },
+        {
+            "floor": 19,
+            "eventType": "Multitap",
+            "taps": 2
+        },
+        {
+            "floor": 23,
+            "eventType": "Multitap",
+            "taps": 2
+        },
+        {
+            "floor": 27,
+            "eventType": "Multitap",
+            "taps": 2
+        },
+        {
+            "floor": 31,
+            "eventType": "Multitap",
+            "taps": 2
+        }
+    ]
+}

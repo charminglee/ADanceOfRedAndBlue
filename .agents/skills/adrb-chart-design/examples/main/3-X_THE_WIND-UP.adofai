@@ -1,0 +1,223 @@
+{
+    "angleData": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 270, 180, 180, 180, 180, 180, 180, 180, 180, 270, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 270, 180, 270, 0, 270, 180, 270, 0, 270, 180, 270, 0, 0, 0, 0, 0, 270, 180, 270, 0, 270, 180, 270, 0, 270, 180, 270, 0, 0, 0, 0, 0, 90, 0, 270, 0, 90, 0, 270, 0, 90, 0, 270, 0, 90, 0, 270, 0, 90, 0, 270, 0, 90, 0, 270, 0, 90, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 270, 180, 270, 0, 0, 0, 0, 0, 270, 180, 270, 0, 0, 0, 0, 0, 270, 180, 270, 0, 0, 0, 0, 0, 270, 180, 270, 0, 0, 90, 0, 0, 270, 180, 270, 0, 0, 90, 0, 0, 270, 180, 270, 0, 0, 90, 0, 0, 270, 180, 270, 0, 0, 90, 0, 0, 270, 180],
+    "settings": {
+        "version": 18,
+        "song": "3-X THE WIND-UP",
+        "artist": "",
+        "author": "",
+        "songFilename": "3-X.ogg",
+        "bpm": 170,
+        "offset": 176,
+        "pitch": 100,
+        "countdownTicks": 4,
+        "separateCountdownTime": true,
+        "difficulty": 1,
+        "tileShape": "Short",
+        "stickToFloors": true
+    },
+    "actions": [
+        {
+            "floor": 1,
+            "eventType": "PositionTrack",
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "justThisTile": false,
+            "editorOnly": false,
+            "stickToFloors": false
+        },
+        {
+            "floor": 24,
+            "eventType": "PositionTrack",
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": -3,
+            "justThisTile": true,
+            "editorOnly": false
+        },
+        {
+            "floor": 25,
+            "eventType": "PositionTrack",
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 2,
+            "justThisTile": true,
+            "editorOnly": false
+        },
+        {
+            "floor": 26,
+            "eventType": "PositionTrack",
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": -2,
+            "justThisTile": true,
+            "editorOnly": false
+        },
+        {
+            "floor": 27,
+            "eventType": "PositionTrack",
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 3,
+            "justThisTile": true,
+            "editorOnly": false
+        },
+        {
+            "floor": 28,
+            "eventType": "PositionTrack",
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": -3,
+            "justThisTile": true,
+            "editorOnly": false
+        },
+        {
+            "floor": 29,
+            "eventType": "PositionTrack",
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 2,
+            "justThisTile": true,
+            "editorOnly": false
+        },
+        {
+            "floor": 33,
+            "eventType": "PositionTrack",
+            "positionOffset": [15, 0],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "justThisTile": false,
+            "editorOnly": true
+        },
+        {
+            "floor": 46,
+            "eventType": "PositionTrack",
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 2,
+            "justThisTile": true,
+            "editorOnly": false
+        },
+        {
+            "floor": 47,
+            "eventType": "PositionTrack",
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": -2,
+            "justThisTile": true,
+            "editorOnly": false
+        },
+        {
+            "floor": 62,
+            "eventType": "PositionTrack",
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 3,
+            "justThisTile": true,
+            "editorOnly": false
+        },
+        {
+            "floor": 63,
+            "eventType": "PositionTrack",
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": -2,
+            "justThisTile": true,
+            "editorOnly": false
+        },
+        {
+            "floor": 64,
+            "eventType": "PositionTrack",
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 2,
+            "justThisTile": true,
+            "editorOnly": false
+        },
+        {
+            "floor": 91,
+            "eventType": "PositionTrack",
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": -3,
+            "justThisTile": true,
+            "editorOnly": false
+        },
+        {
+            "floor": 92,
+            "eventType": "PositionTrack",
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 2,
+            "justThisTile": true,
+            "editorOnly": false
+        },
+        {
+            "floor": 93,
+            "eventType": "PositionTrack",
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": -2,
+            "justThisTile": true,
+            "editorOnly": false
+        },
+        {
+            "floor": 94,
+            "eventType": "PositionTrack",
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 3,
+            "justThisTile": true,
+            "editorOnly": false
+        },
+        {
+            "floor": 96,
+            "eventType": "Checkpoint",
+            "tileOffset": 0
+        },
+        {
+            "floor": 97,
+            "eventType": "PositionTrack",
+            "positionOffset": [15, 0],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "justThisTile": false,
+            "editorOnly": true
+        }
+    ]
+}

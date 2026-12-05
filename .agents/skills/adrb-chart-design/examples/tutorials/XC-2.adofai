@@ -1,0 +1,19 @@
+{
+    "angleData": [0, 270, 0, 0, 0, 270, 0, 90, 180, 270, 0, 270, 0, 0, 0, 270, 0, 90, 180, 270, 0, 270, 0, 0, 0, 270, 0, 90, 180, 270, 0, 270, 0, 0, 0, 270, 0],
+    "settings": {
+        "version": 15,
+        "song": "",
+        "artist": "",
+        "author": "",
+        "songFilename": "XC-2.wav",
+        "bpm": 179,
+        "offset": 0,
+        "pitch": 100,
+        "countdownTicks": 4,
+        "separateCountdownTime": true,
+        "difficulty": 1,
+        "tileShape": "Long",
+        "stickToFloors": true
+    },
+    "actions": []
+}

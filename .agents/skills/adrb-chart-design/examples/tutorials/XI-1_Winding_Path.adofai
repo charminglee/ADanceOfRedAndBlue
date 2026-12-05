@@ -1,0 +1,27 @@
+{
+    "angleData": [0, 0, 0, 90, 180, 270, 270, 0, 0, 270, 180, 90, 0, 270, 180, 180, 180, 270, 270, 0, 90, 180, 270, 0, 0, 0, 90, 0, 0, 270, 270, 0, 0, 90, 90, 0, 0, 90, 180, 270, 270, 270, 0],
+    "settings": {
+        "version": 11,
+        "song": "XI-1 Winding Path",
+        "artist": "",
+        "author": "Rikri",
+        "songFilename": "1a.ogg",
+        "bpm": 180.47,
+        "offset": 0,
+        "pitch": 100,
+        "countdownTicks": 4,
+        "separateCountdownTime": "Enabled",
+        "difficulty": 1,
+        "stickToFloors": "Enabled"
+    },
+    "actions": [
+        {
+            "floor": 8,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 16,
+            "eventType": "Twirl"
+        }
+    ]
+}

@@ -1,0 +1,131 @@
+{
+    "angleData": [0, 0, 0, -180, -360, 90, 180, 180, 270, 270, 270, 0, 0, -180, 90, 0, 0, 270, 270, 270, 180, 180, 0, 90, 180, 180, 270, 270, 0, 0, 270, 180, 0, 270, 180, 180, 0, -180, -360, 90, 180, 180, 270, 270, 270, 0, 0, -180, 90, 0, 0, 270, 270, 180, 180, 270, 0],
+    "settings": {
+        "version": 15,
+        "song": "AR-6 Monkey Bars",
+        "artist": "",
+        "author": "",
+        "songFilename": "Libertas_6.ogg",
+        "bpm": 280,
+        "offset": 54,
+        "pitch": 100,
+        "countdownTicks": 4,
+        "separateCountdownTime": true,
+        "difficulty": 1,
+        "tileShape": "Long",
+        "stickToFloors": true
+    },
+    "actions": [
+        {
+            "floor": 4,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, 1],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "justThisTile": false,
+            "editorOnly": false
+        },
+        {
+            "floor": 4,
+            "eventType": "AnimateTrack",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "None",
+            "beatsBehind": 4
+        },
+        {
+            "floor": 13,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 14,
+            "eventType": "PositionTrack",
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "opacity": 10,
+            "justThisTile": false,
+            "editorOnly": false
+        },
+        {
+            "floor": 22,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 29,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 36,
+            "eventType": "AnimateTrack",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "Fade",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 36,
+            "eventType": "PositionTrack",
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "opacity": 100,
+            "justThisTile": false,
+            "editorOnly": false
+        },
+        {
+            "floor": 37,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, -1],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "justThisTile": false,
+            "editorOnly": false
+        },
+        {
+            "floor": 38,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, -1],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "justThisTile": false,
+            "editorOnly": false
+        },
+        {
+            "floor": 38,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 38,
+            "eventType": "AnimateTrack",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "None",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 39,
+            "eventType": "PositionTrack",
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "opacity": 30,
+            "justThisTile": false,
+            "editorOnly": false
+        },
+        {
+            "floor": 47,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 54,
+            "eventType": "Twirl"
+        }
+    ]
+}

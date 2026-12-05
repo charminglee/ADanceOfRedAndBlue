@@ -1,0 +1,28 @@
+{
+    "angleData": [0, 45, 90, 180, 180, 180, 135, 90, 0, 0, 0, 45, 90, 180, 270, 0, 0],
+    "settings": {
+        "version": 15,
+        "song": "4-3 Spaghetti",
+        "artist": "",
+        "author": "",
+        "songFilename": "4-3.wav",
+        "bpm": 85,
+        "offset": 0,
+        "pitch": 100,
+        "countdownTicks": 4,
+        "separateCountdownTime": false,
+        "difficulty": 1,
+        "tileShape": "Long",
+        "stickToFloors": true
+    },
+    "actions": [
+        {
+            "floor": 5,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 10,
+            "eventType": "Twirl"
+        }
+    ]
+}

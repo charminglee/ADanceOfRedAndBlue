@@ -1,0 +1,19 @@
+{
+    "angleData": [0, 0, 0, 45, 0, 0, 0, 45, 0],
+    "settings": {
+        "version": 15,
+        "song": "4-1 Sixteenths",
+        "artist": "",
+        "author": "",
+        "songFilename": "4-1.wav",
+        "bpm": 85,
+        "offset": 0,
+        "pitch": 100,
+        "countdownTicks": 4,
+        "separateCountdownTime": false,
+        "difficulty": 1,
+        "tileShape": "Long",
+        "stickToFloors": true
+    },
+    "actions": []
+}

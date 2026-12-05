@@ -1,0 +1,400 @@
+{
+    "angleData": [0, 90, 180, 180, 90, 0, 0, 90, 180, 999, 45, 90, 180, 999, 0, 90, 180, 180, 90, 0, 0, 90, 180, 999, 45, 90, 180, 999, 0, 90, 180, 180, 90, 0, 0, 90, 180, 999, 45, 90, 180, 999, 0, 90, 180, 90, 180, 135, 90, 0, 90, 0, 0, 90, 180, 180, 90, 0, 0, 90, 180, 135, 90, 0, 0, 90, 180, 180, 90, 0, 0, 90, 180, 135, 90, 0, 0, 90, 180, 180, 90, 0, 0, 90, 180, 135, 90, 0, 0, 90, 180, 90, 225, 0, 90, 180, 90, 0, 90, 0, 0, 0, 180, 135, 90, 0, 180, 135, 90, 0, 180, 135, 90, 0, 90, 315, 180, 180, 180, 0, 45, 90, 180, 0, 45, 90, 180, 90, 180, 90, 180, 180, 180, 180, 90, 0, 90, 0, 180, 135, 90, 0, 0, 90, 180, 90, 180, 0, 45, 90, 180, 180, 90, 0, 90, 0, 180, 135, 90, 0, 0, 90, 180, 180, 90, 0, 999, 135, 90, 0, 0, 0, 0, 0, 0, 90, 180, 180, 90, 0, 999, 135, 90, 0, 270, 180, 90, 0, 0, 0, 0, 90, 180, 999, 45, 90, 180, 270, 0, 90, 180, 180, 180, 180, 90, 0, 999, 135, 90, 0, 0, 90, 180, 180, 90, 0, 999, 135, 90, 0, 0, 270, 0, 270, 0, 45, 90, 180, 0, 270, 0, 270, 0, 45, 90, 180, 0, 270, 0, 270, 0, 45, 90, 180, 180, 90, 0, 90, 0, 45, 90, 180, 0, 0, 0, 270, 0, 270, 0, 45, 90, 180, 0, 270, 0, 270, 0, 45, 90, 180, 999, 0, 0, 270, 0, 270, 0, 45, 90, 180, 999, 45, 90, 180, 90, 180, 135, 90, 0, 0, 0, 90, 180, 270, 0, 270, 0, 0, 90, 180, 999, 45, 90, 180, 999, 0, 90, 180, 180, 90, 0, 0, 90, 180, 135, 90, 0, 0, 90, 180, 180, 90, 0, 0, 90, 180, 999, 45, 90, 180, 999, 0, 90, 180, 180, 90, 0, 45, 90, 180],
+    "settings": {
+        "version": 13,
+        "song": "",
+        "artist": "",
+        "author": "Astral Overseer & Kanokaz",
+        "songFilename": "Miko skip - Kiraramagic.ogg",
+        "bpm": 126,
+        "offset": 3335,
+        "pitch": 100,
+        "countdownTicks": 4,
+        "separateCountdownTime": true,
+        "difficulty": 1,
+        "stickToFloors": true
+    },
+    "actions": [
+        {
+            "floor": 1,
+            "eventType": "EditorComment",
+            "comment": "타일 출현 태그 = 'move'\n타일 출현 10 비트"
+        },
+        {
+            "floor": 3,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 6,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 9,
+            "eventType": "EditorComment",
+            "comment": "꽃 모양 장식이 나온다\n장식 명 (cherry_blossom.png)\n태그 (c1 ~ c17)\n가감속 Out Back\n히트 사운드 변경\n"
+        },
+        {
+            "floor": 9,
+            "eventType": "SetHitsound",
+            "gameSound": "Midspin",
+            "hitsound": "ReverbClack",
+            "hitsoundVolume": 100
+        },
+        {
+            "floor": 17,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 20,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 31,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 34,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 44,
+            "eventType": "EditorComment",
+            "comment": "타일 사라짐 & 타일 색상\n(103 ~ 130) & (102 ~ 123)"
+        },
+        {
+            "floor": 46,
+            "eventType": "EditorComment",
+            "comment": "103~105\n"
+        },
+        {
+            "floor": 47,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 49,
+            "eventType": "EditorComment",
+            "comment": "107~109"
+        },
+        {
+            "floor": 51,
+            "eventType": "EditorComment",
+            "comment": "111~113\n\n"
+        },
+        {
+            "floor": 52,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 55,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 58,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 61,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 64,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 67,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 70,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 73,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 76,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 79,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 82,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 85,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 88,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 91,
+            "eventType": "EditorComment",
+            "comment": "102 & 타일 출현 종료 지점"
+        },
+        {
+            "floor": 96,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 102,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, 1],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 0,
+            "scale": 100,
+            "opacity": 100,
+            "justThisTile": false,
+            "editorOnly": true
+        },
+        {
+            "floor": 106,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, 1],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 0,
+            "scale": 100,
+            "opacity": 100,
+            "justThisTile": false,
+            "editorOnly": true
+        },
+        {
+            "floor": 110,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, 1],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 0,
+            "scale": 100,
+            "opacity": 100,
+            "justThisTile": false,
+            "editorOnly": true
+        },
+        {
+            "floor": 119,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 119,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, 1],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 0,
+            "scale": 100,
+            "opacity": 100,
+            "justThisTile": false,
+            "editorOnly": true
+        },
+        {
+            "floor": 123,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, 1],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 0,
+            "scale": 100,
+            "opacity": 100,
+            "justThisTile": false,
+            "editorOnly": true
+        },
+        {
+            "floor": 131,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 136,
+            "eventType": "Bookmark"
+        },
+        {
+            "floor": 136,
+            "eventType": "EditorComment",
+            "comment": "타일 그라데이션 (네온)"
+        },
+        {
+            "floor": 142,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 151,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 154,
+            "eventType": "EditorComment",
+            "comment": "타일 그라데이션 (네온)"
+        },
+        {
+            "floor": 160,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 163,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 170,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 174,
+            "eventType": "Bookmark"
+        },
+        {
+            "floor": 177,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 188,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, 1],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 0,
+            "scale": 100,
+            "opacity": 100,
+            "justThisTile": true,
+            "editorOnly": true
+        },
+        {
+            "floor": 189,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 201,
+            "eventType": "PositionTrack",
+            "positionOffset": [0, 1],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 0,
+            "scale": 100,
+            "opacity": 100,
+            "justThisTile": true,
+            "editorOnly": true
+        },
+        {
+            "floor": 202,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 210,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 213,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 219,
+            "eventType": "EditorComment",
+            "comment": "Silence"
+        },
+        {
+            "floor": 220,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 220,
+            "eventType": "Pause",
+            "duration": 7,
+            "countdownTicks": 4,
+            "angleCorrectionDir": -1
+        },
+        {
+            "floor": 220,
+            "eventType": "Bookmark"
+        },
+        {
+            "floor": 220,
+            "eventType": "Checkpoint",
+            "tileOffset": 0
+        },
+        {
+            "floor": 221,
+            "eventType": "PositionTrack",
+            "positionOffset": [10, 0],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 0,
+            "scale": 94,
+            "opacity": 100,
+            "justThisTile": false,
+            "editorOnly": false
+        },
+        {
+            "floor": 244,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 249,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 286,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 289,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 295,
+            "eventType": "Bookmark"
+        },
+        {
+            "floor": 308,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 311,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 314,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 317,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 320,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 323,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 334,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 337,
+            "eventType": "Twirl"
+        }
+    ]
+}

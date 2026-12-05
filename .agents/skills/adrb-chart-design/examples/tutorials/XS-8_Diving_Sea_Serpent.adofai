@@ -1,0 +1,18 @@
+{
+    "angleData": [0, 0, 0, 240, 240, 180, 180, 240, 0, 0, 0, 240, 240, 180, 180, 240, 0, 0, 0, 240, 240, 180, 180, 240, 0, 0, 0, 0, 0],
+    "settings": {
+        "version": 15,
+        "song": "XS-8 Diving Sea Serpent",
+        "artist": "",
+        "author": "",
+        "songFilename": "Party of spirits - 8 (Diving sea serpent).wav",
+        "bpm": 210,
+        "offset": 0,
+        "pitch": 100,
+        "countdownTicks": 4,
+        "separateCountdownTime": false,
+        "difficulty": 1,
+        "stickToFloors": true
+    },
+    "actions": []
+}
