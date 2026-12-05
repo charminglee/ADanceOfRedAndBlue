@@ -15,9 +15,6 @@
 """
 
 
-from math import floor
-
-
 # region Base Palette ==================================================
 
 
@@ -38,16 +35,6 @@ def mix_color(left, right, amount):
         left[1] + (right[1] - left[1]) * t,
         left[2] + (right[2] - left[2]) * t,
     )
-
-
-def sample_palette(stops, phase):
-    """
-    在循环色板中按归一化相位采样平滑过渡的 RGB 颜色。
-    """
-    count = len(stops)
-    scaled = (phase % 1.0) * count
-    index = int(scaled) % count
-    return mix_color(stops[index], stops[(index + 1) % count], scaled - floor(scaled))
 
 
 WHITE = (1.0, 1.0, 1.0)
@@ -83,7 +70,6 @@ JUDGMENT_EARLY = _rgb(255, 0, 0)
 
 DISABLED_ALPHA = 0.38
 INACTIVE_ICON_ALPHA = 0.62
-GLOW_ALPHA_CAP = 0.96
 OVERLOAD_MARK_ALPHA = 0.35
 AXIS_ALPHA = 0.75
 CAPTION_ALPHA = 0.92
@@ -105,85 +91,27 @@ class GlowVariant(object):
 
 class GlowFrameStyle(object):
     """
-    保存流光边框的色板、底板配色、双层柔晕强度与文字提亮色。
+    保存流光边框的着色器变体编号、滚动速度与前景文字提亮色。
     """
-    __slots__ = (
-        'stops',
-        'highlight',
-        'plate_color',
-        'plate_alpha',
-        'halo_alpha',
-        'halo_spread',
-        'air_alpha',
-        'air_spread',
-        'radiant',
-        'label_tint',
-        'value_tint',
-    )
+    __slots__ = ('variant_id', 'speed', 'label_tint', 'value_tint')
 
-    def __init__(
-        self,
-        stops,
-        highlight,
-        plate_color,
-        plate_alpha,
-        halo_alpha,
-        halo_spread,
-        air_alpha,
-        air_spread,
-        radiant,
-        label_tint,
-        value_tint,
-    ):
-        self.stops = stops
-        self.highlight = highlight
-        self.plate_color = plate_color
-        self.plate_alpha = plate_alpha
-        self.halo_alpha = halo_alpha
-        self.halo_spread = halo_spread
-        self.air_alpha = air_alpha
-        self.air_spread = air_spread
-        self.radiant = radiant
+    def __init__(self, variant_id, speed, label_tint, value_tint):
+        self.variant_id = variant_id
+        self.speed = speed
         self.label_tint = label_tint
         self.value_tint = value_tint
 
 
 GLOW_FRAMES = {
     GlowVariant.PRISM: GlowFrameStyle(
-        stops=(
-            _rgb(255, 226, 98),
-            _rgb(255, 76, 146),
-            _rgb(188, 78, 255),
-            _rgb(58, 200, 255),
-            _rgb(86, 255, 212),
-        ),
-        highlight=_rgb(255, 253, 240),
-        plate_color=_rgb(18, 12, 26),
-        plate_alpha=0.84,
-        halo_alpha=0.20,
-        halo_spread=4.5,
-        air_alpha=0.095,
-        air_spread=12.0,
-        radiant=True,
+        variant_id=0,
+        speed=0.34,
         label_tint=_rgb(250, 249, 245),
         value_tint=_rgb(255, 233, 153),
     ),
     GlowVariant.GOLD: GlowFrameStyle(
-        stops=(
-            _rgb(255, 224, 128),
-            _rgb(248, 174, 62),
-            _rgb(242, 102, 118),
-            _rgb(255, 196, 88),
-            _rgb(255, 238, 170),
-        ),
-        highlight=_rgb(255, 250, 224),
-        plate_color=_rgb(38, 26, 14),
-        plate_alpha=0.82,
-        halo_alpha=0.14,
-        halo_spread=3.5,
-        air_alpha=0.065,
-        air_spread=9.5,
-        radiant=False,
+        variant_id=1,
+        speed=0.24,
         label_tint=_rgb(247, 237, 212),
         value_tint=_rgb(255, 218, 120),
     ),

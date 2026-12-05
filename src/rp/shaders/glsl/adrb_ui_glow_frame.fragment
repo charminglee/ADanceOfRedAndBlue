@@ -1,0 +1,253 @@
+// __multiversion__
+#include "fragmentVersionCentroidUV.h"
+#include "uniformShaderConstants.h"
+
+LAYOUT_BINDING(0) uniform sampler2D TEXTURE_0;
+varying vec4 color;
+#ifdef ENABLE_FOG
+varying vec4 fogColor;
+#endif
+
+const float PI = 3.14159265;
+const float TWO_PI = 6.28318530;
+const float PAD = 14.0;
+
+vec3 prismStop(int index) {
+    if (index == 0) return vec3(255.0, 226.0, 98.0) / 255.0;
+    if (index == 1) return vec3(255.0, 76.0, 146.0) / 255.0;
+    if (index == 2) return vec3(188.0, 78.0, 255.0) / 255.0;
+    if (index == 3) return vec3(58.0, 200.0, 255.0) / 255.0;
+    return vec3(86.0, 255.0, 212.0) / 255.0;
+}
+
+vec3 goldStop(int index) {
+    if (index == 0) return vec3(255.0, 224.0, 128.0) / 255.0;
+    if (index == 1) return vec3(248.0, 174.0, 62.0) / 255.0;
+    if (index == 2) return vec3(242.0, 102.0, 118.0) / 255.0;
+    if (index == 3) return vec3(255.0, 196.0, 88.0) / 255.0;
+    return vec3(255.0, 238.0, 170.0) / 255.0;
+}
+
+vec3 sampleStop(int index, float isGold) {
+    return isGold > 0.5 ? goldStop(index) : prismStop(index);
+}
+
+vec3 samplePalette(float phase, float isGold) {
+    float scaled = fract(phase) * 5.0;
+    int idx = int(floor(scaled));
+    int nextIdx = idx + 1;
+    if (nextIdx >= 5) {
+        nextIdx = 0;
+    }
+    return mix(sampleStop(idx, isGold), sampleStop(nextIdx, isGold), fract(scaled));
+}
+
+float perimeterRatio(vec2 pos, vec2 boxSize) {
+    float perim = 2.0 * (boxSize.x + boxSize.y);
+    vec2 clamped = clamp(pos, vec2(0.0), boxSize);
+    vec2 halfSize = 0.5 * boxSize;
+    vec2 q = pos - halfSize;
+    bool outside = any(greaterThan(abs(q), halfSize));
+    float s = 0.0;
+    if (outside) {
+        if (clamped.y <= 0.001) {
+            s = clamped.x;
+        } else if (clamped.x >= boxSize.x - 0.001) {
+            s = boxSize.x + clamped.y;
+        } else if (clamped.y >= boxSize.y - 0.001) {
+            s = boxSize.x + boxSize.y + (boxSize.x - clamped.x);
+        } else {
+            s = 2.0 * boxSize.x + boxSize.y + (boxSize.y - clamped.y);
+        }
+    } else {
+        float dx = halfSize.x - abs(q.x);
+        float dy = halfSize.y - abs(q.y);
+        if (dy <= dx) {
+            s = q.y < 0.0 ? pos.x : (boxSize.x + boxSize.y + (boxSize.x - pos.x));
+        } else {
+            s = q.x > 0.0 ? (boxSize.x + pos.y) : (2.0 * boxSize.x + boxSize.y + (boxSize.y - pos.y));
+        }
+    }
+    return s / perim;
+}
+
+void overLayer(inout vec3 accRgb, inout float accA, vec3 rgb, float a) {
+    accRgb = rgb * a + accRgb * (1.0 - a);
+    accA = a + accA * (1.0 - a);
+}
+
+void addGlow(inout vec3 accRgb, inout float accA, vec3 rgb, float a) {
+    accRgb += rgb * a;
+    accA = min(1.0, accA + a * (1.0 - accA));
+}
+
+void addCorner(
+    inout vec3 accRgb, inout float accA, vec2 pos, vec2 cornerPos, float cornerRatio,
+    float cornerPhase, float phase, float isGold
+) {
+    vec2 dp = pos - cornerPos;
+    if (isGold > 0.5) {
+        float breathe = 0.35 + 0.65 * (0.5 + 0.5 * sin(TWO_PI * phase + cornerPhase));
+        float diamond = max(0.0, 1.0 - (abs(dp.x) + abs(dp.y)) / 3.5);
+        float a = diamond * diamond * 0.62 * breathe;
+        addGlow(accRgb, accA, vec3(255.0, 250.0, 224.0) / 255.0, a);
+        return;
+    }
+    float breathe = 0.25 + 0.75 * (0.5 + 0.5 * sin(TWO_PI * phase * 2.0 + cornerPhase));
+    vec3 col = samplePalette(cornerRatio - phase, 0.0);
+    float dist = length(dp);
+    float halo = exp(-dist * dist / 10.0) * 0.48 * breathe;
+    addGlow(accRgb, accA, col, halo);
+
+    if (breathe > 0.58) {
+        float strength = (breathe - 0.58) / 0.42;
+        float arm = 1.5 + 1.5 * strength;
+        float starA = strength * 0.85;
+        vec3 starCol = mix(col, vec3(1.0), 0.55);
+        float hx = step(abs(dp.y), 0.55) * max(0.0, 1.0 - abs(dp.x) / (arm + 0.5));
+        float hy = step(abs(dp.x), 0.55) * max(0.0, 1.0 - abs(dp.y) / (arm + 0.5));
+        float crossMask = max(hx, hy);
+        if (crossMask > 0.0) {
+            addGlow(accRgb, accA, starCol, crossMask * starA);
+        }
+        float core = step(abs(dp.x), 0.55) * step(abs(dp.y), 0.55);
+        if (core > 0.0) {
+            overLayer(accRgb, accA, vec3(1.0), core * starA);
+        }
+    }
+}
+
+void addMote(
+    inout vec3 accRgb, inout float accA, vec2 pos, vec2 boxSize,
+    float rx, float side, float offset, float phase
+) {
+    float progress = fract(phase + offset);
+    float life = sin(progress * PI);
+    if (life <= 0.08) {
+        return;
+    }
+    float driftX = sin(progress * 4.0 + offset * 6.0) * 1.5;
+    float driftY = side * (progress * 3.5);
+    vec2 center = vec2(
+        rx * boxSize.x + driftX,
+        (side < 0.0 ? -2.0 : boxSize.y + 1.5) + driftY
+    );
+    vec2 dp = pos - center;
+    float dist = length(dp);
+    if (dist > 4.0) {
+        return;
+    }
+    vec3 col = samplePalette(rx - phase, 0.0);
+    vec3 coreCol = mix(col, vec3(1.0), 0.5);
+    if (life > 0.65) {
+        float haloA = (life - 0.65) * 0.55 * exp(-dist * dist / 3.5);
+        addGlow(accRgb, accA, col, haloA);
+    }
+    float core = step(abs(dp.x), 0.55) * step(abs(dp.y), 0.55);
+    if (core > 0.0) {
+        overLayer(accRgb, accA, coreCol, life * 0.90);
+    }
+}
+
+void main() {
+    float masterAlpha = color.a;
+    if (masterAlpha <= 0.002) {
+        discard;
+    }
+
+    float boxW = max(4.0, floor(color.r * 255.0 + 0.5));
+    float gByte = floor(color.g * 255.0 + 0.5);
+    float isGold = step(127.5, gByte);
+    float boxH = max(4.0, gByte - 128.0 * isGold);
+    float phase = color.b;
+
+    vec2 boxSize = vec2(boxW, boxH);
+    vec2 totalSize = boxSize + 2.0 * PAD;
+    vec2 pos = uv * totalSize - vec2(PAD);
+    vec2 halfSize = 0.5 * boxSize;
+    vec2 q = pos - halfSize;
+
+    vec2 d = abs(q) - halfSize;
+    float outerDist = length(max(d, vec2(0.0)));
+    float innerDist = min(max(d.x, d.y), 0.0);
+    float sdf = outerDist + innerDist;
+
+    float ratio = perimeterRatio(pos, boxSize);
+    vec3 specColor = samplePalette(ratio - phase, isGold);
+
+    vec3 accRgb = vec3(0.0);
+    float accA = 0.0;
+
+    // 1. 双层高斯外发光：贴边紧致亮芯 + 柔和短尾，在 PAD 之前自然平滑归零无截断边界。
+    if (outerDist > 0.0) {
+        float d2 = outerDist * outerDist;
+        float nearGlow = exp(-d2 / (isGold > 0.5 ? 4.2 : 5.5));
+        float airGlow = exp(-d2 / (isGold > 0.5 ? 14.5 : 22.0));
+        float haloA = isGold > 0.5
+            ? (0.19 * nearGlow + 0.095 * airGlow)
+            : (0.24 * nearGlow + 0.14 * airGlow);
+        overLayer(accRgb, accA, specColor, haloA);
+    }
+
+    // 2. 暗色半透明底板与满准度极光内透光。
+    if (sdf < -1.0) {
+        vec3 plateColor = isGold > 0.5
+            ? vec3(38.0, 26.0, 14.0) / 255.0
+            : vec3(18.0, 12.0, 26.0) / 255.0;
+        float plateAlpha = isGold > 0.5 ? 0.82 : 0.84;
+        overLayer(accRgb, accA, plateColor, plateAlpha);
+
+        if (isGold < 0.5) {
+            float perim = 2.0 * (boxW + boxH);
+            float xClamped = clamp(pos.x, 0.0, boxW);
+            vec3 topSpec = samplePalette(xClamped / perim - phase, 0.0);
+            vec3 botSpec = samplePalette((boxW + boxH + (boxW - xClamped)) / perim - phase, 0.0);
+            float vy = clamp(pos.y / boxH, 0.0, 1.0);
+            vec3 washSpec = mix(topSpec, botSpec, vy);
+            float innerY = min(pos.y - 1.0, boxH - 1.0 - pos.y);
+            float innerX = min(pos.x - 1.0, boxW - 1.0 - pos.x);
+            float edgeSeep = exp(-innerY / 3.2) * 0.20 + exp(-innerX / 3.5) * 0.10;
+            float auroraA = 0.09 + edgeSeep;
+            overLayer(accRgb, accA, washSpec, min(0.36, auroraA));
+        }
+    }
+
+    // 3. 1 像素全周连续光谱边框。
+    if (sdf >= -1.0 && sdf <= 0.0) {
+        overLayer(accRgb, accA, specColor, 1.0);
+    }
+
+    // 4. 四角呼吸光晕与满准度随动十字星芒。
+    float perim = 2.0 * (boxW + boxH);
+    addCorner(accRgb, accA, pos, vec2(0.5, 0.5), 0.0, 0.0, phase, isGold);
+    addCorner(accRgb, accA, pos, vec2(boxW - 0.5, 0.5), boxW / perim, 1.5, phase, isGold);
+    addCorner(accRgb, accA, pos, vec2(boxW - 0.5, boxH - 0.5), (boxW + boxH) / perim, 3.0, phase, isGold);
+    addCorner(accRgb, accA, pos, vec2(0.5, boxH - 0.5), (2.0 * boxW + boxH) / perim, 4.5, phase, isGold);
+
+    // 5. 满准度框上下外缘漂浮星尘。
+    if (isGold < 0.5) {
+        addMote(accRgb, accA, pos, boxSize, 0.18, -1.0, 0.10, phase);
+        addMote(accRgb, accA, pos, boxSize, 0.76, -1.0, 0.42, phase);
+        addMote(accRgb, accA, pos, boxSize, 0.52, 1.0, 0.71, phase);
+        addMote(accRgb, accA, pos, boxSize, 0.90, 1.0, 0.23, phase);
+    }
+
+    // 保留对 TEXTURE_0 的引用以避免部分驱动剔除采样器绑定。
+    accA += 0.0 * texture2D(TEXTURE_0, uv).a;
+
+    if (accA <= 0.002) {
+        discard;
+    }
+
+    vec3 finalRgb = clamp(accRgb / max(accA, 0.0001), 0.0, 1.0);
+    // 对暗部微弱外晕施加 1/255 抖动，消除 8 位帧缓冲上的同心色阶环。
+    float dither = (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;
+    float finalA = clamp(accA * masterAlpha + dither, 0.0, 1.0);
+    if (finalA <= 0.002) {
+        discard;
+    }
+#ifdef ENABLE_FOG
+    finalRgb = mix(finalRgb, fogColor.rgb, fogColor.a);
+#endif
+    gl_FragColor = vec4(finalRgb, finalA);
+}
