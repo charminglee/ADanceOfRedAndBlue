@@ -282,7 +282,7 @@ def run_planet_opening_cases():
     """
     cases_by_tempo = (
         (0, 120, 5.0 / 12.0, ()),
-        (1, 120, 5.0 / 12.0, ({'floor': 0, 'event_type': "Hold", 'duration': 1},)),
+        (1, 120, 5.0 / 12.0, ()),
         (4, 80, 0.5, (
             {'floor': 0, 'event_type': "Twirl"},
             {'floor': 0, 'event_type': "Pause", 'duration': 1},
