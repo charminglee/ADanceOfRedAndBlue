@@ -46,7 +46,7 @@ Chart ──> tools/build_tracks.py ──> track_data.png
 | 服务端会话 | `src/bp/adrb_scripts/modules/arcade/server.py` | 屏幕占用、菜单、对局快照缓存与转发 |
 | 街机会话 | `src/bp/adrb_scripts/modules/arcade/session.py` | 初始化与重置屏幕、定义同步快照字段，以及在本地处理开局、续玩、判定和结算 |
 | 客户端输入 | `src/bp/adrb_scripts/modules/arcade/client.py` | 键盘、鼠标、触屏、本地判定与服务端同步 |
-| 本地节奏状态 | `src/bp/adrb_scripts/modules/arcade/rhythm.py` | 按歌曲时刻计算判定等级、长按、连击和漏拍 |
+| 本地节奏状态 | `src/bp/adrb_scripts/modules/arcade/rhythm.py` | 按歌曲时刻计算判定等级、连击和漏拍 |
 | 渲染入口 | `src/bp/adrb_scripts/modules/renderer/client.py` | 接收状态，建立屏幕视图，每帧提交绘制参数 |
 | 视图组装 | `src/bp/adrb_scripts/modules/renderer/view.py` | 把谱面和 UI 状态组装成四组 uniform |
 | 棋盘数据 | `src/bp/adrb_scripts/modules/renderer/board/board.py` | 每砖坐标、方向、图集编号和当前砖打包 |
@@ -102,8 +102,8 @@ chart = load_chart(path, client_api.ImportModule)
 
 - `tiles`：每块砖的棋盘坐标。
 - `directions`：每块砖的出段方向。
-- `arcs`：每段的角度、起止时刻、拍长、变速段、长按和停顿。
-- `marks`：检查点、长按、加速、减速、旋转标记。
+- `arcs`：每段的角度、起止时刻、拍长、变速段和停顿。
+- `marks`：检查点、加速、减速、旋转、停顿标记。
 - `next_steps`：人工可落砖序列，中旋砖会被跳过。
 - `checkpoints` 与 `checkpoint_targets`：续玩位置。
 - `music` 与 `count_in_cues()`：开局和检查点音轨入口，以及构建时混入的倒数时刻。
@@ -379,7 +379,7 @@ song_time = elapsed + (self.origin - self.input_offset)
 error = song_time - arc.target
 ```
 
-由此计算过早、完美、过晚、多按、长按和失败等结果。
+由此计算过早、完美、过晚、多按和失败等结果。
 
 如果没有输入，`GameRenderTickEvent()` 每帧仍会调用一次 `_judge(view, now)`，用于检测漏拍。
 
@@ -483,7 +483,7 @@ client_api.ReloadOneShader("glsl/adrb_screen.fragment")
 
 ## 修改谱面时必须同步什么
 
-### 只改角度、事件、长按、检查点或镜头
+### 只改角度、事件、检查点或镜头
 
 修改谱面 Python 模块后执行：
 

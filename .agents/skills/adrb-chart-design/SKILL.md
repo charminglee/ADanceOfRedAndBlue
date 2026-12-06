@@ -27,7 +27,7 @@ description: >-
 2. **预览文件位置与形式**：保存为工作区临时目录内的独立单文件 HTML（如 `.tmp/<song_id>_chart_preview.html`），双击或在浏览器中直接打开即可使用（本地音频可选载入对应 `.ogg` 同步试听）。
 3. **HTML 预览必备审核要素**：
    - 完整轨道几何路径俯视图与自动播放（Autoplay）双球绕转模拟，实时显示旋转方向、当前支点与砖号；
-   - 清晰标注所有节奏/机制事件图标（`SetSpeed`、`Twirl`、`999` 中旋、`Pause`、`Hold`、`Checkpoint`）与乐段名称；
+   - 清晰标注所有节奏/机制事件图标（`SetSpeed`、`Twirl`、`999` 中旋、`Pause`、`Checkpoint`）与乐段名称；
    - 支持播放/暂停、进度条与检查点快速跳转、**50% / 70% / 100% 变速核拍**及打拍提示音；
    - 自动高亮潜在风险（轨道自重叠区域、同砖图标覆盖冲突、疑似多按豁免越界夹角），方便用户直观核对与提出修改意见。
 4. **过审后再实装**：用户审核反馈后先在 HTML 预览上迭代修订，直到用户明确批准，再执行下文「工程接入与构建命令」正式实装。
@@ -51,13 +51,13 @@ description: >-
    - 详见 [BPM、偏移与采音方法论](references/bpm-sync-and-mapping.md)。
 3. **查阅示例谱面并搭建纯轨道骨架**
    - 按 [示例谱面索引](examples/INDEX.md) 查出本曲涉及的全部节奏型范例（教学关 + 同风格主关），选定对应几何骨架。
-   - 只写 `angle_data`、`SetSpeed`、`Twirl`、`Pause`、`Hold`、`Checkpoint`（及必要的防重叠 `PositionTrack` 错层），遵循 `180° = 1 拍`、$\Delta t = \frac{\theta}{3 \cdot \text{BPM}}$，采用“2–8 砖小步试听 + 50%–70% 降速精校 + 100% 原速验收”闭环推进。
+   - 只写 `angle_data`、`SetSpeed`、`Twirl`、`Pause`、`Checkpoint`（及必要的防重叠 `PositionTrack` 错层），遵循 `180° = 1 拍`、$\Delta t = \frac{\theta}{3 \cdot \text{BPM}}$，采用“2–8 砖小步试听 + 50%–70% 降速精校 + 100% 原速验收”闭环推进。
    - 详见 [BPM、偏移与采音方法论](references/bpm-sync-and-mapping.md)。
 4. **轨道多样性演化与中旋/旋转精修**
    - 重复乐段（如第二遍副歌/Drop 2）通过「同音异形」四维变换、主体不变+中旋补拍或重编新节奏（若编曲改变）消除复读疲劳；用中旋消除多余折返与纯凑角度 `Twirl`。
    - 详见 [键型词典、轨道多样性与读谱规范](references/patterns-and-readability.md)。
 5. **空间排布、防重叠与本作专属规则校验**
-   - 整理全曲主轴走向，确保前后乐段空间隔离、多圈回环错层提示；严格核对本作“旧砖盖新砖”渲染顺序、单砖单图标覆盖优先级（`Hold > Checkpoint > Speed > Twirl > Pause`）以及多按豁免阈值（2–3 押 $\le 30^\circ$，4 押 $\le 15^\circ$）。
+   - 整理全曲主轴走向，确保前后乐段空间隔离、多圈回环错层提示；严格核对本作“旧砖盖新砖”渲染顺序、单砖单图标覆盖优先级（`Checkpoint > Speed > Twirl > Pause`）以及多按豁免阈值（2–3 押 $\le 30^\circ$，4 押 $\le 15^\circ$）。
    - 详见 [键型词典、轨道多样性与读谱规范](references/patterns-and-readability.md)。
 6. **交付 HTML 交互预览并等待用户审核（实装门禁）**
    - 生成独立单文件预览 `.tmp/<song_id>_chart_preview.html`，展示完整轨道几何、双球自动播放、事件图标、检查点跳转与 50%/70%/100% 变速核拍，交付给用户直观验收；按反馈迭代直至用户明确通过。
@@ -72,7 +72,7 @@ description: >-
 
 | 类别 | 本项目原生支持 | 转换器剔除 / 不支持 |
 | --- | --- | --- |
-| **轨道与节奏** | `angleData`（含 `999` 中旋）、`SetSpeed`（`bpm` / `multiplier` / `angleOffset`）、`Twirl`、`Pause`、`Hold`、`Checkpoint`、`PositionTrack`（用于错层与预摆） | `pathData` 旧字符谱（须先迁移为 `angleData`）、`pitch != 100`、`FreeRoam`、`MultiPlanet`（三球）、`ScaleRadius`、`AutoPlayTiles`、`Multitap` |
+| **轨道与节奏** | `angleData`（含 `999` 中旋）、`SetSpeed`（`bpm` / `multiplier` / `angleOffset`）、`Twirl`、`Pause`、`Checkpoint`、`PositionTrack`（用于错层与预摆） | `pathData` 旧字符谱（须先迁移为 `angleData`）、`pitch != 100`、`Hold`、`FreeRoam`、`MultiPlanet`（三球）、`ScaleRadius`、`AutoPlayTiles`、`Multitap` |
 | **地砖统一形态** | 统一使用 `tileShape = "Long"`、`stickToFloors` | `Short` 砖型、`trackStyle` |
 | **视觉/镜头/背景** | 交由 `adrb-visual-design` 统一处理 | 本技能阶段不混写滤镜、装饰或复杂特效 |
 
@@ -81,7 +81,7 @@ description: >-
 - **曲目槽位**：`TRACK_CHART_BASE = 16`，总登记曲目数须小于 16 首（编号 1–15）。
 - **坐标与时钟**：`PositionTrack` 坐标范围 `±2048` 砖距；全轨道数据贴图 `TEXTURE_2` 上限 `512×4096`，避免在极小区域堆叠大量重叠砖。
 - **检查点上限**：若后续配合 `on_checkpoint_tag` 的 `MoveTrack` 恢复分支，非初始检查点总数不得超过 **7 个**；检查点不可指向轨道末尾或纯中旋尾段。
-- **单砖单图标覆盖**：每块砖仅显示 1 个图标，优先级 `Hold > Checkpoint > Speed > Twirl > Pause`；严禁同砖堆叠吞掉 `Twirl`。
+- **单砖单图标覆盖**：每块砖仅显示 1 个图标，优先级 `Checkpoint > Speed > Twirl > Pause`；严禁同砖堆叠吞掉 `Twirl`。
 
 ## 工程接入与构建命令
 
