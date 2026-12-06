@@ -220,6 +220,61 @@
                     "stream": false
                 }
             ]
+        },
+        "adrb.chart.flight_of_the_bumblebee.0": {
+            "category": "record",
+            "min_distance": 1,
+            "max_distance": 16,
+            "sounds": [
+                {
+                    "name": "sounds/adrb/flight_of_the_bumblebee/0",
+                    "stream": false
+                }
+            ]
+        },
+        "adrb.chart.flight_of_the_bumblebee.92": {
+            "category": "record",
+            "min_distance": 1,
+            "max_distance": 16,
+            "sounds": [
+                {
+                    "name": "sounds/adrb/flight_of_the_bumblebee/92",
+                    "stream": false
+                }
+            ]
+        },
+        "adrb.chart.flight_of_the_bumblebee.215": {
+            "category": "record",
+            "min_distance": 1,
+            "max_distance": 16,
+            "sounds": [
+                {
+                    "name": "sounds/adrb/flight_of_the_bumblebee/215",
+                    "stream": false
+                }
+            ]
+        },
+        "adrb.chart.flight_of_the_bumblebee.312": {
+            "category": "record",
+            "min_distance": 1,
+            "max_distance": 16,
+            "sounds": [
+                {
+                    "name": "sounds/adrb/flight_of_the_bumblebee/312",
+                    "stream": false
+                }
+            ]
+        },
+        "adrb.chart.flight_of_the_bumblebee.401": {
+            "category": "record",
+            "min_distance": 1,
+            "max_distance": 16,
+            "sounds": [
+                {
+                    "name": "sounds/adrb/flight_of_the_bumblebee/401",
+                    "stream": false
+                }
+            ]
         }
     }
 }

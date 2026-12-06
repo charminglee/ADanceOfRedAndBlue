@@ -14,7 +14,7 @@ START_MAP_LAYOUT = (
     "  ooooo",
     "> ooooo",
     "ooooxoo",
-    "# ooooo  w",
+    "# ooooo  w w",
     "  ooooooooooooo",
     "    <",
 )
@@ -38,6 +38,13 @@ WORLDS = (
             ("Butterfly Planet", "adrb_scripts.lib.charts.test_chart10"),
             ("Heracles", "adrb_scripts.lib.charts.test_chart11"),
             ("Artificial Chariot", "adrb_scripts.lib.charts.test_chart12"),
+        ),
+    },
+    {
+        'id': "classical",
+        'name': "古典",
+        'charts': (
+            ("野蜂飞舞", "adrb_scripts.lib.charts.flight_of_the_bumblebee"),
         ),
     },
 )
