@@ -34,7 +34,7 @@ description: >-
 
 1. **审阅谱面结构与参考主关范例**
    - 核对曲目乐段表（Intro / Verse / Build-up / Drop / Break / Outro）、检查点砖号与原曲精确秒数（`采样数 / 采样率`）。
-   - 查阅 [视觉参考谱面索引](examples/INDEX.md)（8 份代表性官谱主关的镜头与轨道事件编排）及项目实装范例 `adrb_bg_artificial_chariot.h`、`adrb_bg_flight_of_the_bumblebee.h`，确定本曲视觉母题与主色板。
+   - 查阅 [视觉参考谱面索引](examples/INDEX.md)（8 份代表性官谱主关的镜头与轨道事件编排）及项目实装范例 `adrb_bg_artificial_chariot.h`，确定本曲视觉母题与主色板。
 2. **轨道静态基调与动态动效编排**
    - 用 `ColorTrack` 定段落配色基调，用 `PositionTrack` 做静态预摆/错层（核对 `stick_to_floors` 防球轨分离）；
    - 用 `MoveTrack`（优先自定义缓动入退场替代僵硬预设）、`AnimateTrack`（防旧砖盖新砖）、`LightBridge`、`CollectTrack` 塑造空间叙事与机制咬合（如暂停砖滑轨接驳）。

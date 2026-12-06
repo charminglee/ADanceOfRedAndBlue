@@ -2,6 +2,6 @@
 #include "adrb_bg_artificial_chariot.h"
 
 vec3 drawSongBackground(vec3 color, float chart, highp float tick, vec2 uv, highp vec2 world) {
-    if (chart == 5.0) return drawBackground_artificial_chariot(uv, world, tick * (99.81242630385488 / 16383.0));
+    if (chart == 4.0) return drawBackground_artificial_chariot(uv, world, tick * (99.81242630385488 / 16383.0));
     return color;
 }

@@ -43,9 +43,7 @@ WORLDS = (
     {
         'id': "classical",
         'name': "古典",
-        'charts': (
-            ("野蜂飞舞", "adrb_scripts.lib.charts.flight_of_the_bumblebee"),
-        ),
+        'charts': (),
     },
 )
 

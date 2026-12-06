@@ -44,7 +44,7 @@ def run_map_layout_cases():
     else:
         raise AssertionError("duplicate exit tiles must be rejected")
 
-    assert JUMP_TILES == {0: (0, 0), 1: (5, -2)}
+    assert JUMP_TILES == {0: (0, 0), 1: (5, -2), 2: (7, -2)}
     multi_tiles, multi_worlds, _, _, _ = _parse_layout(("x w w w", "  o o  "), ("w1", "w2", "w3"))
     assert _build_jump_tiles(multi_tiles, multi_worlds, ("w1", "w2", "w3")) == {
         0: (0, 0), 1: (2, -1), 2: (4, -1),
@@ -121,18 +121,19 @@ def run_map_input_cases():
 
     view.state['mode'] = ScreenMode.SELECT
     view.state['menu'] = MENU_SPAWN
-    for key in (KeyBoardType.KEY_0, KeyBoardType.KEY_2, KeyBoardType.KEY_NUMPAD0, KeyBoardType.KEY_NUMPAD1):
+    for key in (KeyBoardType.KEY_0, KeyBoardType.KEY_3, KeyBoardType.KEY_NUMPAD0, KeyBoardType.KEY_NUMPAD1):
         args.key = key
         keymap.held.clear()
         keymap.OnKeyPressInGame(args)
     assert not actions
 
-    args.key = KeyBoardType.KEY_1
-    keymap.held.clear()
-    keymap.OnKeyPressInGame(args)
     expected_heading = menu_heading(MENU_SPAWN, max(0.0, now - view.menu_at))
-    assert actions == [("jump", {'target': 1, 'heading': expected_heading, 'turn': MENU_SPAWN[3]})]
-    del actions[:]
+    for key, target in ((KeyBoardType.KEY_1, 1), (KeyBoardType.KEY_2, 2)):
+        args.key = key
+        keymap.held.clear()
+        keymap.OnKeyPressInGame(args)
+        assert actions == [("jump", {'target': target, 'heading': expected_heading, 'turn': MENU_SPAWN[3]})]
+        del actions[:]
 
     view.state['menu'] = JUMP_TILES[1] + (MENU_SPAWN[2], 1)
     args.key = KeyBoardType.KEY_1

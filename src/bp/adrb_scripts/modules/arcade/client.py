@@ -129,7 +129,7 @@ class ArcadeClient(BaseClient):
                         if path.rsplit(".", 1)[-1] == chart_id:
                             self.last_run = {'world': world_id, 'chart': path, 'checkpoint': -1, 'score': 0}
                             break
-        # 谱面模块迁移目录后，仍按世界和谱面文件名恢复旧进度。
+        # 按世界和谱面文件名恢复旧进度，跳过已移除的谱面。
         if self.last_run:
             world_id = self.last_run['world']
             chart_id = self.last_run.get('chart', world_id).rsplit(".", 1)[-1]
@@ -139,6 +139,8 @@ class ArcadeClient(BaseClient):
                         self.last_run['checkpoint'] = self.last_run['checkpoint'] or -1
                     self.last_run['chart'] = path
                     break
+            else:
+                self.last_run = {}
         self.player_hidden = True
         self._sync_keymap()
         PlrComp.ActorRender.SetNotRenderAtAll(True)

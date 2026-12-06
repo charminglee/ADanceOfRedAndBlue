@@ -22,4 +22,3 @@
 - **场景转换与轨道特效实装**：`assets/charts/test_chart3.txt`（3-X THE WIND-UP，`PositionTrack` + `MoveTrack` + `ShakeScreen`）、`assets/charts/test_chart5.txt`（5-X The Midnight Train）、`assets/charts/test_chart11.txt`（Heracles）、`assets/charts/test_chart12.txt`（Artificial Chariot）。
 - **逐曲 GLSL 背景着色器范例**：
   - `src/rp/shaders/glsl/adrb_bg_artificial_chariot.h`：工业暗红主题，演示贴图图集复用、确定性烟雾粒子、多层世界视差与 `songTime` 段落时间轴。
-  - `src/rp/shaders/glsl/adrb_bg_flight_of_the_bumblebee.h`：纯过程化鎏金蜂巢 × 暗夜弦浪，演示分段 Tempo Map、SDF 六边形、O(1) 散点花粉层、强击扩张波环与低明度读谱保护。
