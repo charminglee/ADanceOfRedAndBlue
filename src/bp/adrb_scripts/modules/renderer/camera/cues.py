@@ -100,10 +100,10 @@ def floor_beat(arc):
     """
     用砖内走完普通转角的平均速度计算特效拍长。
     """
-    turn = abs(arc.sweep) - 360.0 * (arc.hold or 0)
+    turn = abs(arc.sweep)
     if not turn or len(arc.speed_parts) == 1:
         return arc.initial_beat
-    # 原作的 floor.speed 以普通出段角计算，停顿与额外圈数单独计时。
+    # 原作的 floor.speed 以普通出段角计算，停顿单独计时。
     for at, angle, speed in reversed(arc.speed_parts):
         if angle < turn:
             return (at - arc.motion_start + (turn - angle) / speed) * (180.0 / turn)

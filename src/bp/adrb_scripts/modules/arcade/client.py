@@ -225,7 +225,7 @@ class ArcadeClient(BaseClient):
             # 不死模式先结算超时和上一组多按的惩罚，保留本次按键。
             pending_failure = run.no_fail and (run.multipress_failed or run.is_overdue(elapsed))
             previous = run.step
-            grade = run.update(elapsed) if pending_failure else run.update(elapsed, pressed, key, released)
+            grade = run.update(elapsed) if pending_failure else run.update(elapsed, pressed)
             if grade == BeatGrade.NONE:
                 return
             prior_checkpoint = state['checkpoint']
@@ -242,26 +242,15 @@ class ArcadeClient(BaseClient):
 
     def _advance_auto_play(self, view, elapsed):
         """
-        补齐本帧已经到达的拍点，并按谱面切换长按键。
+        补齐本帧已经到达的拍点。
         """
         run = self.local_run
-        chart = run.chart
         while not run.finished:
             at = run.target_elapsed
             if at > elapsed:
                 break
-            next_step = chart.next_steps[run.step]
-            next_is_hold = next_step < chart.length and chart.arcs[next_step].hold is not None
-            held = next(iter(run.hold_keys), None)
-            if chart.arcs[run.step].hold is not None and not next_is_hold:
-                self._judge(view, at, held, released=held is not None, targets=(held,))
-            else:
-                key = "Action2" if held == "Action1" else "Action1"
-                self._judge(view, at, key, pressed=True, targets=(key,))
-                if held is not None:
-                    self._judge(view, at, held, released=True, targets=(held,))
-                if not next_is_hold:
-                    self._judge(view, at, key, released=True, targets=(key,))
+            self._judge(view, at, "Action1", pressed=True, targets=("Action1",))
+            self._judge(view, at, "Action1", released=True, targets=("Action1",))
 
     def _publish_run(self, view, now, judgment=(), clock_sync=False, audio_start=False):
         """

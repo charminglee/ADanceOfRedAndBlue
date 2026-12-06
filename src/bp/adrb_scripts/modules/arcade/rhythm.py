@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-12-04
+#   Date  : 2026-12-06
 #  ⠀
 # =================================================
 
@@ -108,9 +108,6 @@ class RhythmRun(object):
         self.multipress_failed = False
         self.press_window_at = None
         self.press_count = 0
-        self.press_keys = set()
-        self.hold_keys = set()
-        self.hold_started_at = 0.0
         self.finished = False
 
     @property
@@ -146,7 +143,7 @@ class RhythmRun(object):
         self.multipress_failed = self.multipress_damage > 1.0 or self.consecutive_multipresses > 8
         return damage or self.consecutive_multipresses > 5
 
-    def update(self, elapsed, pressed=False, key=None, released=False):
+    def update(self, elapsed, pressed=False):
         """
         执行一次输入判定或漏拍检查，并返回本次新增的结果。
         """
@@ -159,45 +156,21 @@ class RhythmRun(object):
                     self.consecutive_multipresses = 0
                 self.press_window_at = elapsed
                 self.press_count = 0
-                self.press_keys.clear()
                 self.multipress_pending = False
             self.press_count += 1
-            self.press_keys.add(key)
-        elif released:
-            self.press_keys.discard(key)
         arc = self.chart.arcs[self.step]
         next_step = self.chart.next_steps[self.step]
-        next_is_hold = next_step < self.chart.length and self.chart.arcs[next_step].hold is not None
         # 判定使用校准后的谱面时间，联机反馈记录本局实际经过的时间。
         error = elapsed - self.target_elapsed
         counted = max(0.065, arc.beat / 3.0)
-        hold_release = released and key in self.hold_keys
-        if hold_release:
-            self.hold_keys.remove(key)
-            hold_release = not self.hold_keys
 
-        # 单段长按在最后一个起按键松开时结算，连续长按在下一次按下时换段。
-        opening_hold = self.step == self.first_step and arc.hold is not None
         if self.multipress_failed:
             grade = BeatGrade.OVERLOAD
-        elif (
-            pressed and self.hold_keys and elapsed <= self.hold_started_at + MULTIPRESS_WINDOW
-            and (not next_is_hold or error <= -counted)
-        ):
-            self.hold_keys.add(key)
-            return BeatGrade.NONE
-        elif opening_hold and error >= 0.0 and not (pressed and next_is_hold and error <= counted):
-            grade = BeatGrade.X_PERFECT
-        elif self.is_overdue(elapsed) or (hold_release and error <= -counted):
+        elif self.is_overdue(elapsed):
             grade = BeatGrade.MISS
         elif arc.motion_start > arc.start and elapsed < arc.motion_start - self.judgment_origin:
             return BeatGrade.NONE
-        elif arc.hold is not None and (pressed and next_is_hold or hold_release and not next_is_hold):
-            grade = _input_grade(error, counted, arc.beat)
-        elif (
-            arc.hold is not None or not pressed
-            or (self.step == self.first_step and error < -arc.initial_beat * 0.5)
-        ):
+        elif not pressed or (self.step == self.first_step and error < -arc.initial_beat * 0.5):
             return BeatGrade.NONE
         else:
             grade = _input_grade(error, counted, arc.beat)
@@ -217,22 +190,17 @@ class RhythmRun(object):
         self.feedback_grade = grade
         if is_hit(grade):
             if (
-                pressed and arc.hold is None and self.multipress_pending
+                pressed and self.multipress_pending
                 and _allows_multipress(self.chart, self.step) and self._apply_multipress(elapsed, arc)
             ):
                 self.feedback_grade = BeatGrade.MULTIPRESS
             self.step = next_step
-            self.hold_keys.clear()
-            if next_is_hold and pressed:
-                self.hold_keys.update(self.press_keys)
-                self.hold_started_at = elapsed
             # 自动输入每个拍点只按一次，密集拍点仍各自判定。
-            self.multipress_pending = pressed and not next_is_hold and not self.auto_play
+            self.multipress_pending = pressed and not self.auto_play
         else:
             self.multipress_pending = False
             if self.no_fail and grade == BeatGrade.MISS:
                 self.step = next_step
-                self.hold_keys.clear()
             elif self.no_fail and grade == BeatGrade.OVERLOAD:
                 self.overload = 0.0
                 self.multipress_damage = 0.0

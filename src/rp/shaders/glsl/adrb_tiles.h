@@ -56,13 +56,6 @@ vec4 trackTileInk(
         if (abs(pausePoint.x - 0.073) < 0.036 && pausePoint.y < 0.135) {
             ink = BLUE;
         }
-    } else if (marker == 7.0) {
-        vec2 holdPoint = abs(q) / 1.3;
-        float stem = max(holdPoint.x - 0.16, holdPoint.y - 0.041);
-        float tip = length(holdPoint - vec2(0.16, 0.0)) - 0.067;
-        if (min(stem, tip) < 0.0) {
-            ink = TEAL;
-        }
     } else if (marker == 1.0 || marker == 4.0) {
         ink = drawTwirlIcon(ink, iconPoint, marker == 4.0);
     }

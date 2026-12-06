@@ -59,7 +59,6 @@ ACTION_FIELDS = {
     'Twirl': (),
     'Checkpoint': (('tileOffset', 'tile_offset'),),
     'Pause': (('duration', 'duration'), ('countdownTicks', 'countdown_ticks')),
-    'Hold': (('duration', 'duration'),),
     'MoveCamera': (
         ('duration', 'duration'),
         ('relativeTo', 'relative_to'),

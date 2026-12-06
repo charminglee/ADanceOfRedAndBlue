@@ -14,7 +14,7 @@ from ..common.config import COUNT_IN
 
 START_LEAD = 0.45
 CHART_SOUND_PREFIX = "adrb.chart."
-EVENT_TYPES = ("SetSpeed", "Twirl", "Checkpoint", "Pause", "Hold")
+EVENT_TYPES = ("SetSpeed", "Twirl", "Checkpoint", "Pause")
 TRACK_APPEARANCE_TYPES = ("ColorTrack", "AnimateTrack", "ChangeTrack")
 TRACK_EFFECT_TYPES = TRACK_APPEARANCE_TYPES + ("LightBridge", "CollectTrack")
 TRACK_EVENT_TYPES = ("PositionTrack", "MoveTrack") + TRACK_EFFECT_TYPES
@@ -34,7 +34,6 @@ SPEED_UP_MARK = 3
 CLOCKWISE_MARK = 4
 SLOW_DOWN_MARK = 5
 PAUSE_MARK = 6
-HOLD_MARK = 7
 
 
 def _number(value, field, minimum=None):
@@ -50,7 +49,7 @@ def _number(value, field, minimum=None):
 
 def _integer(value, field, minimum, maximum=None):
     """
-    校验砖号、倒数和长按圈数。
+    校验砖号和倒数。
     """
     if type(value) is not int or value < minimum or (maximum is not None and value > maximum):
         raise ValueError("{0} is out of range".format(field))
@@ -63,10 +62,10 @@ class Arc(object):
     """
     __slots__ = (
         'heading', 'exit_angle', 'sweep', 'turn', 'start', 'motion_start', 'target',
-        'beat', 'initial_beat', 'speed_parts', 'countdown', 'hold', 'auto', 'clockwise',
+        'beat', 'initial_beat', 'speed_parts', 'countdown', 'auto', 'clockwise',
     )
 
-    def __init__(self, heading, turn, clockwise, start, motion_start, changes, countdown, hold, auto):
+    def __init__(self, heading, turn, clockwise, start, motion_start, changes, countdown, auto):
         self.heading = heading
         self.exit_angle = (heading - clockwise * turn) % 360.0
         self.sweep = clockwise * turn
@@ -74,7 +73,6 @@ class Arc(object):
         self.start = start
         self.motion_start = motion_start
         self.countdown = countdown
-        self.hold = hold
         self.auto = auto
         self.clockwise = clockwise
 
@@ -194,7 +192,6 @@ class Chart(object):
 
             pause = 0.0
             countdown = 0
-            hold = None
             for action in actions:
                 kind = action['event_type']
                 field = "floor {0} {1}".format(floor, kind)
@@ -208,24 +205,16 @@ class Chart(object):
                     pause += _number(action['duration'], field + ".duration", 0.0)
                     countdown = _integer(action.get('countdown_ticks', 0), field + ".countdown_ticks", 0)
                     self.marks.setdefault(floor, PAUSE_MARK)
-                if kind == "Hold":
-                    if auto or hold is not None:
-                        raise ValueError(field + " must be the only hold on a playable floor")
-                    hold = _integer(action['duration'], field + ".duration", 0)
 
-            # 中旋沿入段折返，普通 0° 转角保留一整圈。长按每圈增加两拍。
+            # 中旋沿入段折返，普通 0° 转角保留一整圈。
             turn = 0.0 if auto else (clockwise * (heading - direction)) % 360.0 or 360.0
-            if hold is not None:
-                turn += 360.0 * hold
             changes = self._speed_changes(actions, floor, turn, bpm)
             new_bpm = changes[-1][1]
-            if hold is not None:
-                self.marks[floor] = HOLD_MARK
-            elif new_bpm != bpm and self.marks.get(floor) != CHECKPOINT_MARK:
+            if new_bpm != bpm and self.marks.get(floor) != CHECKPOINT_MARK:
                 self.marks[floor] = SPEED_UP_MARK if new_bpm > bpm else SLOW_DOWN_MARK
             bpm = new_bpm
             elapsed_pause = pause * (60.0 / changes[0][1])
-            arc = Arc(heading, turn, clockwise, target, target + elapsed_pause, changes, countdown, hold, auto)
+            arc = Arc(heading, turn, clockwise, target, target + elapsed_pause, changes, countdown, auto)
             if math.isinf(arc.target):
                 raise ValueError("floor {0}: timing is out of range".format(floor))
             self.arcs.append(arc)
