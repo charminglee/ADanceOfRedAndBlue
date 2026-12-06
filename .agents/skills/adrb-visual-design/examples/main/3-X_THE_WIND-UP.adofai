@@ -1,0 +1,3028 @@
+{
+    "angleData": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 270, 180, 180, 180, 180, 180, 180, 180, 180, 270, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 270, 180, 270, 0, 270, 180, 270, 0, 270, 180, 270, 0, 0, 0, 0, 0, 270, 180, 270, 0, 270, 180, 270, 0, 270, 180, 270, 0, 0, 0, 0, 0, 90, 0, 270, 0, 90, 0, 270, 0, 90, 0, 270, 0, 90, 0, 270, 0, 90, 0, 270, 0, 90, 0, 270, 0, 90, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 270, 180, 270, 0, 0, 0, 0, 0, 270, 180, 270, 0, 0, 0, 0, 0, 270, 180, 270, 0, 0, 0, 0, 0, 270, 180, 270, 0, 0, 90, 0, 0, 270, 180, 270, 0, 0, 90, 0, 0, 270, 180, 270, 0, 0, 90, 0, 0, 270, 180, 270, 0, 0, 90, 0, 0, 270, 180],
+    "settings": {
+        "version": 18,
+        "artist": "",
+        "specialArtistType": "None",
+        "artistPermission": "",
+        "song": "3-X THE WIND-UP",
+        "author": "",
+        "separateCountdownTime": true,
+        "previewImage": "",
+        "previewIcon": "",
+        "previewIconColor": "003f52",
+        "previewSongStart": 0,
+        "previewSongDuration": 10,
+        "seizureWarning": false,
+        "levelDesc": "",
+        "levelTags": "",
+        "artistLinks": "",
+        "speedTrialAim": 0,
+        "difficulty": 1,
+        "requiredMods": [],
+        "songFilename": "3-X.ogg",
+        "bpm": 170,
+        "volume": 100,
+        "offset": 176,
+        "pitch": 100,
+        "hitsound": "Sizzle",
+        "hitsoundVolume": 100,
+        "countdownTicks": 4,
+        "tileShape": "Short",
+        "trackColorType": "Single",
+        "trackColor": "8c7176ff",
+        "secondaryTrackColor": "ffffff",
+        "trackColorAnimDuration": 2,
+        "trackColorPulse": "None",
+        "trackPulseLength": 10,
+        "trackStyle": "Standard",
+        "trackTexture": "",
+        "trackTextureScale": 1,
+        "trackGlowIntensity": 10,
+        "trackAnimation": "None",
+        "beatsAhead": 3,
+        "trackDisappearAnimation": "None",
+        "beatsBehind": 4,
+        "backgroundColor": "000000",
+        "showDefaultBGIfNoImage": true,
+        "showDefaultBGTile": false,
+        "defaultBGTileColor": "101121",
+        "defaultBGShapeType": "Disabled",
+        "defaultBGShapeColor": "ffffff",
+        "bgImage": "",
+        "bgImageColor": "ffffff",
+        "parallax": [100, 100],
+        "bgDisplayMode": "FitToScreen",
+        "imageSmoothing": true,
+        "lockRot": false,
+        "loopBG": false,
+        "scalingRatio": 100,
+        "relativeTo": "Player",
+        "position": [0, 0],
+        "rotation": 0,
+        "zoom": 110,
+        "pulseOnFloor": false,
+        "bgVideo": "",
+        "loopVideo": false,
+        "vidOffset": 0,
+        "floorIconOutlines": false,
+        "stickToFloors": true,
+        "planetEase": "Linear",
+        "planetEaseParts": 1,
+        "planetEasePartBehavior": "Mirror",
+        "defaultTextColor": "ffffff",
+        "defaultTextShadowColor": "00000050",
+        "congratsText": "",
+        "perfectText": "",
+        "legacyFlash": false,
+        "legacyCamRelativeTo": false,
+        "legacySpriteTiles": false,
+        "legacyTween": false,
+        "disableV15Features": false
+    },
+    "actions": [
+        {
+            "floor": 0,
+            "eventType": "SetFilterAdvanced",
+            "filter": "CameraFilterPack_Colors_Adjust_FullColors",
+            "enabled": true,
+            "disableOthers": false,
+            "duration": 0,
+            "ease": "Linear",
+            "targetType": "Camera",
+            "plane": "Foreground",
+            "targetTag": "",
+            "filterProperties": {
+                "filter_Red_Constant": 0,
+                "filter_Red_B": 0,
+                "filter_Red_G": 0,
+                "filter_Red_R": 10000,
+                "filter_Green_R": 0,
+                "filter_Green_G": 10000,
+                "filter_Green_B": 0,
+                "filter_Green_Constant": 0,
+                "filter_Blue_R": 0,
+                "filter_Blue_G": 0,
+                "filter_Blue_B": 10000,
+                "filter_Blue_Constant": 0
+            },
+            "angleOffset": 0,
+            "eventTag": ""
+        },
+        {
+            "floor": 1,
+            "eventType": "PositionTrack",
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "justThisTile": false,
+            "editorOnly": false,
+            "stickToFloors": false
+        },
+        {
+            "floor": 1,
+            "eventType": "RepeatEvents",
+            "repeatType": "Floor",
+            "repetitions": 1,
+            "floorCount": 160,
+            "interval": 1,
+            "gapLength": 1,
+            "executeOnCurrentFloor": false,
+            "tag": "r"
+        },
+        {
+            "floor": 8,
+            "eventType": "RepeatEvents",
+            "active": false,
+            "repeatType": "Beat",
+            "repetitions": 21,
+            "floorCount": 1,
+            "interval": 4,
+            "gapLength": 1,
+            "executeOnCurrentFloor": false,
+            "tag": "sn1_r"
+        },
+        {
+            "floor": 16,
+            "eventType": "RepeatEvents",
+            "repeatType": "Beat",
+            "repetitions": 50,
+            "floorCount": 1,
+            "interval": 2,
+            "gapLength": 1,
+            "executeOnCurrentFloor": false,
+            "tag": "sn2_bobr"
+        },
+        {
+            "floor": 16,
+            "eventType": "RepeatEvents",
+            "repeatType": "Beat",
+            "repetitions": 25,
+            "floorCount": 1,
+            "interval": 4,
+            "gapLength": 1,
+            "executeOnCurrentFloor": false,
+            "tag": "sn2_sway"
+        },
+        {
+            "floor": 16,
+            "eventType": "RepeatEvents",
+            "repeatType": "Beat",
+            "repetitions": 100,
+            "floorCount": 1,
+            "interval": 0.5,
+            "gapLength": 1,
+            "executeOnCurrentFloor": false,
+            "tag": "sn2_shake"
+        },
+        {
+            "floor": 19,
+            "eventType": "RepeatEvents",
+            "active": false,
+            "repeatType": "Beat",
+            "repetitions": 200,
+            "floorCount": 1,
+            "interval": 1,
+            "gapLength": 1,
+            "executeOnCurrentFloor": false,
+            "tag": "ar"
+        },
+        {
+            "floor": 20,
+            "eventType": "RepeatEvents",
+            "active": false,
+            "repeatType": "Beat",
+            "repetitions": 200,
+            "floorCount": 1,
+            "interval": 0.75,
+            "gapLength": 1,
+            "executeOnCurrentFloor": false,
+            "tag": "ar"
+        },
+        {
+            "floor": 24,
+            "eventType": "PositionTrack",
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": -3,
+            "justThisTile": true,
+            "editorOnly": false
+        },
+        {
+            "floor": 24,
+            "eventType": "MoveTrack",
+            "startTile": [
+                0,
+                "ThisTile"
+            ],
+            "endTile": [
+                0,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 0,
+            "rotationOffset": -8,
+            "angleOffset": 0,
+            "ease": "Linear",
+            "eventTag": "step"
+        },
+        {
+            "floor": 24,
+            "eventType": "MoveTrack",
+            "startTile": [
+                0,
+                "ThisTile"
+            ],
+            "endTile": [
+                0,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 2,
+            "rotationOffset": -3,
+            "angleOffset": 0,
+            "ease": "OutBack",
+            "eventTag": "step"
+        },
+        {
+            "floor": 24,
+            "eventType": "SetConditionalEvents",
+            "perfectTag": "step",
+            "hitTag": "NONE",
+            "earlyPerfectTag": "step",
+            "latePerfectTag": "step",
+            "barelyTag": "NONE",
+            "veryEarlyTag": "step",
+            "veryLateTag": "step",
+            "missTag": "NONE",
+            "tooEarlyTag": "NONE",
+            "tooLateTag": "NONE",
+            "lossTag": "fail",
+            "onCheckpointTag": "NONE"
+        },
+        {
+            "floor": 25,
+            "eventType": "PositionTrack",
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 2,
+            "justThisTile": true,
+            "editorOnly": false
+        },
+        {
+            "floor": 25,
+            "eventType": "MoveTrack",
+            "startTile": [
+                0,
+                "Start"
+            ],
+            "endTile": [
+                23,
+                "Start"
+            ],
+            "gapLength": 0,
+            "duration": 16,
+            "positionOffset": [
+                -10,
+                null
+            ],
+            "angleOffset": 0,
+            "ease": "InOutExpo",
+            "eventTag": ""
+        },
+        {
+            "floor": 25,
+            "eventType": "MoveTrack",
+            "startTile": [
+                0,
+                "ThisTile"
+            ],
+            "endTile": [
+                0,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 0,
+            "rotationOffset": -3,
+            "angleOffset": 0,
+            "ease": "Linear",
+            "eventTag": "step"
+        },
+        {
+            "floor": 25,
+            "eventType": "MoveTrack",
+            "startTile": [
+                0,
+                "ThisTile"
+            ],
+            "endTile": [
+                0,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 2,
+            "rotationOffset": 2,
+            "angleOffset": 0,
+            "ease": "OutBack",
+            "eventTag": "step"
+        },
+        {
+            "floor": 25,
+            "eventType": "MoveTrack",
+            "startTile": [
+                -1,
+                "ThisTile"
+            ],
+            "endTile": [
+                -1,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 0,
+            "positionOffset": [
+                null,
+                0
+            ],
+            "rotationOffset": -3,
+            "opacity": 100,
+            "angleOffset": 0,
+            "ease": "InCubic",
+            "eventTag": "step"
+        },
+        {
+            "floor": 25,
+            "eventType": "ShakeScreen",
+            "duration": 4,
+            "strength": 15,
+            "intensity": 40,
+            "ease": "Linear",
+            "fadeOut": true,
+            "angleOffset": 0,
+            "eventTag": ""
+        },
+        {
+            "floor": 25,
+            "eventType": "SetConditionalEvents",
+            "perfectTag": "step",
+            "hitTag": "NONE",
+            "earlyPerfectTag": "step",
+            "latePerfectTag": "step",
+            "barelyTag": "NONE",
+            "veryEarlyTag": "step",
+            "veryLateTag": "step",
+            "missTag": "NONE",
+            "tooEarlyTag": "NONE",
+            "tooLateTag": "NONE",
+            "lossTag": "fail",
+            "onCheckpointTag": "NONE"
+        },
+        {
+            "floor": 25,
+            "eventType": "MoveTrack",
+            "startTile": [
+                -1,
+                "ThisTile"
+            ],
+            "endTile": [
+                -1,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 4,
+            "positionOffset": [
+                null,
+                -4
+            ],
+            "rotationOffset": 90,
+            "opacity": 0,
+            "angleOffset": 0,
+            "ease": "InCubic",
+            "eventTag": "step"
+        },
+        {
+            "floor": 26,
+            "eventType": "PositionTrack",
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": -2,
+            "justThisTile": true,
+            "editorOnly": false
+        },
+        {
+            "floor": 26,
+            "eventType": "MoveTrack",
+            "startTile": [
+                0,
+                "ThisTile"
+            ],
+            "endTile": [
+                0,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 0,
+            "rotationOffset": -7,
+            "angleOffset": 0,
+            "ease": "Linear",
+            "eventTag": "step"
+        },
+        {
+            "floor": 26,
+            "eventType": "MoveTrack",
+            "startTile": [
+                0,
+                "ThisTile"
+            ],
+            "endTile": [
+                0,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 2,
+            "rotationOffset": -2,
+            "angleOffset": 0,
+            "ease": "OutBack",
+            "eventTag": "step"
+        },
+        {
+            "floor": 26,
+            "eventType": "MoveTrack",
+            "startTile": [
+                -1,
+                "ThisTile"
+            ],
+            "endTile": [
+                -1,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 0,
+            "positionOffset": [
+                null,
+                0
+            ],
+            "rotationOffset": 2,
+            "opacity": 100,
+            "angleOffset": 0,
+            "ease": "InCubic",
+            "eventTag": "step"
+        },
+        {
+            "floor": 26,
+            "eventType": "SetConditionalEvents",
+            "perfectTag": "step",
+            "hitTag": "NONE",
+            "earlyPerfectTag": "step",
+            "latePerfectTag": "step",
+            "barelyTag": "NONE",
+            "veryEarlyTag": "step",
+            "veryLateTag": "step",
+            "missTag": "NONE",
+            "tooEarlyTag": "NONE",
+            "tooLateTag": "NONE",
+            "lossTag": "fail",
+            "onCheckpointTag": "NONE"
+        },
+        {
+            "floor": 26,
+            "eventType": "MoveTrack",
+            "startTile": [
+                -1,
+                "ThisTile"
+            ],
+            "endTile": [
+                -1,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 4,
+            "positionOffset": [
+                null,
+                -4
+            ],
+            "rotationOffset": 90,
+            "opacity": 0,
+            "angleOffset": 0,
+            "ease": "InCubic",
+            "eventTag": "step"
+        },
+        {
+            "floor": 27,
+            "eventType": "MoveTrack",
+            "startTile": [
+                -1,
+                "ThisTile"
+            ],
+            "endTile": [
+                -1,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 0,
+            "positionOffset": [
+                null,
+                0
+            ],
+            "rotationOffset": -2,
+            "opacity": 100,
+            "angleOffset": 0,
+            "ease": "InCubic",
+            "eventTag": "step"
+        },
+        {
+            "floor": 27,
+            "eventType": "SetConditionalEvents",
+            "perfectTag": "step",
+            "hitTag": "NONE",
+            "earlyPerfectTag": "step",
+            "latePerfectTag": "step",
+            "barelyTag": "NONE",
+            "veryEarlyTag": "step",
+            "veryLateTag": "step",
+            "missTag": "NONE",
+            "tooEarlyTag": "NONE",
+            "tooLateTag": "NONE",
+            "lossTag": "fail",
+            "onCheckpointTag": "NONE"
+        },
+        {
+            "floor": 27,
+            "eventType": "PositionTrack",
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 3,
+            "justThisTile": true,
+            "editorOnly": false
+        },
+        {
+            "floor": 27,
+            "eventType": "MoveTrack",
+            "startTile": [
+                0,
+                "ThisTile"
+            ],
+            "endTile": [
+                0,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 0,
+            "rotationOffset": -2,
+            "angleOffset": 0,
+            "ease": "Linear",
+            "eventTag": "step"
+        },
+        {
+            "floor": 27,
+            "eventType": "MoveTrack",
+            "startTile": [
+                0,
+                "ThisTile"
+            ],
+            "endTile": [
+                0,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 2,
+            "rotationOffset": 3,
+            "angleOffset": 0,
+            "ease": "OutBack",
+            "eventTag": "step"
+        },
+        {
+            "floor": 27,
+            "eventType": "MoveTrack",
+            "startTile": [
+                -1,
+                "ThisTile"
+            ],
+            "endTile": [
+                -1,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 4,
+            "positionOffset": [
+                null,
+                -4
+            ],
+            "rotationOffset": 90,
+            "opacity": 0,
+            "angleOffset": 0,
+            "ease": "InCubic",
+            "eventTag": "step"
+        },
+        {
+            "floor": 28,
+            "eventType": "MoveTrack",
+            "startTile": [
+                -1,
+                "ThisTile"
+            ],
+            "endTile": [
+                -1,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 0,
+            "positionOffset": [
+                null,
+                0
+            ],
+            "rotationOffset": 3,
+            "opacity": 100,
+            "angleOffset": 0,
+            "ease": "InCubic",
+            "eventTag": "step"
+        },
+        {
+            "floor": 28,
+            "eventType": "SetConditionalEvents",
+            "perfectTag": "step",
+            "hitTag": "NONE",
+            "earlyPerfectTag": "step",
+            "latePerfectTag": "step",
+            "barelyTag": "NONE",
+            "veryEarlyTag": "step",
+            "veryLateTag": "step",
+            "missTag": "NONE",
+            "tooEarlyTag": "NONE",
+            "tooLateTag": "NONE",
+            "lossTag": "fail",
+            "onCheckpointTag": "NONE"
+        },
+        {
+            "floor": 28,
+            "eventType": "PositionTrack",
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": -3,
+            "justThisTile": true,
+            "editorOnly": false
+        },
+        {
+            "floor": 28,
+            "eventType": "MoveTrack",
+            "startTile": [
+                0,
+                "ThisTile"
+            ],
+            "endTile": [
+                0,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 0,
+            "rotationOffset": -8,
+            "angleOffset": 0,
+            "ease": "Linear",
+            "eventTag": "step"
+        },
+        {
+            "floor": 28,
+            "eventType": "MoveTrack",
+            "startTile": [
+                0,
+                "ThisTile"
+            ],
+            "endTile": [
+                0,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 2,
+            "rotationOffset": -3,
+            "angleOffset": 0,
+            "ease": "OutBack",
+            "eventTag": "step"
+        },
+        {
+            "floor": 28,
+            "eventType": "MoveTrack",
+            "startTile": [
+                -1,
+                "ThisTile"
+            ],
+            "endTile": [
+                -1,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 4,
+            "positionOffset": [
+                null,
+                -4
+            ],
+            "rotationOffset": 90,
+            "opacity": 0,
+            "angleOffset": 0,
+            "ease": "InCubic",
+            "eventTag": "step"
+        },
+        {
+            "floor": 29,
+            "eventType": "RecolorTrack",
+            "startTile": [
+                0,
+                "Start"
+            ],
+            "endTile": [
+                0,
+                "End"
+            ],
+            "gapLength": 0,
+            "duration": 4,
+            "trackColorType": "Single",
+            "trackColor": "80718cff",
+            "secondaryTrackColor": "ffffff",
+            "trackColorAnimDuration": 2,
+            "trackColorPulse": "None",
+            "trackPulseLength": 10,
+            "trackStyle": "Standard",
+            "trackGlowIntensity": 10,
+            "angleOffset": 0,
+            "ease": "InCubic",
+            "eventTag": ""
+        },
+        {
+            "floor": 29,
+            "eventType": "MoveTrack",
+            "startTile": [
+                -1,
+                "ThisTile"
+            ],
+            "endTile": [
+                -1,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 0,
+            "positionOffset": [
+                null,
+                0
+            ],
+            "rotationOffset": -3,
+            "opacity": 100,
+            "angleOffset": 0,
+            "ease": "InCubic",
+            "eventTag": "step"
+        },
+        {
+            "floor": 29,
+            "eventType": "SetConditionalEvents",
+            "perfectTag": "step",
+            "hitTag": "NONE",
+            "earlyPerfectTag": "step",
+            "latePerfectTag": "step",
+            "barelyTag": "NONE",
+            "veryEarlyTag": "step",
+            "veryLateTag": "step",
+            "missTag": "NONE",
+            "tooEarlyTag": "NONE",
+            "tooLateTag": "NONE",
+            "lossTag": "fail",
+            "onCheckpointTag": "NONE"
+        },
+        {
+            "floor": 29,
+            "eventType": "PositionTrack",
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 2,
+            "justThisTile": true,
+            "editorOnly": false
+        },
+        {
+            "floor": 29,
+            "eventType": "MoveTrack",
+            "startTile": [
+                0,
+                "ThisTile"
+            ],
+            "endTile": [
+                0,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 0,
+            "rotationOffset": -3,
+            "angleOffset": 0,
+            "ease": "Linear",
+            "eventTag": "step"
+        },
+        {
+            "floor": 29,
+            "eventType": "MoveTrack",
+            "startTile": [
+                0,
+                "ThisTile"
+            ],
+            "endTile": [
+                0,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 2,
+            "rotationOffset": 2,
+            "angleOffset": 0,
+            "ease": "OutBack",
+            "eventTag": "step"
+        },
+        {
+            "floor": 29,
+            "eventType": "SetFilterAdvanced",
+            "filter": "CameraFilterPack_Colors_Adjust_FullColors",
+            "enabled": true,
+            "disableOthers": false,
+            "duration": 4,
+            "ease": "InCubic",
+            "targetType": "Camera",
+            "plane": "Foreground",
+            "targetTag": "",
+            "filterProperties": {
+                "filter_Red_Constant": 100,
+                "filter_Red_B": 0,
+                "filter_Red_G": 0,
+                "filter_Red_R": 9000,
+                "filter_Green_R": 0,
+                "filter_Green_G": 10000,
+                "filter_Green_B": 0,
+                "filter_Green_Constant": 0,
+                "filter_Blue_R": 0,
+                "filter_Blue_G": 0,
+                "filter_Blue_B": 9000,
+                "filter_Blue_Constant": 300
+            },
+            "angleOffset": 0,
+            "eventTag": ""
+        },
+        {
+            "floor": 29,
+            "eventType": "SetFilterAdvanced",
+            "filter": "CameraFilterPack_Glow_Glow_Color",
+            "enabled": true,
+            "disableOthers": false,
+            "duration": 0,
+            "ease": "Linear",
+            "targetType": "Camera",
+            "plane": "Foreground",
+            "targetTag": "",
+            "filterProperties": {
+                "filter_Amount": 800,
+                "filter_FastFilter": 4,
+                "filter_Threshold": 45,
+                "filter_Intensity": 0,
+                "filter_Precision": 100,
+                "filter_GlowColor": "00ff00"
+            },
+            "angleOffset": 0,
+            "eventTag": ""
+        },
+        {
+            "floor": 29,
+            "eventType": "SetFilterAdvanced",
+            "filter": "CameraFilterPack_Glow_Glow_Color",
+            "enabled": true,
+            "disableOthers": false,
+            "duration": 4,
+            "ease": "InCubic",
+            "targetType": "Camera",
+            "plane": "Foreground",
+            "targetTag": "",
+            "filterProperties": {
+                "filter_Amount": 800,
+                "filter_FastFilter": 4,
+                "filter_Threshold": 45,
+                "filter_Intensity": 256,
+                "filter_Precision": 100,
+                "filter_GlowColor": "00ff00"
+            },
+            "angleOffset": 0,
+            "eventTag": ""
+        },
+        {
+            "floor": 29,
+            "eventType": "MoveTrack",
+            "startTile": [
+                -1,
+                "ThisTile"
+            ],
+            "endTile": [
+                -1,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 4,
+            "positionOffset": [
+                null,
+                -4
+            ],
+            "rotationOffset": 90,
+            "opacity": 0,
+            "angleOffset": 0,
+            "ease": "InCubic",
+            "eventTag": "step"
+        },
+        {
+            "floor": 30,
+            "eventType": "SetConditionalEvents",
+            "perfectTag": "NONE",
+            "hitTag": "NONE",
+            "earlyPerfectTag": "NONE",
+            "latePerfectTag": "NONE",
+            "barelyTag": "NONE",
+            "veryEarlyTag": "NONE",
+            "veryLateTag": "NONE",
+            "missTag": "NONE",
+            "tooEarlyTag": "NONE",
+            "tooLateTag": "NONE",
+            "lossTag": "fail",
+            "onCheckpointTag": "reset"
+        },
+        {
+            "floor": 30,
+            "eventType": "RecolorTrack",
+            "startTile": [
+                0,
+                "Start"
+            ],
+            "endTile": [
+                0,
+                "End"
+            ],
+            "gapLength": 0,
+            "duration": 0,
+            "trackColorType": "Single",
+            "trackColor": "80718cff",
+            "secondaryTrackColor": "ffffff",
+            "trackColorAnimDuration": 2,
+            "trackColorPulse": "None",
+            "trackPulseLength": 10,
+            "trackStyle": "Standard",
+            "trackGlowIntensity": 10,
+            "angleOffset": -900,
+            "ease": "InCubic",
+            "eventTag": "reset"
+        },
+        {
+            "floor": 30,
+            "eventType": "MoveTrack",
+            "startTile": [
+                0,
+                "Start"
+            ],
+            "endTile": [
+                -1,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 0,
+            "opacity": 0,
+            "angleOffset": -900,
+            "ease": "Linear",
+            "eventTag": "reset"
+        },
+        {
+            "floor": 33,
+            "eventType": "PositionTrack",
+            "positionOffset": [15, 0],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "justThisTile": false,
+            "editorOnly": true
+        },
+        {
+            "floor": 33,
+            "eventType": "SetConditionalEvents",
+            "perfectTag": "NONE",
+            "hitTag": "NONE",
+            "earlyPerfectTag": "NONE",
+            "latePerfectTag": "NONE",
+            "barelyTag": "NONE",
+            "veryEarlyTag": "NONE",
+            "veryLateTag": "NONE",
+            "missTag": "NONE",
+            "tooEarlyTag": "NONE",
+            "tooLateTag": "NONE",
+            "lossTag": "fail",
+            "onCheckpointTag": "NONE"
+        },
+        {
+            "floor": 33,
+            "eventType": "ShakeScreen",
+            "duration": 32,
+            "strength": 5,
+            "intensity": 1000,
+            "ease": "Linear",
+            "fadeOut": false,
+            "angleOffset": 360,
+            "eventTag": "HCES_pit10erupt"
+        },
+        {
+            "floor": 33,
+            "eventType": "ShakeScreen",
+            "duration": 4,
+            "strength": 5,
+            "intensity": 1000,
+            "ease": "Linear",
+            "fadeOut": true,
+            "angleOffset": 1080,
+            "eventTag": "HCES_pit10erupt"
+        },
+        {
+            "floor": 40,
+            "eventType": "SetConditionalEvents",
+            "perfectTag": "NONE",
+            "hitTag": "NONE",
+            "earlyPerfectTag": "NONE",
+            "latePerfectTag": "NONE",
+            "barelyTag": "NONE",
+            "veryEarlyTag": "NONE",
+            "veryLateTag": "NONE",
+            "missTag": "NONE",
+            "tooEarlyTag": "NONE",
+            "tooLateTag": "NONE",
+            "lossTag": "fail",
+            "onCheckpointTag": "NONE"
+        },
+        {
+            "floor": 45,
+            "eventType": "RepeatEvents",
+            "repeatType": "Beat",
+            "repetitions": 5,
+            "floorCount": 1,
+            "interval": 2,
+            "gapLength": 1,
+            "executeOnCurrentFloor": false,
+            "tag": "sn2_bobr"
+        },
+        {
+            "floor": 45,
+            "eventType": "RepeatEvents",
+            "repeatType": "Beat",
+            "repetitions": 2,
+            "floorCount": 1,
+            "interval": 4,
+            "gapLength": 1,
+            "executeOnCurrentFloor": false,
+            "tag": "sn2_sway"
+        },
+        {
+            "floor": 45,
+            "eventType": "RepeatEvents",
+            "repeatType": "Beat",
+            "repetitions": 23,
+            "floorCount": 1,
+            "interval": 0.5,
+            "gapLength": 1,
+            "executeOnCurrentFloor": false,
+            "tag": "sn2_shake"
+        },
+        {
+            "floor": 46,
+            "eventType": "PositionTrack",
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 2,
+            "justThisTile": true,
+            "editorOnly": false
+        },
+        {
+            "floor": 46,
+            "eventType": "MoveTrack",
+            "startTile": [
+                0,
+                "ThisTile"
+            ],
+            "endTile": [
+                0,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 0,
+            "rotationOffset": -3,
+            "angleOffset": 0,
+            "ease": "Linear",
+            "eventTag": "step"
+        },
+        {
+            "floor": 46,
+            "eventType": "MoveTrack",
+            "startTile": [
+                0,
+                "ThisTile"
+            ],
+            "endTile": [
+                0,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 2,
+            "rotationOffset": 2,
+            "angleOffset": 0,
+            "ease": "OutBack",
+            "eventTag": "step"
+        },
+        {
+            "floor": 46,
+            "eventType": "SetConditionalEvents",
+            "perfectTag": "step",
+            "hitTag": "NONE",
+            "earlyPerfectTag": "step",
+            "latePerfectTag": "step",
+            "barelyTag": "NONE",
+            "veryEarlyTag": "step",
+            "veryLateTag": "step",
+            "missTag": "NONE",
+            "tooEarlyTag": "NONE",
+            "tooLateTag": "NONE",
+            "lossTag": "fail",
+            "onCheckpointTag": "NONE"
+        },
+        {
+            "floor": 47,
+            "eventType": "PositionTrack",
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": -2,
+            "justThisTile": true,
+            "editorOnly": false
+        },
+        {
+            "floor": 47,
+            "eventType": "MoveTrack",
+            "startTile": [
+                0,
+                "ThisTile"
+            ],
+            "endTile": [
+                0,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 0,
+            "rotationOffset": -7,
+            "angleOffset": 0,
+            "ease": "Linear",
+            "eventTag": "step"
+        },
+        {
+            "floor": 47,
+            "eventType": "MoveTrack",
+            "startTile": [
+                0,
+                "ThisTile"
+            ],
+            "endTile": [
+                0,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 2,
+            "rotationOffset": -2,
+            "angleOffset": 0,
+            "ease": "OutBack",
+            "eventTag": "step"
+        },
+        {
+            "floor": 47,
+            "eventType": "MoveTrack",
+            "startTile": [
+                -1,
+                "ThisTile"
+            ],
+            "endTile": [
+                -1,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 0,
+            "positionOffset": [
+                null,
+                0
+            ],
+            "rotationOffset": 2,
+            "opacity": 100,
+            "angleOffset": 0,
+            "ease": "InCubic",
+            "eventTag": "step"
+        },
+        {
+            "floor": 47,
+            "eventType": "SetConditionalEvents",
+            "perfectTag": "step",
+            "hitTag": "NONE",
+            "earlyPerfectTag": "step",
+            "latePerfectTag": "step",
+            "barelyTag": "NONE",
+            "veryEarlyTag": "step",
+            "veryLateTag": "step",
+            "missTag": "NONE",
+            "tooEarlyTag": "NONE",
+            "tooLateTag": "NONE",
+            "lossTag": "fail",
+            "onCheckpointTag": "NONE"
+        },
+        {
+            "floor": 47,
+            "eventType": "MoveTrack",
+            "startTile": [
+                -1,
+                "ThisTile"
+            ],
+            "endTile": [
+                -1,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 4,
+            "positionOffset": [
+                null,
+                -4
+            ],
+            "rotationOffset": 90,
+            "opacity": 0,
+            "angleOffset": 0,
+            "ease": "InCubic",
+            "eventTag": "step"
+        },
+        {
+            "floor": 48,
+            "eventType": "MoveTrack",
+            "startTile": [
+                -1,
+                "ThisTile"
+            ],
+            "endTile": [
+                -1,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 4,
+            "positionOffset": [
+                null,
+                0
+            ],
+            "rotationOffset": -2,
+            "opacity": 100,
+            "angleOffset": 0,
+            "ease": "InCubic",
+            "eventTag": "step"
+        },
+        {
+            "floor": 48,
+            "eventType": "SetConditionalEvents",
+            "perfectTag": "step",
+            "hitTag": "NONE",
+            "earlyPerfectTag": "step",
+            "latePerfectTag": "step",
+            "barelyTag": "NONE",
+            "veryEarlyTag": "step",
+            "veryLateTag": "step",
+            "missTag": "NONE",
+            "tooEarlyTag": "NONE",
+            "tooLateTag": "NONE",
+            "lossTag": "fail",
+            "onCheckpointTag": "NONE"
+        },
+        {
+            "floor": 48,
+            "eventType": "MoveTrack",
+            "startTile": [
+                -1,
+                "ThisTile"
+            ],
+            "endTile": [
+                -1,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 4,
+            "positionOffset": [
+                null,
+                -4
+            ],
+            "rotationOffset": 90,
+            "opacity": 0,
+            "angleOffset": 0,
+            "ease": "InCubic",
+            "eventTag": "step"
+        },
+        {
+            "floor": 49,
+            "eventType": "SetConditionalEvents",
+            "perfectTag": "NONE",
+            "hitTag": "NONE",
+            "earlyPerfectTag": "NONE",
+            "latePerfectTag": "NONE",
+            "barelyTag": "NONE",
+            "veryEarlyTag": "NONE",
+            "veryLateTag": "NONE",
+            "missTag": "NONE",
+            "tooEarlyTag": "NONE",
+            "tooLateTag": "NONE",
+            "lossTag": "fail",
+            "onCheckpointTag": "NONE"
+        },
+        {
+            "floor": 49,
+            "eventType": "ShakeScreen",
+            "duration": 32,
+            "strength": 5,
+            "intensity": 1000,
+            "ease": "Linear",
+            "fadeOut": false,
+            "angleOffset": 360,
+            "eventTag": "HCES_pit09erupt"
+        },
+        {
+            "floor": 49,
+            "eventType": "ShakeScreen",
+            "duration": 4,
+            "strength": 5,
+            "intensity": 1000,
+            "ease": "Linear",
+            "fadeOut": true,
+            "angleOffset": 1080,
+            "eventTag": "HCES_pit09erupt"
+        },
+        {
+            "floor": 56,
+            "eventType": "SetConditionalEvents",
+            "perfectTag": "NONE",
+            "hitTag": "NONE",
+            "earlyPerfectTag": "NONE",
+            "latePerfectTag": "NONE",
+            "barelyTag": "NONE",
+            "veryEarlyTag": "NONE",
+            "veryLateTag": "NONE",
+            "missTag": "NONE",
+            "tooEarlyTag": "NONE",
+            "tooLateTag": "NONE",
+            "lossTag": "fail",
+            "onCheckpointTag": "NONE"
+        },
+        {
+            "floor": 62,
+            "eventType": "PositionTrack",
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 3,
+            "justThisTile": true,
+            "editorOnly": false
+        },
+        {
+            "floor": 62,
+            "eventType": "MoveTrack",
+            "startTile": [
+                0,
+                "ThisTile"
+            ],
+            "endTile": [
+                0,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 0,
+            "rotationOffset": -2,
+            "angleOffset": 0,
+            "ease": "Linear",
+            "eventTag": "step"
+        },
+        {
+            "floor": 62,
+            "eventType": "MoveTrack",
+            "startTile": [
+                0,
+                "ThisTile"
+            ],
+            "endTile": [
+                0,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 2,
+            "rotationOffset": 3,
+            "angleOffset": 0,
+            "ease": "OutBack",
+            "eventTag": "step"
+        },
+        {
+            "floor": 62,
+            "eventType": "SetConditionalEvents",
+            "perfectTag": "step",
+            "hitTag": "NONE",
+            "earlyPerfectTag": "step",
+            "latePerfectTag": "step",
+            "barelyTag": "NONE",
+            "veryEarlyTag": "step",
+            "veryLateTag": "step",
+            "missTag": "NONE",
+            "tooEarlyTag": "NONE",
+            "tooLateTag": "NONE",
+            "lossTag": "NONE",
+            "onCheckpointTag": "NONE"
+        },
+        {
+            "floor": 63,
+            "eventType": "PositionTrack",
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": -2,
+            "justThisTile": true,
+            "editorOnly": false
+        },
+        {
+            "floor": 63,
+            "eventType": "MoveTrack",
+            "startTile": [
+                0,
+                "ThisTile"
+            ],
+            "endTile": [
+                0,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 0,
+            "rotationOffset": -7,
+            "angleOffset": 0,
+            "ease": "Linear",
+            "eventTag": "step"
+        },
+        {
+            "floor": 63,
+            "eventType": "MoveTrack",
+            "startTile": [
+                0,
+                "ThisTile"
+            ],
+            "endTile": [
+                0,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 2,
+            "rotationOffset": -2,
+            "angleOffset": 0,
+            "ease": "OutBack",
+            "eventTag": "step"
+        },
+        {
+            "floor": 63,
+            "eventType": "MoveTrack",
+            "startTile": [
+                -1,
+                "ThisTile"
+            ],
+            "endTile": [
+                -1,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 0,
+            "positionOffset": [
+                null,
+                0
+            ],
+            "rotationOffset": 3,
+            "opacity": 100,
+            "angleOffset": 0,
+            "ease": "InCubic",
+            "eventTag": "step"
+        },
+        {
+            "floor": 63,
+            "eventType": "RepeatEvents",
+            "active": false,
+            "repeatType": "Beat",
+            "repetitions": 100,
+            "floorCount": 1,
+            "interval": 4,
+            "gapLength": 1,
+            "executeOnCurrentFloor": false,
+            "tag": "sn1_r"
+        },
+        {
+            "floor": 63,
+            "eventType": "RepeatEvents",
+            "active": false,
+            "repeatType": "Beat",
+            "repetitions": 100,
+            "floorCount": 1,
+            "interval": 4,
+            "gapLength": 1,
+            "executeOnCurrentFloor": false,
+            "tag": "sn1_r"
+        },
+        {
+            "floor": 63,
+            "eventType": "SetConditionalEvents",
+            "perfectTag": "step",
+            "hitTag": "NONE",
+            "earlyPerfectTag": "step",
+            "latePerfectTag": "step",
+            "barelyTag": "NONE",
+            "veryEarlyTag": "step",
+            "veryLateTag": "step",
+            "missTag": "NONE",
+            "tooEarlyTag": "NONE",
+            "tooLateTag": "NONE",
+            "lossTag": "NONE",
+            "onCheckpointTag": "NONE"
+        },
+        {
+            "floor": 63,
+            "eventType": "MoveTrack",
+            "startTile": [
+                -1,
+                "ThisTile"
+            ],
+            "endTile": [
+                -1,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 4,
+            "positionOffset": [
+                null,
+                -4
+            ],
+            "rotationOffset": 90,
+            "opacity": 0,
+            "angleOffset": 0,
+            "ease": "InCubic",
+            "eventTag": "step"
+        },
+        {
+            "floor": 64,
+            "eventType": "PositionTrack",
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 2,
+            "justThisTile": true,
+            "editorOnly": false
+        },
+        {
+            "floor": 64,
+            "eventType": "MoveTrack",
+            "startTile": [
+                0,
+                "ThisTile"
+            ],
+            "endTile": [
+                0,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 0,
+            "rotationOffset": -3,
+            "angleOffset": 0,
+            "ease": "Linear",
+            "eventTag": "step"
+        },
+        {
+            "floor": 64,
+            "eventType": "MoveTrack",
+            "startTile": [
+                0,
+                "ThisTile"
+            ],
+            "endTile": [
+                0,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 2,
+            "rotationOffset": 2,
+            "angleOffset": 0,
+            "ease": "OutBack",
+            "eventTag": "step"
+        },
+        {
+            "floor": 64,
+            "eventType": "MoveTrack",
+            "startTile": [
+                -1,
+                "ThisTile"
+            ],
+            "endTile": [
+                -1,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 0,
+            "positionOffset": [
+                null,
+                0
+            ],
+            "rotationOffset": -2,
+            "opacity": 100,
+            "angleOffset": 0,
+            "ease": "InCubic",
+            "eventTag": "step"
+        },
+        {
+            "floor": 64,
+            "eventType": "SetConditionalEvents",
+            "perfectTag": "step",
+            "hitTag": "NONE",
+            "earlyPerfectTag": "step",
+            "latePerfectTag": "step",
+            "barelyTag": "NONE",
+            "veryEarlyTag": "step",
+            "veryLateTag": "step",
+            "missTag": "NONE",
+            "tooEarlyTag": "NONE",
+            "tooLateTag": "NONE",
+            "lossTag": "NONE",
+            "onCheckpointTag": "NONE"
+        },
+        {
+            "floor": 64,
+            "eventType": "MoveTrack",
+            "startTile": [
+                -1,
+                "ThisTile"
+            ],
+            "endTile": [
+                -1,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 4,
+            "positionOffset": [
+                null,
+                -4
+            ],
+            "rotationOffset": 90,
+            "opacity": 0,
+            "angleOffset": 0,
+            "ease": "InCubic",
+            "eventTag": "step"
+        },
+        {
+            "floor": 65,
+            "eventType": "MoveTrack",
+            "startTile": [
+                -1,
+                "ThisTile"
+            ],
+            "endTile": [
+                -1,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 0,
+            "positionOffset": [
+                null,
+                0
+            ],
+            "rotationOffset": 2,
+            "opacity": 100,
+            "angleOffset": 0,
+            "ease": "InCubic",
+            "eventTag": "step"
+        },
+        {
+            "floor": 65,
+            "eventType": "SetConditionalEvents",
+            "perfectTag": "step",
+            "hitTag": "NONE",
+            "earlyPerfectTag": "step",
+            "latePerfectTag": "step",
+            "barelyTag": "NONE",
+            "veryEarlyTag": "step",
+            "veryLateTag": "step",
+            "missTag": "NONE",
+            "tooEarlyTag": "NONE",
+            "tooLateTag": "NONE",
+            "lossTag": "NONE",
+            "onCheckpointTag": "NONE"
+        },
+        {
+            "floor": 65,
+            "eventType": "MoveTrack",
+            "startTile": [
+                -1,
+                "ThisTile"
+            ],
+            "endTile": [
+                -1,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 4,
+            "positionOffset": [
+                null,
+                -4
+            ],
+            "rotationOffset": 90,
+            "opacity": 0,
+            "angleOffset": 0,
+            "ease": "InCubic",
+            "eventTag": "step"
+        },
+        {
+            "floor": 66,
+            "eventType": "SetConditionalEvents",
+            "perfectTag": "NONE",
+            "hitTag": "NONE",
+            "earlyPerfectTag": "NONE",
+            "latePerfectTag": "NONE",
+            "barelyTag": "NONE",
+            "veryEarlyTag": "NONE",
+            "veryLateTag": "NONE",
+            "missTag": "NONE",
+            "tooEarlyTag": "NONE",
+            "tooLateTag": "NONE",
+            "lossTag": "NONE",
+            "onCheckpointTag": "NONE"
+        },
+        {
+            "floor": 67,
+            "eventType": "RepeatEvents",
+            "active": false,
+            "repeatType": "Beat",
+            "repetitions": 100,
+            "floorCount": 1,
+            "interval": 4,
+            "gapLength": 1,
+            "executeOnCurrentFloor": false,
+            "tag": "sn1_r"
+        },
+        {
+            "floor": 67,
+            "eventType": "RepeatEvents",
+            "active": false,
+            "repeatType": "Beat",
+            "repetitions": 100,
+            "floorCount": 1,
+            "interval": 4,
+            "gapLength": 1,
+            "executeOnCurrentFloor": false,
+            "tag": "sn1_r"
+        },
+        {
+            "floor": 67,
+            "eventType": "SetConditionalEvents",
+            "perfectTag": "NONE",
+            "hitTag": "NONE",
+            "earlyPerfectTag": "NONE",
+            "latePerfectTag": "NONE",
+            "barelyTag": "NONE",
+            "veryEarlyTag": "NONE",
+            "veryLateTag": "NONE",
+            "missTag": "NONE",
+            "tooEarlyTag": "NONE",
+            "tooLateTag": "NONE",
+            "lossTag": "NONE",
+            "onCheckpointTag": "reset"
+        },
+        {
+            "floor": 89,
+            "eventType": "MoveTrack",
+            "startTile": [
+                29,
+                "Start"
+            ],
+            "endTile": [
+                90,
+                "Start"
+            ],
+            "gapLength": 0,
+            "duration": 16,
+            "positionOffset": [
+                -10,
+                null
+            ],
+            "angleOffset": 0,
+            "ease": "InOutExpo",
+            "eventTag": ""
+        },
+        {
+            "floor": 89,
+            "eventType": "ShakeScreen",
+            "duration": 4,
+            "strength": 15,
+            "intensity": 40,
+            "ease": "Linear",
+            "fadeOut": true,
+            "angleOffset": 0,
+            "eventTag": ""
+        },
+        {
+            "floor": 91,
+            "eventType": "PositionTrack",
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": -3,
+            "justThisTile": true,
+            "editorOnly": false
+        },
+        {
+            "floor": 91,
+            "eventType": "MoveTrack",
+            "startTile": [
+                0,
+                "ThisTile"
+            ],
+            "endTile": [
+                0,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 0,
+            "rotationOffset": -8,
+            "angleOffset": 0,
+            "ease": "Linear",
+            "eventTag": "step"
+        },
+        {
+            "floor": 91,
+            "eventType": "MoveTrack",
+            "startTile": [
+                0,
+                "ThisTile"
+            ],
+            "endTile": [
+                0,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 2,
+            "rotationOffset": -3,
+            "angleOffset": 0,
+            "ease": "OutBack",
+            "eventTag": "step"
+        },
+        {
+            "floor": 91,
+            "eventType": "SetConditionalEvents",
+            "perfectTag": "step",
+            "hitTag": "NONE",
+            "earlyPerfectTag": "step",
+            "latePerfectTag": "step",
+            "barelyTag": "NONE",
+            "veryEarlyTag": "step",
+            "veryLateTag": "step",
+            "missTag": "NONE",
+            "tooEarlyTag": "NONE",
+            "tooLateTag": "NONE",
+            "lossTag": "NONE",
+            "onCheckpointTag": "NONE"
+        },
+        {
+            "floor": 92,
+            "eventType": "PositionTrack",
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 2,
+            "justThisTile": true,
+            "editorOnly": false
+        },
+        {
+            "floor": 92,
+            "eventType": "MoveTrack",
+            "startTile": [
+                0,
+                "ThisTile"
+            ],
+            "endTile": [
+                0,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 0,
+            "rotationOffset": -3,
+            "angleOffset": 0,
+            "ease": "Linear",
+            "eventTag": "step"
+        },
+        {
+            "floor": 92,
+            "eventType": "MoveTrack",
+            "startTile": [
+                0,
+                "ThisTile"
+            ],
+            "endTile": [
+                0,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 2,
+            "rotationOffset": 2,
+            "angleOffset": 0,
+            "ease": "OutBack",
+            "eventTag": "step"
+        },
+        {
+            "floor": 92,
+            "eventType": "MoveTrack",
+            "startTile": [
+                -1,
+                "ThisTile"
+            ],
+            "endTile": [
+                -1,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 0,
+            "positionOffset": [
+                null,
+                0
+            ],
+            "rotationOffset": -3,
+            "opacity": 100,
+            "angleOffset": 0,
+            "ease": "InCubic",
+            "eventTag": "step"
+        },
+        {
+            "floor": 92,
+            "eventType": "SetConditionalEvents",
+            "perfectTag": "step",
+            "hitTag": "NONE",
+            "earlyPerfectTag": "step",
+            "latePerfectTag": "step",
+            "barelyTag": "NONE",
+            "veryEarlyTag": "step",
+            "veryLateTag": "step",
+            "missTag": "NONE",
+            "tooEarlyTag": "NONE",
+            "tooLateTag": "NONE",
+            "lossTag": "NONE",
+            "onCheckpointTag": "NONE"
+        },
+        {
+            "floor": 92,
+            "eventType": "MoveTrack",
+            "startTile": [
+                -1,
+                "ThisTile"
+            ],
+            "endTile": [
+                -1,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 4,
+            "positionOffset": [
+                null,
+                -4
+            ],
+            "rotationOffset": 90,
+            "opacity": 0,
+            "angleOffset": 0,
+            "ease": "InCubic",
+            "eventTag": "step"
+        },
+        {
+            "floor": 93,
+            "eventType": "RecolorTrack",
+            "startTile": [
+                0,
+                "Start"
+            ],
+            "endTile": [
+                0,
+                "End"
+            ],
+            "gapLength": 0,
+            "duration": 4,
+            "trackColorType": "Single",
+            "trackColor": "718c72ff",
+            "secondaryTrackColor": "ffffff",
+            "trackColorAnimDuration": 2,
+            "trackColorPulse": "None",
+            "trackPulseLength": 10,
+            "trackStyle": "Standard",
+            "trackGlowIntensity": 10,
+            "angleOffset": 0,
+            "ease": "InCubic",
+            "eventTag": ""
+        },
+        {
+            "floor": 93,
+            "eventType": "PositionTrack",
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": -2,
+            "justThisTile": true,
+            "editorOnly": false
+        },
+        {
+            "floor": 93,
+            "eventType": "MoveTrack",
+            "startTile": [
+                0,
+                "ThisTile"
+            ],
+            "endTile": [
+                0,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 0,
+            "rotationOffset": -7,
+            "angleOffset": 0,
+            "ease": "Linear",
+            "eventTag": "step"
+        },
+        {
+            "floor": 93,
+            "eventType": "MoveTrack",
+            "startTile": [
+                0,
+                "ThisTile"
+            ],
+            "endTile": [
+                0,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 2,
+            "rotationOffset": -2,
+            "angleOffset": 0,
+            "ease": "OutBack",
+            "eventTag": "step"
+        },
+        {
+            "floor": 93,
+            "eventType": "MoveTrack",
+            "startTile": [
+                -1,
+                "ThisTile"
+            ],
+            "endTile": [
+                -1,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 0,
+            "positionOffset": [
+                null,
+                0
+            ],
+            "rotationOffset": 2,
+            "opacity": 100,
+            "angleOffset": 0,
+            "ease": "InCubic",
+            "eventTag": "step"
+        },
+        {
+            "floor": 93,
+            "eventType": "SetConditionalEvents",
+            "perfectTag": "step",
+            "hitTag": "NONE",
+            "earlyPerfectTag": "step",
+            "latePerfectTag": "step",
+            "barelyTag": "NONE",
+            "veryEarlyTag": "step",
+            "veryLateTag": "step",
+            "missTag": "NONE",
+            "tooEarlyTag": "NONE",
+            "tooLateTag": "NONE",
+            "lossTag": "NONE",
+            "onCheckpointTag": "NONE"
+        },
+        {
+            "floor": 93,
+            "eventType": "SetFilterAdvanced",
+            "filter": "CameraFilterPack_Colors_Adjust_FullColors",
+            "enabled": true,
+            "disableOthers": false,
+            "duration": 4,
+            "ease": "InCubic",
+            "targetType": "Camera",
+            "plane": "Foreground",
+            "targetTag": "",
+            "filterProperties": {
+                "filter_Red_Constant": 0,
+                "filter_Red_B": -1000,
+                "filter_Red_G": -1000,
+                "filter_Red_R": 9000,
+                "filter_Green_R": 1000,
+                "filter_Green_G": 11000,
+                "filter_Green_B": 1000,
+                "filter_Green_Constant": 0,
+                "filter_Blue_R": -1000,
+                "filter_Blue_G": -1000,
+                "filter_Blue_B": 9000,
+                "filter_Blue_Constant": 0
+            },
+            "angleOffset": 0,
+            "eventTag": ""
+        },
+        {
+            "floor": 93,
+            "eventType": "MoveTrack",
+            "startTile": [
+                -1,
+                "ThisTile"
+            ],
+            "endTile": [
+                -1,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 4,
+            "positionOffset": [
+                null,
+                -4
+            ],
+            "rotationOffset": 90,
+            "opacity": 0,
+            "angleOffset": 0,
+            "ease": "InCubic",
+            "eventTag": "step"
+        },
+        {
+            "floor": 94,
+            "eventType": "PositionTrack",
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "rotation": 3,
+            "justThisTile": true,
+            "editorOnly": false
+        },
+        {
+            "floor": 94,
+            "eventType": "MoveTrack",
+            "startTile": [
+                0,
+                "ThisTile"
+            ],
+            "endTile": [
+                0,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 0,
+            "rotationOffset": -2,
+            "angleOffset": 0,
+            "ease": "Linear",
+            "eventTag": "step"
+        },
+        {
+            "floor": 94,
+            "eventType": "MoveTrack",
+            "startTile": [
+                0,
+                "ThisTile"
+            ],
+            "endTile": [
+                0,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 2,
+            "rotationOffset": 3,
+            "angleOffset": 0,
+            "ease": "OutBack",
+            "eventTag": "step"
+        },
+        {
+            "floor": 94,
+            "eventType": "MoveTrack",
+            "startTile": [
+                -1,
+                "ThisTile"
+            ],
+            "endTile": [
+                -1,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 0,
+            "positionOffset": [
+                null,
+                0
+            ],
+            "rotationOffset": -2,
+            "opacity": 100,
+            "angleOffset": 0,
+            "ease": "InCubic",
+            "eventTag": "step"
+        },
+        {
+            "floor": 94,
+            "eventType": "SetConditionalEvents",
+            "perfectTag": "step",
+            "hitTag": "NONE",
+            "earlyPerfectTag": "step",
+            "latePerfectTag": "step",
+            "barelyTag": "NONE",
+            "veryEarlyTag": "step",
+            "veryLateTag": "step",
+            "missTag": "NONE",
+            "tooEarlyTag": "NONE",
+            "tooLateTag": "NONE",
+            "lossTag": "NONE",
+            "onCheckpointTag": "reset"
+        },
+        {
+            "floor": 94,
+            "eventType": "MoveTrack",
+            "startTile": [
+                29,
+                "Start"
+            ],
+            "endTile": [
+                90,
+                "Start"
+            ],
+            "gapLength": 0,
+            "duration": 0,
+            "positionOffset": [
+                -10,
+                null
+            ],
+            "angleOffset": -900,
+            "ease": "InOutExpo",
+            "eventTag": "reset"
+        },
+        {
+            "floor": 94,
+            "eventType": "RecolorTrack",
+            "startTile": [
+                0,
+                "Start"
+            ],
+            "endTile": [
+                0,
+                "End"
+            ],
+            "gapLength": 0,
+            "duration": 0,
+            "trackColorType": "Single",
+            "trackColor": "718c72ff",
+            "secondaryTrackColor": "ffffff",
+            "trackColorAnimDuration": 2,
+            "trackColorPulse": "None",
+            "trackPulseLength": 10,
+            "trackStyle": "Standard",
+            "trackGlowIntensity": 10,
+            "angleOffset": -900,
+            "ease": "InCubic",
+            "eventTag": "reset"
+        },
+        {
+            "floor": 94,
+            "eventType": "SetFilterAdvanced",
+            "filter": "CameraFilterPack_Colors_Adjust_FullColors",
+            "enabled": true,
+            "disableOthers": false,
+            "duration": 0,
+            "ease": "InCubic",
+            "targetType": "Camera",
+            "plane": "Foreground",
+            "targetTag": "",
+            "filterProperties": {
+                "filter_Red_Constant": 0,
+                "filter_Red_B": -1000,
+                "filter_Red_G": -1000,
+                "filter_Red_R": 9000,
+                "filter_Green_R": 1000,
+                "filter_Green_G": 11000,
+                "filter_Green_B": 1000,
+                "filter_Green_Constant": 0,
+                "filter_Blue_R": -1000,
+                "filter_Blue_G": -1000,
+                "filter_Blue_B": 9000,
+                "filter_Blue_Constant": 0
+            },
+            "angleOffset": -900,
+            "eventTag": "reset"
+        },
+        {
+            "floor": 94,
+            "eventType": "MoveTrack",
+            "startTile": [
+                -1,
+                "ThisTile"
+            ],
+            "endTile": [
+                -1,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 4,
+            "positionOffset": [
+                null,
+                -4
+            ],
+            "rotationOffset": 90,
+            "opacity": 0,
+            "angleOffset": 0,
+            "ease": "InCubic",
+            "eventTag": "step"
+        },
+        {
+            "floor": 95,
+            "eventType": "MoveTrack",
+            "startTile": [
+                -1,
+                "ThisTile"
+            ],
+            "endTile": [
+                -1,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 0,
+            "positionOffset": [
+                null,
+                0
+            ],
+            "rotationOffset": 3,
+            "opacity": 100,
+            "angleOffset": 0,
+            "ease": "InCubic",
+            "eventTag": "step"
+        },
+        {
+            "floor": 95,
+            "eventType": "SetConditionalEvents",
+            "perfectTag": "step",
+            "hitTag": "NONE",
+            "earlyPerfectTag": "step",
+            "latePerfectTag": "step",
+            "barelyTag": "NONE",
+            "veryEarlyTag": "step",
+            "veryLateTag": "step",
+            "missTag": "NONE",
+            "tooEarlyTag": "NONE",
+            "tooLateTag": "NONE",
+            "lossTag": "NONE",
+            "onCheckpointTag": "reset"
+        },
+        {
+            "floor": 95,
+            "eventType": "MoveTrack",
+            "startTile": [
+                29,
+                "Start"
+            ],
+            "endTile": [
+                90,
+                "Start"
+            ],
+            "gapLength": 0,
+            "duration": 0,
+            "positionOffset": [
+                -10,
+                null
+            ],
+            "angleOffset": -900,
+            "ease": "InOutExpo",
+            "eventTag": "reset"
+        },
+        {
+            "floor": 95,
+            "eventType": "RecolorTrack",
+            "startTile": [
+                0,
+                "Start"
+            ],
+            "endTile": [
+                0,
+                "End"
+            ],
+            "gapLength": 0,
+            "duration": 0,
+            "trackColorType": "Single",
+            "trackColor": "718c72ff",
+            "secondaryTrackColor": "ffffff",
+            "trackColorAnimDuration": 2,
+            "trackColorPulse": "None",
+            "trackPulseLength": 10,
+            "trackStyle": "Standard",
+            "trackGlowIntensity": 10,
+            "angleOffset": -900,
+            "ease": "InCubic",
+            "eventTag": "reset"
+        },
+        {
+            "floor": 95,
+            "eventType": "SetFilterAdvanced",
+            "filter": "CameraFilterPack_Colors_Adjust_FullColors",
+            "enabled": true,
+            "disableOthers": false,
+            "duration": 0,
+            "ease": "InCubic",
+            "targetType": "Camera",
+            "plane": "Foreground",
+            "targetTag": "",
+            "filterProperties": {
+                "filter_Red_Constant": 0,
+                "filter_Red_B": -1000,
+                "filter_Red_G": -1000,
+                "filter_Red_R": 9000,
+                "filter_Green_R": 1000,
+                "filter_Green_G": 11000,
+                "filter_Green_B": 1000,
+                "filter_Green_Constant": 0,
+                "filter_Blue_R": -1000,
+                "filter_Blue_G": -1000,
+                "filter_Blue_B": 9000,
+                "filter_Blue_Constant": 0
+            },
+            "angleOffset": -900,
+            "eventTag": "reset"
+        },
+        {
+            "floor": 95,
+            "eventType": "MoveTrack",
+            "startTile": [
+                -1,
+                "ThisTile"
+            ],
+            "endTile": [
+                -1,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 4,
+            "positionOffset": [
+                null,
+                -4
+            ],
+            "rotationOffset": 90,
+            "opacity": 0,
+            "angleOffset": 0,
+            "ease": "InCubic",
+            "eventTag": "step"
+        },
+        {
+            "floor": 96,
+            "eventType": "Checkpoint",
+            "tileOffset": 0
+        },
+        {
+            "floor": 96,
+            "eventType": "SetConditionalEvents",
+            "perfectTag": "NONE",
+            "hitTag": "NONE",
+            "earlyPerfectTag": "NONE",
+            "latePerfectTag": "NONE",
+            "barelyTag": "NONE",
+            "veryEarlyTag": "NONE",
+            "veryLateTag": "NONE",
+            "missTag": "NONE",
+            "tooEarlyTag": "NONE",
+            "tooLateTag": "NONE",
+            "lossTag": "NONE",
+            "onCheckpointTag": "reset"
+        },
+        {
+            "floor": 96,
+            "eventType": "MoveTrack",
+            "startTile": [
+                29,
+                "Start"
+            ],
+            "endTile": [
+                90,
+                "Start"
+            ],
+            "gapLength": 0,
+            "duration": 0,
+            "positionOffset": [
+                -10,
+                null
+            ],
+            "angleOffset": -900,
+            "ease": "InOutExpo",
+            "eventTag": "reset"
+        },
+        {
+            "floor": 96,
+            "eventType": "RecolorTrack",
+            "startTile": [
+                0,
+                "Start"
+            ],
+            "endTile": [
+                0,
+                "End"
+            ],
+            "gapLength": 0,
+            "duration": 0,
+            "trackColorType": "Single",
+            "trackColor": "718c72ff",
+            "secondaryTrackColor": "ffffff",
+            "trackColorAnimDuration": 2,
+            "trackColorPulse": "None",
+            "trackPulseLength": 10,
+            "trackStyle": "Standard",
+            "trackGlowIntensity": 10,
+            "angleOffset": -900,
+            "ease": "InCubic",
+            "eventTag": "reset"
+        },
+        {
+            "floor": 96,
+            "eventType": "SetFilterAdvanced",
+            "filter": "CameraFilterPack_Colors_Adjust_FullColors",
+            "enabled": true,
+            "disableOthers": false,
+            "duration": 0,
+            "ease": "InCubic",
+            "targetType": "Camera",
+            "plane": "Foreground",
+            "targetTag": "",
+            "filterProperties": {
+                "filter_Red_Constant": 0,
+                "filter_Red_B": -1000,
+                "filter_Red_G": -1000,
+                "filter_Red_R": 9000,
+                "filter_Green_R": 1000,
+                "filter_Green_G": 11000,
+                "filter_Green_B": 1000,
+                "filter_Green_Constant": 0,
+                "filter_Blue_R": -1000,
+                "filter_Blue_G": -1000,
+                "filter_Blue_B": 9000,
+                "filter_Blue_Constant": 0
+            },
+            "angleOffset": -900,
+            "eventTag": "reset"
+        },
+        {
+            "floor": 97,
+            "eventType": "PositionTrack",
+            "positionOffset": [15, 0],
+            "relativeTo": [
+                0,
+                "ThisTile"
+            ],
+            "justThisTile": false,
+            "editorOnly": true
+        },
+        {
+            "floor": 97,
+            "eventType": "RepeatEvents",
+            "repeatType": "Beat",
+            "repetitions": 16,
+            "floorCount": 1,
+            "interval": 48,
+            "gapLength": 1,
+            "executeOnCurrentFloor": false,
+            "tag": "HCES_poolflow"
+        },
+        {
+            "floor": 97,
+            "eventType": "ShakeScreen",
+            "duration": 32,
+            "strength": 5,
+            "intensity": 1000,
+            "ease": "Linear",
+            "fadeOut": false,
+            "angleOffset": 360,
+            "eventTag": "HCES_pit01erupt"
+        },
+        {
+            "floor": 97,
+            "eventType": "ShakeScreen",
+            "duration": 4,
+            "strength": 5,
+            "intensity": 1000,
+            "ease": "Linear",
+            "fadeOut": true,
+            "angleOffset": 1080,
+            "eventTag": "HCES_pit01erupt"
+        },
+        {
+            "floor": 101,
+            "eventType": "SetConditionalEvents",
+            "perfectTag": "NONE",
+            "hitTag": "NONE",
+            "earlyPerfectTag": "NONE",
+            "latePerfectTag": "NONE",
+            "barelyTag": "NONE",
+            "veryEarlyTag": "NONE",
+            "veryLateTag": "NONE",
+            "missTag": "NONE",
+            "tooEarlyTag": "NONE",
+            "tooLateTag": "NONE",
+            "lossTag": "con_loss",
+            "onCheckpointTag": "NONE"
+        },
+        {
+            "floor": 106,
+            "eventType": "ShakeScreen",
+            "duration": 32,
+            "strength": 5,
+            "intensity": 1000,
+            "ease": "Linear",
+            "fadeOut": false,
+            "angleOffset": 360,
+            "eventTag": "HCES_pit02erupt"
+        },
+        {
+            "floor": 106,
+            "eventType": "ShakeScreen",
+            "duration": 4,
+            "strength": 5,
+            "intensity": 1000,
+            "ease": "Linear",
+            "fadeOut": true,
+            "angleOffset": 1080,
+            "eventTag": "HCES_pit02erupt"
+        },
+        {
+            "floor": 107,
+            "eventType": "SetConditionalEvents",
+            "perfectTag": "NONE",
+            "hitTag": "NONE",
+            "earlyPerfectTag": "NONE",
+            "latePerfectTag": "NONE",
+            "barelyTag": "NONE",
+            "veryEarlyTag": "NONE",
+            "veryLateTag": "NONE",
+            "missTag": "NONE",
+            "tooEarlyTag": "NONE",
+            "tooLateTag": "NONE",
+            "lossTag": "NONE",
+            "onCheckpointTag": "NONE"
+        },
+        {
+            "floor": 109,
+            "eventType": "SetConditionalEvents",
+            "perfectTag": "NONE",
+            "hitTag": "NONE",
+            "earlyPerfectTag": "NONE",
+            "latePerfectTag": "NONE",
+            "barelyTag": "NONE",
+            "veryEarlyTag": "NONE",
+            "veryLateTag": "NONE",
+            "missTag": "NONE",
+            "tooEarlyTag": "NONE",
+            "tooLateTag": "NONE",
+            "lossTag": "con_loss",
+            "onCheckpointTag": "NONE"
+        },
+        {
+            "floor": 114,
+            "eventType": "ShakeScreen",
+            "duration": 32,
+            "strength": 5,
+            "intensity": 1000,
+            "ease": "Linear",
+            "fadeOut": false,
+            "angleOffset": 360,
+            "eventTag": "HCES_pit03erupt"
+        },
+        {
+            "floor": 114,
+            "eventType": "ShakeScreen",
+            "duration": 4,
+            "strength": 5,
+            "intensity": 1000,
+            "ease": "Linear",
+            "fadeOut": true,
+            "angleOffset": 1080,
+            "eventTag": "HCES_pit03erupt"
+        },
+        {
+            "floor": 115,
+            "eventType": "SetConditionalEvents",
+            "perfectTag": "NONE",
+            "hitTag": "NONE",
+            "earlyPerfectTag": "NONE",
+            "latePerfectTag": "NONE",
+            "barelyTag": "NONE",
+            "veryEarlyTag": "NONE",
+            "veryLateTag": "NONE",
+            "missTag": "NONE",
+            "tooEarlyTag": "NONE",
+            "tooLateTag": "NONE",
+            "lossTag": "NONE",
+            "onCheckpointTag": "NONE"
+        },
+        {
+            "floor": 117,
+            "eventType": "SetConditionalEvents",
+            "perfectTag": "NONE",
+            "hitTag": "NONE",
+            "earlyPerfectTag": "NONE",
+            "latePerfectTag": "NONE",
+            "barelyTag": "NONE",
+            "veryEarlyTag": "NONE",
+            "veryLateTag": "NONE",
+            "missTag": "NONE",
+            "tooEarlyTag": "NONE",
+            "tooLateTag": "NONE",
+            "lossTag": "con_loss",
+            "onCheckpointTag": "NONE"
+        },
+        {
+            "floor": 122,
+            "eventType": "ShakeScreen",
+            "duration": 32,
+            "strength": 5,
+            "intensity": 1000,
+            "ease": "Linear",
+            "fadeOut": false,
+            "angleOffset": 360,
+            "eventTag": "HCES_pit04erupt"
+        },
+        {
+            "floor": 122,
+            "eventType": "ShakeScreen",
+            "duration": 4,
+            "strength": 5,
+            "intensity": 1000,
+            "ease": "Linear",
+            "fadeOut": true,
+            "angleOffset": 1080,
+            "eventTag": "HCES_pit04erupt"
+        },
+        {
+            "floor": 123,
+            "eventType": "SetConditionalEvents",
+            "perfectTag": "NONE",
+            "hitTag": "NONE",
+            "earlyPerfectTag": "NONE",
+            "latePerfectTag": "NONE",
+            "barelyTag": "NONE",
+            "veryEarlyTag": "NONE",
+            "veryLateTag": "NONE",
+            "missTag": "NONE",
+            "tooEarlyTag": "NONE",
+            "tooLateTag": "NONE",
+            "lossTag": "NONE",
+            "onCheckpointTag": "NONE"
+        },
+        {
+            "floor": 125,
+            "eventType": "SetConditionalEvents",
+            "perfectTag": "NONE",
+            "hitTag": "NONE",
+            "earlyPerfectTag": "NONE",
+            "latePerfectTag": "NONE",
+            "barelyTag": "NONE",
+            "veryEarlyTag": "NONE",
+            "veryLateTag": "NONE",
+            "missTag": "NONE",
+            "tooEarlyTag": "NONE",
+            "tooLateTag": "NONE",
+            "lossTag": "con_loss",
+            "onCheckpointTag": "NONE"
+        },
+        {
+            "floor": 130,
+            "eventType": "ShakeScreen",
+            "duration": 32,
+            "strength": 5,
+            "intensity": 1000,
+            "ease": "Linear",
+            "fadeOut": false,
+            "angleOffset": 360,
+            "eventTag": "HCES_pit05erupt"
+        },
+        {
+            "floor": 130,
+            "eventType": "ShakeScreen",
+            "duration": 4,
+            "strength": 5,
+            "intensity": 1000,
+            "ease": "Linear",
+            "fadeOut": true,
+            "angleOffset": 1080,
+            "eventTag": "HCES_pit05erupt"
+        },
+        {
+            "floor": 131,
+            "eventType": "SetConditionalEvents",
+            "perfectTag": "NONE",
+            "hitTag": "NONE",
+            "earlyPerfectTag": "NONE",
+            "latePerfectTag": "NONE",
+            "barelyTag": "NONE",
+            "veryEarlyTag": "NONE",
+            "veryLateTag": "NONE",
+            "missTag": "NONE",
+            "tooEarlyTag": "NONE",
+            "tooLateTag": "NONE",
+            "lossTag": "NONE",
+            "onCheckpointTag": "NONE"
+        },
+        {
+            "floor": 133,
+            "eventType": "SetConditionalEvents",
+            "perfectTag": "NONE",
+            "hitTag": "NONE",
+            "earlyPerfectTag": "NONE",
+            "latePerfectTag": "NONE",
+            "barelyTag": "NONE",
+            "veryEarlyTag": "NONE",
+            "veryLateTag": "NONE",
+            "missTag": "NONE",
+            "tooEarlyTag": "NONE",
+            "tooLateTag": "NONE",
+            "lossTag": "con_loss",
+            "onCheckpointTag": "NONE"
+        },
+        {
+            "floor": 138,
+            "eventType": "ShakeScreen",
+            "duration": 32,
+            "strength": 5,
+            "intensity": 1000,
+            "ease": "Linear",
+            "fadeOut": false,
+            "angleOffset": 360,
+            "eventTag": "HCES_pit06erupt"
+        },
+        {
+            "floor": 138,
+            "eventType": "ShakeScreen",
+            "duration": 4,
+            "strength": 5,
+            "intensity": 1000,
+            "ease": "Linear",
+            "fadeOut": true,
+            "angleOffset": 1080,
+            "eventTag": "HCES_pit06erupt"
+        },
+        {
+            "floor": 139,
+            "eventType": "SetConditionalEvents",
+            "perfectTag": "NONE",
+            "hitTag": "NONE",
+            "earlyPerfectTag": "NONE",
+            "latePerfectTag": "NONE",
+            "barelyTag": "NONE",
+            "veryEarlyTag": "NONE",
+            "veryLateTag": "NONE",
+            "missTag": "NONE",
+            "tooEarlyTag": "NONE",
+            "tooLateTag": "NONE",
+            "lossTag": "NONE",
+            "onCheckpointTag": "NONE"
+        },
+        {
+            "floor": 141,
+            "eventType": "SetConditionalEvents",
+            "perfectTag": "NONE",
+            "hitTag": "NONE",
+            "earlyPerfectTag": "NONE",
+            "latePerfectTag": "NONE",
+            "barelyTag": "NONE",
+            "veryEarlyTag": "NONE",
+            "veryLateTag": "NONE",
+            "missTag": "NONE",
+            "tooEarlyTag": "NONE",
+            "tooLateTag": "NONE",
+            "lossTag": "con_loss",
+            "onCheckpointTag": "NONE"
+        },
+        {
+            "floor": 146,
+            "eventType": "ShakeScreen",
+            "duration": 32,
+            "strength": 5,
+            "intensity": 1000,
+            "ease": "Linear",
+            "fadeOut": false,
+            "angleOffset": 360,
+            "eventTag": "HCES_pit07erupt"
+        },
+        {
+            "floor": 146,
+            "eventType": "ShakeScreen",
+            "duration": 4,
+            "strength": 5,
+            "intensity": 1000,
+            "ease": "Linear",
+            "fadeOut": true,
+            "angleOffset": 1080,
+            "eventTag": "HCES_pit07erupt"
+        },
+        {
+            "floor": 147,
+            "eventType": "SetConditionalEvents",
+            "perfectTag": "NONE",
+            "hitTag": "NONE",
+            "earlyPerfectTag": "NONE",
+            "latePerfectTag": "NONE",
+            "barelyTag": "NONE",
+            "veryEarlyTag": "NONE",
+            "veryLateTag": "NONE",
+            "missTag": "NONE",
+            "tooEarlyTag": "NONE",
+            "tooLateTag": "NONE",
+            "lossTag": "NONE",
+            "onCheckpointTag": "NONE"
+        },
+        {
+            "floor": 154,
+            "eventType": "ShakeScreen",
+            "duration": 32,
+            "strength": 5,
+            "intensity": 1000,
+            "ease": "Linear",
+            "fadeOut": false,
+            "angleOffset": 360,
+            "eventTag": "HCES_pit08erupt"
+        },
+        {
+            "floor": 154,
+            "eventType": "ShakeScreen",
+            "duration": 4,
+            "strength": 5,
+            "intensity": 1000,
+            "ease": "Linear",
+            "fadeOut": true,
+            "angleOffset": 1080,
+            "eventTag": "HCES_pit08erupt"
+        },
+        {
+            "floor": 160,
+            "eventType": "MoveCamera",
+            "duration": 12,
+            "relativeTo": "Tile",
+            "position": [3.75, 2.5],
+            "zoom": 120,
+            "angleOffset": 0,
+            "ease": "InOutSine",
+            "eventTag": "finish"
+        },
+        {
+            "floor": 160,
+            "eventType": "ShakeScreen",
+            "duration": 12,
+            "strength": 5,
+            "intensity": 100,
+            "ease": "Linear",
+            "fadeOut": false,
+            "angleOffset": 0,
+            "eventTag": "finish"
+        },
+        {
+            "floor": 160,
+            "eventType": "ShakeScreen",
+            "duration": 3,
+            "strength": 5,
+            "intensity": 100,
+            "ease": "Linear",
+            "fadeOut": true,
+            "angleOffset": 2160,
+            "eventTag": ""
+        },
+        {
+            "floor": 160,
+            "eventType": "SetConditionalEvents",
+            "perfectTag": "finish",
+            "hitTag": "NONE",
+            "earlyPerfectTag": "finish",
+            "latePerfectTag": "finish",
+            "barelyTag": "NONE",
+            "veryEarlyTag": "finish",
+            "veryLateTag": "finish",
+            "missTag": "NONE",
+            "tooEarlyTag": "NONE",
+            "tooLateTag": "NONE",
+            "lossTag": "NONE",
+            "onCheckpointTag": "NONE"
+        }
+    ]
+}

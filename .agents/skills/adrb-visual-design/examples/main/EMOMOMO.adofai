@@ -1,0 +1,2854 @@
+{
+    "angleData": [0, 180, 180, 300, 60, 180, 270, 270, 270, 180, 0, 0, 240, 120, 0, 90, 180, 180, 0, 0, 240, 120, 0, 270, 270, 270, 0, 0, 270, 270, 180, 180, 180, 180, 60, 180, 60, 180, 60, 180, 0, 0, 120, 240, 0, 90, 90, 90, 0, 180, 180, 60, 300, 180, 270, 0, 0, 180, 180, 60, 300, 180, 90, 90, 90, 180, 180, 90, 90, 0, 0, 0, 0, 240, 0, 240, 0, 240, 0, 0, 90, 180, 180, 180, 270, 270, 0, 0, 0, 0, 90, 180, 180, 180, 270, 270, 0, 0, 0, 270, 0, 0, 0, 270, 0, 0, 0, 0, 90, 180, 180, 90, 0, 0, 90, 180, 180, 180, 180, 270, 0, 0, 0, 90, 90, 180, 180, 180, 180, 270, 0, 0, 0, 90, 90, 180, 180, 180, 90, 180, 180, 180, 90, 180, 180, 180, 180, 270, 0, 0, 270, 180, 180, 270, 0, 0, 0, 0, 90, 180, 180, 180, 270, 270, 0, 0, 0, 0, 90, 180, 180, 180, 270, 270, 0, 0, 0, 270, 0, 0, 0, 270, 0, 0, 0, 0, 90, 180, 180, 90, 0, 0, 90, 180, 180, 180, 180, 270, 0, 0, 0, 90, 90, 180, 180, 180, 180, 270, 0, 0, 0, 90, 90, 180, 180, 180, 90, 180, 180, 180, 90, 180, 180, 180, 180, 270, 0, 0, 270, 180, 180, 270, 0, 0, 0, 180, 180, 300, 60, 180, 270, 270, 270, 180, 0, 0, 240, 120, 0, 90, 180, 180, 0, 0, 240, 120, 0, 270, 270, 270, 0, 0, 270, 270, 180, 180, 180, 180, 180, 180, 0, 0, 120, 240, 0, 90, 90, 90, 0, 180, 180, 60, 300, 180, 270, 0, 0, 180, 180, 60, 300, 180, 90, 90, 90, 180, 180, 90, 90, 0, 0, 0, 0, 0, 0, 180, 180, 300, 60, 180, 270, 270, 270, 180, 0, 0, 240, 120, 0, 90, 180, 180, 0, 0, 240, 120, 0, 270, 270, 270, 0, 0, 270, 270, 180, 180, 180, 180, 180, 180, 0, 0, 120, 240, 0, 90, 90, 90, 0, 180, 180, 60, 300, 180, 270, 0, 0, 180, 180, 60, 300, 180, 90, 90, 90, 180, 180, 90, 90, 0, 0, 0, 0, 0, 0, 270, 270, 270, 270, 270, 270, 270, 270, 270, 270, 270, 270, 270, 270, 270, 270, 180, 135, 90, 45, 0, 0, 315, 270, 225, 180, 90, 0, 315, 270, 225, 180, 90, 0, 315, 270, 180, 90, 0, 270, 180, 180, 180, 180, 180, 180, 180, 180, 180, 180, 180, 180, 180, 180, 180, 180, 180, 180, 180, 180, 180, 180, 180, 180, 180, 90, 0, 270, 180, 90, 0, 270, 180, 90, 0, 270, 180, 90, 0, 270, 180, 180, 180, 180, 180, 180, 180, 180, 180, 180, 180, 180, 180, 180, 90, 0, 0, 0, 270, 270, 180, 180, 180, 90, 90, 0, 0, 270, 180, 180, 180, 180, 180, 270, 180, 180, 270, 180, 180, 180, 180, 90, 90, 0, 0, 270, 180, 180, 180, 180, 180, 180, 90, 0, 0, 0, 270, 270, 180, 180, 180, 90, 90, 0, 0, 270, 180, 180, 180, 180, 180, 270, 180, 180, 270, 180, 180, 180, 180, 90, 90, 0, 0, 270, 180, 180, 180, 180, 180, 180, 90, 0, 0, 0, 270, 270, 180, 180, 180, 90, 90, 0, 0, 270, 180, 180, 180, 180, 180, 270, 180, 180, 270, 180, 180, 180, 180, 90, 90, 0, 0, 270, 180, 180, 180, 180, 180, 180, 90, 0, 0, 0, 270, 270, 180, 180, 180, 90, 90, 0, 0, 270, 180, 180, 180, 180, 180, 270, 180, 180, 270, 180, 180, 180, 180, 90, 90, 0, 0, 270, 180, 180, 180, 180, 180, 270, 180, 180, 270, 0, 0, 0, 270, 0, 90, 180, 180, 180, 180, 270, 180, 180, 270, 0, 0, 0, 0, 270, 270, 180, 180, 180, 180, 180, 180, 270, 180, 180, 270, 0, 0, 0, 270, 0, 90, 180, 180, 180, 180, 270, 180, 180, 270, 0, 0, 0, 90, 180, 180, 180, 180, 60, 180, 60],
+    "settings": {
+        "version": 18,
+        "artist": "Ras",
+        "specialArtistType": "None",
+        "artistPermission": "",
+        "song": "EMOMOMO",
+        "author": "Team :thinking:",
+        "separateCountdownTime": true,
+        "previewImage": "portal.png",
+        "previewIcon": "e.png",
+        "previewIconColor": "ffcc00",
+        "previewSongStart": 92,
+        "previewSongDuration": 14,
+        "seizureWarning": false,
+        "levelDesc": "EMOMOMO music by ras, video by Riya, level by Riya and Nichipe(Team :thinking:) (this is fixed version for workshop)",
+        "levelTags": "emoji, electro, BGA",
+        "artistLinks": "https://soundcloud.com/ras-11/ras-emomomofrenz2019",
+        "speedTrialAim": 0,
+        "difficulty": 5,
+        "requiredMods": [],
+        "songFilename": "MO-X.ogg",
+        "bpm": 145,
+        "volume": 100,
+        "offset": 27,
+        "pitch": 100,
+        "hitsound": "Kick",
+        "hitsoundVolume": 100,
+        "countdownTicks": 4,
+        "tileShape": "Long",
+        "trackColorType": "Single",
+        "trackColor": "ffcc4d00",
+        "secondaryTrackColor": "ffffff",
+        "trackColorAnimDuration": 2,
+        "trackColorPulse": "None",
+        "trackPulseLength": 10,
+        "trackStyle": "Standard",
+        "trackTexture": "",
+        "trackTextureScale": 1,
+        "trackGlowIntensity": 100,
+        "trackAnimation": "None",
+        "beatsAhead": 5,
+        "trackDisappearAnimation": "None",
+        "beatsBehind": 0,
+        "backgroundColor": "ffffff",
+        "showDefaultBGIfNoImage": true,
+        "showDefaultBGTile": false,
+        "defaultBGTileColor": "101121",
+        "defaultBGShapeType": "Disabled",
+        "defaultBGShapeColor": "ffffff",
+        "bgImage": "",
+        "bgImageColor": "ffffff",
+        "parallax": [100, 100],
+        "bgDisplayMode": "FitToScreen",
+        "imageSmoothing": true,
+        "lockRot": false,
+        "loopBG": true,
+        "scalingRatio": 100,
+        "relativeTo": "Player",
+        "position": [1, 0],
+        "rotation": 0,
+        "zoom": 100,
+        "pulseOnFloor": true,
+        "startCamLowVFX": false,
+        "bgVideo": "EMOMOMO.webm",
+        "loopVideo": false,
+        "vidOffset": 210,
+        "floorIconOutlines": false,
+        "stickToFloors": true,
+        "planetEase": "Linear",
+        "planetEaseParts": 1,
+        "planetEasePartBehavior": "Mirror",
+        "customClass": "",
+        "defaultTextColor": "ffffff",
+        "defaultTextShadowColor": "00000050",
+        "congratsText": "",
+        "perfectText": ""
+    },
+    "actions": [
+        {
+            "floor": 0,
+            "eventType": "RecolorTrack",
+            "startTile": [
+                0,
+                "ThisTile"
+            ],
+            "endTile": [
+                0,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 0,
+            "trackColorType": "Single",
+            "trackColor": "ffcc4dff",
+            "secondaryTrackColor": "ffffff",
+            "trackColorAnimDuration": 2,
+            "trackColorPulse": "None",
+            "trackPulseLength": 10,
+            "trackStyle": "Standard",
+            "trackGlowIntensity": 100,
+            "angleOffset": 0,
+            "ease": "Linear",
+            "eventTag": ""
+        },
+        {
+            "floor": 1,
+            "eventType": "MoveTrack",
+            "startTile": [
+                1,
+                "Start"
+            ],
+            "endTile": [
+                1,
+                "Start"
+            ],
+            "gapLength": 0,
+            "duration": 0,
+            "positionOffset": [0, 0],
+            "rotationOffset": 0,
+            "scale": [100, 100],
+            "opacity": 0,
+            "angleOffset": 0,
+            "ease": "Linear",
+            "maxVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 1,
+            "eventType": "MoveTrack",
+            "startTile": [
+                10,
+                "Start"
+            ],
+            "endTile": [
+                10,
+                "Start"
+            ],
+            "gapLength": 0,
+            "duration": 0,
+            "positionOffset": [0, 0],
+            "rotationOffset": 0,
+            "scale": [100, 100],
+            "opacity": 0,
+            "angleOffset": 0,
+            "ease": "Linear",
+            "maxVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 1,
+            "eventType": "MoveTrack",
+            "startTile": [
+                18,
+                "Start"
+            ],
+            "endTile": [
+                18,
+                "Start"
+            ],
+            "gapLength": 0,
+            "duration": 0,
+            "positionOffset": [0, 0],
+            "rotationOffset": 0,
+            "scale": [100, 100],
+            "opacity": 0,
+            "angleOffset": 0,
+            "ease": "Linear",
+            "maxVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 1,
+            "eventType": "MoveTrack",
+            "startTile": [
+                40,
+                "Start"
+            ],
+            "endTile": [
+                40,
+                "Start"
+            ],
+            "gapLength": 0,
+            "duration": 0,
+            "positionOffset": [0, 0],
+            "rotationOffset": 0,
+            "scale": [100, 100],
+            "opacity": 0,
+            "angleOffset": 0,
+            "ease": "Linear",
+            "maxVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 1,
+            "eventType": "MoveTrack",
+            "startTile": [
+                49,
+                "Start"
+            ],
+            "endTile": [
+                49,
+                "Start"
+            ],
+            "gapLength": 0,
+            "duration": 0,
+            "positionOffset": [0, 0],
+            "rotationOffset": 0,
+            "scale": [100, 100],
+            "opacity": 0,
+            "angleOffset": 0,
+            "ease": "Linear",
+            "maxVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 1,
+            "eventType": "MoveTrack",
+            "startTile": [
+                57,
+                "Start"
+            ],
+            "endTile": [
+                57,
+                "Start"
+            ],
+            "gapLength": 0,
+            "duration": 0,
+            "positionOffset": [0, 0],
+            "rotationOffset": 0,
+            "scale": [100, 100],
+            "opacity": 0,
+            "angleOffset": 0,
+            "ease": "Linear",
+            "maxVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 1,
+            "eventType": "MoveTrack",
+            "startTile": [
+                235,
+                "Start"
+            ],
+            "endTile": [
+                235,
+                "Start"
+            ],
+            "gapLength": 0,
+            "duration": 0,
+            "positionOffset": [0, 0],
+            "rotationOffset": 0,
+            "scale": [100, 100],
+            "opacity": 0,
+            "angleOffset": 0,
+            "ease": "Linear",
+            "maxVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 1,
+            "eventType": "MoveTrack",
+            "startTile": [
+                244,
+                "Start"
+            ],
+            "endTile": [
+                244,
+                "Start"
+            ],
+            "gapLength": 0,
+            "duration": 0,
+            "positionOffset": [0, 0],
+            "rotationOffset": 0,
+            "scale": [100, 100],
+            "opacity": 0,
+            "angleOffset": 0,
+            "ease": "Linear",
+            "maxVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 1,
+            "eventType": "MoveTrack",
+            "startTile": [
+                252,
+                "Start"
+            ],
+            "endTile": [
+                252,
+                "Start"
+            ],
+            "gapLength": 0,
+            "duration": 0,
+            "positionOffset": [0, 0],
+            "rotationOffset": 0,
+            "scale": [100, 100],
+            "opacity": 0,
+            "angleOffset": 0,
+            "ease": "Linear",
+            "maxVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 1,
+            "eventType": "MoveTrack",
+            "startTile": [
+                270,
+                "Start"
+            ],
+            "endTile": [
+                270,
+                "Start"
+            ],
+            "gapLength": 0,
+            "duration": 0,
+            "positionOffset": [0, 0],
+            "rotationOffset": 0,
+            "scale": [100, 100],
+            "opacity": 0,
+            "angleOffset": 0,
+            "ease": "Linear",
+            "maxVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 1,
+            "eventType": "MoveTrack",
+            "startTile": [
+                279,
+                "Start"
+            ],
+            "endTile": [
+                279,
+                "Start"
+            ],
+            "gapLength": 0,
+            "duration": 0,
+            "positionOffset": [0, 0],
+            "rotationOffset": 0,
+            "scale": [100, 100],
+            "opacity": 0,
+            "angleOffset": 0,
+            "ease": "Linear",
+            "maxVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 1,
+            "eventType": "MoveTrack",
+            "startTile": [
+                287,
+                "Start"
+            ],
+            "endTile": [
+                287,
+                "Start"
+            ],
+            "gapLength": 0,
+            "duration": 0,
+            "positionOffset": [0, 0],
+            "rotationOffset": 0,
+            "scale": [100, 100],
+            "opacity": 0,
+            "angleOffset": 0,
+            "ease": "Linear",
+            "maxVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 1,
+            "eventType": "MoveTrack",
+            "startTile": [
+                305,
+                "Start"
+            ],
+            "endTile": [
+                305,
+                "Start"
+            ],
+            "gapLength": 0,
+            "duration": 0,
+            "positionOffset": [0, 0],
+            "rotationOffset": 0,
+            "scale": [100, 100],
+            "opacity": 0,
+            "angleOffset": 0,
+            "ease": "Linear",
+            "maxVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 1,
+            "eventType": "MoveTrack",
+            "startTile": [
+                314,
+                "Start"
+            ],
+            "endTile": [
+                314,
+                "Start"
+            ],
+            "gapLength": 0,
+            "duration": 0,
+            "positionOffset": [0, 0],
+            "rotationOffset": 0,
+            "scale": [100, 100],
+            "opacity": 0,
+            "angleOffset": 0,
+            "ease": "Linear",
+            "maxVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 1,
+            "eventType": "MoveTrack",
+            "startTile": [
+                322,
+                "Start"
+            ],
+            "endTile": [
+                322,
+                "Start"
+            ],
+            "gapLength": 0,
+            "duration": 0,
+            "positionOffset": [0, 0],
+            "rotationOffset": 0,
+            "scale": [100, 100],
+            "opacity": 0,
+            "angleOffset": 0,
+            "ease": "Linear",
+            "maxVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 1,
+            "eventType": "MoveTrack",
+            "startTile": [
+                340,
+                "Start"
+            ],
+            "endTile": [
+                340,
+                "Start"
+            ],
+            "gapLength": 0,
+            "duration": 0,
+            "positionOffset": [0, 0],
+            "rotationOffset": 0,
+            "scale": [100, 100],
+            "opacity": 0,
+            "angleOffset": 0,
+            "ease": "Linear",
+            "maxVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 1,
+            "eventType": "MoveTrack",
+            "startTile": [
+                349,
+                "Start"
+            ],
+            "endTile": [
+                349,
+                "Start"
+            ],
+            "gapLength": 0,
+            "duration": 0,
+            "positionOffset": [0, 0],
+            "rotationOffset": 0,
+            "scale": [100, 100],
+            "opacity": 0,
+            "angleOffset": 0,
+            "ease": "Linear",
+            "maxVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 1,
+            "eventType": "MoveTrack",
+            "startTile": [
+                357,
+                "Start"
+            ],
+            "endTile": [
+                357,
+                "Start"
+            ],
+            "gapLength": 0,
+            "duration": 0,
+            "positionOffset": [0, 0],
+            "rotationOffset": 0,
+            "scale": [100, 100],
+            "opacity": 0,
+            "angleOffset": 0,
+            "ease": "Linear",
+            "maxVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 1,
+            "eventType": "MoveTrack",
+            "startTile": [
+                374,
+                "ThisTile"
+            ],
+            "endTile": [
+                610,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 0,
+            "positionOffset": [40, 0],
+            "rotationOffset": 0,
+            "scale": [100, 100],
+            "opacity": 100,
+            "angleOffset": 0,
+            "ease": "Linear",
+            "maxVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 1,
+            "eventType": "SetSpeed",
+            "speedType": "Bpm",
+            "beatsPerMinute": 290,
+            "bpmMultiplier": 1,
+            "angleOffset": 0
+        },
+        {
+            "floor": 1,
+            "eventType": "MoveCamera",
+            "duration": 4.9,
+            "relativeTo": "Tile",
+            "position": [0.5, -2],
+            "rotation": 0,
+            "zoom": 90,
+            "angleOffset": 5,
+            "ease": "OutCirc",
+            "dontDisable": false,
+            "minVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 1,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "None",
+            "beatsAhead": 5,
+            "trackDisappearAnimation": "None",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 1,
+            "eventType": "MoveTrack",
+            "startTile": [
+                -1,
+                "ThisTile"
+            ],
+            "endTile": [
+                0,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 0,
+            "positionOffset": [0, 0],
+            "rotationOffset": 0,
+            "scale": [100, 100],
+            "opacity": 0,
+            "angleOffset": 0,
+            "ease": "Linear",
+            "maxVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 1,
+            "eventType": "CustomBackground",
+            "color": "000000",
+            "bgImage": "",
+            "imageColor": "ffffff",
+            "parallax": [100, 100],
+            "bgDisplayMode": "FitToScreen",
+            "imageSmoothing": true,
+            "lockRot": false,
+            "loopBG": false,
+            "scalingRatio": 100,
+            "angleOffset": 360,
+            "eventTag": ""
+        },
+        {
+            "floor": 1,
+            "eventType": "MoveCamera",
+            "duration": 0,
+            "relativeTo": "Tile",
+            "position": [0, 0],
+            "rotation": 0,
+            "zoom": 100,
+            "angleOffset": 0,
+            "ease": "Linear",
+            "dontDisable": false,
+            "minVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 1,
+            "eventType": "RecolorTrack",
+            "startTile": [
+                0,
+                "ThisTile"
+            ],
+            "endTile": [
+                0,
+                "End"
+            ],
+            "gapLength": 0,
+            "duration": 0,
+            "trackColorType": "Single",
+            "trackColor": "ffcc4dff",
+            "secondaryTrackColor": "ffffff",
+            "trackColorAnimDuration": 2,
+            "trackColorPulse": "None",
+            "trackPulseLength": 10,
+            "trackStyle": "Standard",
+            "trackGlowIntensity": 100,
+            "angleOffset": 0,
+            "ease": "Linear",
+            "eventTag": ""
+        },
+        {
+            "floor": 2,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "Grow",
+            "beatsAhead": 5,
+            "trackDisappearAnimation": "Shrink",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 10,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 10,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "None",
+            "beatsAhead": 5,
+            "trackDisappearAnimation": "None",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 10,
+            "eventType": "MoveCamera",
+            "duration": 5,
+            "relativeTo": "Tile",
+            "position": [0, 1],
+            "rotation": 0,
+            "zoom": 85,
+            "angleOffset": 0,
+            "ease": "OutCirc",
+            "dontDisable": false,
+            "minVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 11,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "Grow",
+            "beatsAhead": 5,
+            "trackDisappearAnimation": "Shrink",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 18,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "None",
+            "beatsAhead": 5,
+            "trackDisappearAnimation": "None",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 18,
+            "eventType": "MoveCamera",
+            "duration": 5,
+            "relativeTo": "Tile",
+            "position": [3, -2],
+            "rotation": 0,
+            "zoom": 90,
+            "angleOffset": 0,
+            "ease": "OutCirc",
+            "dontDisable": false,
+            "minVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 19,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "Grow",
+            "beatsAhead": 5,
+            "trackDisappearAnimation": "Shrink",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 27,
+            "eventType": "MoveCamera",
+            "duration": 5,
+            "relativeTo": "Tile",
+            "position": [0, 0],
+            "rotation": 0,
+            "zoom": 110,
+            "angleOffset": 0,
+            "ease": "OutCirc",
+            "dontDisable": false,
+            "minVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 35,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 36,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 37,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 38,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 39,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 40,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "None",
+            "beatsAhead": 5,
+            "trackDisappearAnimation": "None",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 40,
+            "eventType": "MoveCamera",
+            "duration": 5,
+            "relativeTo": "Tile",
+            "position": [0, 2],
+            "rotation": 0,
+            "zoom": 100,
+            "angleOffset": 0,
+            "ease": "OutCirc",
+            "dontDisable": false,
+            "minVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 41,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "Grow",
+            "beatsAhead": 5,
+            "trackDisappearAnimation": "Shrink",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 49,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "None",
+            "beatsAhead": 5,
+            "trackDisappearAnimation": "None",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 49,
+            "eventType": "MoveCamera",
+            "duration": 5,
+            "relativeTo": "Tile",
+            "position": [-3, 0],
+            "rotation": 0,
+            "zoom": 100,
+            "angleOffset": 0,
+            "ease": "OutCirc",
+            "dontDisable": false,
+            "minVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 49,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 50,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "Grow",
+            "beatsAhead": 5,
+            "trackDisappearAnimation": "Shrink",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 57,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "None",
+            "beatsAhead": 5,
+            "trackDisappearAnimation": "None",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 57,
+            "eventType": "MoveCamera",
+            "duration": 5,
+            "relativeTo": "Tile",
+            "position": [1, 2],
+            "rotation": 0,
+            "zoom": 100,
+            "angleOffset": 0,
+            "ease": "OutCirc",
+            "dontDisable": false,
+            "minVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 58,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "Grow",
+            "beatsAhead": 5,
+            "trackDisappearAnimation": "Shrink",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 66,
+            "eventType": "MoveCamera",
+            "duration": 3,
+            "relativeTo": "Tile",
+            "position": [2, 0],
+            "rotation": 0,
+            "zoom": 80,
+            "angleOffset": 0,
+            "ease": "OutCirc",
+            "dontDisable": false,
+            "minVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 70,
+            "eventType": "RecolorTrack",
+            "startTile": [
+                -15,
+                "ThisTile"
+            ],
+            "endTile": [
+                29,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 0,
+            "trackColorType": "Single",
+            "trackColor": "ff5b5b",
+            "secondaryTrackColor": "ffffff",
+            "trackColorAnimDuration": 2,
+            "trackColorPulse": "None",
+            "trackPulseLength": 10,
+            "trackStyle": "Standard",
+            "trackGlowIntensity": 100,
+            "angleOffset": 0,
+            "ease": "Linear",
+            "eventTag": ""
+        },
+        {
+            "floor": 71,
+            "eventType": "RecolorTrack",
+            "startTile": [
+                -14,
+                "ThisTile"
+            ],
+            "endTile": [
+                29,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 0,
+            "trackColorType": "Single",
+            "trackColor": "4dbaff",
+            "secondaryTrackColor": "ffffff",
+            "trackColorAnimDuration": 2,
+            "trackColorPulse": "None",
+            "trackPulseLength": 10,
+            "trackStyle": "Standard",
+            "trackGlowIntensity": 100,
+            "angleOffset": 0,
+            "ease": "Linear",
+            "eventTag": ""
+        },
+        {
+            "floor": 72,
+            "eventType": "RecolorTrack",
+            "startTile": [
+                -14,
+                "ThisTile"
+            ],
+            "endTile": [
+                30,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 0,
+            "trackColorType": "Single",
+            "trackColor": "fd4dff",
+            "secondaryTrackColor": "ffffff",
+            "trackColorAnimDuration": 2,
+            "trackColorPulse": "None",
+            "trackPulseLength": 10,
+            "trackStyle": "Standard",
+            "trackGlowIntensity": 100,
+            "angleOffset": 0,
+            "ease": "Linear",
+            "eventTag": ""
+        },
+        {
+            "floor": 73,
+            "eventType": "RecolorTrack",
+            "startTile": [
+                -14,
+                "ThisTile"
+            ],
+            "endTile": [
+                30,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 0,
+            "trackColorType": "Single",
+            "trackColor": "ffcc4d",
+            "secondaryTrackColor": "ffffff",
+            "trackColorAnimDuration": 2,
+            "trackColorPulse": "None",
+            "trackPulseLength": 10,
+            "trackStyle": "Standard",
+            "trackGlowIntensity": 100,
+            "angleOffset": 0,
+            "ease": "Linear",
+            "eventTag": ""
+        },
+        {
+            "floor": 73,
+            "eventType": "MoveCamera",
+            "duration": 4.3,
+            "relativeTo": "Tile",
+            "position": [2, -2],
+            "rotation": 0,
+            "zoom": 100,
+            "angleOffset": 0,
+            "ease": "InOutExpo",
+            "dontDisable": false,
+            "minVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 74,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 75,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 76,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 77,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 78,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 78,
+            "eventType": "Checkpoint",
+            "tileOffset": 0
+        },
+        {
+            "floor": 79,
+            "eventType": "RecolorTrack",
+            "startTile": [
+                0,
+                "ThisTile"
+            ],
+            "endTile": [
+                600,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 0,
+            "trackColorType": "Single",
+            "trackColor": "21f9af",
+            "secondaryTrackColor": "ffffff",
+            "trackColorAnimDuration": 2,
+            "trackColorPulse": "None",
+            "trackPulseLength": 10,
+            "trackStyle": "Standard",
+            "trackGlowIntensity": 100,
+            "angleOffset": 0,
+            "ease": "Linear",
+            "eventTag": ""
+        },
+        {
+            "floor": 84,
+            "eventType": "MoveCamera",
+            "duration": 8,
+            "relativeTo": "Tile",
+            "position": [0, -2],
+            "rotation": 0,
+            "zoom": 100,
+            "angleOffset": 0,
+            "ease": "InOutExpo",
+            "dontDisable": false,
+            "minVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 94,
+            "eventType": "MoveCamera",
+            "duration": 7,
+            "relativeTo": "Tile",
+            "position": [2, -3],
+            "rotation": 0,
+            "zoom": 100,
+            "angleOffset": 0,
+            "ease": "InOutExpo",
+            "dontDisable": false,
+            "minVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 100,
+            "eventType": "MoveCamera",
+            "duration": 4.5,
+            "relativeTo": "Tile",
+            "position": [2, 1],
+            "rotation": 0,
+            "zoom": 100,
+            "angleOffset": 0,
+            "ease": "InOutExpo",
+            "dontDisable": false,
+            "minVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 104,
+            "eventType": "MoveCamera",
+            "duration": 4,
+            "relativeTo": "Tile",
+            "position": [2, 1],
+            "rotation": 0,
+            "zoom": 100,
+            "angleOffset": 0,
+            "ease": "InOutExpo",
+            "dontDisable": false,
+            "minVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 110,
+            "eventType": "MoveCamera",
+            "duration": 1,
+            "relativeTo": "Tile",
+            "position": [-0.9, 1],
+            "rotation": 0,
+            "zoom": 95,
+            "angleOffset": 0,
+            "ease": "OutCubic",
+            "dontDisable": false,
+            "minVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 110,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 113,
+            "eventType": "MoveCamera",
+            "duration": 1,
+            "relativeTo": "Tile",
+            "position": [-0.9, 1],
+            "rotation": 0,
+            "zoom": 90,
+            "angleOffset": 0,
+            "ease": "OutCubic",
+            "dontDisable": false,
+            "minVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 113,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 116,
+            "eventType": "MoveCamera",
+            "duration": 1,
+            "relativeTo": "Tile",
+            "position": [-0.9, 1],
+            "rotation": 0,
+            "zoom": 85,
+            "angleOffset": 0,
+            "ease": "OutCubic",
+            "dontDisable": false,
+            "minVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 118,
+            "eventType": "MoveCamera",
+            "duration": 4,
+            "relativeTo": "Tile",
+            "position": [3, 0],
+            "rotation": 0,
+            "zoom": 100,
+            "angleOffset": 0,
+            "ease": "OutCirc",
+            "dontDisable": false,
+            "minVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 123,
+            "eventType": "MoveCamera",
+            "duration": 8,
+            "relativeTo": "Tile",
+            "position": [0, 3],
+            "rotation": 0,
+            "zoom": 100,
+            "angleOffset": 0,
+            "ease": "InOutExpo",
+            "dontDisable": false,
+            "minVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 133,
+            "eventType": "MoveCamera",
+            "duration": 7,
+            "relativeTo": "Tile",
+            "position": [-2, 3],
+            "rotation": 0,
+            "zoom": 100,
+            "angleOffset": 0,
+            "ease": "InOutExpo",
+            "dontDisable": false,
+            "minVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 139,
+            "eventType": "MoveCamera",
+            "duration": 4.5,
+            "relativeTo": "Tile",
+            "position": [-2, 1],
+            "rotation": 0,
+            "zoom": 100,
+            "angleOffset": 0,
+            "ease": "InOutExpo",
+            "dontDisable": false,
+            "minVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 143,
+            "eventType": "MoveCamera",
+            "duration": 4.5,
+            "relativeTo": "Tile",
+            "position": [-2, -2],
+            "rotation": 0,
+            "zoom": 100,
+            "angleOffset": 0,
+            "ease": "InOutExpo",
+            "dontDisable": false,
+            "minVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 148,
+            "eventType": "MoveCamera",
+            "duration": 6,
+            "relativeTo": "Tile",
+            "position": [1.7, -2],
+            "rotation": 90,
+            "zoom": 50,
+            "angleOffset": 0,
+            "ease": "InExpo",
+            "dontDisable": false,
+            "minVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 149,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 152,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 156,
+            "eventType": "MoveCamera",
+            "duration": 12,
+            "relativeTo": "Player",
+            "position": [2, -1],
+            "rotation": 180,
+            "zoom": 100,
+            "angleOffset": 90,
+            "ease": "OutExpo",
+            "dontDisable": false,
+            "minVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 185,
+            "eventType": "MoveCamera",
+            "duration": 4,
+            "relativeTo": "Tile",
+            "position": [0, 2],
+            "rotation": 180,
+            "zoom": 100,
+            "angleOffset": 0,
+            "ease": "OutCirc",
+            "dontDisable": false,
+            "minVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 188,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 191,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 196,
+            "eventType": "MoveCamera",
+            "duration": 4,
+            "relativeTo": "Player",
+            "position": [0, 1],
+            "rotation": 180,
+            "zoom": 100,
+            "angleOffset": 0,
+            "ease": "OutExpo",
+            "dontDisable": false,
+            "minVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 224,
+            "eventType": "MoveCamera",
+            "duration": 3,
+            "relativeTo": "Tile",
+            "position": [0, -1],
+            "rotation": 180,
+            "zoom": 100,
+            "angleOffset": 0,
+            "ease": "OutCirc",
+            "dontDisable": false,
+            "minVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 227,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 228,
+            "eventType": "MoveCamera",
+            "duration": 5,
+            "relativeTo": "Tile",
+            "position": [1.7, -2],
+            "rotation": 90,
+            "zoom": 100,
+            "angleOffset": 0,
+            "ease": "InExpo",
+            "dontDisable": false,
+            "minVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 230,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 234,
+            "eventType": "Checkpoint",
+            "tileOffset": 0
+        },
+        {
+            "floor": 235,
+            "eventType": "MoveCamera",
+            "duration": 8,
+            "relativeTo": "Tile",
+            "position": [-3, -4],
+            "rotation": 0,
+            "zoom": 130,
+            "angleOffset": 0,
+            "ease": "OutExpo",
+            "dontDisable": false,
+            "minVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 235,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "None",
+            "beatsAhead": 5,
+            "trackDisappearAnimation": "None",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 236,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "Grow",
+            "beatsAhead": 5,
+            "trackDisappearAnimation": "Shrink",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 236,
+            "eventType": "RecolorTrack",
+            "startTile": [
+                0,
+                "ThisTile"
+            ],
+            "endTile": [
+                672,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 0,
+            "trackColorType": "Single",
+            "trackColor": "20b0fb",
+            "secondaryTrackColor": "ffffff",
+            "trackColorAnimDuration": 2,
+            "trackColorPulse": "Forward",
+            "trackPulseLength": 10,
+            "trackStyle": "Standard",
+            "trackGlowIntensity": 100,
+            "angleOffset": 0,
+            "ease": "Linear",
+            "eventTag": ""
+        },
+        {
+            "floor": 244,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "None",
+            "beatsAhead": 5,
+            "trackDisappearAnimation": "None",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 244,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 245,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "Grow",
+            "beatsAhead": 5,
+            "trackDisappearAnimation": "Shrink",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 252,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "None",
+            "beatsAhead": 5,
+            "trackDisappearAnimation": "None",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 253,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "Grow",
+            "beatsAhead": 5,
+            "trackDisappearAnimation": "Shrink",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 270,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "None",
+            "beatsAhead": 5,
+            "trackDisappearAnimation": "None",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 270,
+            "eventType": "MoveCamera",
+            "duration": 8,
+            "relativeTo": "Tile",
+            "position": [-2, 3.5],
+            "rotation": 0,
+            "zoom": 130,
+            "angleOffset": 0,
+            "ease": "OutExpo",
+            "dontDisable": false,
+            "minVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 270,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 271,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "Grow",
+            "beatsAhead": 5,
+            "trackDisappearAnimation": "Shrink",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 279,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "None",
+            "beatsAhead": 5,
+            "trackDisappearAnimation": "None",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 279,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 280,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "Grow",
+            "beatsAhead": 5,
+            "trackDisappearAnimation": "Shrink",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 287,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "None",
+            "beatsAhead": 5,
+            "trackDisappearAnimation": "None",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 288,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "Grow",
+            "beatsAhead": 5,
+            "trackDisappearAnimation": "Shrink",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 298,
+            "eventType": "MoveCamera",
+            "duration": 6,
+            "relativeTo": "Tile",
+            "position": [2, 0],
+            "rotation": 0,
+            "zoom": 100,
+            "angleOffset": 90,
+            "ease": "InCirc",
+            "dontDisable": false,
+            "minVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 304,
+            "eventType": "Checkpoint",
+            "tileOffset": 0
+        },
+        {
+            "floor": 305,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "None",
+            "beatsAhead": 5,
+            "trackDisappearAnimation": "None",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 305,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 305,
+            "eventType": "MoveCamera",
+            "duration": 6,
+            "relativeTo": "Player",
+            "position": [0, 0],
+            "rotation": 0,
+            "zoom": 120,
+            "angleOffset": 0,
+            "ease": "OutCirc",
+            "dontDisable": false,
+            "minVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 305,
+            "eventType": "RecolorTrack",
+            "startTile": [
+                0,
+                "ThisTile"
+            ],
+            "endTile": [
+                600,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 0,
+            "trackColorType": "Single",
+            "trackColor": "d1bfde",
+            "secondaryTrackColor": "ffffff",
+            "trackColorAnimDuration": 2,
+            "trackColorPulse": "None",
+            "trackPulseLength": 10,
+            "trackStyle": "Standard",
+            "trackGlowIntensity": 100,
+            "angleOffset": 0,
+            "ease": "Linear",
+            "eventTag": ""
+        },
+        {
+            "floor": 306,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "Grow",
+            "beatsAhead": 5,
+            "trackDisappearAnimation": "Shrink",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 314,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "None",
+            "beatsAhead": 5,
+            "trackDisappearAnimation": "None",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 314,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 315,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "Grow",
+            "beatsAhead": 5,
+            "trackDisappearAnimation": "Shrink",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 322,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "None",
+            "beatsAhead": 5,
+            "trackDisappearAnimation": "None",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 323,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "Grow",
+            "beatsAhead": 5,
+            "trackDisappearAnimation": "Shrink",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 340,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "None",
+            "beatsAhead": 5,
+            "trackDisappearAnimation": "None",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 340,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 341,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "Grow",
+            "beatsAhead": 5,
+            "trackDisappearAnimation": "Shrink",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 349,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "None",
+            "beatsAhead": 5,
+            "trackDisappearAnimation": "None",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 349,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 350,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "Grow",
+            "beatsAhead": 5,
+            "trackDisappearAnimation": "Shrink",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 357,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "None",
+            "beatsAhead": 5,
+            "trackDisappearAnimation": "None",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 358,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "Grow",
+            "beatsAhead": 5,
+            "trackDisappearAnimation": "Shrink",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 366,
+            "eventType": "MoveTrack",
+            "startTile": [
+                9,
+                "ThisTile"
+            ],
+            "endTile": [
+                20,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 5,
+            "positionOffset": [0, 0],
+            "rotationOffset": 0,
+            "scale": [100, 100],
+            "opacity": 100,
+            "angleOffset": 0,
+            "ease": "OutExpo",
+            "maxVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 375,
+            "eventType": "SetSpeed",
+            "speedType": "Bpm",
+            "beatsPerMinute": 145,
+            "bpmMultiplier": 1,
+            "angleOffset": 0
+        },
+        {
+            "floor": 375,
+            "eventType": "RecolorTrack",
+            "startTile": [
+                0,
+                "ThisTile"
+            ],
+            "endTile": [
+                672,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 0,
+            "trackColorType": "Single",
+            "trackColor": "ffcc4d",
+            "secondaryTrackColor": "ffffff",
+            "trackColorAnimDuration": 2,
+            "trackColorPulse": "None",
+            "trackPulseLength": 10,
+            "trackStyle": "Neon",
+            "trackGlowIntensity": 100,
+            "angleOffset": 0,
+            "ease": "Linear",
+            "eventTag": ""
+        },
+        {
+            "floor": 375,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "None",
+            "beatsAhead": 5,
+            "trackDisappearAnimation": "Shrink",
+            "beatsBehind": 4
+        },
+        {
+            "floor": 375,
+            "eventType": "MoveTrack",
+            "startTile": [
+                0,
+                "ThisTile"
+            ],
+            "endTile": [
+                200,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 0,
+            "positionOffset": [0, 0],
+            "rotationOffset": 0,
+            "scale": [100, 100],
+            "opacity": 100,
+            "angleOffset": 0,
+            "ease": "Linear",
+            "maxVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 381,
+            "eventType": "MoveTrack",
+            "startTile": [
+                10,
+                "ThisTile"
+            ],
+            "endTile": [
+                34,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 0,
+            "positionOffset": [0, 0],
+            "rotationOffset": 0,
+            "scale": [0, 0],
+            "opacity": 100,
+            "angleOffset": 0,
+            "ease": "Linear",
+            "maxVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 389,
+            "eventType": "MoveTrack",
+            "startTile": [
+                2,
+                "ThisTile"
+            ],
+            "endTile": [
+                7,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 1,
+            "positionOffset": [0, 0],
+            "rotationOffset": 0,
+            "scale": [100, 100],
+            "opacity": 100,
+            "angleOffset": 0,
+            "ease": "OutBack",
+            "maxVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 390,
+            "eventType": "MoveTrack",
+            "startTile": [
+                -1,
+                "ThisTile"
+            ],
+            "endTile": [
+                -10,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 1,
+            "positionOffset": [0, 0],
+            "rotationOffset": 0,
+            "scale": [0, 0],
+            "opacity": 100,
+            "angleOffset": 180,
+            "ease": "InBack",
+            "maxVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 390,
+            "eventType": "MoveCamera",
+            "duration": 4,
+            "relativeTo": "Tile",
+            "position": [0, 0],
+            "rotation": 0,
+            "zoom": 90,
+            "angleOffset": 90,
+            "ease": "OutCirc",
+            "dontDisable": false,
+            "minVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 390,
+            "eventType": "Checkpoint",
+            "tileOffset": 0
+        },
+        {
+            "floor": 396,
+            "eventType": "MoveTrack",
+            "startTile": [
+                1,
+                "ThisTile"
+            ],
+            "endTile": [
+                6,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 1,
+            "positionOffset": [0, 0],
+            "rotationOffset": 0,
+            "scale": [100, 100],
+            "opacity": 100,
+            "angleOffset": 0,
+            "ease": "OutBack",
+            "maxVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 396,
+            "eventType": "MoveTrack",
+            "startTile": [
+                -1,
+                "ThisTile"
+            ],
+            "endTile": [
+                -6,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 1,
+            "positionOffset": [0, 0],
+            "rotationOffset": 0,
+            "scale": [0, 0],
+            "opacity": 100,
+            "angleOffset": 0,
+            "ease": "OutBack",
+            "maxVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 401,
+            "eventType": "MoveTrack",
+            "startTile": [
+                1,
+                "ThisTile"
+            ],
+            "endTile": [
+                14,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 1,
+            "positionOffset": [0, 0],
+            "rotationOffset": 0,
+            "scale": [100, 100],
+            "opacity": 100,
+            "angleOffset": 0,
+            "ease": "OutBack",
+            "maxVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 403,
+            "eventType": "MoveTrack",
+            "startTile": [
+                -1,
+                "ThisTile"
+            ],
+            "endTile": [
+                -7,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 1,
+            "positionOffset": [0, 0],
+            "rotationOffset": 0,
+            "scale": [0, 0],
+            "opacity": 100,
+            "angleOffset": 0,
+            "ease": "OutBack",
+            "maxVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 403,
+            "eventType": "MoveCamera",
+            "duration": 3,
+            "relativeTo": "Tile",
+            "position": [-1, -1],
+            "rotation": 0,
+            "zoom": 90,
+            "angleOffset": 0,
+            "ease": "OutCirc",
+            "dontDisable": false,
+            "minVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 409,
+            "eventType": "MoveTrack",
+            "startTile": [
+                -1,
+                "ThisTile"
+            ],
+            "endTile": [
+                -6,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 1,
+            "positionOffset": [0, 0],
+            "rotationOffset": 0,
+            "scale": [0, 0],
+            "opacity": 100,
+            "angleOffset": 0,
+            "ease": "OutBounce",
+            "maxVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 416,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "None",
+            "beatsAhead": 5,
+            "trackDisappearAnimation": "None",
+            "beatsBehind": 4
+        },
+        {
+            "floor": 416,
+            "eventType": "MoveCamera",
+            "duration": 4,
+            "relativeTo": "Player",
+            "position": [0, 1],
+            "rotation": 0,
+            "zoom": 100,
+            "angleOffset": 0,
+            "ease": "OutCirc",
+            "dontDisable": false,
+            "minVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 416,
+            "eventType": "MoveTrack",
+            "startTile": [
+                -1,
+                "ThisTile"
+            ],
+            "endTile": [
+                -7,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 1,
+            "positionOffset": [0, 0],
+            "rotationOffset": 0,
+            "scale": [0, 0],
+            "opacity": 100,
+            "angleOffset": 0,
+            "ease": "OutBounce",
+            "maxVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 426,
+            "eventType": "MoveTrack",
+            "startTile": [
+                18,
+                "ThisTile"
+            ],
+            "endTile": [
+                18,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 0,
+            "positionOffset": [-0.5, -0.5],
+            "rotationOffset": 0,
+            "scale": [100, 100],
+            "opacity": 100,
+            "angleOffset": 0,
+            "ease": "Linear",
+            "maxVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 426,
+            "eventType": "MoveTrack",
+            "startTile": [
+                19,
+                "ThisTile"
+            ],
+            "endTile": [
+                19,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 0,
+            "positionOffset": [-0.5, 0.5],
+            "rotationOffset": 0,
+            "scale": [100, 100],
+            "opacity": 100,
+            "angleOffset": 0,
+            "ease": "Linear",
+            "maxVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 426,
+            "eventType": "MoveTrack",
+            "startTile": [
+                20,
+                "ThisTile"
+            ],
+            "endTile": [
+                20,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 0,
+            "positionOffset": [0.5, 0.5],
+            "rotationOffset": 0,
+            "scale": [100, 100],
+            "opacity": 100,
+            "angleOffset": 0,
+            "ease": "Linear",
+            "maxVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 426,
+            "eventType": "MoveTrack",
+            "startTile": [
+                21,
+                "ThisTile"
+            ],
+            "endTile": [
+                21,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 0,
+            "positionOffset": [0.5, -0.5],
+            "rotationOffset": 0,
+            "scale": [100, 100],
+            "opacity": 100,
+            "angleOffset": 0,
+            "ease": "Linear",
+            "maxVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 426,
+            "eventType": "MoveTrack",
+            "startTile": [
+                22,
+                "ThisTile"
+            ],
+            "endTile": [
+                22,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 0,
+            "positionOffset": [-1, -1],
+            "rotationOffset": 0,
+            "scale": [100, 100],
+            "opacity": 100,
+            "angleOffset": 0,
+            "ease": "Linear",
+            "maxVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 426,
+            "eventType": "MoveTrack",
+            "startTile": [
+                23,
+                "ThisTile"
+            ],
+            "endTile": [
+                23,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 0,
+            "positionOffset": [-1, 1],
+            "rotationOffset": 0,
+            "scale": [100, 100],
+            "opacity": 100,
+            "angleOffset": 0,
+            "ease": "Linear",
+            "maxVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 426,
+            "eventType": "MoveTrack",
+            "startTile": [
+                24,
+                "ThisTile"
+            ],
+            "endTile": [
+                24,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 0,
+            "positionOffset": [1, 1],
+            "rotationOffset": 0,
+            "scale": [100, 100],
+            "opacity": 100,
+            "angleOffset": 0,
+            "ease": "Linear",
+            "maxVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 426,
+            "eventType": "MoveTrack",
+            "startTile": [
+                25,
+                "ThisTile"
+            ],
+            "endTile": [
+                25,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 0,
+            "positionOffset": [1, -1],
+            "rotationOffset": 0,
+            "scale": [100, 100],
+            "opacity": 100,
+            "angleOffset": 0,
+            "ease": "Linear",
+            "maxVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 426,
+            "eventType": "MoveTrack",
+            "startTile": [
+                26,
+                "ThisTile"
+            ],
+            "endTile": [
+                26,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 0,
+            "positionOffset": [-1.5, -1.5],
+            "rotationOffset": 0,
+            "scale": [100, 100],
+            "opacity": 100,
+            "angleOffset": 0,
+            "ease": "Linear",
+            "maxVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 426,
+            "eventType": "MoveTrack",
+            "startTile": [
+                27,
+                "ThisTile"
+            ],
+            "endTile": [
+                27,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 0,
+            "positionOffset": [-1.5, 1.5],
+            "rotationOffset": 0,
+            "scale": [100, 100],
+            "opacity": 100,
+            "angleOffset": 0,
+            "ease": "Linear",
+            "maxVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 426,
+            "eventType": "MoveTrack",
+            "startTile": [
+                28,
+                "ThisTile"
+            ],
+            "endTile": [
+                28,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 0,
+            "positionOffset": [1.5, 1.5],
+            "rotationOffset": 0,
+            "scale": [100, 100],
+            "opacity": 100,
+            "angleOffset": 0,
+            "ease": "Linear",
+            "maxVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 426,
+            "eventType": "MoveTrack",
+            "startTile": [
+                29,
+                "ThisTile"
+            ],
+            "endTile": [
+                29,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 0,
+            "positionOffset": [1.5, -1.5],
+            "rotationOffset": 0,
+            "scale": [100, 100],
+            "opacity": 100,
+            "angleOffset": 0,
+            "ease": "Linear",
+            "maxVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 432,
+            "eventType": "SetSpeed",
+            "speedType": "Bpm",
+            "beatsPerMinute": 290,
+            "bpmMultiplier": 1,
+            "angleOffset": 0
+        },
+        {
+            "floor": 436,
+            "eventType": "MoveTrack",
+            "startTile": [
+                33,
+                "ThisTile"
+            ],
+            "endTile": [
+                183,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 0,
+            "positionOffset": [0, 0],
+            "rotationOffset": 30,
+            "scale": [0, 0],
+            "opacity": 100,
+            "angleOffset": 0,
+            "ease": "Linear",
+            "maxVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 440,
+            "eventType": "MoveTrack",
+            "startTile": [
+                4,
+                "ThisTile"
+            ],
+            "endTile": [
+                7,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 2,
+            "positionOffset": [0, 0],
+            "rotationOffset": 0,
+            "scale": [100, 100],
+            "opacity": 100,
+            "angleOffset": 0,
+            "ease": "InBack",
+            "maxVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 440,
+            "eventType": "MoveCamera",
+            "duration": 8,
+            "relativeTo": "Tile",
+            "position": [0, 0],
+            "rotation": 0,
+            "zoom": 90,
+            "angleOffset": 0,
+            "ease": "InOutExpo",
+            "dontDisable": false,
+            "minVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 444,
+            "eventType": "MoveTrack",
+            "startTile": [
+                4,
+                "ThisTile"
+            ],
+            "endTile": [
+                7,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 2,
+            "positionOffset": [0, 0],
+            "rotationOffset": 0,
+            "scale": [100, 100],
+            "opacity": 100,
+            "angleOffset": 0,
+            "ease": "InBack",
+            "maxVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 448,
+            "eventType": "MoveTrack",
+            "startTile": [
+                4,
+                "ThisTile"
+            ],
+            "endTile": [
+                7,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 2,
+            "positionOffset": [0, 0],
+            "rotationOffset": 0,
+            "scale": [100, 100],
+            "opacity": 100,
+            "angleOffset": 0,
+            "ease": "InBack",
+            "maxVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 456,
+            "eventType": "MoveTrack",
+            "startTile": [
+                -1,
+                "ThisTile"
+            ],
+            "endTile": [
+                -16,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 6,
+            "positionOffset": [6, 10],
+            "rotationOffset": 360,
+            "scale": [0, 0],
+            "opacity": 0,
+            "angleOffset": 0,
+            "ease": "OutCubic",
+            "maxVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 456,
+            "eventType": "MoveCamera",
+            "duration": 1,
+            "relativeTo": "Player",
+            "position": [0, 0],
+            "rotation": 0,
+            "zoom": 120,
+            "angleOffset": 0,
+            "ease": "OutExpo",
+            "dontDisable": false,
+            "minVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 464,
+            "eventType": "SetSpeed",
+            "speedType": "Bpm",
+            "beatsPerMinute": 145,
+            "bpmMultiplier": 1,
+            "angleOffset": 0
+        },
+        {
+            "floor": 464,
+            "eventType": "MoveCamera",
+            "duration": 1,
+            "relativeTo": "Player",
+            "position": [0, 0],
+            "rotation": 0,
+            "zoom": 120,
+            "angleOffset": 0,
+            "ease": "OutExpo",
+            "dontDisable": false,
+            "minVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 465,
+            "eventType": "ShakeScreen",
+            "duration": 0.5,
+            "strength": 40,
+            "intensity": 500,
+            "ease": "Linear",
+            "fadeOut": false,
+            "angleOffset": 90,
+            "eventTag": ""
+        },
+        {
+            "floor": 465,
+            "eventType": "MoveCamera",
+            "duration": 1,
+            "relativeTo": "Player",
+            "position": [0, 0],
+            "rotation": 0,
+            "zoom": 90,
+            "angleOffset": 0,
+            "ease": "OutExpo",
+            "dontDisable": false,
+            "minVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 466,
+            "eventType": "MoveCamera",
+            "duration": 0.5,
+            "relativeTo": "Player",
+            "position": [0, 0],
+            "rotation": 10,
+            "zoom": 100,
+            "angleOffset": 0,
+            "ease": "OutExpo",
+            "dontDisable": false,
+            "minVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 466,
+            "eventType": "MoveCamera",
+            "duration": 0.5,
+            "relativeTo": "Player",
+            "position": [0, 0],
+            "rotation": -10,
+            "zoom": 100,
+            "angleOffset": 90,
+            "ease": "OutExpo",
+            "dontDisable": false,
+            "minVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 466,
+            "eventType": "MoveTrack",
+            "startTile": [
+                1,
+                "ThisTile"
+            ],
+            "endTile": [
+                153,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 0.5,
+            "positionOffset": [0, 0],
+            "rotationOffset": 0,
+            "scale": [100, 100],
+            "opacity": 100,
+            "angleOffset": 0,
+            "ease": "OutBack",
+            "maxVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 467,
+            "eventType": "MoveCamera",
+            "duration": 0.5,
+            "relativeTo": "Player",
+            "position": [0, 0],
+            "rotation": 5,
+            "zoom": 100,
+            "angleOffset": 0,
+            "ease": "OutExpo",
+            "dontDisable": false,
+            "minVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 467,
+            "eventType": "MoveCamera",
+            "duration": 0.5,
+            "relativeTo": "Player",
+            "position": [0, 0],
+            "rotation": 0,
+            "zoom": 100,
+            "angleOffset": 90,
+            "ease": "OutExpo",
+            "dontDisable": false,
+            "minVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 467,
+            "eventType": "Checkpoint",
+            "tileOffset": 0
+        },
+        {
+            "floor": 468,
+            "eventType": "SetSpeed",
+            "speedType": "Bpm",
+            "beatsPerMinute": 290,
+            "bpmMultiplier": 1,
+            "angleOffset": 0
+        },
+        {
+            "floor": 468,
+            "eventType": "RecolorTrack",
+            "startTile": [
+                0,
+                "ThisTile"
+            ],
+            "endTile": [
+                211,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 0,
+            "trackColorType": "Rainbow",
+            "trackColor": "ffcc4d",
+            "secondaryTrackColor": "ffffff",
+            "trackColorAnimDuration": 1.6,
+            "trackColorPulse": "None",
+            "trackPulseLength": 10,
+            "trackStyle": "NeonLight",
+            "trackGlowIntensity": 100,
+            "angleOffset": 0,
+            "ease": "Linear",
+            "eventTag": ""
+        },
+        {
+            "floor": 468,
+            "eventType": "MoveCamera",
+            "duration": 8,
+            "relativeTo": "Tile",
+            "position": [0, 1],
+            "rotation": 0,
+            "zoom": 130,
+            "angleOffset": 0,
+            "ease": "OutCirc",
+            "dontDisable": false,
+            "minVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 468,
+            "eventType": "MoveTrack",
+            "startTile": [
+                -1,
+                "ThisTile"
+            ],
+            "endTile": [
+                -50,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 0,
+            "positionOffset": [40, 0],
+            "rotationOffset": 0,
+            "scale": [100, 100],
+            "opacity": 100,
+            "angleOffset": 0,
+            "ease": "Linear",
+            "maxVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 468,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "None",
+            "beatsAhead": 3,
+            "trackDisappearAnimation": "Retract",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 483,
+            "eventType": "MoveCamera",
+            "duration": 7,
+            "relativeTo": "Tile",
+            "position": [-7, 0],
+            "rotation": 0,
+            "zoom": 130,
+            "angleOffset": 0,
+            "ease": "InOutExpo",
+            "dontDisable": false,
+            "minVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 491,
+            "eventType": "MoveCamera",
+            "duration": 7,
+            "relativeTo": "Tile",
+            "position": [-7, 0],
+            "rotation": 0,
+            "zoom": 130,
+            "angleOffset": 0,
+            "ease": "InOutExpo",
+            "dontDisable": false,
+            "minVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 502,
+            "eventType": "MoveCamera",
+            "duration": 7,
+            "relativeTo": "Tile",
+            "position": [-7, 0],
+            "rotation": 0,
+            "zoom": 130,
+            "angleOffset": 0,
+            "ease": "InOutExpo",
+            "dontDisable": false,
+            "minVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 521,
+            "eventType": "MoveCamera",
+            "duration": 7,
+            "relativeTo": "Tile",
+            "position": [-7, 0],
+            "rotation": 0,
+            "zoom": 130,
+            "angleOffset": 0,
+            "ease": "InOutExpo",
+            "dontDisable": false,
+            "minVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 529,
+            "eventType": "MoveCamera",
+            "duration": 7,
+            "relativeTo": "Tile",
+            "position": [-7, 0],
+            "rotation": 0,
+            "zoom": 130,
+            "angleOffset": 0,
+            "ease": "InOutExpo",
+            "dontDisable": false,
+            "minVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 540,
+            "eventType": "MoveCamera",
+            "duration": 7,
+            "relativeTo": "Tile",
+            "position": [-7, 0],
+            "rotation": 0,
+            "zoom": 130,
+            "angleOffset": 0,
+            "ease": "InOutExpo",
+            "dontDisable": false,
+            "minVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 544,
+            "eventType": "RecolorTrack",
+            "startTile": [
+                0,
+                "ThisTile"
+            ],
+            "endTile": [
+                600,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 0,
+            "trackColorType": "Switch",
+            "trackColor": "ffe465",
+            "secondaryTrackColor": "65ffb8",
+            "trackColorAnimDuration": 2,
+            "trackColorPulse": "Backward",
+            "trackPulseLength": 10,
+            "trackStyle": "NeonLight",
+            "trackGlowIntensity": 100,
+            "angleOffset": 0,
+            "ease": "Linear",
+            "eventTag": ""
+        },
+        {
+            "floor": 544,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "None",
+            "beatsAhead": 5,
+            "trackDisappearAnimation": "Shrink",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 559,
+            "eventType": "MoveCamera",
+            "duration": 7,
+            "relativeTo": "Tile",
+            "position": [-7, 0],
+            "rotation": 0,
+            "zoom": 130,
+            "angleOffset": 0,
+            "ease": "InOutExpo",
+            "dontDisable": false,
+            "minVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 567,
+            "eventType": "MoveCamera",
+            "duration": 7,
+            "relativeTo": "Tile",
+            "position": [-7, 0],
+            "rotation": 0,
+            "zoom": 130,
+            "angleOffset": 0,
+            "ease": "InOutExpo",
+            "dontDisable": false,
+            "minVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 578,
+            "eventType": "MoveCamera",
+            "duration": 7,
+            "relativeTo": "Tile",
+            "position": [-7, 0],
+            "rotation": 0,
+            "zoom": 130,
+            "angleOffset": 0,
+            "ease": "InOutExpo",
+            "dontDisable": false,
+            "minVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 597,
+            "eventType": "MoveCamera",
+            "duration": 7,
+            "relativeTo": "Tile",
+            "position": [-7, 0],
+            "rotation": 0,
+            "zoom": 130,
+            "angleOffset": 0,
+            "ease": "InOutExpo",
+            "dontDisable": false,
+            "minVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 605,
+            "eventType": "MoveCamera",
+            "duration": 7,
+            "relativeTo": "Tile",
+            "position": [-7, 0],
+            "rotation": 0,
+            "zoom": 130,
+            "angleOffset": 0,
+            "ease": "InOutExpo",
+            "dontDisable": false,
+            "minVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 616,
+            "eventType": "MoveCamera",
+            "duration": 7,
+            "relativeTo": "Tile",
+            "position": [-7, 0],
+            "rotation": 0,
+            "zoom": 130,
+            "angleOffset": 0,
+            "ease": "InOutExpo",
+            "dontDisable": false,
+            "minVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 620,
+            "eventType": "RecolorTrack",
+            "startTile": [
+                0,
+                "ThisTile"
+            ],
+            "endTile": [
+                211,
+                "ThisTile"
+            ],
+            "gapLength": 0,
+            "duration": 0,
+            "trackColorType": "Single",
+            "trackColor": "ffcc4d",
+            "secondaryTrackColor": "ffffff",
+            "trackColorAnimDuration": 2,
+            "trackColorPulse": "None",
+            "trackPulseLength": 10,
+            "trackStyle": "Standard",
+            "trackGlowIntensity": 100,
+            "angleOffset": 0,
+            "ease": "Linear",
+            "eventTag": ""
+        },
+        {
+            "floor": 620,
+            "eventType": "MoveCamera",
+            "duration": 4,
+            "relativeTo": "Player",
+            "position": [0, 0],
+            "rotation": 0,
+            "zoom": 100,
+            "angleOffset": 0,
+            "ease": "OutExpo",
+            "dontDisable": false,
+            "minVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 620,
+            "eventType": "AnimateTrack",
+            "trackAnimation": "Extend",
+            "beatsAhead": 5,
+            "trackDisappearAnimation": "Shrink",
+            "beatsBehind": 0
+        },
+        {
+            "floor": 671,
+            "eventType": "MoveCamera",
+            "duration": 8,
+            "relativeTo": "Tile",
+            "position": [-4, 3],
+            "rotation": 0,
+            "zoom": 100,
+            "angleOffset": 0,
+            "ease": "OutExpo",
+            "dontDisable": false,
+            "minVfxOnly": false,
+            "eventTag": ""
+        },
+        {
+            "floor": 677,
+            "eventType": "Twirl"
+        },
+        {
+            "floor": 678,
+            "eventType": "Twirl"
+        }
+    ]
+}
