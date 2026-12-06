@@ -17,7 +17,20 @@ description: >-
 3. **声明式复用与非破坏性叠加**：周期性镜头呼吸、重拍脉冲一律锚定**音乐节拍/原曲时间轴**并通过 `RepeatEvents` 或纯函数模板声明式驱动，拒绝暴力复制粘贴与覆盖破坏同砖其他通道。
 4. **原生能力与 GLSL 背景分工清晰**：运镜与轨道动效走本作原生事件；原版 `.adofai` 中的背景、滤镜、闪光、Bloom 与装饰物不会被转换器导入，必须将其视觉意图（色板、视差、遮罩、转场呼吸、宽屏构图、轴心运动）转译为**无状态纯函数 GLSL 背景着色器** `adrb_bg_<song_id>.h`。
 
-## 视觉演出五阶段制作管线
+## 交付门禁：先交付 HTML 预览，审核通过后才实装
+
+任何双镜头运镜、轨道动态特效或 GLSL 逐曲背景演出在写入游戏工程前，**必须先交付可交互 HTML 预览给用户查看真实动态效果，待用户明确审核通过后才可实装**：
+
+1. **未过审禁止实装**：在用户确认 HTML 视觉预览通过前，**不得**将运镜/轨道特效事件写入 `src/bp/adrb_scripts/lib/charts/<song_id>.py`，**不得**新增或修改 `src/rp/shaders/glsl/adrb_bg_<song_id>.h` 与 `renderer/background/config.py` 的 `SONG_BACKGROUNDS`，也**不得**执行 `tools/build_charts.py` 改动游戏资源。
+2. **预览文件位置与形式**：保存为工作区临时目录内的独立单文件 HTML（如 `.tmp/<song_id>_visual_preview.html`），按街机屏 **3×2 比例**实时渲染，支持载入对应 `.ogg` 原曲同步播放。
+3. **HTML 预览必备审核要素**：
+   - **WebGL 实时复现 GLSL 背景着色器**：直接以等价的 `uv`、`world` 与 `songTime` 纯函数片元逻辑渲染背景演出（包含多层视差、轴心动画、转场呼吸、遮幅与辉光）；
+   - **叠加轨道动效与双球读谱实景**：同步渲染待击地砖（`ColorTrack` 含 `tint * 0.54` 显色、`AnimateTrack`、`PositionTrack`、`MoveTrack`、`LightBridge`、`CollectTrack`）、红蓝双球与砖面图标，直检对比度与前瞻读谱清晰度；
+   - **双镜头同步示意**：还原街机 2D 镜头（`MoveCamera` 平移/旋转/缩放、`ShakeScreen`），并可视化呈现 MC 第一人称 3D 视角的 `playerRoll`、`playerFovOffset` 与 `playerStrength` 变化曲线/边框提示；
+   - **全状态审核控件**：支持播放/暂停、时间轴拖拽、检查点瞬间跳转、**五态切换（准备页 / 游玩 / 检查点续关 / 失败定格 / 通关尾奏）**及 80% 安全区参考线开关。
+4. **过审后再实装**：根据用户对 HTML 预览的视觉反馈快速迭代，待用户明确确认通过后，再将视觉事件与 GLSL 背景正式落入工程并执行构建。
+
+## 视觉演出六阶段制作管线
 
 1. **审阅谱面结构与参考主关范例**
    - 核对曲目乐段表（Intro / Verse / Build-up / Drop / Break / Outro）、检查点砖号与原曲精确秒数（`采样数 / 采样率`）。
@@ -30,13 +43,15 @@ description: >-
    - 先规划街机 2D 取景（`MoveCamera` 的景别缩放方向、前瞻偏移、5 种参照系、DOTween 缓动与定镜微晃保活），再显式划分 `cameraRotationTarget` / `cameraShakeTarget` / `cameraPulseTarget` 与 `playerRoll` / `playerFovOffset` / `playerStrength`，严防 3D 眩晕；
    - 周期律动使用节拍模式 `RepeatEvents` 封装，检查点恢复补齐镜头与 `on_checkpoint_tag` 复位。
    - 详见 [双镜头运镜编排指南](references/camera-choreography.md)。
-4. **GLSL 逐曲背景演出与滤镜质感实现**
-   - 编写 `src/rp/shaders/glsl/adrb_bg_<song_id>.h`（签名 `vec3 drawBackground_<song_id>(vec2 uv, highp vec2 world, highp float songTime)`），严格纯函数无状态、禁止依赖全局 `TIME`；
+4. **设计 GLSL 逐曲背景演出与滤镜质感方案**
+   - 构思并编写与 `src/rp/shaders/glsl/adrb_bg_<song_id>.h`（签名 `vec3 drawBackground_<song_id>(vec2 uv, highp vec2 world, highp float songTime)`）等价的无状态纯函数背景着色器逻辑，严禁依赖全局 `TIME`；
    - 运用双坐标系（`uv` vs `world`）、视差与轴心变换、SDF 形状与色板解耦、混合模式与遮罩、黑场非对称转场、宽屏电影遮幅与暗底可控辉光构建高级质感；
-   - 在 `src/bp/adrb_scripts/modules/renderer/background/config.py` 的 `SONG_BACKGROUNDS` 登记精确采样时长。
    - 详见 [装饰视差、滤镜美学与 GLSL 背景演出](references/background-filters-and-shaders.md)。
-5. **烘焙构建与视觉四轮验收**
-   - 运行 `py -3 -B tools/build_charts.py --tracks-only`（全量上线时跑 `build_charts.py`），逐项完成对比度与读谱验收、MC 第一人称防晕疲劳度测试、准备/续关/失败/通关四态无状态一致性测试、以及图集性能边界终检。
+5. **交付 HTML 视觉预览并等待用户审核（实装门禁）**
+   - 生成独立单文件预览 `.tmp/<song_id>_visual_preview.html`（WebGL 实时背景 + 轨道动效 + 双镜头示意 + 五态与检查点切换），交付用户直观查看实际效果；按意见调优直至用户明确通过。
+6. **审核通过后写入工程、烘焙构建与视觉四轮验收**
+   - 用户确认 HTML 预览通过后，正式写入轨道/镜头事件、`src/rp/shaders/glsl/adrb_bg_<song_id>.h` 并登记 `SONG_BACKGROUNDS` 精确采样时长；
+   - 运行 `py -3 -B tools/build_charts.py --tracks-only`（全量上线时跑 `build_charts.py`），逐项完成对比度与读谱验收、MC 第一人称防晕疲劳度测试、准备/续关/失败/通关五态无状态一致性测试、以及图集性能边界终检。
    - 详见 [视觉常见错误与验收清单](references/visual-mistakes-and-review.md)。
 
 ## 《红与蓝之舞》视觉引擎能力边界速查
@@ -57,6 +72,8 @@ description: >-
 - **四组 uniform 协议铁律**：街机屏通信固定为 `EXTRA_ACTOR_UNIFORM1..4`，视觉扩展不得绕过 `ScreenView.frame()` / `draw_planets()` 私自提交或新增第五组。
 
 ## 视觉资源构建命令
+
+> **执行前提**：以下源码写入与构建命令**仅在 HTML 视觉预览已交付并获得用户明确审核通过后执行**。
 
 ```powershell
 py -3 -B tools/convert_chart.py "assets/charts/<song_id>.adofai" --audio-segments  # 含命中标签转定时加 --time-move-track-tag <tag>
