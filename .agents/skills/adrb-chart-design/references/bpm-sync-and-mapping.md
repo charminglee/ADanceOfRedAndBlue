@@ -13,7 +13,18 @@
 - **严禁直接使用 MP3 定完偏移后再转 OGG**：MP3 编码帧头会引入 10–50 ms 不等的前置静音（Encoder Delay），转格式后首拍偏移必然错位。应当先从无损 WAV/FLAC 或目标源转成最终 `.ogg`，**用最终 `.ogg` 测定 Offset**。
 - `settings.pitch` 必须保持 `100`（本项目编译器直接拒绝 `pitch != 100`）。
 
-### 1.2 动手前先画乐曲结构与演出协同表
+### 1.2 使用 Demucs 提取各乐器分离波形（制谱前置步骤）
+在开始测速、拆解声部与落第一块砖前，**必须先使用项目内虚拟环境（`.venv`）运行本技能固定脚本**（基于开源库 `https://github.com/adefossez/demucs`）分离歌曲各乐器音轨并导出分离波形：
+
+```powershell
+.venv\Scripts\python.exe -B .agents/skills/adrb-chart-design/scripts/extract_stem_waveforms.py "assets/songs/<song_id>.ogg"
+```
+
+- 默认使用 `htdemucs_6s` 分离 6 条乐器轨（`drums` 鼓组、`bass` 贝斯、`vocals` 人声、`piano` 钢琴、`guitar` 吉他、`other` 其他），并在 `.tmp/<song_id>_stems/` 下生成各分轨 `.wav` 与 `waveforms.json`（默认 100 点/秒，10 ms 精度）。
+- 已有分轨缓存时脚本自动复用；需要重新推理可加 `--force`，切换模型可加 `-m htdemucs`。
+- 后续测 BPM/Offset（优先看 `drums` 鼓组起音瞬态）、确定每段主采/补拍声部、填写每砖采音与乐器信息，以及生成 HTML 预览中的多轨分离波形图，均以这份分离波形结果为准。
+
+### 1.3 动手前先画乐曲结构与演出协同表
 盲听全曲 2–3 遍，写出乐段结构、主次声部、轨道主走向与预期视觉配合方案，再落第一块砖：
 
 | 乐段 | 典型特征 | 采音密度、几何形态与演出协同策略 |
