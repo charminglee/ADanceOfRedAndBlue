@@ -135,6 +135,7 @@ enum FileAction {
     New,
     Open(Option<PathBuf>),
     Close,
+    Rebuild,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -189,6 +190,9 @@ pub struct Editor {
     dirty: bool,
     job: Option<Job>,
     saved: Option<(bool, Instant)>,
+    logo_hovered: bool,
+    logo_hover_t: f32,
+    logo_hover_at: Option<Instant>,
     message: Option<SharedString>,
 }
 
@@ -250,6 +254,9 @@ impl Editor {
             dirty: false,
             job: None,
             saved: None,
+            logo_hovered: false,
+            logo_hover_t: 0.0,
+            logo_hover_at: None,
             message,
         }
     }
@@ -315,8 +322,58 @@ impl Editor {
             FileAction::New => self.open(None, true, window, cx),
             FileAction::Open(path) => self.open(path, false, window, cx),
             FileAction::Close => window.remove_window(),
+            FileAction::Rebuild => self.rebuild_and_restart(window),
         }
         cx.notify();
+    }
+
+    fn rebuild_and_restart(&mut self, window: &mut Window) {
+        #[cfg(target_os = "windows")]
+        {
+            use std::os::windows::process::CommandExt;
+
+            const CREATE_NEW_CONSOLE: u32 = 0x0000_0010;
+
+            let Some(script) = find_release_script() else {
+                self.message = Some("未找到 release.cmd，无法重新编译".into());
+                return;
+            };
+            let exe = script
+                .parent()
+                .unwrap_or_else(|| Path::new("."))
+                .join("release")
+                .join("adrb-chart-studio.exe");
+            let pid = std::process::id();
+            let quote = |path: &Path| format!("'{}'", path.to_string_lossy().replace('\'', "''"));
+            let command = format!(
+                "Wait-Process -Id {pid} -ErrorAction SilentlyContinue; \
+                 & {script}; \
+                 if ($LASTEXITCODE -eq 0) {{ \
+                     Start-Process -FilePath {exe}; \
+                 }} else {{ \
+                     Write-Host ''; \
+                     Write-Host '重新编译失败，按任意键关闭...' -ForegroundColor Red; \
+                     [Console]::ReadKey($true) | Out-Null; \
+                 }}",
+                script = quote(&script),
+                exe = quote(&exe),
+            );
+            match std::process::Command::new("pwsh")
+                .args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", &command])
+                .creation_flags(CREATE_NEW_CONSOLE)
+                .spawn()
+            {
+                Ok(_) => window.remove_window(),
+                Err(error) => {
+                    self.message = Some(format!("启动重新编译失败 · {error}").into());
+                }
+            }
+        }
+        #[cfg(not(target_os = "windows"))]
+        {
+            let _ = window;
+            self.message = Some("仅支持在 Windows 下执行 release.cmd 重新编译".into());
+        }
     }
 
     pub(super) fn window_title(&self) -> String {
@@ -744,6 +801,7 @@ impl Editor {
     }
 
     fn advance(&mut self, window: &Window) {
+        self.advance_logo(window);
         if !self.playing || self.speed == 0 || matches!(self.drag, Some(Drag::Scrub(_))) {
             return;
         }
@@ -774,6 +832,36 @@ impl Editor {
             self.pause();
         } else {
             window.request_animation_frame();
+        }
+    }
+
+    fn advance_logo(&mut self, window: &Window) {
+        let target = if self.logo_hovered && self.job.is_none() {
+            1.0
+        } else {
+            0.0
+        };
+        if (self.logo_hover_t - target).abs() <= 1e-4 {
+            self.logo_hover_t = target;
+            self.logo_hover_at = None;
+            return;
+        }
+        let now = Instant::now();
+        let dt = self
+            .logo_hover_at
+            .replace(now)
+            .map_or(0.0, |previous| (now - previous).as_secs_f32());
+        let step = (dt / 0.18).min(1.0);
+        if self.logo_hover_t < target {
+            self.logo_hover_t = (self.logo_hover_t + step).min(target);
+        } else {
+            self.logo_hover_t = (self.logo_hover_t - step).max(target);
+        }
+        if (self.logo_hover_t - target).abs() > 1e-4 {
+            window.request_animation_frame();
+        } else {
+            self.logo_hover_t = target;
+            self.logo_hover_at = None;
         }
     }
 
@@ -1191,6 +1279,33 @@ fn picked_paths(
         Some(Err(error)) => Err(error.to_string()),
         None => Err("无法打开文件选择对话框".into()),
     }
+}
+
+#[cfg(target_os = "windows")]
+fn find_release_script() -> Option<PathBuf> {
+    let search = |start: &Path| {
+        start.ancestors().find_map(|dir| {
+            let direct = dir.join("release.cmd");
+            if direct.is_file() {
+                return Some(direct);
+            }
+            let nested = dir.join("editor").join("release.cmd");
+            nested.is_file().then_some(nested)
+        })
+    };
+    if let Ok(exe) = std::env::current_exe()
+        && let Some(parent) = exe.parent()
+        && let Some(found) = search(parent)
+    {
+        return Some(found);
+    }
+    if let Ok(cwd) = std::env::current_dir()
+        && let Some(found) = search(&cwd)
+    {
+        return Some(found);
+    }
+    let manifest = Path::new(env!("CARGO_MANIFEST_DIR")).join("release.cmd");
+    manifest.is_file().then_some(manifest)
 }
 
 #[cfg(test)]

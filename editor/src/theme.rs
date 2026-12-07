@@ -117,6 +117,10 @@ impl AssetSource for Icons {
                 true,
                 r#"<path d="M10.4 3.2 13.2 6l-2.8 2.8"/><path d="M12.8 6H6.5a3.3 3.3 0 1 0 0 6.6h3.3"/>"#,
             ),
+            "refresh" => (
+                true,
+                r#"<path d="M13.2 8a5.2 5.2 0 1 1-1.3-3.4L13.5 6.2"/><path d="M13.5 2.8v3.4h-3.4"/>"#,
+            ),
             "hash" => (
                 true,
                 r#"<path d="M6.4 2.5 4.8 13.5M11.2 2.5 9.6 13.5M2.6 6h10.8M2.2 10H13"/>"#,

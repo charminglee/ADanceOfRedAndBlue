@@ -1,6 +1,7 @@
 use gpui::{
     App, Bounds, ClickEvent, Context, CursorStyle, Div, FontWeight, MouseButton, MouseDownEvent,
-    SharedString, Stateful, Window, canvas, div, point, prelude::*, px, relative, rgb, size,
+    SharedString, Stateful, Transformation, Window, canvas, div, point, prelude::*, px, radians,
+    relative, rgb, size,
 };
 
 #[cfg(target_os = "windows")]
@@ -103,6 +104,61 @@ impl Editor {
     fn topbar(&self, _window: &Window, cx: &mut Context<Self>) -> Div {
         let title = self.window_title();
         let ready = self.chart.is_some() && self.job.is_none();
+        let can_rebuild = self.job.is_none();
+        let t = self.logo_hover_t;
+        let eased = t * t * (3.0 - 2.0 * t);
+        let orb_opacity = 1.0 - 0.50 * eased;
+        let reload_size = 13.0 * (0.76 + 0.24 * eased);
+        let reload_angle = -std::f32::consts::FRAC_PI_2 * (1.0 - eased);
+        let logo = div()
+            .id("app-logo-rebuild")
+            .relative()
+            .flex()
+            .flex_shrink_0()
+            .ml(ui(8.0))
+            .size(ui(26.0))
+            .items_center()
+            .justify_center()
+            .when(can_rebuild, |logo| {
+                logo.cursor_pointer()
+                    .on_click(cx.listener(|editor, _, window, cx| {
+                        editor.file_action(FileAction::Rebuild, window, cx)
+                    }))
+            })
+            .on_hover(cx.listener(|editor, hovered: &bool, _, cx| {
+                if editor.logo_hovered != *hovered {
+                    editor.logo_hovered = *hovered;
+                    editor.logo_hover_at = Some(std::time::Instant::now());
+                    cx.notify();
+                }
+            }))
+            .child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .opacity(orb_opacity)
+                    .child(div().size(ui(6.6)).rounded_full().bg(rgb(theme::ORB_RED)))
+                    .child(div().size(ui(6.6)).rounded_full().bg(rgb(theme::ORB_BLUE))),
+            )
+            .when(eased > 0.001, |logo| {
+                logo.child(
+                    div()
+                        .absolute()
+                        .inset_0()
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .opacity(eased)
+                        .child(
+                            icon("refresh", reload_size, theme::WHITE)
+                                .with_transformation(Transformation::rotate(radians(reload_angle))),
+                        ),
+                )
+            });
+
         let title = div()
             .id("titlebar")
             .flex()
@@ -111,16 +167,7 @@ impl Editor {
             .min_w_0()
             .items_center()
             .gap(ui(9.0))
-            .pl(ui(12.0))
-            .child(
-                div()
-                    .flex()
-                    .flex_shrink_0()
-                    .w(ui(18.0))
-                    .justify_center()
-                    .child(div().size(ui(6.6)).rounded_full().bg(rgb(theme::ORB_RED)))
-                    .child(div().size(ui(6.6)).rounded_full().bg(rgb(theme::ORB_BLUE))),
-            )
+            .pl(ui(2.0))
             .child(
                 div()
                     .truncate()
@@ -152,6 +199,7 @@ impl Editor {
             .gap(ui(6.0))
             .border_b_1()
             .border_color(rgb(theme::DIVIDER))
+            .child(logo)
             .child(title)
             .child(
                 div()
