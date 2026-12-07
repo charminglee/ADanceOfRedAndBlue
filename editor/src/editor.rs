@@ -88,6 +88,26 @@ impl Editor {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let focus = cx.focus_handle();
         window.focus(&focus);
+        #[cfg(target_os = "windows")]
+        let message = {
+            let editor = cx.weak_entity();
+            let context = window.to_async(cx);
+            crate::windows_integration::install_file_drop(window, move |path| {
+                let editor = editor.clone();
+                context
+                    .spawn(async move |cx| {
+                        let _ = cx.update(|window, app| {
+                            let _ =
+                                editor.update(app, |editor, cx| editor.open_path(path, window, cx));
+                        });
+                    })
+                    .detach();
+            })
+            .err()
+            .map(|error| format!("注册文件拖放失败 · {error}").into())
+        };
+        #[cfg(not(target_os = "windows"))]
+        let message = None;
         Self {
             focus,
             board_focus: cx.focus_handle().tab_stop(true),
@@ -113,7 +133,7 @@ impl Editor {
             dirty: false,
             job: None,
             saved: None,
-            message: None,
+            message,
         }
     }
 

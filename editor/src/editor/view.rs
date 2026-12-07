@@ -1,13 +1,12 @@
-use std::path::PathBuf;
-
 use gpui::{
-    App, Bounds, ClickEvent, Context, CursorStyle, Div, ExternalPaths, FontWeight, MouseButton,
-    MouseDownEvent, SharedString, Stateful, Window, canvas, div, point, prelude::*, px, relative,
-    rgb, size,
+    App, Bounds, ClickEvent, Context, CursorStyle, Div, FontWeight, MouseButton, MouseDownEvent,
+    SharedString, Stateful, Window, canvas, div, point, prelude::*, px, relative, rgb, size,
 };
 
 #[cfg(target_os = "windows")]
 use gpui::WindowControlArea;
+#[cfg(not(target_os = "windows"))]
+use {gpui::ExternalPaths, std::path::PathBuf};
 
 use super::{Drag, Editor, FileAction, Job, SLIDER_THUMB, Surface, board_preview::fit_screen};
 use crate::{
@@ -33,8 +32,7 @@ impl Render for Editor {
         } else {
             PANEL_WIDTH
         };
-        let can_open = self.job.is_none();
-        div()
+        let body = div()
             .id("chart-studio")
             .track_focus(&self.focus)
             .size_full()
@@ -55,18 +53,6 @@ impl Render for Editor {
                     window.prevent_default();
                 }
             })
-            .can_drop(move |drag, _, _| {
-                can_open
-                    && drag
-                        .downcast_ref::<ExternalPaths>()
-                        .and_then(dropped_chart)
-                        .is_some()
-            })
-            .on_drop(cx.listener(|editor, files: &ExternalPaths, window, cx| {
-                if let Some(path) = dropped_chart(files) {
-                    editor.open_path(path.clone(), window, cx);
-                }
-            }))
             .on_mouse_move(cx.listener(Self::pointer_move))
             .on_mouse_up(MouseButton::Left, cx.listener(Self::pointer_up))
             .on_mouse_up_out(MouseButton::Left, cx.listener(Self::pointer_up))
@@ -80,11 +66,32 @@ impl Render for Editor {
                     .child(self.viewport(window, cx))
                     .child(self.inspector(cx, side_width)),
             )
-            .child(self.time_panel(cx, time_height))
+            .child(self.time_panel(cx, time_height));
+        #[cfg(not(target_os = "windows"))]
+        let body = self.chart_drop(body, cx);
+        body
     }
 }
 
 impl Editor {
+    #[cfg(not(target_os = "windows"))]
+    fn chart_drop<T: InteractiveElement>(&self, element: T, cx: &mut Context<Self>) -> T {
+        let can_open = self.job.is_none();
+        element
+            .can_drop(move |drag, _, _| {
+                can_open
+                    && drag
+                        .downcast_ref::<ExternalPaths>()
+                        .and_then(dropped_chart)
+                        .is_some()
+            })
+            .on_drop(cx.listener(|editor, files: &ExternalPaths, window, cx| {
+                if let Some(path) = dropped_chart(files) {
+                    editor.open_path(path.clone(), window, cx);
+                }
+            }))
+    }
+
     fn topbar(&self, _window: &Window, cx: &mut Context<Self>) -> Div {
         let title = self
             .chart
@@ -311,56 +318,57 @@ impl Editor {
                         let reverse = floor > 0 && (step.heading - f64::from(angle)).abs() < 1e-6;
                         let left = offset.x + px((cos * 62.0).round() - 27.0);
                         let top = offset.y + px((-sin * 62.0).round() - 27.0);
-                        interaction = interaction.child(
-                            div()
-                                .id(("direction", usize::from(angle)))
-                                .tab_index(0)
-                                .absolute()
-                                .left(relative(0.5))
-                                .top(relative(0.5))
-                                .ml(left)
-                                .mt(top)
-                                .size(px(54.0))
-                                .flex()
-                                .items_center()
-                                .justify_center()
-                                .cursor_pointer()
-                                .occlude()
-                                .border_1()
-                                .border_color(tone(theme::WHITE, 0.0))
-                                .rounded(px(theme::RADIUS))
-                                .focus(|style| style.border_color(rgb(theme::BLUE_TRACK)))
-                                .hover(|style| style.border_color(tone(theme::BLUE_TRACK, 0.35)))
-                                .active(|style| style.bg(tone(theme::BLUE_TRACK, 0.12)))
-                                .on_click(cx.listener(move |editor, _, _, cx| {
-                                    editor.edit_direction(angle, cx);
-                                    cx.stop_propagation();
-                                }))
-                                .child(
-                                    canvas(
-                                        |_, _, _| (),
-                                        move |bounds, (), window, _| {
-                                            board::paint_direction(window, bounds, angle, reverse);
-                                        },
-                                    )
-                                    .absolute()
-                                    .inset_0(),
+                        let direction = div()
+                            .id(("direction", usize::from(angle)))
+                            .tab_index(0)
+                            .absolute()
+                            .left(relative(0.5))
+                            .top(relative(0.5))
+                            .ml(left)
+                            .mt(top)
+                            .size(px(54.0))
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .cursor_pointer()
+                            .occlude()
+                            .border_1()
+                            .border_color(tone(theme::WHITE, 0.0))
+                            .rounded(px(theme::RADIUS))
+                            .focus(|style| style.border_color(rgb(theme::BLUE_TRACK)))
+                            .hover(|style| style.border_color(tone(theme::BLUE_TRACK, 0.35)))
+                            .active(|style| style.bg(tone(theme::BLUE_TRACK, 0.12)))
+                            .on_click(cx.listener(move |editor, _, _, cx| {
+                                editor.edit_direction(angle, cx);
+                                cx.stop_propagation();
+                            }))
+                            .child(
+                                canvas(
+                                    |_, _, _| (),
+                                    move |bounds, (), window, _| {
+                                        board::paint_direction(window, bounds, angle, reverse);
+                                    },
                                 )
-                                .child(
-                                    div()
-                                        .relative()
-                                        .mb(px(4.0))
-                                        .ml(px(if reverse { 11.0 } else { 0.0 }))
-                                        .text_size(px(16.0))
-                                        .font_weight(FontWeight::EXTRA_BOLD)
-                                        .text_color(rgb(if reverse {
-                                            theme::WHITE
-                                        } else {
-                                            theme::WINDOW
-                                        }))
-                                        .child(letter.to_string()),
-                                ),
-                        );
+                                .absolute()
+                                .inset_0(),
+                            )
+                            .child(
+                                div()
+                                    .relative()
+                                    .mb(px(4.0))
+                                    .ml(px(if reverse { 11.0 } else { 0.0 }))
+                                    .text_size(px(16.0))
+                                    .font_weight(FontWeight::EXTRA_BOLD)
+                                    .text_color(rgb(if reverse {
+                                        theme::WHITE
+                                    } else {
+                                        theme::WINDOW
+                                    }))
+                                    .child(letter.to_string()),
+                            );
+                        #[cfg(not(target_os = "windows"))]
+                        let direction = self.chart_drop(direction, cx);
+                        interaction = interaction.child(direction);
                     }
                 }
             }
@@ -911,14 +919,12 @@ impl Editor {
     }
 }
 
+#[cfg(not(target_os = "windows"))]
 fn dropped_chart(files: &ExternalPaths) -> Option<&PathBuf> {
-    files.paths().iter().find(|path| {
-        path.extension()
-            .and_then(|ext| ext.to_str())
-            .is_some_and(|ext| {
-                ext.eq_ignore_ascii_case("adofai") || ext.eq_ignore_ascii_case("txt")
-            })
-    })
+    files
+        .paths()
+        .iter()
+        .find(|path| crate::chart::accepts_drop(path))
 }
 
 fn eyebrow(label: &'static str) -> Div {

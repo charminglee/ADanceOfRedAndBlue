@@ -11,6 +11,9 @@ use windows::{
 };
 use windows_registry::{CLASSES_ROOT, CURRENT_USER, Type};
 
+mod file_drop;
+pub use file_drop::install_file_drop;
+
 const CHART_TYPE: &str = "ADRB.ChartStudio.Chart";
 
 pub fn set_window_icon(window: HWND) {

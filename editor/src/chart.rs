@@ -193,6 +193,12 @@ pub fn read_document(path: &Path) -> Result<Value, String> {
         .map_err(|error| format!("JSON 解析失败（{error}）"))
 }
 
+pub fn accepts_drop(path: &Path) -> bool {
+    path.extension()
+        .and_then(|ext| ext.to_str())
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("adofai") || ext.eq_ignore_ascii_case("txt"))
+}
+
 pub fn write_document(path: &Path, source: &Value) -> Result<(), String> {
     let directory = path
         .parent()
