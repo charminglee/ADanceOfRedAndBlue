@@ -110,10 +110,10 @@ function Compile-PythonTree($pythonExe, [string[]]$targets) {
 $exitCode = 0
 Push-Location -LiteralPath $ScriptRoot
 try {
-    $executable = cargo build --release --locked --bin adrb-chart-studio --target-dir $buildDirectory --message-format=json-render-diagnostics |
+    $executable = cargo build --release --locked --bin adrb-editor --target-dir $buildDirectory --message-format=json-render-diagnostics |
         ForEach-Object {
             $message = ConvertFrom-Json -InputObject $_
-            if ($message.reason -eq 'compiler-artifact' -and $message.target.name -eq 'adrb-chart-studio' -and $message.executable) {
+            if ($message.reason -eq 'compiler-artifact' -and $message.target.name -eq 'adrb-editor' -and $message.executable) {
                 $message.executable
             }
         } | Select-Object -Last 1
@@ -122,7 +122,7 @@ try {
     }
 
     $destination = Join-Path $releaseDirectory (Split-Path -Path $executable -Leaf)
-    $stagedFile = Join-Path $stage 'adrb-chart-studio.exe'
+    $stagedFile = Join-Path $stage 'adrb-editor.exe'
     $stagedResources = Join-Path $stage 'resources'
     $installedResources = Join-Path $releaseDirectory 'resources'
     $previousResources = Join-Path $stage 'previous-resources'

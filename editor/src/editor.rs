@@ -344,7 +344,7 @@ impl Editor {
                 .parent()
                 .unwrap_or_else(|| Path::new("."))
                 .join("release")
-                .join("adrb-chart-studio.exe");
+                .join(concat!(env!("CARGO_BIN_NAME"), ".exe"));
             let pid = std::process::id();
             let quote = |path: &Path| format!("'{}'", path.to_string_lossy().replace('\'', "''"));
             let command = format!(
