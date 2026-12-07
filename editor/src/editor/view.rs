@@ -187,6 +187,18 @@ impl Editor {
                 cx.listener(|editor, _, _, cx| editor.redo(cx)),
             ))
             .child(button(
+                "tile-numbers",
+                Some("砖号"),
+                Some("hash"),
+                if self.show_tile_numbers {
+                    ButtonStyle::Selected
+                } else {
+                    ButtonStyle::Outline
+                },
+                self.chart.is_some() && !self.playtest,
+                cx.listener(|editor, _, _, cx| editor.toggle_tile_numbers(cx)),
+            ))
+            .child(button(
                 "playtest",
                 Some("试玩"),
                 Some("gamepad"),
@@ -266,6 +278,10 @@ impl Editor {
             .overflow_hidden();
         if let Some(chart) = &self.chart {
             let image = self.preview.image.clone();
+            let steps = chart.steps.clone();
+            let camera = self.camera;
+            let selected = self.selected;
+            let show_tile_numbers = !self.playtest && self.show_tile_numbers;
             let selection = (!self.playtest && !self.playing && self.show_wheel && image.is_some())
                 .then_some(self.selected);
             let region = self.areas[Surface::Board as usize].clone();
@@ -312,10 +328,15 @@ impl Editor {
                             }
                             fitted
                         },
-                        move |_, fitted, window, _| {
+                        move |_, fitted, window, cx| {
                             if let Some(image) = image {
                                 let _ =
                                     window.paint_image(fitted, Default::default(), image, 0, false);
+                                if show_tile_numbers {
+                                    board::paint_tile_numbers(
+                                        window, cx, fitted, &steps, camera, selected,
+                                    );
+                                }
                             }
                         },
                     )

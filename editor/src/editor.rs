@@ -82,6 +82,7 @@ pub struct Editor {
     preview: BoardPreview,
     selected: usize,
     show_wheel: bool,
+    show_tile_numbers: bool,
     history: History,
     tracks: Arc<[Track]>,
     audio: Playback,
@@ -136,6 +137,7 @@ impl Editor {
             preview: BoardPreview::new(cx),
             selected: 0,
             show_wheel: false,
+            show_tile_numbers: false,
             history: History::new(),
             tracks: Arc::from([]),
             audio: Playback::new(),
@@ -538,6 +540,14 @@ impl Editor {
         self.show_wheel = false;
         self.seek(0.0);
         self.sync_audio();
+        cx.notify();
+    }
+
+    fn toggle_tile_numbers(&mut self, cx: &mut Context<Self>) {
+        if self.chart.is_none() || self.playtest {
+            return;
+        }
+        self.show_tile_numbers = !self.show_tile_numbers;
         cx.notify();
     }
 

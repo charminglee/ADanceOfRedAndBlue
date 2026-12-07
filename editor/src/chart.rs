@@ -3,6 +3,7 @@ use std::{
     fs,
     io::{BufWriter, Write},
     path::{Path, PathBuf},
+    sync::Arc,
 };
 
 use serde::Deserialize;
@@ -23,7 +24,7 @@ pub struct Chart {
     pub source: Value,
     pub path: Option<PathBuf>,
     pub title: String,
-    pub steps: Vec<Step>,
+    pub steps: Arc<[Step]>,
     pub sections: Vec<(usize, String)>,
     pub duration: f64,
     details: BTreeMap<usize, (String, String)>,
@@ -98,7 +99,7 @@ impl Chart {
             source,
             path,
             title,
-            steps,
+            steps: steps.into(),
             sections: sections.into_iter().collect(),
             duration,
             details,

@@ -100,6 +100,10 @@ impl AssetSource for Icons {
                 true,
                 r#"<path d="M10.4 3.2 13.2 6l-2.8 2.8"/><path d="M12.8 6H6.5a3.3 3.3 0 1 0 0 6.6h3.3"/>"#,
             ),
+            "hash" => (
+                true,
+                r#"<path d="M6.4 2.5 4.8 13.5M11.2 2.5 9.6 13.5M2.6 6h10.8M2.2 10H13"/>"#,
+            ),
             "gamepad" => (
                 true,
                 r#"<rect x="2" y="4.5" width="12" height="7" rx="3.2"/><path d="M5.5 6.8v2.4M4.3 8h2.4"/><circle cx="10.6" cy="7.3" r=".6" fill="white" stroke="none"/><circle cx="11.8" cy="8.7" r=".6" fill="white" stroke="none"/>"#,
