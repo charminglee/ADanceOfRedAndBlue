@@ -1,9 +1,11 @@
 use std::{
+    cell::Cell,
     f32::consts::{FRAC_PI_2, TAU},
     fs,
     io::{BufRead, BufReader},
     path::{Path, PathBuf},
     process::{Command, Stdio},
+    rc::Rc,
     sync::Arc,
     thread,
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
@@ -132,6 +134,7 @@ pub(super) struct ReloadState {
     last_anim: Option<Instant>,
     shockwaves: Vec<Shockwave>,
     particles: Vec<OrbParticle>,
+    orbit_center: Rc<Cell<Option<Point<Pixels>>>>,
 }
 
 impl ReloadState {
@@ -183,6 +186,7 @@ impl ReloadState {
                 color: theme::ORB_BLUE,
             }],
             particles,
+            orbit_center: Rc::new(Cell::new(None)),
         }
     }
 
@@ -558,6 +562,7 @@ impl Editor {
             ),
         };
 
+        let orbit_center_writer = Rc::clone(&reload.orbit_center);
         let orbital_core = div()
             .relative()
             .size(ui(224.0))
@@ -565,7 +570,9 @@ impl Editor {
             .child(
                 canvas(
                     |_, _, _| (),
-                    move |bounds, _, window, _| paint_orbital_core(window, bounds, &orbit_snapshot),
+                    move |bounds, _, window, _| {
+                        paint_orbital_core(window, bounds, &orbit_snapshot, &orbit_center_writer)
+                    },
                 )
                 .size_full(),
             )
@@ -1046,9 +1053,12 @@ impl Editor {
 
         // 全屏背景网格 + 径向氛围光 + 四角准星 Canvas
         let bg_accent = accent;
+        let orbit_center_reader = Rc::clone(&reload.orbit_center);
         let bg_canvas = canvas(
             |_, _, _| (),
-            move |bounds, _, window, _| paint_backdrop(window, bounds, bg_accent),
+            move |bounds, _, window, _| {
+                paint_backdrop(window, bounds, bg_accent, orbit_center_reader.get())
+            },
         )
         .size_full();
 
@@ -1061,7 +1071,6 @@ impl Editor {
                 .opacity(veil)
                 .flex()
                 .flex_col()
-                .justify_between()
                 .overflow_hidden()
                 .child(div().absolute().inset_0().child(bg_canvas))
                 .child(header)
@@ -1074,11 +1083,21 @@ impl Editor {
                         .items_center()
                         .justify_center()
                         .px(ui(24.0))
+                        .pb(ui(168.0))
                         .child(orbital_core)
                         .child(headline_block)
                         .child(stages_row),
                 )
-                .child(footer),
+                .child(
+                    div()
+                        .absolute()
+                        .left_0()
+                        .right_0()
+                        .bottom_0()
+                        .flex()
+                        .justify_center()
+                        .child(footer),
+                ),
         )
     }
 }
@@ -1093,7 +1112,12 @@ struct OrbitalDraw {
     shockwaves: Arc<[(f32, f32, u32)]>,
 }
 
-fn paint_backdrop(window: &mut Window, bounds: Bounds<Pixels>, accent: u32) {
+fn paint_backdrop(
+    window: &mut Window,
+    bounds: Bounds<Pixels>,
+    accent: u32,
+    orbit_center: Option<Point<Pixels>>,
+) {
     let left = f32::from(bounds.origin.x);
     let top = f32::from(bounds.origin.y);
     let width = f32::from(bounds.size.width);
@@ -1132,15 +1156,16 @@ fn paint_backdrop(window: &mut Window, bounds: Bounds<Pixels>, accent: u32) {
         y += step;
     }
 
-    // 中心柔和氛围光层
-    let cx = left + width * 0.5;
-    let cy = top + height * 0.39;
-    let glow_r = width.min(height) * 0.36;
-    for i in (0..4).rev() {
-        let frac = (i + 1) as f32 / 4.0;
+    // 中心柔和氛围光层（严格对齐进度环真实圆心）
+    let glow_center = orbit_center.unwrap_or_else(|| {
+        point(px(left + width * 0.5), px(top + height * 0.34))
+    });
+    let glow_r = scaled(260.0).min(width.min(height) * 0.38);
+    for i in (0..6).rev() {
+        let frac = (i + 1) as f32 / 6.0;
         let r = glow_r * frac;
-        let alpha = 0.024 * (1.15 - frac * 0.75);
-        paint_filled_circle(window, point(px(cx), px(cy)), r, tone(accent, alpha));
+        let alpha = 0.018 * (1.12 - frac * 0.78);
+        paint_filled_circle(window, glow_center, r, tone(accent, alpha));
     }
 
     // 四角 HUD 定位准星
@@ -1162,7 +1187,12 @@ fn paint_backdrop(window: &mut Window, bounds: Bounds<Pixels>, accent: u32) {
     }
 }
 
-fn paint_orbital_core(window: &mut Window, bounds: Bounds<Pixels>, draw: &OrbitalDraw) {
+fn paint_orbital_core(
+    window: &mut Window,
+    bounds: Bounds<Pixels>,
+    draw: &OrbitalDraw,
+    orbit_center: &Cell<Option<Point<Pixels>>>,
+) {
     let w = f32::from(bounds.size.width);
     let h = f32::from(bounds.size.height);
     let half = w.min(h) * 0.5;
@@ -1173,6 +1203,7 @@ fn paint_orbital_core(window: &mut Window, bounds: Bounds<Pixels>, draw: &Orbita
         px(f32::from(bounds.origin.x) + w * 0.5),
         px(f32::from(bounds.origin.y) + h * 0.5),
     );
+    orbit_center.set(Some(center));
 
     let outer_r = half * 0.79;
     let progress_r = half * 0.675;
