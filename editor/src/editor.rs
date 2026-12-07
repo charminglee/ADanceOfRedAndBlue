@@ -457,6 +457,15 @@ impl Editor {
         cx.notify();
     }
 
+    fn rewind(&mut self, cx: &mut Context<Self>) {
+        if self.chart.is_none() {
+            return;
+        }
+        self.seek(0.0);
+        self.sync_audio();
+        cx.notify();
+    }
+
     fn toggle_playtest(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.chart.is_none() {
             return;

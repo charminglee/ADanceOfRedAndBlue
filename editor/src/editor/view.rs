@@ -148,7 +148,7 @@ impl Editor {
             .child(title)
             .child(button(
                 "new-chart",
-                "新建",
+                Some("新建"),
                 None,
                 ButtonStyle::Outline,
                 self.job.is_none(),
@@ -158,11 +158,11 @@ impl Editor {
             ))
             .child(button(
                 "open-chart",
-                if self.job == Some(Job::Open) {
+                Some(if self.job == Some(Job::Open) {
                     "打开中"
                 } else {
                     "打开"
-                },
+                }),
                 None,
                 ButtonStyle::Outline,
                 self.job.is_none(),
@@ -172,7 +172,7 @@ impl Editor {
             ))
             .child(button(
                 "playtest",
-                "试玩",
+                Some("试玩"),
                 Some("gamepad"),
                 if self.playtest {
                     ButtonStyle::Selected
@@ -184,13 +184,13 @@ impl Editor {
             ))
             .child(button(
                 "save",
-                if self.saved.is_some() {
+                Some(if self.saved.is_some() {
                     "已保存"
                 } else if self.job == Some(Job::Save) {
                     "保存中"
                 } else {
                     "保存"
-                },
+                }),
                 Some(if self.saved.is_some() {
                     "check"
                 } else {
@@ -573,7 +573,7 @@ impl Editor {
                                 row.child(
                                     button(
                                         "append-tile",
-                                        "添加地砖",
+                                        Some("添加地砖"),
                                         None,
                                         ButtonStyle::Flat,
                                         append,
@@ -617,15 +617,27 @@ impl Editor {
             .border_b_1()
             .border_color(rgb(theme::BORDER))
             .child(
-                button(
-                    "transport",
-                    if self.playing { "暂停" } else { "播放" },
-                    Some(if self.playing { "pause" } else { "play" }),
-                    ButtonStyle::Primary,
-                    enabled,
-                    cx.listener(|editor, _, _, cx| editor.toggle_play(cx)),
-                )
-                .min_w(px(78.0)),
+                div()
+                    .flex()
+                    .flex_shrink_0()
+                    .items_center()
+                    .gap(px(6.0))
+                    .child(button(
+                        "rewind",
+                        None,
+                        Some("restart"),
+                        ButtonStyle::Outline,
+                        enabled,
+                        cx.listener(|editor, _, _, cx| editor.rewind(cx)),
+                    ))
+                    .child(button(
+                        "transport",
+                        None,
+                        Some(if self.playing { "pause" } else { "play" }),
+                        ButtonStyle::Primary,
+                        enabled,
+                        cx.listener(|editor, _, _, cx| editor.toggle_play(cx)),
+                    )),
             )
             .child(
                 div()
@@ -705,11 +717,11 @@ impl Editor {
                         row.child(
                             button(
                                 "load-audio",
-                                if self.job == Some(Job::Audio) {
+                                Some(if self.job == Some(Job::Audio) {
                                     "载入中"
                                 } else {
                                     "载入音轨"
-                                },
+                                }),
                                 None,
                                 ButtonStyle::Flat,
                                 import,
@@ -979,7 +991,7 @@ enum ButtonStyle {
 
 fn button(
     id: &'static str,
-    label: &'static str,
+    label: Option<&'static str>,
     symbol: Option<&'static str>,
     style: ButtonStyle,
     enabled: bool,
@@ -991,7 +1003,11 @@ fn button(
             unset,
             tone(theme::DIVIDER, 1.0),
             theme::TEXT,
-            theme::MUTED,
+            if label.is_some() {
+                theme::MUTED
+            } else {
+                theme::TEXT
+            },
             tone(theme::BORDER, 1.0),
         ),
         ButtonStyle::Primary => (
@@ -1030,8 +1046,8 @@ fn button(
         .flex_shrink_0()
         .items_center()
         .justify_center()
-        .gap(px(6.0))
-        .px(px(10.0))
+        .when(label.is_some(), |button| button.gap(px(6.0)).px(px(10.0)))
+        .when(label.is_none(), |button| button.w(px(30.0)))
         .rounded(px(theme::RADIUS))
         .border_1()
         .bg(background)
@@ -1041,7 +1057,7 @@ fn button(
         .when_some(symbol, |button, symbol| {
             button.child(icon(symbol, 13.0, symbol_color))
         })
-        .child(label)
+        .when_some(label, |button, label| button.child(label))
         .when(enabled, |button| {
             button
                 .tab_index(0)
