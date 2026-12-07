@@ -178,30 +178,6 @@ impl Editor {
                         cx.listener(|editor, _, window, cx| {
                             editor.file_action(FileAction::Open(None), window, cx)
                         }),
-                    ))
-                    .child(button(
-                        "save",
-                        None,
-                        Some(if saved { "check" } else { "save" }),
-                        if saved {
-                            ButtonStyle::Saved
-                        } else {
-                            ButtonStyle::Outline
-                        },
-                        ready,
-                        cx.listener(|editor, _, window, cx| editor.save(window, cx)),
-                    ))
-                    .child(button(
-                        "save-as",
-                        None,
-                        Some(if saved_as { "check" } else { "save-as" }),
-                        if saved_as {
-                            ButtonStyle::Saved
-                        } else {
-                            ButtonStyle::Outline
-                        },
-                        ready,
-                        cx.listener(|editor, _, window, cx| editor.save_as(window, cx)),
                     )),
             )
             .child(
@@ -232,6 +208,30 @@ impl Editor {
                         ButtonStyle::Outline,
                         ready && !self.playtest && self.history.can_redo(),
                         cx.listener(|editor, _, _, cx| editor.redo(cx)),
+                    ))
+                    .child(button(
+                        "save",
+                        None,
+                        Some(if saved { "check" } else { "save" }),
+                        if saved {
+                            ButtonStyle::Saved
+                        } else {
+                            ButtonStyle::Outline
+                        },
+                        ready && self.dirty,
+                        cx.listener(|editor, _, window, cx| editor.save(window, cx)),
+                    ))
+                    .child(button(
+                        "save-as",
+                        None,
+                        Some(if saved_as { "check" } else { "save-as" }),
+                        if saved_as {
+                            ButtonStyle::Saved
+                        } else {
+                            ButtonStyle::Outline
+                        },
+                        ready,
+                        cx.listener(|editor, _, window, cx| editor.save_as(window, cx)),
                     )),
             )
             .child(
@@ -1352,7 +1352,9 @@ fn button(
                 .active(|style| style.bg(rgb(theme::PRESSED)))
                 .on_click(click)
         })
-        .when(!enabled, |button| button.opacity(0.42))
+        .when(!enabled && !matches!(style, ButtonStyle::Saved), |button| {
+            button.opacity(0.42)
+        })
 }
 
 fn mute_button(

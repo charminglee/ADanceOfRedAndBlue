@@ -522,6 +522,9 @@ impl Editor {
     }
 
     fn save(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.dirty {
+            return;
+        }
         self.save_chart(false, window, cx);
     }
 
