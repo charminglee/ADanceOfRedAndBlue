@@ -12,6 +12,7 @@ pub(super) struct BoardPreview {
     pub error: Option<SharedString>,
     pending: bool,
     last_view: Option<FrameView>,
+    generation: u64,
     run: u64,
     inputs: Vec<(f64, &'static str, &'static str)>,
 }
@@ -38,6 +39,7 @@ impl BoardPreview {
             error: None,
             pending: false,
             last_view: None,
+            generation: 0,
             run: 0,
             inputs: Vec::new(),
         }
@@ -74,6 +76,7 @@ impl Editor {
             cx.drop_image(image, window);
         }
         self.preview.error = None;
+        self.preview.generation += 1;
         self.preview.restart();
     }
 
@@ -112,6 +115,7 @@ impl Editor {
         };
         self.preview.last_view = Some(view);
         self.preview.pending = true;
+        let generation = self.preview.generation;
         let renderer = self.preview.renderer.clone();
         let editor = cx.weak_entity();
         window
@@ -121,7 +125,7 @@ impl Editor {
                     let _ = editor.update(app, |editor, cx| {
                         let preview = &mut editor.preview;
                         preview.pending = false;
-                        if preview.run == view.run {
+                        if preview.generation == generation {
                             match result {
                                 Ok(image) => {
                                     if let Some(old) = preview.image.replace(image) {

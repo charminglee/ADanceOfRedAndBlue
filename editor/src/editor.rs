@@ -587,7 +587,9 @@ impl Editor {
 
     fn seek(&mut self, time: f64) {
         self.time = time.clamp(0.0, self.duration());
-        self.preview.restart();
+        if self.playtest {
+            self.preview.restart();
+        }
         if let Some(chart) = &self.chart {
             self.camera.center = chart.steps[chart.floor_at(self.time)].center;
         }
