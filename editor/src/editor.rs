@@ -675,28 +675,25 @@ impl Editor {
                         editor.replace_preview_chart(None, cx);
                         match transition {
                             EditTransition::Edit { jump: Some(floor) } => {
+                                let chart = editor.chart.as_ref().unwrap();
+                                editor.selected = floor.min(chart.steps.len() - 1);
+                                editor.camera.center = chart.steps[editor.selected].center;
+                                editor.time = editor.time.min(editor.duration());
                                 editor.show_wheel = true;
-                                editor.jump(floor, cx);
                             }
                             EditTransition::Edit { jump: None } => {
-                                if !editor.playing {
-                                    let chart = editor.chart.as_ref().unwrap();
-                                    editor.selected = editor.selected.min(chart.steps.len() - 1);
-                                    editor.time = chart.steps[editor.selected].time.max(0.0);
-                                } else {
-                                    editor.time = editor.time.min(editor.duration());
-                                }
+                                let chart = editor.chart.as_ref().unwrap();
+                                editor.selected = editor.selected.min(chart.steps.len() - 1);
+                                editor.time = editor.time.min(editor.duration());
                             }
                             EditTransition::Undo | EditTransition::Redo => {
                                 let chart = editor.chart.as_ref().unwrap();
                                 let target = restored.unwrap_or(editor.selected);
                                 editor.selected = target.min(chart.steps.len() - 1);
+                                editor.time = editor.time.min(editor.duration());
                                 if !editor.playing {
-                                    let step = &chart.steps[editor.selected];
-                                    editor.time = step.time.max(0.0);
-                                    editor.camera.center = step.center;
+                                    editor.camera.center = chart.steps[editor.selected].center;
                                 } else {
-                                    editor.time = editor.time.min(editor.duration());
                                     editor.sync_audio();
                                 }
                             }
@@ -868,10 +865,6 @@ impl Editor {
                     {
                         self.selected = floor;
                         self.show_wheel = true;
-                        if !self.playing {
-                            self.time = chart.steps[floor].time.max(0.0);
-                            self.preview.restart();
-                        }
                     } else {
                         self.show_wheel = false;
                     }
