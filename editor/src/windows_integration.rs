@@ -1,7 +1,34 @@
-use windows::Win32::UI::Shell::{SHCNE_ASSOCCHANGED, SHCNF_IDLIST, SHChangeNotify};
+use windows::{
+    Win32::{
+        Foundation::{HWND, LPARAM, WPARAM},
+        System::LibraryLoader::GetModuleHandleW,
+        UI::{
+            Shell::{SHCNE_ASSOCCHANGED, SHCNF_IDLIST, SHChangeNotify},
+            WindowsAndMessaging::{ICON_BIG, ICON_SMALL, LoadIconW, SendMessageW, WM_SETICON},
+        },
+    },
+    core::PCWSTR,
+};
 use windows_registry::{CLASSES_ROOT, CURRENT_USER, Type};
 
 const CHART_TYPE: &str = "ADRB.ChartStudio.Chart";
+
+pub fn set_window_icon(window: HWND) {
+    unsafe {
+        if let Ok(module) = GetModuleHandleW(None)
+            && let Ok(icon) = LoadIconW(Some(module.into()), PCWSTR(1 as _))
+        {
+            for size in [ICON_SMALL, ICON_BIG] {
+                SendMessageW(
+                    window,
+                    WM_SETICON,
+                    Some(WPARAM(size as usize)),
+                    Some(LPARAM(icon.0 as isize)),
+                );
+            }
+        }
+    }
+}
 
 pub fn register_adofai() -> Result<(), Box<dyn std::error::Error>> {
     let executable = std::env::current_exe()?;

@@ -33,6 +33,7 @@ impl NativeTitlebar {
                     return None;
                 };
                 let hwnd = HWND(handle.hwnd.get() as _);
+                crate::windows_integration::set_window_icon(hwnd);
                 let id = Rc::into_raw(regions.clone()) as usize;
                 // GPUI creates the window and this view on the same UI thread.
                 if unsafe { SetWindowSubclass(hwnd, Some(hit_test_titlebar), id, 0) }.as_bool() {
