@@ -8,7 +8,10 @@ use gpui::WindowControlArea;
 #[cfg(not(target_os = "windows"))]
 use {gpui::ExternalPaths, std::path::PathBuf};
 
-use super::{Drag, Editor, FileAction, Job, SLIDER_THUMB, Surface, board_preview::fit_screen};
+use super::{
+    Drag, Editor, FileAction, Job, SLIDER_THUMB, Split, Surface, TOP_HEIGHT,
+    board_preview::fit_screen,
+};
 use crate::{
     board::{self, DIRECTIONS},
     chart::timecode,
@@ -16,21 +19,23 @@ use crate::{
     timeline,
 };
 
-const TOP_HEIGHT: f32 = scaled(38.0);
-const PANEL_WIDTH: f32 = scaled(264.0);
-const TIME_HEIGHT: f32 = scaled(228.0);
 const BOARD_PADDING: f32 = scaled(6.0);
 
 impl Render for Editor {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.advance(window);
         self.update_preview(window, cx);
-        let compact = window.viewport_size().height < ui(650.0);
-        let time_height = if compact { scaled(188.0) } else { TIME_HEIGHT };
-        let side_width = if window.viewport_size().width < ui(940.0) {
-            scaled(228.0)
-        } else {
-            PANEL_WIDTH
+        let viewport = window.viewport_size();
+        let side_width = self.panels.current(Split::Inspector, viewport);
+        let time_height = self.panels.current(Split::Timeline, viewport);
+        let legend_width = self.panels.current(Split::Legend, viewport);
+        let resize_cursor = match self.drag {
+            Some(Drag::Resize {
+                split: Split::Timeline,
+                ..
+            }) => Some(CursorStyle::ResizeUpDown),
+            Some(Drag::Resize { .. }) => Some(CursorStyle::ResizeLeftRight),
+            _ => None,
         };
         let body = div()
             .id("chart-studio")
@@ -39,6 +44,7 @@ impl Render for Editor {
             .flex()
             .flex_col()
             .overflow_hidden()
+            .when_some(resize_cursor, |body, cursor| body.cursor(cursor))
             .border_1()
             .border_color(rgb(theme::BORDER))
             .bg(rgb(theme::WINDOW))
@@ -64,9 +70,11 @@ impl Render for Editor {
                     .min_h_0()
                     .overflow_hidden()
                     .child(self.viewport(cx))
+                    .child(self.v_splitter("split-inspector", Split::Inspector, theme::DIVIDER, cx))
                     .child(self.inspector(cx, side_width)),
             )
-            .child(self.time_panel(cx, time_height));
+            .child(self.h_splitter("split-timeline", Split::Timeline, theme::DIVIDER, cx))
+            .child(self.time_panel(cx, time_height, legend_width));
         #[cfg(not(target_os = "windows"))]
         let body = self.chart_drop(body, cx);
         body
@@ -584,8 +592,6 @@ impl Editor {
             .px(ui(12.0))
             .pt(ui(12.0))
             .pb(ui(10.0))
-            .border_l_1()
-            .border_color(rgb(theme::DIVIDER))
             .child(
                 div()
                     .flex()
@@ -627,7 +633,7 @@ impl Editor {
             )
     }
 
-    fn time_panel(&self, cx: &mut Context<Self>, height: f32) -> Div {
+    fn time_panel(&self, cx: &mut Context<Self>, height: f32, legend_width: f32) -> Div {
         let enabled = self.chart.is_some();
         let duration = self.duration();
         let ratio = if enabled {
@@ -743,10 +749,8 @@ impl Editor {
         let legend = div()
             .flex()
             .flex_col()
-            .w(ui(128.0))
+            .w(px(legend_width))
             .flex_shrink_0()
-            .border_r_1()
-            .border_color(rgb(theme::BORDER))
             .child(
                 div()
                     .h(px(timeline::RULER_HEIGHT))
@@ -940,8 +944,6 @@ impl Editor {
             .flex_col()
             .h(px(height))
             .flex_shrink_0()
-            .border_t_1()
-            .border_color(rgb(theme::DIVIDER))
             .child(controls)
             .child(
                 div()
@@ -949,7 +951,78 @@ impl Editor {
                     .flex_1()
                     .min_h_0()
                     .child(legend)
+                    .child(self.v_splitter("split-legend", Split::Legend, theme::BORDER, cx))
                     .child(waveforms),
+            )
+    }
+
+    fn v_splitter(
+        &self,
+        id: &'static str,
+        split: Split,
+        color: u32,
+        cx: &mut Context<Self>,
+    ) -> Stateful<Div> {
+        let active =
+            matches!(self.drag, Some(Drag::Resize { split: current, .. }) if current == split);
+        div()
+            .id(id)
+            .flex()
+            .w(px(5.0))
+            .h_full()
+            .flex_shrink_0()
+            .items_center()
+            .justify_center()
+            .cursor(CursorStyle::ResizeLeftRight)
+            .hover(|bar| bar.bg(tone(theme::BLUE_TRACK, 0.22)))
+            .when(active, |bar| bar.bg(tone(theme::BLUE_TRACK, 0.3)))
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(move |editor, event: &MouseDownEvent, window, cx| {
+                    editor.begin_resize(split, event.position, window, cx);
+                    cx.stop_propagation();
+                }),
+            )
+            .child(
+                div()
+                    .w(px(if active { 2.0 } else { 1.0 }))
+                    .h_full()
+                    .bg(rgb(if active { theme::BLUE_TRACK } else { color })),
+            )
+    }
+
+    fn h_splitter(
+        &self,
+        id: &'static str,
+        split: Split,
+        color: u32,
+        cx: &mut Context<Self>,
+    ) -> Stateful<Div> {
+        let active =
+            matches!(self.drag, Some(Drag::Resize { split: current, .. }) if current == split);
+        div()
+            .id(id)
+            .flex()
+            .h(px(5.0))
+            .w_full()
+            .flex_shrink_0()
+            .items_center()
+            .justify_center()
+            .cursor(CursorStyle::ResizeUpDown)
+            .hover(|bar| bar.bg(tone(theme::BLUE_TRACK, 0.22)))
+            .when(active, |bar| bar.bg(tone(theme::BLUE_TRACK, 0.3)))
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(move |editor, event: &MouseDownEvent, window, cx| {
+                    editor.begin_resize(split, event.position, window, cx);
+                    cx.stop_propagation();
+                }),
+            )
+            .child(
+                div()
+                    .h(px(if active { 2.0 } else { 1.0 }))
+                    .w_full()
+                    .bg(rgb(if active { theme::BLUE_TRACK } else { color })),
             )
     }
 

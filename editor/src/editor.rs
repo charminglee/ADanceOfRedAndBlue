@@ -8,7 +8,7 @@ use std::{
 
 use gpui::{
     Bounds, Context, FocusHandle, KeyDownEvent, KeyUpEvent, MouseMoveEvent, MouseUpEvent,
-    PathPromptOptions, Pixels, Point, PromptButton, PromptLevel, SharedString, Window, px,
+    PathPromptOptions, Pixels, Point, PromptButton, PromptLevel, SharedString, Size, Window, px,
 };
 use serde_json::Value;
 
@@ -28,6 +28,7 @@ mod view;
 use board_preview::BoardPreview;
 use history::History;
 
+const TOP_HEIGHT: f32 = crate::theme::scaled(38.0);
 const SLIDER_THUMB: f32 = crate::theme::scaled(11.0);
 
 #[derive(Clone, Copy)]
@@ -38,6 +39,83 @@ enum Surface {
     Waves,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Split {
+    Inspector,
+    Timeline,
+    Legend,
+}
+
+#[derive(Clone, Copy)]
+struct PanelSizes {
+    inspector: f32,
+    timeline: f32,
+    legend: f32,
+}
+
+impl Default for PanelSizes {
+    fn default() -> Self {
+        Self {
+            inspector: crate::theme::scaled(264.0),
+            timeline: crate::theme::scaled(228.0),
+            legend: crate::theme::scaled(128.0),
+        }
+    }
+}
+
+impl PanelSizes {
+    fn inspector_width(self, viewport_width: f32) -> f32 {
+        let min = crate::theme::scaled(180.0);
+        let max = (viewport_width - crate::theme::scaled(320.0))
+            .min(crate::theme::scaled(520.0))
+            .max(min);
+        self.inspector.clamp(min, max)
+    }
+
+    fn timeline_height(self, viewport_height: f32) -> f32 {
+        let min = crate::theme::scaled(120.0);
+        let max = (viewport_height - TOP_HEIGHT - crate::theme::scaled(200.0))
+            .min(viewport_height * 0.65)
+            .max(min);
+        self.timeline.clamp(min, max)
+    }
+
+    fn legend_width(self, viewport_width: f32) -> f32 {
+        let min = crate::theme::scaled(96.0);
+        let max = (viewport_width * 0.4)
+            .min(crate::theme::scaled(320.0))
+            .max(min);
+        self.legend.clamp(min, max)
+    }
+
+    fn current(self, split: Split, viewport: Size<Pixels>) -> f32 {
+        match split {
+            Split::Inspector => self.inspector_width(f32::from(viewport.width)),
+            Split::Timeline => self.timeline_height(f32::from(viewport.height)),
+            Split::Legend => self.legend_width(f32::from(viewport.width)),
+        }
+    }
+
+    fn resize(&mut self, split: Split, initial: f32, delta: Point<Pixels>, viewport: Size<Pixels>) {
+        let width = f32::from(viewport.width);
+        let height = f32::from(viewport.height);
+        match split {
+            Split::Inspector => {
+                self.inspector = initial - f32::from(delta.x);
+                self.inspector = self.inspector_width(width);
+            }
+            Split::Timeline => {
+                self.timeline = initial - f32::from(delta.y);
+                self.timeline = self.timeline_height(height);
+            }
+            Split::Legend => {
+                self.legend = initial + f32::from(delta.x);
+                self.legend = self.legend_width(width);
+            }
+        }
+    }
+}
+
 enum Drag {
     Pan {
         origin: Point<Pixels>,
@@ -45,6 +123,11 @@ enum Drag {
         moved: bool,
     },
     Scrub(Surface),
+    Resize {
+        split: Split,
+        origin: Point<Pixels>,
+        initial: f32,
+    },
 }
 
 enum FileAction {
@@ -81,6 +164,7 @@ pub struct Editor {
     #[cfg(target_os = "windows")]
     titlebar: titlebar::NativeTitlebar,
     drag: Option<Drag>,
+    panels: PanelSizes,
     wave_hover: Option<f32>,
     wave_view: TimelineView,
     camera: Camera,
@@ -137,6 +221,7 @@ impl Editor {
             #[cfg(target_os = "windows")]
             titlebar: titlebar::NativeTitlebar::new(window),
             drag: None,
+            panels: PanelSizes::default(),
             wave_hover: None,
             wave_view: TimelineView::default(),
             camera: Camera {
@@ -906,9 +991,33 @@ impl Editor {
         cx.notify();
     }
 
-    fn pointer_move(&mut self, event: &MouseMoveEvent, _: &mut Window, cx: &mut Context<Self>) {
+    fn begin_resize(
+        &mut self,
+        split: Split,
+        position: Point<Pixels>,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
+        let initial = self.panels.current(split, window.viewport_size());
+        self.drag = Some(Drag::Resize {
+            split,
+            origin: position,
+            initial,
+        });
+        self.wave_hover = None;
+        cx.notify();
+    }
+
+    fn pointer_move(
+        &mut self,
+        event: &MouseMoveEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let resizing = matches!(self.drag, Some(Drag::Resize { .. }));
         let bounds = self.areas[Surface::Waves as usize].get();
-        let hover = (bounds.size.width > px(0.0)
+        let hover = (!resizing
+            && bounds.size.width > px(0.0)
             && bounds.contains(&event.position)
             && self.chart.is_some())
         .then(|| (event.position.x - bounds.origin.x) / bounds.size.width);
@@ -917,9 +1026,13 @@ impl Editor {
             cx.notify();
         }
         if !event.dragging() {
-            if matches!(self.drag.take(), Some(Drag::Scrub(_))) {
-                self.sync_audio();
-                cx.notify();
+            match self.drag.take() {
+                Some(Drag::Scrub(_)) => {
+                    self.sync_audio();
+                    cx.notify();
+                }
+                Some(Drag::Resize { .. }) => cx.notify(),
+                _ => (),
             }
             return;
         }
@@ -943,6 +1056,18 @@ impl Editor {
             Some(Drag::Scrub(surface)) => {
                 let surface = *surface;
                 self.scrub(surface, event.position, cx);
+            }
+            Some(Drag::Resize {
+                split,
+                origin,
+                initial,
+            }) => {
+                let split = *split;
+                let delta = event.position - *origin;
+                let initial = *initial;
+                self.panels
+                    .resize(split, initial, delta, window.viewport_size());
+                cx.notify();
             }
             None => (),
         }
@@ -990,5 +1115,57 @@ fn picked_paths(
         Some(Ok(paths)) => Ok(paths.filter(|paths| !paths.is_empty())),
         Some(Err(error)) => Err(error.to_string()),
         None => Err("无法打开文件选择对话框".into()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use gpui::{point, px, size};
+
+    use super::{PanelSizes, Split};
+
+    #[test]
+    fn panel_sizes_clamp_and_resize_along_each_axis() {
+        let viewport = size(px(1440.0), px(900.0));
+        let mut panels = PanelSizes::default();
+
+        let initial_inspector = panels.current(Split::Inspector, viewport);
+        panels.resize(
+            Split::Inspector,
+            initial_inspector,
+            point(px(-80.0), px(0.0)),
+            viewport,
+        );
+        assert!(
+            (panels.current(Split::Inspector, viewport) - (initial_inspector + 80.0)).abs() < 1e-4
+        );
+
+        panels.resize(
+            Split::Inspector,
+            initial_inspector,
+            point(px(5000.0), px(0.0)),
+            viewport,
+        );
+        assert!(panels.current(Split::Inspector, viewport) >= crate::theme::scaled(180.0));
+
+        let initial_timeline = panels.current(Split::Timeline, viewport);
+        panels.resize(
+            Split::Timeline,
+            initial_timeline,
+            point(px(0.0), px(-60.0)),
+            viewport,
+        );
+        assert!(
+            (panels.current(Split::Timeline, viewport) - (initial_timeline + 60.0)).abs() < 1e-4
+        );
+
+        let initial_legend = panels.current(Split::Legend, viewport);
+        panels.resize(
+            Split::Legend,
+            initial_legend,
+            point(px(50.0), px(0.0)),
+            viewport,
+        );
+        assert!((panels.current(Split::Legend, viewport) - (initial_legend + 50.0)).abs() < 1e-4);
     }
 }
