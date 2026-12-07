@@ -42,7 +42,7 @@ description: >-
      - 箭头指向选中地砖中心，其中与上一砖来路重合的反向方向以红色底带 `×` 标示，其余为白色标签；
      - 点击方向图标或按下对应按键即可将该地砖切换至该角度并实时重算后续轨道；
      - 编辑后支持保存（导出保存修改后的谱面数据）。
-   - **7. 分离乐器波形图（支持拖动进度）**：使用本技能固定脚本 [extract_stem_waveforms.py](scripts/extract_stem_waveforms.py)（基于开源库 `https://github.com/adefossez/demucs`）提取各分轨音频与分离波形数据（脚本不预设、不输出乐器名称）；由大模型听辨各分轨音频的实际音色自行识别每条轨道的乐器名称后，在 HTML 中分层渲染各乐器波形图，同时支持在波形图上点击与拖动进度，与歌曲进度条、音频及轨道播放位置实时同步。
+   - **7. 分离乐器波形图（支持拖动进度）**：使用项目固定脚本 [extract_stem_waveforms.py](../../../editor/extract_stem_waveforms.py)（基于开源库 `https://github.com/adefossez/demucs`）提取各分轨音频与分离波形数据（脚本不预设、不输出乐器名称）；由大模型听辨各分轨音频的实际音色自行识别每条轨道的乐器名称后，在 HTML 中分层渲染各乐器波形图，同时支持在波形图上点击与拖动进度，与歌曲进度条、音频及轨道播放位置实时同步。
    - **8. 0%–100% 倍速慢放**：支持 `0%` 到 `100%` 播放速度调节，满足慢放核拍需求。
    - **9. 禁止多余设计**：**除上述 0–8 项要素外，不得增加任何多余功能、面板、按钮、统计图、风险扫描或装饰性 UI**。
 4. **过审后再实装**：用户审核反馈后先在 HTML 预览上迭代修订，直到用户明确批准，再执行下文「工程接入与构建命令」正式实装。
@@ -62,7 +62,7 @@ description: >-
    - 准备 44.1 kHz / 48 kHz 无损或高码率 `.ogg` 音源至 `assets/songs/<song_id>.ogg`（曲目 ID 满足 `[a-z][a-z0-9_]*`）；严禁用 MP3 测完偏移再转 OGG。
    - **先使用 Demucs 得到分离波形后再开始制谱**：使用项目内虚拟环境（`.venv`）运行本技能固定脚本分离各乐器音轨并导出波形数据（默认输出至 `.tmp/<song_id>_stems/waveforms.json`）：
      ```powershell
-     .venv\Scripts\python.exe -B .agents/skills/adrb-chart-design/scripts/extract_stem_waveforms.py "assets/songs/<song_id>.ogg"
+     .venv\Scripts\python.exe -B editor/extract_stem_waveforms.py "assets/songs/<song_id>.ogg"
      ```
    - 脚本不给出乐器名称，需听辨各分轨音频的实际音色自行识别每条轨道对应的乐器，再结合分离后的各轨波形与盲听全曲 2–3 遍，写出乐段表（Intro / Verse / Build-up / Drop / Break / Outro），定好目标难度、每段主采声部与补拍声部、主走向趋势和检查点落位。
 2. **锁定 BPM 与偏移（Offset）**
@@ -123,7 +123,7 @@ description: >-
 
 ## 参考手册与示例导航
 
-- [Demucs 乐器分轨与波形提取脚本](scripts/extract_stem_waveforms.py)：固定在技能内的分轨波形工具（基于 `adefossez/demucs`），**制谱前必先运行**以获得分离波形并供 HTML 预览渲染。
+- [Demucs 乐器分轨与波形提取脚本](../../../editor/extract_stem_waveforms.py)：项目内的分轨波形工具（基于 `adefossez/demucs`），**制谱前必先运行**以获得分离波形并供 HTML 预览渲染。
 - [示例谱面索引](examples/INDEX.md)：168 份标准示例谱面（17 份主关 + 151 份教学关）的主题检索表与全量清单，**设计轨道前必查**。
 - [BPM、偏移与采音方法论](references/bpm-sync-and-mapping.md)：测速校轴、倒数语义、声部互补、人声节制、50% 降速精校闭环、段间差异化与常见节奏型角度实现。
 - [键型词典、轨道多样性与读谱规范](references/patterns-and-readability.md)：角度与判定数学、多按豁免阈值、「同音异形」四维变换与 8 组经典演变、中旋 7 大用法与防重叠方案、轮指纠错、防雪花泛滥与本作专属读谱铁律。

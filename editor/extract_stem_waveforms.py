@@ -25,7 +25,7 @@ from pathlib import Path
 
 
 _SCRIPT_PARENTS = Path(__file__).resolve().parents
-PROJECT_ROOT = _SCRIPT_PARENTS[4] if len(_SCRIPT_PARENTS) > 4 else _SCRIPT_PARENTS[-1]
+PROJECT_ROOT = _SCRIPT_PARENTS[1] if len(_SCRIPT_PARENTS) > 1 else _SCRIPT_PARENTS[-1]
 VENV_PYTHON_CANDIDATES = (
     PROJECT_ROOT / ".venv" / "Scripts" / "python.exe",
     PROJECT_ROOT / ".venv" / "bin" / "python",

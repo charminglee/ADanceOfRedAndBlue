@@ -17,7 +17,7 @@
 在开始测速、拆解声部与落第一块砖前，**必须先使用项目内虚拟环境（`.venv`）运行本技能固定脚本**（基于开源库 `https://github.com/adefossez/demucs`）分离歌曲各乐器音轨并导出分离波形：
 
 ```powershell
-.venv\Scripts\python.exe -B .agents/skills/adrb-chart-design/scripts/extract_stem_waveforms.py "assets/songs/<song_id>.ogg"
+.venv\Scripts\python.exe -B editor/extract_stem_waveforms.py "assets/songs/<song_id>.ogg"
 ```
 
 - 默认使用 `htdemucs_6s` 分离多条独立音轨，并在 `.tmp/<song_id>_stems/` 下生成各分轨 `.wav` 与 `waveforms.json`（默认 100 点/秒，10 ms 精度）；**脚本不写死乐器分类，也不输出乐器名称**（仅输出中性编号 `stem_1`…、`audio_path` 与波形包络）。

@@ -139,6 +139,7 @@ try {
         'src/bp/adrb_scripts/modules/renderer'
     ) | ForEach-Object { Get-ChildItem -LiteralPath (Join-Path $repository $_) -Recurse -File -Filter '*.py' }
     $resourcePaths = @(
+        'editor/extract_stem_waveforms.py'
         'editor/preview.py'
         'editor/preview_atlas.py'
         'editor/preview_runtime.py'
@@ -153,19 +154,12 @@ try {
         [IO.Directory]::CreateDirectory((Split-Path -Path $target -Parent)) | Out-Null
         Copy-Item -LiteralPath (Join-Path $repository $relative) -Destination $target -Recurse
     }
-    $stemScript = Join-Path $repository '.agents/skills/adrb-chart-design/scripts/extract_stem_waveforms.py'
-    if (Test-Path -LiteralPath $stemScript -PathType Leaf) {
-        $stemTarget = Join-Path $stagedResources 'scripts/extract_stem_waveforms.py'
-        [IO.Directory]::CreateDirectory((Split-Path -Path $stemTarget -Parent)) | Out-Null
-        Copy-Item -LiteralPath $stemScript -Destination $stemTarget
-    }
 
     Compile-PythonTree (Join-Path $stagedPython 'python.exe') @(
         (Join-Path $stagedPython 'Lib')
         (Join-Path $stagedResources 'editor')
         (Join-Path $stagedResources 'tools')
         (Join-Path $stagedResources 'src\bp')
-        (Join-Path $stagedResources 'scripts')
     )
 
     if (Test-Path -LiteralPath $installedResources) {

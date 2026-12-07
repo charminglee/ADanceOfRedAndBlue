@@ -12,7 +12,7 @@ use sha2::{Digest, Sha256};
 
 use crate::audio::{PEAKS_PER_SECOND, Track};
 
-const SKILL_SCRIPT: &str = ".agents/skills/adrb-chart-design/scripts/extract_stem_waveforms.py";
+const STEM_SCRIPT: &str = "editor/extract_stem_waveforms.py";
 
 #[derive(Deserialize)]
 struct WaveformPayload {
@@ -46,9 +46,7 @@ pub fn separate(audio: &Path) -> Result<Vec<Track>, String> {
     if let Some(tracks) = load_cached(audio) {
         return Ok(tracks);
     }
-    let repo_root = find_repo_root();
-    let script = find_script(repo_root.as_deref())?;
-    let python = venv_python()?;
+    let (script, python) = resolve_runtime()?;
     let output_dir = resolve_output_dir(audio);
     let json_path = output_dir.join("waveforms.json");
 
@@ -128,68 +126,34 @@ fn read_waveforms(json_path: &Path) -> Result<Vec<Track>, String> {
     Ok(tracks)
 }
 
-fn find_repo_root() -> Option<PathBuf> {
-    let mut seeds = Vec::new();
-    if let Ok(executable) = env::current_exe()
-        && let Some(parent) = executable.parent()
-    {
-        seeds.push(parent.to_path_buf());
-    }
-    if let Ok(cwd) = env::current_dir() {
-        seeds.push(cwd);
-    }
-    seeds.push(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(".."));
-
-    for seed in seeds {
-        for ancestor in seed.ancestors() {
-            if ancestor.join(SKILL_SCRIPT).is_file() {
-                return Some(ancestor.to_path_buf());
-            }
-        }
-    }
-    None
-}
-
-fn find_script(repo_root: Option<&Path>) -> Result<PathBuf, String> {
-    if let Ok(executable) = env::current_exe()
-        && let Some(directory) = executable.parent()
-    {
-        let bundled = directory.join("resources/scripts/extract_stem_waveforms.py");
-        if bundled.is_file() {
-            return Ok(bundled);
-        }
-    }
-    if let Some(root) = repo_root {
-        let script = root.join(SKILL_SCRIPT);
-        if script.is_file() {
-            return Ok(script);
-        }
-    }
-    Err("未找到 extract_stem_waveforms.py 分轨脚本".into())
-}
-
-fn venv_python() -> Result<PathBuf, String> {
+fn resolve_runtime() -> Result<(PathBuf, PathBuf), String> {
     let executable = env::current_exe().map_err(|error| error.to_string())?;
     let directory = executable.parent().ok_or("无法确定编辑器路径")?;
     let bundled = directory.join("resources");
-    let python = if bundled.join("editor/preview.py").is_file() {
-        if cfg!(target_os = "windows") {
+    let (root, python) = if bundled.join("editor/preview.py").is_file() {
+        let python = if cfg!(target_os = "windows") {
             bundled.join("python/python.exe")
         } else {
             bundled.join("python/bin/python")
-        }
+        };
+        (bundled, python)
     } else {
         let repo = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..");
-        if cfg!(target_os = "windows") {
+        let python = if cfg!(target_os = "windows") {
             repo.join(".venv/Scripts/python.exe")
         } else {
             repo.join(".venv/bin/python")
-        }
+        };
+        (repo, python)
     };
+    let script = root.join(STEM_SCRIPT);
+    if !script.is_file() {
+        return Err(format!("未找到分轨脚本：{}", script.display()));
+    }
     if !python.is_file() {
         return Err(format!("未找到虚拟环境 Python：{}", python.display()));
     }
-    Ok(python)
+    Ok((script, python))
 }
 
 fn resolve_output_dir(audio: &Path) -> PathBuf {
