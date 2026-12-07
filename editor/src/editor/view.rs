@@ -142,6 +142,8 @@ impl Editor {
         #[cfg(target_os = "windows")]
         let title = self.titlebar.area(title, WindowControlArea::Drag);
 
+        let saved = matches!(self.saved, Some((false, _)));
+        let saved_as = matches!(self.saved, Some((true, _)));
         let bar = div()
             .flex()
             .flex_shrink_0()
@@ -180,18 +182,26 @@ impl Editor {
                     .child(button(
                         "save",
                         None,
-                        Some(if self.saved.is_some() {
-                            "check"
-                        } else {
-                            "save"
-                        }),
-                        if self.saved.is_some() {
+                        Some(if saved { "check" } else { "save" }),
+                        if saved {
                             ButtonStyle::Saved
                         } else {
                             ButtonStyle::Outline
                         },
                         ready,
                         cx.listener(|editor, _, window, cx| editor.save(window, cx)),
+                    ))
+                    .child(button(
+                        "save-as",
+                        None,
+                        Some(if saved_as { "check" } else { "save-as" }),
+                        if saved_as {
+                            ButtonStyle::Saved
+                        } else {
+                            ButtonStyle::Outline
+                        },
+                        ready,
+                        cx.listener(|editor, _, window, cx| editor.save_as(window, cx)),
                     )),
             )
             .child(

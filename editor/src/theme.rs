@@ -137,6 +137,10 @@ impl AssetSource for Icons {
                 true,
                 r#"<path d="M3 2.5h8.2L13.5 4.8v8.7a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1ZM5.2 2.5V6h5V2.5M5.2 14.5v-4.2h5.6v4.2"/>"#,
             ),
+            "save-as" => (
+                true,
+                r#"<path d="M13 7.5V4.8L10.7 2.5H3a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h4.2M4.8 2.5V5.8h4.8V2.5M4.8 14.5v-3.8h2.2"/><path d="M9.6 14.2 14 9.8a1.1 1.1 0 0 0-1.56-1.56L8 12.64V14.2h1.6Z"/>"#,
+            ),
             "check" => (true, r#"<path d="m2.5 8 3.6 3.6 7.4-7.2"/>"#),
             "minimize" => (true, r#"<path d="M2 8h12"/>"#),
             "maximize" => (

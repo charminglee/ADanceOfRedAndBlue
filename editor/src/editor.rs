@@ -188,7 +188,7 @@ pub struct Editor {
     playtest: bool,
     dirty: bool,
     job: Option<Job>,
-    saved: Option<Instant>,
+    saved: Option<(bool, Instant)>,
     message: Option<SharedString>,
 }
 
@@ -522,24 +522,37 @@ impl Editor {
     }
 
     fn save(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.save_chart(false, window, cx);
+    }
+
+    fn save_as(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.save_chart(true, window, cx);
+    }
+
+    fn save_chart(&mut self, save_as: bool, window: &mut Window, cx: &mut Context<Self>) {
         if self.job.is_some() {
             return;
         }
         let Some(chart) = &self.chart else { return };
-        let directory = chart
-            .path
-            .as_deref()
-            .and_then(Path::parent)
-            .map(Path::to_path_buf)
-            .or_else(|| std::env::current_dir().ok())
-            .unwrap_or_else(|| PathBuf::from("."));
-        let filename = chart
-            .path
-            .as_deref()
-            .and_then(Path::file_name)
-            .and_then(|name| name.to_str())
-            .unwrap_or("chart_edited.json");
-        let picker = cx.prompt_for_new_path(&directory, Some(filename));
+        let direct_path = (!save_as).then(|| chart.path.clone()).flatten();
+        let picker = if direct_path.is_none() {
+            let directory = chart
+                .path
+                .as_deref()
+                .and_then(Path::parent)
+                .map(Path::to_path_buf)
+                .or_else(|| std::env::current_dir().ok())
+                .unwrap_or_else(|| PathBuf::from("."));
+            let filename = chart
+                .path
+                .as_deref()
+                .and_then(Path::file_name)
+                .and_then(|name| name.to_str())
+                .unwrap_or("chart_edited.json");
+            Some(cx.prompt_for_new_path(&directory, Some(filename)))
+        } else {
+            None
+        };
         let source = chart.source.clone();
         let background = cx.background_executor().clone();
         self.job = Some(Job::Save);
@@ -548,18 +561,27 @@ impl Editor {
         let editor = cx.weak_entity();
         window
             .spawn(cx, async move |cx| {
-                let result = match picker.await {
-                    Ok(Ok(Some(path))) => {
-                        background
-                            .spawn(async move {
-                                chart::write_document(&path, &source)?;
-                                Ok(Some(path))
-                            })
-                            .await
+                let result = if let Some(path) = direct_path {
+                    background
+                        .spawn(async move {
+                            chart::write_document(&path, &source)?;
+                            Ok(Some(path))
+                        })
+                        .await
+                } else {
+                    match picker.expect("save picker").await {
+                        Ok(Ok(Some(path))) => {
+                            background
+                                .spawn(async move {
+                                    chart::write_document(&path, &source)?;
+                                    Ok(Some(path))
+                                })
+                                .await
+                        }
+                        Ok(Ok(None)) => Ok(None),
+                        Ok(Err(error)) => Err(error.to_string()),
+                        Err(_) => Err("无法打开保存对话框".into()),
                     }
-                    Ok(Ok(None)) => Ok(None),
-                    Ok(Err(error)) => Err(error.to_string()),
-                    Err(_) => Err("无法打开保存对话框".into()),
                 };
                 let _ = cx.update(|window, app| {
                     let _ = editor.update(app, |editor, cx| {
@@ -581,7 +603,7 @@ impl Editor {
                                 editor.history.mark_saved();
                                 editor.dirty = editor.history.is_dirty();
                                 editor.message = None;
-                                let saved = Instant::now();
+                                let saved = (save_as, Instant::now());
                                 editor.saved = Some(saved);
                                 let timer =
                                     cx.background_executor().timer(Duration::from_millis(1200));
@@ -902,7 +924,8 @@ impl Editor {
                 "o" if !event.is_held && !modifiers.shift => {
                     self.file_action(FileAction::Open(None), window, cx)
                 }
-                "s" if !event.is_held && !modifiers.shift => self.save(window, cx),
+                "s" if !event.is_held && modifiers.shift => self.save_as(window, cx),
+                "s" if !event.is_held => self.save(window, cx),
                 "z" if modifiers.shift => self.redo(cx),
                 "z" => self.undo(cx),
                 "y" if !modifiers.shift => self.redo(cx),
