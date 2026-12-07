@@ -7,7 +7,7 @@ use crate::{
     theme::{self, path, rect, tone},
 };
 
-pub const RULER_HEIGHT: f32 = 20.0;
+pub const RULER_HEIGHT: f32 = theme::scaled(20.0);
 pub const TRACK_COLORS: [u32; 6] = [0xff6981, 0x5a81ff, 0xb780ff, 0x00c772, 0xe5b869, 0x38bdf8];
 
 const MIN_VISIBLE_SECONDS: f64 = 1.0;
@@ -135,12 +135,13 @@ pub fn paint(
     let readout_x = |seconds: f64| (((seconds - start) / visible) as f32 * width).round();
     let area_height = bounds.size.height - ruler;
 
+    let min_tick_gap = f64::from(theme::scaled(48.0));
     let mut tick_step = TICK_STEPS
         .iter()
         .copied()
-        .find(|&step| step / visible * f64::from(width) >= 48.0)
+        .find(|&step| step / visible * f64::from(width) >= min_tick_gap)
         .unwrap_or(60.0);
-    while tick_step / visible * f64::from(width) < 48.0 && tick_step <= visible {
+    while tick_step / visible * f64::from(width) < min_tick_gap && tick_step <= visible {
         tick_step *= 2.0;
     }
     let first_tick = (start / tick_step).floor().max(0.0) as usize;
@@ -157,9 +158,13 @@ pub fn paint(
         let x = px(x_val);
         let grid_line = Bounds::new(origin + point(x, ruler), size(px(1.0), area_height));
         rect(window, grid_line, 0.0, tone(theme::WHITE, 0.045));
-        let ruler_line = Bounds::new(origin + point(x, ruler - px(5.0)), size(px(1.0), px(5.0)));
+        let ruler_tick = theme::ui(5.0);
+        let ruler_line = Bounds::new(
+            origin + point(x, ruler - ruler_tick),
+            size(px(1.0), ruler_tick),
+        );
         rect(window, ruler_line, 0.0, rgb(theme::DIVIDER).into());
-        if x_val >= 0.0 && x + px(30.0) <= bounds.size.width {
+        if x_val >= 0.0 && x + theme::ui(30.0) <= bounds.size.width {
             let text: SharedString = if tick_step < 1.0 {
                 format!("{seconds:.1}s")
             } else {
@@ -176,8 +181,13 @@ pub fn paint(
             };
             let line = window
                 .text_system()
-                .shape_line(text, px(10.0), &[run], None);
-            let _ = line.paint(origin + point(x + px(4.0), px(0.0)), ruler, window, cx);
+                .shape_line(text, theme::ui(10.0), &[run], None);
+            let _ = line.paint(
+                origin + point(x + theme::ui(4.0), px(0.0)),
+                ruler,
+                window,
+                cx,
+            );
         }
     }
 
@@ -222,25 +232,26 @@ pub fn paint(
         path(window, dash, tone(theme::VALUE, 0.25));
     }
 
-    if cursor >= -6.0 && cursor <= width + 6.0 {
+    let cursor_margin = theme::scaled(6.0);
+    if cursor >= -cursor_margin && cursor <= width + cursor_margin {
         let x = px(cursor.clamp(0.0, width - 1.0));
         let color = rgb(theme::BLUE_TRACK).into();
         let line = Bounds::new(
-            origin + point(x - px(0.5), ruler - px(6.0)),
-            size(px(1.5), area_height + px(6.0)),
+            origin + point(x - theme::ui(0.5), ruler - theme::ui(6.0)),
+            size(theme::ui(1.5), area_height + theme::ui(6.0)),
         );
         rect(window, line, 0.0, color);
         let cap = Bounds::new(
-            origin + point(x - px(4.5), px(4.0)),
-            size(px(9.0), px(10.0)),
+            origin + point(x - theme::ui(4.5), theme::ui(4.0)),
+            size(theme::ui(9.0), theme::ui(10.0)),
         );
-        rect(window, cap, 2.5, color);
+        rect(window, cap, theme::scaled(2.5), color);
         let mut tip = PathBuilder::fill();
         tip.add_polygon(
             &[
-                origin + point(x - px(4.5), px(13.0)),
-                origin + point(x + px(4.5), px(13.0)),
-                origin + point(x, px(18.5)),
+                origin + point(x - theme::ui(4.5), theme::ui(13.0)),
+                origin + point(x + theme::ui(4.5), theme::ui(13.0)),
+                origin + point(x, theme::ui(18.5)),
             ],
             true,
         );

@@ -12,23 +12,23 @@ use super::{Drag, Editor, FileAction, Job, SLIDER_THUMB, Surface, board_preview:
 use crate::{
     board::{self, DIRECTIONS},
     chart::timecode,
-    theme::{self, icon, rect, tone},
+    theme::{self, icon, rect, scaled, tone, ui},
     timeline,
 };
 
-const TOP_HEIGHT: f32 = 38.0;
-const PANEL_WIDTH: f32 = 264.0;
-const TIME_HEIGHT: f32 = 228.0;
-const BOARD_PADDING: f32 = 6.0;
+const TOP_HEIGHT: f32 = scaled(38.0);
+const PANEL_WIDTH: f32 = scaled(264.0);
+const TIME_HEIGHT: f32 = scaled(228.0);
+const BOARD_PADDING: f32 = scaled(6.0);
 
 impl Render for Editor {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.advance(window);
         self.update_preview(window, cx);
-        let compact = window.viewport_size().height < px(650.0);
-        let time_height = if compact { 188.0 } else { TIME_HEIGHT };
-        let side_width = if window.viewport_size().width < px(940.0) {
-            228.0
+        let compact = window.viewport_size().height < ui(650.0);
+        let time_height = if compact { scaled(188.0) } else { TIME_HEIGHT };
+        let side_width = if window.viewport_size().width < ui(940.0) {
+            scaled(228.0)
         } else {
             PANEL_WIDTH
         };
@@ -43,8 +43,8 @@ impl Render for Editor {
             .border_color(rgb(theme::BORDER))
             .bg(rgb(theme::WINDOW))
             .text_color(rgb(theme::TEXT))
-            .text_size(px(12.5))
-            .line_height(px(18.0))
+            .text_size(ui(12.5))
+            .line_height(ui(18.0))
             .font_family(theme::FONT)
             .on_key_down(cx.listener(Self::key_down))
             .on_key_up(cx.listener(Self::key_up))
@@ -105,29 +105,29 @@ impl Editor {
             .h_full()
             .min_w_0()
             .items_center()
-            .gap(px(9.0))
-            .pl(px(12.0))
+            .gap(ui(9.0))
+            .pl(ui(12.0))
             .child(
                 div()
                     .flex()
                     .flex_shrink_0()
-                    .w(px(18.0))
+                    .w(ui(18.0))
                     .justify_center()
-                    .child(div().size(px(6.6)).rounded_full().bg(rgb(theme::ORB_RED)))
-                    .child(div().size(px(6.6)).rounded_full().bg(rgb(theme::ORB_BLUE))),
+                    .child(div().size(ui(6.6)).rounded_full().bg(rgb(theme::ORB_RED)))
+                    .child(div().size(ui(6.6)).rounded_full().bg(rgb(theme::ORB_BLUE))),
             )
             .child(
                 div()
                     .truncate()
                     .text_color(rgb(theme::BRIGHT))
-                    .text_size(px(13.0))
+                    .text_size(ui(13.0))
                     .font_weight(FontWeight::MEDIUM)
                     .child(title.to_owned()),
             )
             .when(self.dirty, |title| {
                 title.child(
                     div()
-                        .size(px(5.0))
+                        .size(ui(5.0))
                         .flex_shrink_0()
                         .rounded_full()
                         .bg(rgb(theme::MUTED)),
@@ -142,7 +142,7 @@ impl Editor {
             .flex_shrink_0()
             .h(px(TOP_HEIGHT))
             .items_center()
-            .gap(px(6.0))
+            .gap(ui(6.0))
             .border_b_1()
             .border_color(rgb(theme::DIVIDER))
             .child(title)
@@ -244,7 +244,7 @@ impl Editor {
                 div()
                     .flex()
                     .h_full()
-                    .ml(px(4.0))
+                    .ml(ui(4.0))
                     .flex_shrink_0()
                     .child(
                         self.titlebar
@@ -262,7 +262,7 @@ impl Editor {
         }
         #[cfg(not(target_os = "windows"))]
         {
-            bar.pr(px(12.0))
+            bar.pr(ui(12.0))
         }
     }
 
@@ -349,13 +349,15 @@ impl Editor {
                 let view = self.areas[Surface::Board as usize].get().size;
                 let half_width = view.width / 2.0;
                 let half_height = view.height / 2.0;
-                if offset.x.abs() < half_width - px(44.0) && offset.y.abs() < half_height - px(44.0)
+                if offset.x.abs() < half_width - ui(44.0) && offset.y.abs() < half_height - ui(44.0)
                 {
+                    let wheel_radius = scaled(62.0);
+                    let half_button = scaled(27.0);
                     for (letter, angle) in DIRECTIONS {
                         let (sin, cos) = f32::from(angle).to_radians().sin_cos();
                         let reverse = floor > 0 && (step.heading - f64::from(angle)).abs() < 1e-6;
-                        let left = offset.x + px((cos * 62.0).round() - 27.0);
-                        let top = offset.y + px((-sin * 62.0).round() - 27.0);
+                        let left = offset.x + px((cos * wheel_radius).round() - half_button);
+                        let top = offset.y + px((-sin * wheel_radius).round() - half_button);
                         let direction = div()
                             .id(("direction", usize::from(angle)))
                             .tab_index(0)
@@ -364,7 +366,7 @@ impl Editor {
                             .top(relative(0.5))
                             .ml(left)
                             .mt(top)
-                            .size(px(54.0))
+                            .size(ui(54.0))
                             .flex()
                             .items_center()
                             .justify_center()
@@ -393,9 +395,9 @@ impl Editor {
                             .child(
                                 div()
                                     .relative()
-                                    .mb(px(4.0))
-                                    .ml(px(if reverse { 11.0 } else { 0.0 }))
-                                    .text_size(px(16.0))
+                                    .mb(ui(4.0))
+                                    .ml(ui(if reverse { 11.0 } else { 0.0 }))
+                                    .text_size(ui(16.0))
                                     .font_weight(FontWeight::EXTRA_BOLD)
                                     .text_color(rgb(if reverse {
                                         theme::WHITE
@@ -429,7 +431,7 @@ impl Editor {
                     .flex()
                     .items_center()
                     .justify_center()
-                    .text_size(px(14.0))
+                    .text_size(ui(14.0))
                     .text_color(rgb(theme::MUTED))
                     .child(status),
             );
@@ -440,20 +442,20 @@ impl Editor {
                 div()
                     .absolute()
                     .w_full()
-                    .top(px(14.0))
+                    .top(ui(14.0))
                     .flex()
                     .justify_center()
                     .child(
                         div()
-                            .px(px(20.0))
-                            .py(px(6.0))
+                            .px(ui(20.0))
+                            .py(ui(6.0))
                             .rounded(px(theme::RADIUS))
                             .bg(tone(theme::CARD, 0.9))
                             .border_1()
                             .border_color(rgb(theme::DIVIDER))
                             .shadow_md()
-                            .text_size(px(18.0))
-                            .line_height(px(26.0))
+                            .text_size(ui(18.0))
+                            .line_height(ui(26.0))
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_color(rgb(theme::BRIGHT))
                             .child("按空格开始试玩"),
@@ -474,14 +476,14 @@ impl Editor {
             stage = stage.child(
                 div()
                     .absolute()
-                    .left(px(12.0))
-                    .right(px(12.0))
-                    .bottom(px(12.0))
+                    .left(ui(12.0))
+                    .right(ui(12.0))
+                    .bottom(ui(12.0))
                     .flex()
                     .child(
                         div()
-                            .px(px(12.0))
-                            .py(px(6.0))
+                            .px(ui(12.0))
+                            .py(ui(6.0))
                             .rounded(px(theme::RADIUS))
                             .border_1()
                             .border_color(rgb(theme::DIVIDER))
@@ -503,9 +505,9 @@ impl Editor {
         let mut card = div()
             .flex()
             .flex_col()
-            .gap(px(7.0))
-            .px(px(11.0))
-            .py(px(8.0))
+            .gap(ui(7.0))
+            .px(ui(11.0))
+            .py(ui(8.0))
             .rounded(px(theme::RADIUS))
             .border_1()
             .border_color(rgb(theme::BORDER))
@@ -516,7 +518,7 @@ impl Editor {
             .flex_1()
             .min_h_0()
             .flex_col()
-            .gap(px(2.0))
+            .gap(ui(2.0))
             .overflow_y_scroll();
         if let Some(chart) = &self.chart {
             let (note, instrument) = chart.details(self.selected);
@@ -544,8 +546,8 @@ impl Editor {
                         .flex()
                         .flex_shrink_0()
                         .items_center()
-                        .h(px(30.0))
-                        .px(px(10.0))
+                        .h(ui(30.0))
+                        .px(ui(10.0))
                         .rounded(px(theme::RADIUS))
                         .cursor_pointer()
                         .when(active, |row| {
@@ -569,7 +571,7 @@ impl Editor {
                 .child(meta("乐器", "—", false));
             sections = sections.child(
                 div()
-                    .px(px(4.0))
+                    .px(ui(4.0))
                     .text_color(rgb(theme::MUTED))
                     .child("尚无乐段"),
             );
@@ -581,23 +583,23 @@ impl Editor {
             .flex_shrink_0()
             .min_h_0()
             .w(px(width))
-            .gap(px(16.0))
-            .px(px(12.0))
-            .pt(px(12.0))
-            .pb(px(10.0))
+            .gap(ui(16.0))
+            .px(ui(12.0))
+            .pt(ui(12.0))
+            .pb(ui(10.0))
             .border_l_1()
             .border_color(rgb(theme::DIVIDER))
             .child(
                 div()
                     .flex()
                     .flex_col()
-                    .gap(px(8.0))
+                    .gap(ui(8.0))
                     .child(
                         div()
                             .flex()
                             .items_center()
                             .justify_between()
-                            .h(px(17.0))
+                            .h(ui(17.0))
                             .child(eyebrow("地砖信息"))
                             .when(self.chart.is_some(), |row| {
                                 row.child(
@@ -609,8 +611,8 @@ impl Editor {
                                         append,
                                         cx.listener(|editor, _, _, cx| editor.append_tile(cx)),
                                     )
-                                    .h(px(24.0))
-                                    .px(px(6.0)),
+                                    .h(ui(24.0))
+                                    .px(ui(6.0)),
                                 )
                             }),
                     )
@@ -622,7 +624,7 @@ impl Editor {
                     .flex_1()
                     .min_h_0()
                     .flex_col()
-                    .gap(px(8.0))
+                    .gap(ui(8.0))
                     .child(eyebrow("乐段"))
                     .child(sections),
             )
@@ -639,11 +641,11 @@ impl Editor {
         let speed = f32::from(self.speed) / 100.0;
         let controls = div()
             .flex()
-            .h(px(38.0))
+            .h(ui(38.0))
             .flex_shrink_0()
             .items_center()
-            .gap(px(10.0))
-            .px(px(12.0))
+            .gap(ui(10.0))
+            .px(ui(12.0))
             .border_b_1()
             .border_color(rgb(theme::BORDER))
             .child(
@@ -651,7 +653,7 @@ impl Editor {
                     .flex()
                     .flex_shrink_0()
                     .items_center()
-                    .gap(px(6.0))
+                    .gap(ui(6.0))
                     .child(button(
                         "rewind",
                         None,
@@ -672,25 +674,25 @@ impl Editor {
             .child(
                 div()
                     .flex()
-                    .h(px(26.0))
+                    .h(ui(26.0))
                     .flex_shrink_0()
                     .items_center()
-                    .gap(px(7.0))
-                    .px(px(8.0))
+                    .gap(ui(7.0))
+                    .px(ui(8.0))
                     .rounded(px(theme::RADIUS))
                     .border_1()
                     .border_color(rgb(theme::BORDER))
                     .bg(rgb(theme::CARD))
-                    .text_size(px(12.0))
+                    .text_size(ui(12.0))
                     .text_color(rgb(theme::MUTED))
                     .child("倍速")
                     .child(
                         self.slider(cx, "playback-speed", Surface::Speed, speed, enabled)
-                            .w(px(92.0)),
+                            .w(ui(92.0)),
                     )
                     .child(
                         div()
-                            .w(px(34.0))
+                            .w(ui(34.0))
                             .text_right()
                             .font_family(theme::MONO)
                             .text_color(rgb(theme::VALUE))
@@ -700,7 +702,7 @@ impl Editor {
             .child(
                 div()
                     .w(px(1.0))
-                    .h(px(16.0))
+                    .h(ui(16.0))
                     .flex_shrink_0()
                     .bg(rgb(theme::DIVIDER)),
             )
@@ -713,10 +715,10 @@ impl Editor {
                 div()
                     .flex()
                     .items_center()
-                    .gap(px(6.0))
+                    .gap(ui(6.0))
                     .flex_shrink_0()
                     .font_family(theme::MONO)
-                    .text_size(px(12.0))
+                    .text_size(ui(12.0))
                     .text_color(rgb(theme::MUTED))
                     .child(
                         div()
@@ -732,7 +734,7 @@ impl Editor {
         let legend = div()
             .flex()
             .flex_col()
-            .w(px(128.0))
+            .w(ui(128.0))
             .flex_shrink_0()
             .border_r_1()
             .border_color(rgb(theme::BORDER))
@@ -742,8 +744,8 @@ impl Editor {
                     .flex_shrink_0()
                     .flex()
                     .items_center()
-                    .px(px(12.0))
-                    .text_size(px(11.0))
+                    .px(ui(12.0))
+                    .text_size(ui(11.0))
                     .text_color(rgb(theme::MUTED))
                     .child(if separating {
                         "分离音轨中"
@@ -757,12 +759,12 @@ impl Editor {
                     .flex_1()
                     .min_h_0()
                     .items_center()
-                    .gap(px(8.0))
-                    .px(px(12.0))
-                    .text_size(px(12.0))
+                    .gap(ui(8.0))
+                    .px(ui(12.0))
+                    .text_size(ui(12.0))
                     .border_t_1()
                     .border_color(tone(theme::WHITE, 0.04))
-                    .child(div().size(px(6.0)).flex_shrink_0().rounded_full().bg(rgb(
+                    .child(div().size(ui(6.0)).flex_shrink_0().rounded_full().bg(rgb(
                         timeline::TRACK_COLORS[index % timeline::TRACK_COLORS.len()],
                     )))
                     .child(div().min_w_0().truncate().child(track.name.clone()))
@@ -833,7 +835,7 @@ impl Editor {
                         .flex()
                         .items_center()
                         .justify_center()
-                        .text_size(px(12.0))
+                        .text_size(ui(12.0))
                         .text_color(rgb(theme::MUTED))
                         .child("未载入音轨"),
                 )
@@ -868,7 +870,7 @@ impl Editor {
         let area = self.areas[surface as usize].clone();
         div()
             .id(id)
-            .h(px(20.0))
+            .h(ui(20.0))
             .rounded(px(theme::RADIUS))
             .when(enabled, |slider| {
                 slider
@@ -931,15 +933,19 @@ impl Editor {
                         let left = bounds.origin.x + px(SLIDER_THUMB / 2.0);
                         let span = width - px(SLIDER_THUMB);
                         let progress = span * ratio.clamp(0.0, 1.0);
-                        let track =
-                            Bounds::new(point(left, center_y - px(1.5)), size(span, px(3.0)));
-                        rect(window, track, 1.5, rgb(0x2c2b2b).into());
+                        let track_height = ui(3.0);
+                        let track_radius = scaled(1.5);
+                        let track = Bounds::new(
+                            point(left, center_y - track_height / 2.0),
+                            size(span, track_height),
+                        );
+                        rect(window, track, track_radius, rgb(0x2c2b2b).into());
                         if progress > px(0.0) {
-                            let fill = Bounds::new(track.origin, size(progress, px(3.0)));
+                            let fill = Bounds::new(track.origin, size(progress, track_height));
                             rect(
                                 window,
                                 fill,
-                                1.5,
+                                track_radius,
                                 tone(theme::BLUE, if enabled { 1.0 } else { 0.4 }),
                             );
                         }
@@ -951,20 +957,22 @@ impl Editor {
                             ),
                             size(px(SLIDER_THUMB), px(SLIDER_THUMB)),
                         );
+                        let inner_radius = scaled(3.5);
+                        let inner_size = ui(7.0);
                         let inner = Bounds::new(
-                            point(axis - px(3.5), center_y - px(3.5)),
-                            size(px(7.0), px(7.0)),
+                            point(axis - px(inner_radius), center_y - px(inner_radius)),
+                            size(inner_size, inner_size),
                         );
                         rect(
                             window,
                             outer,
-                            5.5,
+                            SLIDER_THUMB / 2.0,
                             tone(theme::BLUE, if enabled { 1.0 } else { 0.35 }),
                         );
                         rect(
                             window,
                             inner,
-                            3.5,
+                            inner_radius,
                             tone(theme::BRIGHT, if enabled { 1.0 } else { 0.35 }),
                         );
                     },
@@ -984,9 +992,9 @@ fn dropped_chart(files: &ExternalPaths) -> Option<&PathBuf> {
 
 fn eyebrow(label: &'static str) -> Div {
     div()
-        .px(px(4.0))
-        .text_size(px(11.0))
-        .line_height(px(16.0))
+        .px(ui(4.0))
+        .text_size(ui(11.0))
+        .line_height(ui(16.0))
         .font_weight(FontWeight::MEDIUM)
         .text_color(rgb(theme::MUTED))
         .child(label)
@@ -995,12 +1003,12 @@ fn eyebrow(label: &'static str) -> Div {
 fn meta(label: &'static str, value: impl Into<SharedString>, numeric: bool) -> Div {
     div()
         .flex()
-        .gap(px(8.0))
+        .gap(ui(8.0))
         .child(
             div()
-                .w(px(60.0))
+                .w(ui(60.0))
                 .flex_shrink_0()
-                .text_size(px(12.0))
+                .text_size(ui(12.0))
                 .text_color(rgb(theme::MUTED))
                 .child(label),
         )
@@ -1083,12 +1091,12 @@ fn button(
     div()
         .id(id)
         .flex()
-        .h(px(26.0))
+        .h(ui(26.0))
         .flex_shrink_0()
         .items_center()
         .justify_center()
-        .when(label.is_some(), |button| button.gap(px(6.0)).px(px(10.0)))
-        .when(label.is_none(), |button| button.w(px(30.0)))
+        .when(label.is_some(), |button| button.gap(ui(6.0)).px(ui(10.0)))
+        .when(label.is_none(), |button| button.w(ui(30.0)))
         .rounded(px(theme::RADIUS))
         .border_1()
         .bg(background)
@@ -1115,7 +1123,7 @@ fn caption(symbol: &'static str, hover: u32) -> Stateful<Div> {
     div()
         .id(symbol)
         .flex()
-        .w(px(42.0))
+        .w(ui(42.0))
         .h_full()
         .items_center()
         .justify_center()

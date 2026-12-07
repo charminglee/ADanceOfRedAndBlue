@@ -65,7 +65,11 @@ fn circle(center: Point<Pixels>, radius: f32) -> Bounds<Pixels> {
 pub fn paint_direction(window: &mut Window, bounds: Bounds<Pixels>, angle: u16, reverse: bool) {
     let center = bounds.center();
     let (sin, cos) = (90.0 - f32::from(angle)).to_radians().sin_cos();
-    let at = |x, y| center + point(px(x * cos - y * sin), px(x * sin + y * cos));
+    let at = |x, y| {
+        let x = theme::scaled(x);
+        let y = theme::scaled(y);
+        center + point(px(x * cos - y * sin), px(x * sin + y * cos))
+    };
     let points = [
         at(-15.2, -22.0),
         at(15.2, -22.0),
@@ -82,20 +86,27 @@ pub fn paint_direction(window: &mut Window, bounds: Bounds<Pixels>, angle: u16, 
         (false, true) => 0xc7dcff,
         (false, false) => 0xfafafa,
     };
-    let mut shadow = PathBuilder::stroke(px(3.0));
+    let mut shadow = PathBuilder::stroke(theme::ui(3.0));
     shadow.add_polygon(&points, true);
     path(window, shadow, tone(theme::CANVAS, 0.78));
     let mut polygon = PathBuilder::fill();
     polygon.add_polygon(&points, true);
     path(window, polygon, rgb(color).into());
     if reverse {
-        let badge = center - point(px(9.0), px(2.0));
-        rect(window, circle(badge, 6.0), 6.0, rgb(theme::WHITE).into());
-        let mut cross = PathBuilder::stroke(px(1.6));
-        cross.move_to(badge + point(px(-2.4), px(-2.4)));
-        cross.line_to(badge + point(px(2.4), px(2.4)));
-        cross.move_to(badge + point(px(-2.4), px(2.4)));
-        cross.line_to(badge + point(px(2.4), px(-2.4)));
+        let badge = center - point(theme::ui(9.0), theme::ui(2.0));
+        let radius = theme::scaled(6.0);
+        rect(
+            window,
+            circle(badge, radius),
+            radius,
+            rgb(theme::WHITE).into(),
+        );
+        let mut cross = PathBuilder::stroke(theme::ui(1.6));
+        let arm = theme::ui(2.4);
+        cross.move_to(badge + point(-arm, -arm));
+        cross.line_to(badge + point(arm, arm));
+        cross.move_to(badge + point(-arm, arm));
+        cross.line_to(badge + point(arm, -arm));
         path(window, cross, rgb(REVERSE).into());
     }
 }
@@ -135,9 +146,9 @@ pub fn paint_tile_numbers(
         }
     }
 
-    let font_size = (camera.scale * 0.2).clamp(9.0, 13.0);
-    let pill_height = px(font_size + 4.0);
-    let pad_x = px(4.0);
+    let font_size = theme::scaled((camera.scale * 0.2).clamp(9.0, 13.0));
+    let pill_height = px(font_size + theme::scaled(4.0));
+    let pad_x = theme::ui(4.0);
     let mut draw_group = |pos: Point<Pixels>, floors: &[usize], active: bool| {
         let label: SharedString = match floors {
             [only] => only.to_string(),
@@ -172,7 +183,7 @@ pub fn paint_tile_numbers(
         rect(
             window,
             pill,
-            3.5,
+            theme::scaled(3.5),
             if active {
                 tone(theme::BLUE, 0.92)
             } else {

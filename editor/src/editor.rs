@@ -28,7 +28,7 @@ mod view;
 use board_preview::BoardPreview;
 use history::History;
 
-const SLIDER_THUMB: f32 = 11.0;
+const SLIDER_THUMB: f32 = crate::theme::scaled(11.0);
 
 #[derive(Clone, Copy)]
 enum Surface {

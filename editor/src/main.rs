@@ -35,7 +35,7 @@ fn main() {
         .with_assets(theme::Icons)
         .run(move |cx: &mut App| {
             let preferred = size(px(1440.0), px(900.0));
-            let minimum = size(px(740.0), px(540.0));
+            let minimum = size(theme::ui(740.0), theme::ui(540.0));
             let initial = cx.primary_display().map_or(preferred, |display| {
                 let available = display.bounds().size;
                 size(

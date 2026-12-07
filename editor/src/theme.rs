@@ -27,7 +27,16 @@ pub const ERROR: u32 = 0xff8289;
 pub const CLOSE: u32 = 0xc42b1c;
 pub const ORB_RED: u32 = 0xff3b4d;
 pub const ORB_BLUE: u32 = 0x3dadff;
-pub const RADIUS: f32 = 6.0;
+pub const UI_SCALE: f32 = 1.2;
+pub const RADIUS: f32 = scaled(6.0);
+
+pub const fn scaled(value: f32) -> f32 {
+    value * UI_SCALE
+}
+
+pub fn ui(value: f32) -> Pixels {
+    px(scaled(value))
+}
 
 pub const FONT: &str = if cfg!(target_os = "windows") {
     "Segoe UI"
@@ -70,7 +79,7 @@ pub fn path(window: &mut Window, builder: PathBuilder, color: Hsla) {
 pub fn icon(name: &'static str, size: f32, color: u32) -> Svg {
     svg()
         .path(name)
-        .size(px(size))
+        .size(ui(size))
         .flex_shrink_0()
         .text_color(rgb(color))
 }
