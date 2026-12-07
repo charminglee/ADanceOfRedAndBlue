@@ -43,7 +43,9 @@ WORLDS = (
     {
         'id': "classical",
         'name': "古典",
-        'charts': (),
+        'charts': (
+            ("Get After It", "adrb_scripts.lib.charts.get_after_it"),
+        ),
     },
 )
 

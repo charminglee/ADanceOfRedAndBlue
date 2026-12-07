@@ -220,6 +220,61 @@
                     "stream": false
                 }
             ]
+        },
+        "adrb.chart.get_after_it.0": {
+            "category": "record",
+            "min_distance": 1,
+            "max_distance": 16,
+            "sounds": [
+                {
+                    "name": "sounds/adrb/get_after_it/0",
+                    "stream": false
+                }
+            ]
+        },
+        "adrb.chart.get_after_it.147": {
+            "category": "record",
+            "min_distance": 1,
+            "max_distance": 16,
+            "sounds": [
+                {
+                    "name": "sounds/adrb/get_after_it/147",
+                    "stream": false
+                }
+            ]
+        },
+        "adrb.chart.get_after_it.310": {
+            "category": "record",
+            "min_distance": 1,
+            "max_distance": 16,
+            "sounds": [
+                {
+                    "name": "sounds/adrb/get_after_it/310",
+                    "stream": false
+                }
+            ]
+        },
+        "adrb.chart.get_after_it.408": {
+            "category": "record",
+            "min_distance": 1,
+            "max_distance": 16,
+            "sounds": [
+                {
+                    "name": "sounds/adrb/get_after_it/408",
+                    "stream": false
+                }
+            ]
+        },
+        "adrb.chart.get_after_it.569": {
+            "category": "record",
+            "min_distance": 1,
+            "max_distance": 16,
+            "sounds": [
+                {
+                    "name": "sounds/adrb/get_after_it/569",
+                    "stream": false
+                }
+            ]
         }
     }
 }
