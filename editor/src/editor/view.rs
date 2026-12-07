@@ -151,92 +151,117 @@ impl Editor {
             .border_b_1()
             .border_color(rgb(theme::DIVIDER))
             .child(title)
-            .child(button(
-                "new-chart",
-                Some("新建"),
-                None,
-                ButtonStyle::Outline,
-                self.job.is_none(),
-                cx.listener(|editor, _, window, cx| {
-                    editor.file_action(FileAction::New, window, cx)
-                }),
-            ))
-            .child(button(
-                "open-chart",
-                Some(if self.job == Some(Job::Open) {
-                    "打开中"
-                } else {
-                    "打开"
-                }),
-                None,
-                ButtonStyle::Outline,
-                self.job.is_none(),
-                cx.listener(|editor, _, window, cx| {
-                    editor.file_action(FileAction::Open(None), window, cx)
-                }),
-            ))
-            .child(button(
-                "undo",
-                None,
-                Some("undo"),
-                ButtonStyle::Outline,
-                ready && !self.playtest && self.history.can_undo(),
-                cx.listener(|editor, _, _, cx| editor.undo(cx)),
-            ))
-            .child(button(
-                "redo",
-                None,
-                Some("redo"),
-                ButtonStyle::Outline,
-                ready && !self.playtest && self.history.can_redo(),
-                cx.listener(|editor, _, _, cx| editor.redo(cx)),
-            ))
-            .child(button(
-                "tile-numbers",
-                Some("砖号"),
-                Some("hash"),
-                if self.show_tile_numbers {
-                    ButtonStyle::Selected
-                } else {
-                    ButtonStyle::Outline
-                },
-                self.chart.is_some() && !self.playtest,
-                cx.listener(|editor, _, _, cx| editor.toggle_tile_numbers(cx)),
-            ))
-            .child(button(
-                "playtest",
-                Some("试玩"),
-                Some("gamepad"),
-                if self.playtest {
-                    ButtonStyle::Selected
-                } else {
-                    ButtonStyle::Outline
-                },
-                ready,
-                cx.listener(|editor, _, window, cx| editor.toggle_playtest(window, cx)),
-            ))
-            .child(button(
-                "save",
-                Some(if self.saved.is_some() {
-                    "已保存"
-                } else if self.job == Some(Job::Save) {
-                    "保存中"
-                } else {
-                    "保存"
-                }),
-                Some(if self.saved.is_some() {
-                    "check"
-                } else {
-                    "save"
-                }),
-                if self.saved.is_some() {
-                    ButtonStyle::Saved
-                } else {
-                    ButtonStyle::Outline
-                },
-                ready,
-                cx.listener(|editor, _, window, cx| editor.save(window, cx)),
-            ));
+            .child(
+                div()
+                    .flex()
+                    .flex_shrink_0()
+                    .items_center()
+                    .gap(ui(4.0))
+                    .child(button(
+                        "new-chart",
+                        None,
+                        Some("file-plus"),
+                        ButtonStyle::Outline,
+                        self.job.is_none(),
+                        cx.listener(|editor, _, window, cx| {
+                            editor.file_action(FileAction::New, window, cx)
+                        }),
+                    ))
+                    .child(button(
+                        "open-chart",
+                        None,
+                        Some("folder-open"),
+                        ButtonStyle::Outline,
+                        self.job.is_none(),
+                        cx.listener(|editor, _, window, cx| {
+                            editor.file_action(FileAction::Open(None), window, cx)
+                        }),
+                    ))
+                    .child(button(
+                        "save",
+                        None,
+                        Some(if self.saved.is_some() {
+                            "check"
+                        } else {
+                            "save"
+                        }),
+                        if self.saved.is_some() {
+                            ButtonStyle::Saved
+                        } else {
+                            ButtonStyle::Outline
+                        },
+                        ready,
+                        cx.listener(|editor, _, window, cx| editor.save(window, cx)),
+                    )),
+            )
+            .child(
+                div()
+                    .w(px(1.0))
+                    .h(ui(16.0))
+                    .flex_shrink_0()
+                    .bg(rgb(theme::DIVIDER)),
+            )
+            .child(
+                div()
+                    .flex()
+                    .flex_shrink_0()
+                    .items_center()
+                    .gap(ui(4.0))
+                    .child(button(
+                        "undo",
+                        None,
+                        Some("undo"),
+                        ButtonStyle::Outline,
+                        ready && !self.playtest && self.history.can_undo(),
+                        cx.listener(|editor, _, _, cx| editor.undo(cx)),
+                    ))
+                    .child(button(
+                        "redo",
+                        None,
+                        Some("redo"),
+                        ButtonStyle::Outline,
+                        ready && !self.playtest && self.history.can_redo(),
+                        cx.listener(|editor, _, _, cx| editor.redo(cx)),
+                    )),
+            )
+            .child(
+                div()
+                    .w(px(1.0))
+                    .h(ui(16.0))
+                    .flex_shrink_0()
+                    .bg(rgb(theme::DIVIDER)),
+            )
+            .child(
+                div()
+                    .flex()
+                    .flex_shrink_0()
+                    .items_center()
+                    .gap(ui(4.0))
+                    .child(button(
+                        "tile-numbers",
+                        None,
+                        Some("hash"),
+                        if self.show_tile_numbers {
+                            ButtonStyle::Selected
+                        } else {
+                            ButtonStyle::Outline
+                        },
+                        self.chart.is_some() && !self.playtest,
+                        cx.listener(|editor, _, _, cx| editor.toggle_tile_numbers(cx)),
+                    ))
+                    .child(button(
+                        "playtest",
+                        None,
+                        Some("gamepad"),
+                        if self.playtest {
+                            ButtonStyle::Selected
+                        } else {
+                            ButtonStyle::Outline
+                        },
+                        ready,
+                        cx.listener(|editor, _, window, cx| editor.toggle_playtest(window, cx)),
+                    )),
+            );
 
         #[cfg(target_os = "windows")]
         {
