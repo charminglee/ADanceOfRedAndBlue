@@ -92,6 +92,14 @@ impl AssetSource for Icons {
                 false,
                 r#"<rect x="3" y="2.5" width="2.1" height="11" rx=".7"/><path d="M13 3.2a.75.75 0 0 0-1.15-.63l-6.3 4.8a.75.75 0 0 0 0 1.26l6.3 4.8A.75.75 0 0 0 13 12.8V3.2Z"/>"#,
             ),
+            "undo" => (
+                true,
+                r#"<path d="M5.6 3.2 2.8 6l2.8 2.8"/><path d="M3.2 6h6.3a3.3 3.3 0 1 1 0 6.6H6.2"/>"#,
+            ),
+            "redo" => (
+                true,
+                r#"<path d="M10.4 3.2 13.2 6l-2.8 2.8"/><path d="M12.8 6H6.5a3.3 3.3 0 1 0 0 6.6h3.3"/>"#,
+            ),
             "gamepad" => (
                 true,
                 r#"<rect x="2" y="4.5" width="12" height="7" rx="3.2"/><path d="M5.5 6.8v2.4M4.3 8h2.4"/><circle cx="10.6" cy="7.3" r=".6" fill="white" stroke="none"/><circle cx="11.8" cy="8.7" r=".6" fill="white" stroke="none"/>"#,

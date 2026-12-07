@@ -171,6 +171,22 @@ impl Editor {
                 }),
             ))
             .child(button(
+                "undo",
+                None,
+                Some("undo"),
+                ButtonStyle::Outline,
+                ready && !self.playtest && self.history.can_undo(),
+                cx.listener(|editor, _, _, cx| editor.undo(cx)),
+            ))
+            .child(button(
+                "redo",
+                None,
+                Some("redo"),
+                ButtonStyle::Outline,
+                ready && !self.playtest && self.history.can_redo(),
+                cx.listener(|editor, _, _, cx| editor.redo(cx)),
+            ))
+            .child(button(
                 "playtest",
                 Some("试玩"),
                 Some("gamepad"),

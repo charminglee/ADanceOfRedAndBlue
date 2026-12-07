@@ -19,11 +19,13 @@ use crate::{
 };
 
 mod board_preview;
+mod history;
 #[cfg(target_os = "windows")]
 mod titlebar;
 mod view;
 
 use board_preview::BoardPreview;
+use history::History;
 
 const SLIDER_THUMB: f32 = 11.0;
 
@@ -59,6 +61,13 @@ enum Job {
     Save,
 }
 
+#[derive(Clone, Copy)]
+enum EditTransition {
+    Edit { jump: Option<usize> },
+    Undo,
+    Redo,
+}
+
 pub struct Editor {
     focus: FocusHandle,
     board_focus: FocusHandle,
@@ -72,6 +81,7 @@ pub struct Editor {
     preview: BoardPreview,
     selected: usize,
     show_wheel: bool,
+    history: History,
     tracks: Arc<[Track]>,
     audio: Playback,
     time: f64,
@@ -125,6 +135,7 @@ impl Editor {
             preview: BoardPreview::new(cx),
             selected: 0,
             show_wheel: false,
+            history: History::new(),
             tracks: Arc::from([]),
             audio: Playback::new(),
             time: 0.0,
@@ -208,6 +219,7 @@ impl Editor {
         &mut self,
         chart: Chart,
         tracks: Vec<Track>,
+        saved: bool,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -219,6 +231,7 @@ impl Editor {
         self.playtest = false;
         self.selected = 0;
         self.show_wheel = true;
+        self.history.reset(saved);
         self.camera = Camera {
             center: chart.steps[0].center,
             scale: 66.0,
@@ -226,7 +239,7 @@ impl Editor {
         self.chart = Some(chart);
         self.replace_preview_chart(Some(window), cx);
         self.tracks = tracks.into();
-        self.dirty = false;
+        self.dirty = self.history.is_dirty();
         self.saved = None;
         self.message = None;
     }
@@ -285,8 +298,7 @@ impl Editor {
                         editor.job = None;
                         match result {
                             Ok(Some((chart, tracks, warning))) => {
-                                editor.use_chart(chart, tracks, window, cx);
-                                editor.dirty = new;
+                                editor.use_chart(chart, tracks, !new, window, cx);
                                 editor.message = warning.map(Into::into);
                                 window.focus(&editor.board_focus);
                             }
@@ -396,7 +408,8 @@ impl Editor {
                             }
                             chart.path = Some(path);
                         }
-                        editor.dirty = false;
+                        editor.history.mark_saved();
+                        editor.dirty = editor.history.is_dirty();
                         editor.message = None;
                         let saved = Instant::now();
                         editor.saved = Some(saved);
@@ -536,7 +549,7 @@ impl Editor {
         if let Some(chart) = &self.chart
             && let Some(source) = chart.redirected(self.selected, angle)
         {
-            self.edit_chart(source, None, cx);
+            self.apply_chart(source, EditTransition::Edit { jump: None }, cx);
         }
     }
 
@@ -545,12 +558,37 @@ impl Editor {
             return;
         }
         if let Some(chart) = &self.chart {
-            self.edit_chart(chart.extended(), Some(chart.steps.len()), cx);
+            self.apply_chart(
+                chart.extended(),
+                EditTransition::Edit {
+                    jump: Some(chart.steps.len()),
+                },
+                cx,
+            );
         }
     }
 
-    fn edit_chart(&mut self, source: Value, jump: Option<usize>, cx: &mut Context<Self>) {
+    fn undo(&mut self, cx: &mut Context<Self>) {
+        if self.job.is_some() || self.playtest || self.chart.is_none() {
+            return;
+        }
+        if let Some(source) = self.history.peek_undo() {
+            self.apply_chart(source, EditTransition::Undo, cx);
+        }
+    }
+
+    fn redo(&mut self, cx: &mut Context<Self>) {
+        if self.job.is_some() || self.playtest || self.chart.is_none() {
+            return;
+        }
+        if let Some(source) = self.history.peek_redo() {
+            self.apply_chart(source, EditTransition::Redo, cx);
+        }
+    }
+
+    fn apply_chart(&mut self, source: Value, transition: EditTransition, cx: &mut Context<Self>) {
         let path = self.chart.as_ref().and_then(|chart| chart.path.clone());
+        let previous_selected = self.selected;
         self.job = Some(Job::Edit);
         let renderer = self.preview.renderer.clone();
         cx.spawn(async move |editor, cx| {
@@ -560,19 +598,54 @@ impl Editor {
                 match result {
                     Ok(steps) => {
                         let chart = Chart::from_source(source, path, steps);
+                        let restored = if let Some(previous) = &editor.chart {
+                            match transition {
+                                EditTransition::Edit { .. } => {
+                                    editor.history.record(&previous.source, previous_selected);
+                                    None
+                                }
+                                EditTransition::Undo => editor
+                                    .history
+                                    .commit_undo(&previous.source, previous_selected),
+                                EditTransition::Redo => editor
+                                    .history
+                                    .commit_redo(&previous.source, previous_selected),
+                            }
+                        } else {
+                            None
+                        };
                         editor.chart = Some(chart);
-                        editor.dirty = true;
+                        editor.dirty = editor.history.is_dirty();
                         editor.saved = None;
                         editor.message = None;
                         editor.replace_preview_chart(None, cx);
-                        if let Some(floor) = jump {
-                            editor.show_wheel = true;
-                            editor.jump(floor, cx);
-                        } else if !editor.playing {
-                            let chart = editor.chart.as_ref().unwrap();
-                            editor.time = chart.steps[editor.selected].time.max(0.0);
-                        } else {
-                            editor.time = editor.time.min(editor.duration());
+                        match transition {
+                            EditTransition::Edit { jump: Some(floor) } => {
+                                editor.show_wheel = true;
+                                editor.jump(floor, cx);
+                            }
+                            EditTransition::Edit { jump: None } => {
+                                if !editor.playing {
+                                    let chart = editor.chart.as_ref().unwrap();
+                                    editor.selected = editor.selected.min(chart.steps.len() - 1);
+                                    editor.time = chart.steps[editor.selected].time.max(0.0);
+                                } else {
+                                    editor.time = editor.time.min(editor.duration());
+                                }
+                            }
+                            EditTransition::Undo | EditTransition::Redo => {
+                                let chart = editor.chart.as_ref().unwrap();
+                                let target = restored.unwrap_or(editor.selected);
+                                editor.selected = target.min(chart.steps.len() - 1);
+                                if !editor.playing {
+                                    let step = &chart.steps[editor.selected];
+                                    editor.time = step.time.max(0.0);
+                                    editor.camera.center = step.center;
+                                } else {
+                                    editor.time = editor.time.min(editor.duration());
+                                    editor.sync_audio();
+                                }
+                            }
                         }
                     }
                     Err(error) => editor.message = Some(error.into()),
@@ -587,14 +660,18 @@ impl Editor {
     fn key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let key = event.keystroke.key.as_str();
         let modifiers = event.keystroke.modifiers;
-        if modifiers.control || modifiers.platform {
-            if event.is_held {
-                return;
-            }
+        if (modifiers.control || modifiers.platform) && !modifiers.alt {
             match key {
-                "n" => self.file_action(FileAction::New, window, cx),
-                "o" => self.file_action(FileAction::Open(None), window, cx),
-                "s" => self.save(cx),
+                "n" if !event.is_held && !modifiers.shift => {
+                    self.file_action(FileAction::New, window, cx)
+                }
+                "o" if !event.is_held && !modifiers.shift => {
+                    self.file_action(FileAction::Open(None), window, cx)
+                }
+                "s" if !event.is_held && !modifiers.shift => self.save(cx),
+                "z" if modifiers.shift => self.redo(cx),
+                "z" => self.undo(cx),
+                "y" if !modifiers.shift => self.redo(cx),
                 _ => return,
             }
         } else if !modifiers.alt {
