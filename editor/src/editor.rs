@@ -21,6 +21,7 @@ use crate::{
 
 mod board_preview;
 mod history;
+mod reload;
 pub(crate) mod state;
 #[cfg(target_os = "windows")]
 mod titlebar;
@@ -194,6 +195,7 @@ pub struct Editor {
     logo_hovered: bool,
     logo_hover_t: f32,
     logo_hover_at: Option<Instant>,
+    reload: Option<reload::ReloadState>,
     message: Option<SharedString>,
 }
 
@@ -259,6 +261,7 @@ impl Editor {
             logo_hovered: false,
             logo_hover_t: 0.0,
             logo_hover_at: None,
+            reload: None,
             message,
         }
     }
@@ -279,7 +282,7 @@ impl Editor {
     }
 
     fn file_action(&mut self, action: FileAction, window: &mut Window, cx: &mut Context<Self>) {
-        if self.job.is_some() {
+        if self.job.is_some() || self.is_reloading() {
             return;
         }
         if !self.dirty {
@@ -324,58 +327,9 @@ impl Editor {
             FileAction::New => self.open(None, true, window, cx),
             FileAction::Open(path) => self.open(path, false, window, cx),
             FileAction::Close => window.remove_window(),
-            FileAction::Rebuild => self.rebuild_and_restart(window),
+            FileAction::Rebuild => self.start_fullscreen_reload(window, cx),
         }
         cx.notify();
-    }
-
-    fn rebuild_and_restart(&mut self, window: &mut Window) {
-        #[cfg(target_os = "windows")]
-        {
-            use std::os::windows::process::CommandExt;
-
-            const CREATE_NEW_CONSOLE: u32 = 0x0000_0010;
-
-            let Some(script) = find_release_script() else {
-                self.message = Some("未找到 release.cmd，无法重新编译".into());
-                return;
-            };
-            let exe = script
-                .parent()
-                .unwrap_or_else(|| Path::new("."))
-                .join("release")
-                .join("adrb-chart-studio.exe");
-            let pid = std::process::id();
-            let quote = |path: &Path| format!("'{}'", path.to_string_lossy().replace('\'', "''"));
-            let command = format!(
-                "Wait-Process -Id {pid} -ErrorAction SilentlyContinue; \
-                 & {script}; \
-                 if ($LASTEXITCODE -eq 0) {{ \
-                     Start-Process -FilePath {exe}; \
-                 }} else {{ \
-                     Write-Host ''; \
-                     Write-Host '重新编译失败，按任意键关闭...' -ForegroundColor Red; \
-                     [Console]::ReadKey($true) | Out-Null; \
-                 }}",
-                script = quote(&script),
-                exe = quote(&exe),
-            );
-            match std::process::Command::new("pwsh")
-                .args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", &command])
-                .creation_flags(CREATE_NEW_CONSOLE)
-                .spawn()
-            {
-                Ok(_) => window.remove_window(),
-                Err(error) => {
-                    self.message = Some(format!("启动重新编译失败 · {error}").into());
-                }
-            }
-        }
-        #[cfg(not(target_os = "windows"))]
-        {
-            let _ = window;
-            self.message = Some("仅支持在 Windows 下执行 release.cmd 重新编译".into());
-        }
     }
 
     pub(super) fn window_title(&self) -> String {
@@ -829,8 +783,12 @@ impl Editor {
         cx.notify();
     }
 
-    fn advance(&mut self, window: &Window) {
+    fn advance(&mut self, window: &mut Window) {
         self.advance_logo(window);
+        self.advance_reload(window);
+        if self.is_reloading() {
+            return;
+        }
         if !self.playing || self.speed == 0 || matches!(self.drag, Some(Drag::Scrub(_))) {
             return;
         }
@@ -865,7 +823,7 @@ impl Editor {
     }
 
     fn advance_logo(&mut self, window: &Window) {
-        let target = if self.logo_hovered && self.job.is_none() {
+        let target = if self.logo_hovered && self.job.is_none() && !self.is_reloading() {
             1.0
         } else {
             0.0
@@ -1036,6 +994,9 @@ impl Editor {
     }
 
     fn key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        if self.is_reloading() {
+            return;
+        }
         let key = event.keystroke.key.as_str();
         let modifiers = event.keystroke.modifiers;
         if (modifiers.control || modifiers.platform) && !modifiers.alt {
@@ -1112,6 +1073,9 @@ impl Editor {
     }
 
     fn key_up(&mut self, event: &KeyUpEvent, _: &mut Window, cx: &mut Context<Self>) {
+        if self.is_reloading() {
+            return;
+        }
         if self.playtest
             && self.playing
             && self.speed > 0
