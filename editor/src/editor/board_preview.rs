@@ -3,12 +3,13 @@ use std::sync::Arc;
 use gpui::{Bounds, Context, Pixels, RenderImage, SharedString, Window, point, px, size};
 
 use super::{Editor, Job, Surface};
-use crate::preview::{FrameRequest, FrameView, Preview};
+use crate::preview::{FrameRequest, FrameView, Preview, ViewCamera};
 
 pub(super) struct BoardPreview {
     pub renderer: Preview,
     pub startup: Option<Result<(), SharedString>>,
     pub image: Option<Arc<RenderImage>>,
+    pub camera: Option<ViewCamera>,
     pub error: Option<SharedString>,
     pending: bool,
     last_view: Option<FrameView>,
@@ -36,6 +37,7 @@ impl BoardPreview {
             renderer,
             startup: None,
             image: None,
+            camera: None,
             error: None,
             pending: false,
             last_view: None,
@@ -75,6 +77,7 @@ impl Editor {
         if let Some(image) = self.preview.image.take() {
             cx.drop_image(image, window);
         }
+        self.preview.camera = None;
         self.preview.error = None;
         self.preview.generation += 1;
         self.preview.restart();
@@ -93,7 +96,8 @@ impl Editor {
             return;
         }
         let half_height = (height * window.scale_factor() * 0.5).round().max(1.0) as u32;
-        let camera = (!self.playtest).then(|| {
+        let use_mod_camera = self.playtest || self.preview_camera;
+        let camera = (!use_mod_camera).then(|| {
             // Map the editor's center to the screen shader's authored-camera origin (0.5, 0.515).
             let tiles = height / self.camera.scale;
             let [x, y] = self.camera.center;
@@ -127,10 +131,11 @@ impl Editor {
                         preview.pending = false;
                         if preview.generation == generation {
                             match result {
-                                Ok(image) => {
-                                    if let Some(old) = preview.image.replace(image) {
+                                Ok(output) => {
+                                    if let Some(old) = preview.image.replace(output.image) {
                                         let _ = window.drop_image(old);
                                     }
+                                    preview.camera = Some(output.camera);
                                     preview.error = None;
                                 }
                                 Err(error) => {

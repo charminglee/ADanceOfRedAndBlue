@@ -14,7 +14,7 @@ use serde_json::Value;
 
 use crate::{
     audio::{Playback, Track},
-    board::{Camera, DIRECTIONS},
+    board::{self, Camera, DIRECTIONS},
     chart::{self, Chart},
     timeline::TimelineView,
 };
@@ -175,6 +175,7 @@ pub struct Editor {
     selected: usize,
     show_wheel: bool,
     show_tile_numbers: bool,
+    preview_camera: bool,
     history: History,
     tracks: Arc<[Track]>,
     muted_tracks: Vec<bool>,
@@ -239,6 +240,7 @@ impl Editor {
             selected: 0,
             show_wheel: false,
             show_tile_numbers: false,
+            preview_camera: true,
             history: History::new(),
             tracks: Arc::from([]),
             muted_tracks: Vec::new(),
@@ -399,6 +401,7 @@ impl Editor {
         self.playtest = false;
         self.selected = 0;
         self.show_wheel = !saved;
+        self.preview_camera = saved;
         self.history.reset(saved);
         self.camera = Camera {
             center: chart.steps[0].center,
@@ -789,6 +792,32 @@ impl Editor {
         cx.notify();
     }
 
+    fn toggle_preview_camera(&mut self, cx: &mut Context<Self>) {
+        if self.chart.is_none() || self.playtest {
+            return;
+        }
+        if self.preview_camera {
+            self.sync_free_camera();
+        } else {
+            self.preview_camera = true;
+            self.show_wheel = false;
+        }
+        cx.notify();
+    }
+
+    fn sync_free_camera(&mut self) {
+        if !self.preview_camera {
+            return;
+        }
+        let bounds = self.areas[Surface::Board as usize].get();
+        if let Some(view) = self.preview.camera
+            && let Some(camera) = board::free_camera_from_view(view, bounds)
+        {
+            self.camera = camera;
+        }
+        self.preview_camera = false;
+    }
+
     fn toggle_playtest(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.chart.is_none() {
             return;
@@ -822,7 +851,7 @@ impl Editor {
         if self.tracks.is_empty() && floor != previous_floor && !chart.steps[floor].midspin {
             self.audio.hit(floor.is_multiple_of(4));
         }
-        if self.drag.is_none() {
+        if !self.preview_camera && !self.playtest && self.drag.is_none() {
             let follow = 1.0 - (-7.7 * dt as f32).exp();
             for (center, target) in self.camera.center.iter_mut().zip(chart.steps[floor].center) {
                 *center += (target - *center) * follow;
@@ -894,6 +923,7 @@ impl Editor {
         if self.job.is_some() || self.playtest {
             return;
         }
+        self.sync_free_camera();
         if let Some(chart) = &self.chart
             && let Some(source) = chart.redirected(self.selected, angle)
         {
@@ -905,6 +935,7 @@ impl Editor {
         if self.job.is_some() || self.playtest {
             return;
         }
+        self.sync_free_camera();
         if let Some(chart) = &self.chart {
             self.apply_chart(
                 chart.extended(),
@@ -1092,6 +1123,10 @@ impl Editor {
     }
 
     fn zoom(&mut self, inward: bool, cx: &mut Context<Self>) {
+        if self.playtest {
+            return;
+        }
+        self.sync_free_camera();
         self.camera.scale =
             (self.camera.scale * if inward { 1.12 } else { 0.89 }).clamp(24.0, 130.0);
         cx.notify();
@@ -1209,11 +1244,22 @@ impl Editor {
                 let moved_now = offset.x.abs() + offset.y.abs() > px(3.0);
                 *moved |= moved_now;
                 if *moved {
-                    let delta = event.position - *last;
-                    self.camera.center[0] -= f32::from(delta.x) / self.camera.scale;
-                    self.camera.center[1] -= f32::from(delta.y) / self.camera.scale;
-                    *last = event.position;
-                    cx.notify();
+                    if !self.playtest {
+                        let bounds = self.areas[Surface::Board as usize].get();
+                        if self.preview_camera {
+                            if let Some(view) = self.preview.camera
+                                && let Some(camera) = board::free_camera_from_view(view, bounds)
+                            {
+                                self.camera = camera;
+                            }
+                            self.preview_camera = false;
+                        }
+                        let delta = event.position - *last;
+                        self.camera.center[0] -= f32::from(delta.x) / self.camera.scale;
+                        self.camera.center[1] -= f32::from(delta.y) / self.camera.scale;
+                        *last = event.position;
+                        cx.notify();
+                    }
                 }
             }
             Some(Drag::Scrub(surface)) => {
@@ -1240,15 +1286,27 @@ impl Editor {
         match self.drag.take() {
             Some(Drag::Pan { moved: false, .. }) if !self.playtest => {
                 let bounds = self.areas[Surface::Board as usize].get();
-                if let Some(chart) = &self.chart {
-                    if bounds.contains(&event.position)
-                        && let Some(floor) = self.camera.pick(&chart.steps, bounds, event.position)
-                    {
-                        self.selected = floor;
-                        self.show_wheel = !self.playing;
+                let picked = self.chart.as_ref().and_then(|chart| {
+                    bounds.contains(&event.position).then(|| {
+                        if self.preview_camera
+                            && let Some(view) = self.preview.camera
+                        {
+                            board::pick_view(view, &chart.steps, bounds, event.position)
+                        } else {
+                            self.camera.pick(&chart.steps, bounds, event.position)
+                        }
+                    })?
+                });
+                if let Some(floor) = picked {
+                    self.selected = floor;
+                    if !self.playing {
+                        self.sync_free_camera();
+                        self.show_wheel = true;
                     } else {
                         self.show_wheel = false;
                     }
+                } else {
+                    self.show_wheel = false;
                 }
             }
             Some(Drag::Scrub(surface)) => {

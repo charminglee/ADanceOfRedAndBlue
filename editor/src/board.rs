@@ -4,6 +4,7 @@ use gpui::{
 };
 
 use crate::chart::Step;
+use crate::preview::ViewCamera;
 use crate::theme::{self, path, rect, tone};
 
 pub const DIRECTIONS: [(char, u16); 8] = [
@@ -18,6 +19,59 @@ pub const DIRECTIONS: [(char, u16); 8] = [
 ];
 
 const REVERSE: u32 = 0xe13244;
+
+pub fn project_view(view: ViewCamera, world: [f32; 2], bounds: Bounds<Pixels>) -> Point<Pixels> {
+    let dx = world[0] - view.focus[0];
+    let dy = -world[1] - view.focus[1];
+    let (sin, cos) = view.rotation.to_radians().sin_cos();
+    let local_x = cos * dx + sin * dy;
+    let local_y = -sin * dx + cos * dy;
+    let u = view.origin[0] + (local_x / view.zoom) * view.grid_scale[0];
+    let v = view.origin[1] + (local_y / view.zoom) * view.grid_scale[1];
+    point(
+        bounds.left() + bounds.size.width * u,
+        bounds.top() + bounds.size.height * v,
+    )
+}
+
+pub fn pick_view(
+    view: ViewCamera,
+    steps: &[Step],
+    bounds: Bounds<Pixels>,
+    position: Point<Pixels>,
+) -> Option<usize> {
+    if view.zoom <= 0.0 {
+        return None;
+    }
+    let scale = f32::from(bounds.size.height) * view.grid_scale[1].abs() / view.zoom;
+    let mut nearest = None;
+    let mut distance = scale * 0.72;
+    for (floor, step) in steps.iter().enumerate() {
+        let delta = project_view(view, step.center, bounds) - position;
+        let candidate = f32::from(delta.x).hypot(f32::from(delta.y));
+        if candidate < distance {
+            distance = candidate;
+            nearest = Some(floor);
+        }
+    }
+    nearest
+}
+
+pub fn free_camera_from_view(view: ViewCamera, bounds: Bounds<Pixels>) -> Option<Camera> {
+    if view.zoom <= 0.0 || bounds.size.height <= px(0.0) {
+        return None;
+    }
+    let local_x = (0.5 - view.origin[0]) / view.grid_scale[0] * view.zoom;
+    let local_y = (0.5 - view.origin[1]) / view.grid_scale[1] * view.zoom;
+    let (sin, cos) = view.rotation.to_radians().sin_cos();
+    let grid_x = cos * local_x - sin * local_y + view.focus[0];
+    let grid_y = sin * local_x + cos * local_y + view.focus[1];
+    let scale = (f32::from(bounds.size.height) * view.grid_scale[1].abs() / view.zoom).clamp(24.0, 130.0);
+    Some(Camera {
+        center: [grid_x, -grid_y],
+        scale,
+    })
+}
 
 #[derive(Clone, Copy)]
 pub struct Camera {
@@ -117,6 +171,7 @@ pub fn paint_tile_numbers(
     bounds: Bounds<Pixels>,
     steps: &[Step],
     camera: Camera,
+    view: Option<ViewCamera>,
     selected: usize,
 ) {
     let margin = px(10.0);
@@ -129,9 +184,16 @@ pub fn paint_tile_numbers(
     }
 
     let center = bounds.center();
+    let active_view = view.filter(|view| view.zoom > 0.0);
+    let tile_scale = active_view
+        .map(|view| f32::from(bounds.size.height) * view.grid_scale[1].abs() / view.zoom)
+        .unwrap_or(camera.scale);
     let mut groups: Vec<(Point<Pixels>, Vec<usize>)> = Vec::new();
     for (floor, step) in steps.iter().enumerate() {
-        let pos = center + camera.offset(step.center);
+        let pos = match active_view {
+            Some(view) => project_view(view, step.center, bounds),
+            None => center + camera.offset(step.center),
+        };
         if pos.x < left || pos.x > right || pos.y < top || pos.y > bottom {
             continue;
         }
@@ -146,7 +208,7 @@ pub fn paint_tile_numbers(
         }
     }
 
-    let font_size = theme::scaled((camera.scale * 0.2).clamp(9.0, 13.0));
+    let font_size = theme::scaled((tile_scale * 0.2).clamp(9.0, 13.0));
     let pill_height = px(font_size + theme::scaled(4.0));
     let pad_x = theme::ui(4.0);
     let mut draw_group = |pos: Point<Pixels>, floors: &[usize], active: bool| {

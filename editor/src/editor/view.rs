@@ -108,7 +108,7 @@ impl Editor {
         let t = self.logo_hover_t;
         let eased = t * t * (3.0 - 2.0 * t);
         let orb_opacity = 1.0 - 0.50 * eased;
-        let reload_size = 13.0 * (0.76 + 0.24 * eased);
+        let reload_size = 15.0 * (0.76 + 0.24 * eased);
         let reload_angle = -std::f32::consts::FRAC_PI_2 * (1.0 - eased);
         let logo = div()
             .id("app-logo-rebuild")
@@ -308,6 +308,18 @@ impl Editor {
                         cx.listener(|editor, _, _, cx| editor.toggle_tile_numbers(cx)),
                     ))
                     .child(button(
+                        "preview-camera",
+                        None,
+                        Some("camera"),
+                        if self.preview_camera {
+                            ButtonStyle::Selected
+                        } else {
+                            ButtonStyle::Outline
+                        },
+                        self.chart.is_some() && !self.playtest,
+                        cx.listener(|editor, _, _, cx| editor.toggle_preview_camera(cx)),
+                    ))
+                    .child(button(
                         "playtest",
                         None,
                         Some("gamepad"),
@@ -368,10 +380,15 @@ impl Editor {
             let image = self.preview.image.clone();
             let steps = chart.steps.clone();
             let camera = self.camera;
+            let preview_view = self.preview_camera.then_some(self.preview.camera).flatten();
             let selected = self.selected;
             let show_tile_numbers = !self.playtest && self.show_tile_numbers;
-            let selection = (!self.playtest && !self.playing && self.show_wheel && image.is_some())
-                .then_some(self.selected);
+            let selection = (!self.playtest
+                && !self.preview_camera
+                && !self.playing
+                && self.show_wheel
+                && image.is_some())
+            .then_some(self.selected);
             let region = self.areas[Surface::Board as usize].clone();
             let mut interaction = div()
                 .id("board")
@@ -422,7 +439,13 @@ impl Editor {
                                     window.paint_image(fitted, Default::default(), image, 0, false);
                                 if show_tile_numbers {
                                     board::paint_tile_numbers(
-                                        window, cx, fitted, &steps, camera, selected,
+                                        window,
+                                        cx,
+                                        fitted,
+                                        &steps,
+                                        camera,
+                                        preview_view,
+                                        selected,
                                     );
                                 }
                             }

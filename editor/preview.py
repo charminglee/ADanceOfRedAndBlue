@@ -14,6 +14,7 @@
 
 
 import json
+import re
 import sys
 import traceback
 from collections import defaultdict
@@ -43,27 +44,99 @@ from adrb_scripts.modules.renderer.view import ScreenView
 
 
 CHART_MODULES = {path.rsplit(".", 1)[-1].casefold(): path for path in TRACK_NUMBERS}
+SCRUB_RESET_GAP = 0.25
+
+
+def _eval_vec2(expression):
+    """
+    解析着色器常量中的二维浮点向量表达式。
+    """
+    values = []
+    for part in expression.split(","):
+        tokens = part.strip().split("/")
+        value = float(tokens[0].strip())
+        for divisor in tokens[1:]:
+            value /= float(divisor.strip())
+        values.append(value)
+    return (values[0], values[1])
+
+
+def _load_screen_layout():
+    """
+    从构建时复制的模组着色器源码读取屏幕原点和网格缩放。
+    """
+    source = (ROOT / "src" / "rp" / "shaders" / "glsl" / "adrb_screen.fragment").read_text(encoding="utf-8")
+    board_origin = _eval_vec2(re.search(r"BOARD_ORIGIN\s*=\s*vec2\(([^)]+)\)", source).group(1))
+    grid_scale = _eval_vec2(re.search(r"BOARD_GRID_SCALE\s*=\s*vec2\(([^)]+)\)", source).group(1))
+    authored_origin = _eval_vec2(re.search(r"authored\s*\?\s*vec2\(([^)]+)\)", source).group(1))
+    return board_origin, authored_origin, grid_scale
+
+
+BOARD_ORIGIN, AUTHORED_ORIGIN, BOARD_GRID_SCALE = _load_screen_layout()
 
 
 class PreviewScreen(ScreenView):
     """
-    在共用街机视图上提供编辑模式的自由镜头。
+    在共用街机视图上记录模组镜头输出并提供编辑模式的自由镜头。
     """
     edit_camera = None
+    view_camera = None
+    _last_mod_camera = None
+
+    def _start_scene(self, chart, camera_track, state):
+        """
+        包装模组镜头采样入口以记录每帧输出的原始镜头参数。
+        """
+        super()._start_scene(chart, camera_track, state)
+        self._last_mod_camera = None
+        if not self.camera:
+            return
+        original_frame = self.camera.frame
+        authored = bool(camera_track)
+
+        def tracked_frame(*args, **kwargs):
+            """
+            透传调用模组镜头并缓存本帧焦点、转角与缩放。
+            """
+            result = original_frame(*args, **kwargs)
+            if authored:
+                focus, rotation, zoom = result
+            else:
+                focus, rotation, zoom = result, 0.0, 1.0
+            self._last_mod_camera = (focus, rotation, zoom, authored)
+            return result
+
+        self.camera.frame = tracked_frame
 
     def frame(self, now, input_offset, calibration_heading, landing=()):
         """
-        在原版提交判定与背景数据前写入编辑模式的镜头。
+        在原版提交判定与背景数据前记录本帧镜头参数，并在编辑模式下写入自由镜头。
         """
         frame = super().frame(now, input_offset, calibration_heading, landing)
-        if not self.edit_camera:
-            return frame
         session, feedback, track, orbit = frame
-        focus, rotation, zoom = self.edit_camera
         size = self.board.chart.layout.tile_size
-        offset = tuple(round(value * size - anchor, 4) for value, anchor in zip(focus, track[:2]))
-        camera = pack_camera_word(rotation, zoom, True)
-        return (session[:2] + (camera, session[3]), feedback, track, orbit[:2] + offset)
+        if self.edit_camera:
+            focus, rotation, zoom = self.edit_camera
+            offset = tuple(round(value * size - anchor, 4) for value, anchor in zip(focus, track[:2]))
+            camera = pack_camera_word(rotation, zoom, True)
+            self.view_camera = {
+                'focus': (float(focus[0]), float(focus[1])),
+                'rotation': float(rotation) % 360.0,
+                'zoom': float(zoom),
+                'origin': AUTHORED_ORIGIN,
+                'grid_scale': BOARD_GRID_SCALE,
+            }
+            return (session[:2] + (camera, session[3]), feedback, track, orbit[:2] + offset)
+
+        focus, rotation, zoom, authored = self._last_mod_camera or ((0.0, 0.0), 0.0, 1.0, False)
+        self.view_camera = {
+            'focus': (float(focus[0]), float(focus[1])),
+            'rotation': float(rotation) % 360.0,
+            'zoom': float(zoom),
+            'origin': AUTHORED_ORIGIN if authored else BOARD_ORIGIN,
+            'grid_scale': BOARD_GRID_SCALE,
+        }
+        return frame
 
 
 class Preview(object):
@@ -95,6 +168,11 @@ class Preview(object):
         if path not in TRACK_NUMBERS:
             self.board.track = tuple((x, y, float(number), word) for x, y, _, word in self.board.track)
         self.camera_track = CameraTrack(self.chart, self.board.tiles) if self.chart.has_camera else None
+        if self.camera_track:
+            # 桌面预览只有街机平面，将默认指向玩家视角的通道直接交给模组 CameraMotion 的街机通道执行。
+            for channel in ('rotation_target', 'shake_target', 'pulse_target'):
+                if getattr(self.camera_track, channel) == "Player":
+                    setattr(self.camera_track, channel, "Arcade")
         self.chart_number = number
         self.run_id = None
         self.last_time = float("-inf")
@@ -166,9 +244,13 @@ class Preview(object):
 
     def frame(self, at, run_id, playtest, camera, inputs):
         """
-        返回模组提交的 uniform，编辑视角可提供独立的镜头位置。
+        返回模组提交的 uniform 与本帧生效的镜头参数，编辑视角可提供独立的自由镜头。
         """
-        if run_id != self.run_id or at < self.last_time:
+        if (
+            run_id != self.run_id
+            or at < self.last_time
+            or (not playtest and self.last_time > float("-inf") and at - self.last_time > SCRUB_RESET_GAP)
+        ):
             self._reset(min(at, inputs[0][0]) if inputs else at, run_id, playtest)
         if playtest:
             for pressed_at, target, edge in inputs:
@@ -189,7 +271,7 @@ class Preview(object):
         self.last_time = at
         self.view.edit_camera = camera
         self.view.draw(at, 0.0, None)
-        return self.view.uniforms
+        return {'uniforms': self.view.uniforms, 'camera': self.view.view_camera}
 
 
 def main():

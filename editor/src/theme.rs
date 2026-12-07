@@ -125,6 +125,10 @@ impl AssetSource for Icons {
                 true,
                 r#"<path d="M6.4 2.5 4.8 13.5M11.2 2.5 9.6 13.5M2.6 6h10.8M2.2 10H13"/>"#,
             ),
+            "camera" => (
+                true,
+                r#"<rect x="2" y="4.2" width="8.6" height="7.6" rx="1.4"/><path d="m10.6 7 3.4-2v6l-3.4-2Z"/>"#,
+            ),
             "volume" => (
                 true,
                 r#"<path d="M2.5 6.2h2.4l3.3-2.9v9.4L4.9 9.8H2.5a.7.7 0 0 1-.7-.7V6.9a.7.7 0 0 1 .7-.7Z"/><path d="M10.7 5.8a3.2 3.2 0 0 1 0 4.4M12.6 4a5.7 5.7 0 0 1 0 8"/>"#,

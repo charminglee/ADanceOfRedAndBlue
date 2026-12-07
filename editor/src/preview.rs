@@ -27,6 +27,20 @@ struct Atlas {
     menu: f32,
 }
 
+#[derive(Clone, Copy, Deserialize)]
+pub struct ViewCamera {
+    pub focus: [f32; 2],
+    pub rotation: f32,
+    pub zoom: f32,
+    pub origin: [f32; 2],
+    pub grid_scale: [f32; 2],
+}
+
+pub struct FrameOutput {
+    pub image: Arc<RenderImage>,
+    pub camera: ViewCamera,
+}
+
 #[derive(Clone, Copy, PartialEq)]
 pub struct FrameView {
     pub size: [u32; 2],
@@ -43,7 +57,7 @@ pub struct FrameRequest {
 
 enum Command {
     Compile(Value, String, Sender<Result<Vec<Step>, String>>),
-    Frame(FrameRequest, Sender<Result<Arc<RenderImage>, String>>),
+    Frame(FrameRequest, Sender<Result<FrameOutput, String>>),
 }
 
 #[derive(Clone)]
@@ -111,11 +125,15 @@ impl Preview {
                             }
                             let output = gpu.as_mut().map_err(|error| error.clone())?;
                             let view = request.view;
-                            let uniforms = host
+                            let payload = host
                                 .as_mut()
                                 .map_err(|error| error.clone())?
                                 .frame(request)?;
-                            output.render(view.size, view.time, uniforms)
+                            let image = output.render(view.size, view.time, payload.uniforms)?;
+                            Ok(FrameOutput {
+                                image,
+                                camera: payload.camera,
+                            })
                         })();
                         let _ = reply.send_blocking(result);
                     }
@@ -138,7 +156,7 @@ impl Preview {
         response.recv().await.map_err(|_| "模组预览已退出")?
     }
 
-    pub async fn frame(&self, frame: FrameRequest) -> Result<Arc<RenderImage>, String> {
+    pub async fn frame(&self, frame: FrameRequest) -> Result<FrameOutput, String> {
         let (reply, response) = async_channel::bounded(1);
         self.0
             .send(Command::Frame(frame, reply))
