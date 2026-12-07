@@ -231,6 +231,13 @@ impl Editor {
         cx.notify();
     }
 
+    pub(super) fn window_title(&self) -> String {
+        match &self.chart {
+            Some(chart) => format!("ADRB Editor - {}", chart.title),
+            None => "ADRB Editor".to_owned(),
+        }
+    }
+
     fn use_chart(
         &mut self,
         chart: Chart,
@@ -254,6 +261,7 @@ impl Editor {
             scale: 66.0,
         };
         self.chart = Some(chart);
+        window.set_window_title(&self.window_title());
         self.replace_preview_chart(Some(window), cx);
         self.tracks = tracks.into();
         self.track_generation += 1;
@@ -418,7 +426,7 @@ impl Editor {
         .detach();
     }
 
-    fn save(&mut self, cx: &mut Context<Self>) {
+    fn save(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.job.is_some() {
             return;
         }
@@ -442,58 +450,66 @@ impl Editor {
         self.job = Some(Job::Save);
         self.show_wheel = false;
         self.saved = None;
-        cx.spawn(async move |editor, cx| {
-            let result = match picker.await {
-                Ok(Ok(Some(path))) => {
-                    background
-                        .spawn(async move {
-                            chart::write_document(&path, &source)?;
-                            Ok(Some(path))
-                        })
-                        .await
-                }
-                Ok(Ok(None)) => Ok(None),
-                Ok(Err(error)) => Err(error.to_string()),
-                Err(_) => Err("无法打开保存对话框".into()),
-            };
-            let _ = editor.update(cx, |editor, cx| {
-                editor.job = None;
-                match result {
-                    Ok(Some(path)) => {
-                        if let Some(chart) = &mut editor.chart {
-                            if chart.source["settings"]["song"]
-                                .as_str()
-                                .is_none_or(|title| title.trim().is_empty())
-                                && let Some(title) = path.file_stem()
-                            {
-                                chart.title = title.to_string_lossy().into_owned();
-                            }
-                            chart.path = Some(path);
-                        }
-                        editor.history.mark_saved();
-                        editor.dirty = editor.history.is_dirty();
-                        editor.message = None;
-                        let saved = Instant::now();
-                        editor.saved = Some(saved);
-                        let timer = cx.background_executor().timer(Duration::from_millis(1200));
-                        cx.spawn(async move |editor, cx| {
-                            timer.await;
-                            let _ = editor.update(cx, |editor, cx| {
-                                if editor.saved == Some(saved) {
-                                    editor.saved = None;
-                                    cx.notify();
-                                }
-                            });
-                        })
-                        .detach();
+        let editor = cx.weak_entity();
+        window
+            .spawn(cx, async move |cx| {
+                let result = match picker.await {
+                    Ok(Ok(Some(path))) => {
+                        background
+                            .spawn(async move {
+                                chart::write_document(&path, &source)?;
+                                Ok(Some(path))
+                            })
+                            .await
                     }
-                    Ok(None) => (),
-                    Err(error) => editor.message = Some(format!("保存谱面失败 · {error}").into()),
-                }
-                cx.notify();
-            });
-        })
-        .detach();
+                    Ok(Ok(None)) => Ok(None),
+                    Ok(Err(error)) => Err(error.to_string()),
+                    Err(_) => Err("无法打开保存对话框".into()),
+                };
+                let _ = cx.update(|window, app| {
+                    let _ = editor.update(app, |editor, cx| {
+                        editor.job = None;
+                        match result {
+                            Ok(Some(path)) => {
+                                if let Some(chart) = &mut editor.chart {
+                                    if chart.source["settings"]["song"]
+                                        .as_str()
+                                        .is_none_or(|title| title.trim().is_empty())
+                                        && let Some(title) = path.file_stem()
+                                    {
+                                        chart.title = title.to_string_lossy().into_owned();
+                                    }
+                                    chart.path = Some(path);
+                                }
+                                window.set_window_title(&editor.window_title());
+                                editor.history.mark_saved();
+                                editor.dirty = editor.history.is_dirty();
+                                editor.message = None;
+                                let saved = Instant::now();
+                                editor.saved = Some(saved);
+                                let timer =
+                                    cx.background_executor().timer(Duration::from_millis(1200));
+                                cx.spawn(async move |editor, cx| {
+                                    timer.await;
+                                    let _ = editor.update(cx, |editor, cx| {
+                                        if editor.saved == Some(saved) {
+                                            editor.saved = None;
+                                            cx.notify();
+                                        }
+                                    });
+                                })
+                                .detach();
+                            }
+                            Ok(None) => (),
+                            Err(error) => {
+                                editor.message = Some(format!("保存谱面失败 · {error}").into())
+                            }
+                        }
+                        cx.notify();
+                    });
+                });
+            })
+            .detach();
         cx.notify();
     }
 
@@ -752,7 +768,7 @@ impl Editor {
                 "o" if !event.is_held && !modifiers.shift => {
                     self.file_action(FileAction::Open(None), window, cx)
                 }
-                "s" if !event.is_held && !modifiers.shift => self.save(cx),
+                "s" if !event.is_held && !modifiers.shift => self.save(window, cx),
                 "z" if modifiers.shift => self.redo(cx),
                 "z" => self.undo(cx),
                 "y" if !modifiers.shift => self.redo(cx),

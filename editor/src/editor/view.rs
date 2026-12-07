@@ -93,10 +93,7 @@ impl Editor {
     }
 
     fn topbar(&self, _window: &Window, cx: &mut Context<Self>) -> Div {
-        let title = self
-            .chart
-            .as_ref()
-            .map_or("谱面编辑器", |chart| &chart.title);
+        let title = self.window_title();
         let ready = self.chart.is_some() && self.job.is_none();
         let title = div()
             .id("titlebar")
@@ -122,7 +119,7 @@ impl Editor {
                     .text_color(rgb(theme::BRIGHT))
                     .text_size(ui(13.0))
                     .font_weight(FontWeight::MEDIUM)
-                    .child(title.to_owned()),
+                    .child(title),
             )
             .when(self.dirty, |title| {
                 title.child(
@@ -230,7 +227,7 @@ impl Editor {
                     ButtonStyle::Outline
                 },
                 ready,
-                cx.listener(|editor, _, _, cx| editor.save(cx)),
+                cx.listener(|editor, _, window, cx| editor.save(window, cx)),
             ));
 
         #[cfg(target_os = "windows")]

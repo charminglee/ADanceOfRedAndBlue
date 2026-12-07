@@ -47,7 +47,7 @@ fn main() {
                 window_bounds: Some(WindowBounds::Windowed(Bounds::centered(None, initial, cx))),
                 window_min_size: Some(minimum),
                 titlebar: Some(TitlebarOptions {
-                    title: Some("红与蓝之舞 · 谱面编辑器".into()),
+                    title: Some("ADRB Editor".into()),
                     appears_transparent: cfg!(target_os = "windows"),
                     traffic_light_position: None,
                 }),
