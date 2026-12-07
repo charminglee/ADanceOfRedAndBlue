@@ -71,6 +71,7 @@ pub struct Editor {
     chart: Option<Chart>,
     preview: BoardPreview,
     selected: usize,
+    show_wheel: bool,
     tracks: Arc<[Track]>,
     audio: Playback,
     time: f64,
@@ -123,6 +124,7 @@ impl Editor {
             chart: None,
             preview: BoardPreview::new(cx),
             selected: 0,
+            show_wheel: false,
             tracks: Arc::from([]),
             audio: Playback::new(),
             time: 0.0,
@@ -216,6 +218,7 @@ impl Editor {
         self.last_frame = None;
         self.playtest = false;
         self.selected = 0;
+        self.show_wheel = true;
         self.camera = Camera {
             center: chart.steps[0].center,
             scale: 66.0,
@@ -552,6 +555,7 @@ impl Editor {
                         editor.message = None;
                         editor.replace_preview_chart(None, cx);
                         if let Some(floor) = jump {
+                            editor.show_wheel = true;
                             editor.jump(floor, cx);
                         } else if !editor.playing {
                             let chart = editor.chart.as_ref().unwrap();
@@ -716,14 +720,18 @@ impl Editor {
         match self.drag.take() {
             Some(Drag::Pan { moved: false, .. }) if !self.playtest => {
                 let bounds = self.areas[Surface::Board as usize].get();
-                if bounds.contains(&event.position)
-                    && let Some(chart) = &self.chart
-                    && let Some(floor) = self.camera.pick(&chart.steps, bounds, event.position)
-                {
-                    self.selected = floor;
-                    if !self.playing {
-                        self.time = chart.steps[floor].time.max(0.0);
-                        self.preview.restart();
+                if let Some(chart) = &self.chart {
+                    if bounds.contains(&event.position)
+                        && let Some(floor) = self.camera.pick(&chart.steps, bounds, event.position)
+                    {
+                        self.selected = floor;
+                        self.show_wheel = true;
+                        if !self.playing {
+                            self.time = chart.steps[floor].time.max(0.0);
+                            self.preview.restart();
+                        }
+                    } else {
+                        self.show_wheel = false;
                     }
                 }
             }

@@ -250,7 +250,8 @@ impl Editor {
             .overflow_hidden();
         if let Some(chart) = &self.chart {
             let image = self.preview.image.clone();
-            let selection = (!self.playtest && image.is_some()).then_some(self.selected);
+            let selection =
+                (!self.playtest && self.show_wheel && image.is_some()).then_some(self.selected);
             let region = self.areas[Surface::Board as usize].clone();
             let mut interaction = div()
                 .id("board")
@@ -338,6 +339,7 @@ impl Editor {
                             .focus(|style| style.border_color(rgb(theme::BLUE_TRACK)))
                             .hover(|style| style.border_color(tone(theme::BLUE_TRACK, 0.35)))
                             .active(|style| style.bg(tone(theme::BLUE_TRACK, 0.12)))
+                            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                             .on_click(cx.listener(move |editor, _, _, cx| {
                                 editor.edit_direction(angle, cx);
                                 cx.stop_propagation();
