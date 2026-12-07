@@ -1,9 +1,38 @@
-﻿#Requires -Version 7.0
+@echo off
+setlocal
+chcp 65001 >nul
+set "ADRB_RELEASE_SCRIPT=%~f0"
+where pwsh >nul 2>nul
+if errorlevel 1 (
+    echo 未找到 PowerShell 7 ^(pwsh^)，请先安装 PowerShell 7。
+    pause
+    exit /b 1
+)
+pwsh -NoProfile -ExecutionPolicy Bypass -Command "$code = (Get-Content -LiteralPath $env:ADRB_RELEASE_SCRIPT -Raw).Split('#' + '---PS---', 2)[1]; & ([ScriptBlock]::Create($code)) (Split-Path -Path $env:ADRB_RELEASE_SCRIPT -Parent)"
+exit /b %ERRORLEVEL%
+#---PS---
+param(
+    [Parameter(Mandatory)]
+    [string]$ScriptRoot
+)
 
 $ErrorActionPreference = 'Stop'
-$repository = Split-Path -Path $PSScriptRoot -Parent
-$buildDirectory = Join-Path $PSScriptRoot 'build'
-$releaseDirectory = Join-Path $PSScriptRoot 'release'
+
+function Test-StandaloneConsole {
+    if ([Console]::IsInputRedirected -or $env:CMDCMDLINE -notmatch '(?i)(^|\s)/c(\s|$)') {
+        return $false
+    }
+    Add-Type -Namespace AdrbRelease -Name Console -MemberDefinition '
+        [DllImport("kernel32.dll")]
+        public static extern uint GetConsoleProcessList(uint[] list, uint count);
+    ' -ErrorAction SilentlyContinue
+    $processes = New-Object uint[] 4
+    return ([AdrbRelease.Console]::GetConsoleProcessList($processes, $processes.Length) -le 2)
+}
+
+$repository = Split-Path -Path $ScriptRoot -Parent
+$buildDirectory = Join-Path $ScriptRoot 'build'
+$releaseDirectory = Join-Path $ScriptRoot 'release'
 $stagingRoot = Join-Path $repository '.tmp/editor-release'
 $stage = Join-Path $stagingRoot ([guid]::NewGuid().ToString('N'))
 
@@ -28,7 +57,8 @@ function Add-PythonRuntime($destination) {
     Expand-Archive -LiteralPath $archive -DestinationPath $destination
 }
 
-Push-Location -LiteralPath $PSScriptRoot
+$exitCode = 0
+Push-Location -LiteralPath $ScriptRoot
 try {
     $executable = cargo build --release --locked --bin adrb-chart-studio --target-dir $buildDirectory --message-format=json-render-diagnostics |
         ForEach-Object {
@@ -72,10 +102,6 @@ try {
         [IO.Directory]::CreateDirectory((Split-Path -Path $target -Parent)) | Out-Null
         Copy-Item -LiteralPath (Join-Path $repository $relative) -Destination $target -Recurse
     }
-    $stemScriptSource = Join-Path $repository '.agents/skills/adrb-chart-design/scripts/extract_stem_waveforms.py'
-    $stemScriptTarget = Join-Path $stagedResources 'scripts/extract_stem_waveforms.py'
-    [IO.Directory]::CreateDirectory((Split-Path -Path $stemScriptTarget -Parent)) | Out-Null
-    Copy-Item -LiteralPath $stemScriptSource -Destination $stemScriptTarget
 
     if (Test-Path -LiteralPath $installedResources) {
         [IO.Directory]::Move($installedResources, $previousResources)
@@ -97,6 +123,9 @@ try {
         throw '注册 .adofai 文件关联失败。'
     }
     Get-Item -LiteralPath $destination
+} catch {
+    $exitCode = 1
+    Write-Host $_.Exception.Message -ForegroundColor Red
 } finally {
     Pop-Location
     if (Test-Path -LiteralPath $stage) {
@@ -106,4 +135,11 @@ try {
             Remove-Item -LiteralPath $resolvedStage -Recurse -Force
         }
     }
+    if ($exitCode -ne 0 -and (Test-StandaloneConsole)) {
+        Write-Host ''
+        Write-Host '发布失败，按任意键关闭...' -ForegroundColor Red
+        [Console]::ReadKey($true) | Out-Null
+    }
 }
+
+exit $exitCode
