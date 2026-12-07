@@ -23,17 +23,11 @@ pub struct ChartHost {
 }
 
 impl ChartHost {
-    pub fn new(root: &Path) -> Result<Self, String> {
-        let bundled = root.join("python/python.exe");
-        let mut command = if bundled.is_file() {
-            Command::new(bundled)
-        } else if cfg!(target_os = "windows") {
-            let mut command = Command::new("py");
-            command.arg("-3");
-            command
-        } else {
-            Command::new("python3")
-        };
+    pub fn new(root: &Path, python: &Path) -> Result<Self, String> {
+        if !python.is_file() {
+            return Err(format!("未找到虚拟环境 Python：{}", python.display()));
+        }
+        let mut command = Command::new(python);
         #[cfg(target_os = "windows")]
         {
             use std::os::windows::process::CommandExt;

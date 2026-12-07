@@ -36,25 +36,75 @@ $releaseDirectory = Join-Path $ScriptRoot 'release'
 $stagingRoot = Join-Path $repository '.tmp/editor-release'
 $stage = Join-Path $stagingRoot ([guid]::NewGuid().ToString('N'))
 
-function Add-PythonRuntime($destination) {
-    $version = '3.13.14'
-    $architecture, $sha256 = switch ([Runtime.InteropServices.RuntimeInformation]::OSArchitecture) {
-        'X64' { 'amd64', '90b4e5b9898b72d744650524bff92377c367f44bd5fbd09e3148656c080ad907' }
-        'Arm64' { 'arm64', '8b5bfc935a24b55c17410aa0b21016ebeee225c96addf008d1d3cd83ff52eb43' }
-        'X86' { 'win32', 'dfa69c8fe09c10a725a8f7311d5ce2bb24cddfabcae660cca9d70539ff0b3dab' }
-        default { throw '此 Windows 架构没有可用的 Python 嵌入包。' }
+function Copy-DirectoryTree {
+    param(
+        [Parameter(Mandatory)]
+        [string]$Source,
+        [Parameter(Mandatory)]
+        [string]$Destination,
+        [string[]]$ExcludeDirs = @()
+    )
+    [IO.Directory]::CreateDirectory($Destination) | Out-Null
+    $args = @($Source, $Destination, '/E', '/NFL', '/NDL', '/NJH', '/NJS', '/NC', '/NS', '/NP', '/MT')
+    if ($ExcludeDirs.Count -gt 0) {
+        $args += '/XD'
+        $args += $ExcludeDirs
     }
-    $filename = "python-$version-embed-$architecture.zip"
-    $archive = Join-Path $stagingRoot $filename
-    if (!(Test-Path -LiteralPath $archive -PathType Leaf) -or (Get-FileHash -LiteralPath $archive).Hash -ne $sha256) {
-        $download = Join-Path $stage $filename
-        Invoke-WebRequest -Uri "https://www.python.org/ftp/python/$version/$filename" -OutFile $download -MaximumRetryCount 2
-        if ((Get-FileHash -LiteralPath $download).Hash -ne $sha256) {
-            throw 'Python 嵌入包的 SHA-256 校验失败。'
+    & robocopy @args | Out-Null
+    if ($LASTEXITCODE -ge 8) {
+        throw "复制目录失败：$Source -> $Destination（robocopy 退出码 $LASTEXITCODE）"
+    }
+}
+
+function Add-VirtualEnv($repository, $destination) {
+    $venvRoot = Join-Path $repository '.venv'
+    $venvPython = Join-Path $venvRoot 'Scripts\python.exe'
+    $venvSitePackages = Join-Path $venvRoot 'Lib\site-packages'
+    if (!(Test-Path -LiteralPath $venvPython -PathType Leaf)) {
+        throw "未找到项目虚拟环境：$venvPython"
+    }
+    if (!(Test-Path -LiteralPath $venvSitePackages -PathType Container)) {
+        throw "未找到项目虚拟环境依赖目录：$venvSitePackages"
+    }
+
+    $basePrefix = (& $venvPython -c 'import sys; print(sys.base_prefix)').Trim()
+    if ($LASTEXITCODE -ne 0 -or !$basePrefix -or !(Test-Path -LiteralPath $basePrefix -PathType Container)) {
+        throw '无法从项目虚拟环境解析基础 Python 路径。'
+    }
+
+    $dllsDir = Join-Path $destination 'DLLs'
+    $libDir = Join-Path $destination 'Lib'
+    $sitePackagesDir = Join-Path $libDir 'site-packages'
+    [IO.Directory]::CreateDirectory($destination) | Out-Null
+
+    foreach ($pattern in @('python.exe', 'pythonw.exe', 'python*.dll', 'vcruntime140*.dll')) {
+        Get-ChildItem -LiteralPath $basePrefix -File -Filter $pattern | ForEach-Object {
+            Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $destination $_.Name)
         }
-        [IO.File]::Move($download, $archive, $true)
     }
-    Expand-Archive -LiteralPath $archive -DestinationPath $destination
+    if (!(Test-Path -LiteralPath (Join-Path $destination 'python.exe') -PathType Leaf)) {
+        throw "基础 Python 目录缺少 python.exe：$basePrefix"
+    }
+
+    $baseDlls = Join-Path $basePrefix 'DLLs'
+    if (Test-Path -LiteralPath $baseDlls -PathType Container) {
+        Copy-DirectoryTree -Source $baseDlls -Destination $dllsDir -ExcludeDirs @('__pycache__')
+    }
+    Copy-DirectoryTree -Source (Join-Path $basePrefix 'Lib') -Destination $libDir -ExcludeDirs @(
+        'site-packages', 'test', 'tests', 'idlelib', 'tkinter', 'turtledemo', 'ensurepip', '__pycache__'
+    )
+    Copy-DirectoryTree -Source $venvSitePackages -Destination $sitePackagesDir -ExcludeDirs @('__pycache__')
+}
+
+function Compile-PythonTree($pythonExe, [string[]]$targets) {
+    $existing = @($targets | Where-Object { Test-Path -LiteralPath $_ })
+    if ($existing.Count -eq 0) {
+        return
+    }
+    & $pythonExe -m compileall -q -j 0 -f @existing
+    if ($LASTEXITCODE -ne 0) {
+        throw '编译打包后的虚拟环境字节码失败。'
+    }
 }
 
 $exitCode = 0
@@ -79,7 +129,8 @@ try {
     [IO.Directory]::CreateDirectory($releaseDirectory) | Out-Null
     [IO.Directory]::CreateDirectory($stagedResources) | Out-Null
     [IO.File]::Copy($executable, $stagedFile)
-    Add-PythonRuntime (Join-Path $stagedResources 'python')
+    $stagedPython = Join-Path $stagedResources 'python'
+    Add-VirtualEnv $repository $stagedPython
 
     $modSources = @(
         'src/bp/adrb_scripts/common'
@@ -102,6 +153,20 @@ try {
         [IO.Directory]::CreateDirectory((Split-Path -Path $target -Parent)) | Out-Null
         Copy-Item -LiteralPath (Join-Path $repository $relative) -Destination $target -Recurse
     }
+    $stemScript = Join-Path $repository '.agents/skills/adrb-chart-design/scripts/extract_stem_waveforms.py'
+    if (Test-Path -LiteralPath $stemScript -PathType Leaf) {
+        $stemTarget = Join-Path $stagedResources 'scripts/extract_stem_waveforms.py'
+        [IO.Directory]::CreateDirectory((Split-Path -Path $stemTarget -Parent)) | Out-Null
+        Copy-Item -LiteralPath $stemScript -Destination $stemTarget
+    }
+
+    Compile-PythonTree (Join-Path $stagedPython 'python.exe') @(
+        (Join-Path $stagedPython 'Lib')
+        (Join-Path $stagedResources 'editor')
+        (Join-Path $stagedResources 'tools')
+        (Join-Path $stagedResources 'src\bp')
+        (Join-Path $stagedResources 'scripts')
+    )
 
     if (Test-Path -LiteralPath $installedResources) {
         [IO.Directory]::Move($installedResources, $previousResources)

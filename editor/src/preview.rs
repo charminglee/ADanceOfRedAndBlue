@@ -58,21 +58,32 @@ impl Preview {
                 let executable = std::env::current_exe().map_err(|error| error.to_string())?;
                 let directory = executable.parent().ok_or("无法确定编辑器路径")?;
                 let bundled = directory.join("resources");
-                let root = if bundled.join("editor/preview.py").is_file() {
-                    bundled
+                let (root, python) = if bundled.join("editor/preview.py").is_file() {
+                    let python = if cfg!(target_os = "windows") {
+                        bundled.join("python/python.exe")
+                    } else {
+                        bundled.join("python/bin/python")
+                    };
+                    (bundled, python)
                 } else {
-                    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..")
+                    let repo = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..");
+                    let python = if cfg!(target_os = "windows") {
+                        repo.join(".venv/Scripts/python.exe")
+                    } else {
+                        repo.join(".venv/bin/python")
+                    };
+                    (repo, python)
                 };
-                Ok::<_, String>((root, directory.join("cache")))
+                Ok::<_, String>((root, python, directory.join("cache")))
             })();
-            let (root, cache) = match locations {
+            let (root, python, cache) = match locations {
                 Ok(locations) => locations,
                 Err(error) => {
                     let _ = ready.send_blocking(Err(error));
                     return;
                 }
             };
-            let mut host = ChartHost::new(&root);
+            let mut host = ChartHost::new(&root, &python);
             let mut gpu = Gpu::new(&root, &cache);
             let ready_result = gpu.as_ref().map(|_| ()).map_err(Clone::clone);
             let _ = ready.send_blocking(ready_result);

@@ -24,24 +24,17 @@ struct StemEntry {
     peaks: Vec<f32>,
 }
 
-struct PythonLauncher {
-    program: PathBuf,
-    prefix_args: Vec<&'static str>,
-    explicit_path: Option<PathBuf>,
-}
-
 pub fn separate(audio: &Path) -> Result<Vec<Track>, String> {
     if !audio.is_file() {
         return Err(format!("未找到音频文件：{}", audio.display()));
     }
     let repo_root = find_repo_root();
     let script = find_script(repo_root.as_deref())?;
-    let launcher = find_python(repo_root.as_deref())?;
+    let python = venv_python()?;
     let output_dir = resolve_output_dir(audio, repo_root.as_deref());
     let json_path = output_dir.join("waveforms.json");
 
-    let mut command = Command::new(&launcher.program);
-    command.args(&launcher.prefix_args);
+    let mut command = Command::new(&python);
     #[cfg(target_os = "windows")]
     {
         use std::os::windows::process::CommandExt;
@@ -60,12 +53,11 @@ pub fn separate(audio: &Path) -> Result<Vec<Track>, String> {
         .arg(&json_path)
         .arg("--fps")
         .arg(PEAKS_PER_SECOND.to_string())
+        .arg("--python")
+        .arg(&python)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
-    if let Some(python) = &launcher.explicit_path {
-        command.arg("--python").arg(python);
-    }
 
     let output = command
         .output()
@@ -154,69 +146,28 @@ fn find_script(repo_root: Option<&Path>) -> Result<PathBuf, String> {
     Err("未找到 extract_stem_waveforms.py 分轨脚本".into())
 }
 
-fn find_python(repo_root: Option<&Path>) -> Result<PythonLauncher, String> {
-    if let Ok(custom) = env::var("ADRB_DEMUCS_PYTHON")
-        && !custom.trim().is_empty()
-    {
-        let path = PathBuf::from(custom.trim());
-        if path.is_file() {
-            return Ok(PythonLauncher {
-                program: path.clone(),
-                prefix_args: Vec::new(),
-                explicit_path: Some(path),
-            });
+fn venv_python() -> Result<PathBuf, String> {
+    let executable = env::current_exe().map_err(|error| error.to_string())?;
+    let directory = executable.parent().ok_or("无法确定编辑器路径")?;
+    let bundled = directory.join("resources");
+    let python = if bundled.join("editor/preview.py").is_file() {
+        if cfg!(target_os = "windows") {
+            bundled.join("python/python.exe")
+        } else {
+            bundled.join("python/bin/python")
         }
-        return Err(format!(
-            "环境变量 ADRB_DEMUCS_PYTHON 指向的解释器不存在：{}",
-            path.display()
-        ));
-    }
-
-    let venv_rel = if cfg!(target_os = "windows") {
-        ".venv/Scripts/python.exe"
     } else {
-        ".venv/bin/python"
+        let repo = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..");
+        if cfg!(target_os = "windows") {
+            repo.join(".venv/Scripts/python.exe")
+        } else {
+            repo.join(".venv/bin/python")
+        }
     };
-
-    if let Some(root) = repo_root {
-        let candidate = root.join(venv_rel);
-        if candidate.is_file() {
-            return Ok(PythonLauncher {
-                program: candidate.clone(),
-                prefix_args: Vec::new(),
-                explicit_path: Some(candidate),
-            });
-        }
+    if !python.is_file() {
+        return Err(format!("未找到虚拟环境 Python：{}", python.display()));
     }
-
-    if let Ok(executable) = env::current_exe()
-        && let Some(directory) = executable.parent()
-    {
-        for ancestor in directory.ancestors() {
-            let candidate = ancestor.join(venv_rel);
-            if candidate.is_file() {
-                return Ok(PythonLauncher {
-                    program: candidate.clone(),
-                    prefix_args: Vec::new(),
-                    explicit_path: Some(candidate),
-                });
-            }
-        }
-    }
-
-    if cfg!(target_os = "windows") {
-        Ok(PythonLauncher {
-            program: PathBuf::from("py"),
-            prefix_args: vec!["-3"],
-            explicit_path: None,
-        })
-    } else {
-        Ok(PythonLauncher {
-            program: PathBuf::from("python3"),
-            prefix_args: Vec::new(),
-            explicit_path: None,
-        })
-    }
+    Ok(python)
 }
 
 fn resolve_output_dir(audio: &Path, repo_root: Option<&Path>) -> PathBuf {
