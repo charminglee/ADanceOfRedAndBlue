@@ -6,17 +6,31 @@ use std::{
 use serde::{Deserialize, Serialize};
 use tempfile::NamedTempFile;
 
+const MAX_RECENT_CHARTS: usize = 20;
+
 #[derive(Default, Serialize, Deserialize)]
 struct EditorState {
     last_chart: Option<PathBuf>,
+    #[serde(default)]
+    recent_charts: Vec<PathBuf>,
 }
 
 pub(crate) fn last_chart() -> Option<PathBuf> {
-    read_last_chart(&state_file_path())
+    read_state(&state_file_path())
+        .into_iter()
+        .next()
 }
 
-pub(super) fn save_last_chart(path: &Path) {
-    let _ = write_last_chart(&state_file_path(), path);
+pub(super) fn recent_charts() -> Vec<PathBuf> {
+    read_state(&state_file_path())
+}
+
+pub(super) fn save_last_chart(path: &Path) -> Vec<PathBuf> {
+    let state_file = state_file_path();
+    let mut recent = read_state(&state_file);
+    push_recent(&mut recent, path);
+    let _ = write_state(&state_file, &recent);
+    recent
 }
 
 fn state_file_path() -> PathBuf {
@@ -28,20 +42,60 @@ fn state_file_path() -> PathBuf {
     env::temp_dir().join("adrb-editor-state.json")
 }
 
-fn read_last_chart(state_file: &Path) -> Option<PathBuf> {
-    let bytes = fs::read(state_file).ok()?;
-    let state: EditorState = serde_json::from_slice(&bytes).ok()?;
-    state.last_chart.filter(|path| path.is_file())
+pub(super) fn same_path(left: &Path, right: &Path) -> bool {
+    #[cfg(target_os = "windows")]
+    {
+        let normalize = |path: &Path| {
+            path.to_string_lossy()
+                .replace('/', "\\")
+                .to_ascii_lowercase()
+        };
+        normalize(left) == normalize(right)
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        left == right
+    }
 }
 
-fn write_last_chart(state_file: &Path, chart: &Path) -> Result<(), std::io::Error> {
+fn push_recent(recent: &mut Vec<PathBuf>, path: &Path) {
+    recent.retain(|item| !same_path(item, path));
+    recent.insert(0, path.to_path_buf());
+    recent.truncate(MAX_RECENT_CHARTS);
+}
+
+fn read_state(state_file: &Path) -> Vec<PathBuf> {
+    let Ok(bytes) = fs::read(state_file) else {
+        return Vec::new();
+    };
+    let Ok(state) = serde_json::from_slice::<EditorState>(&bytes) else {
+        return Vec::new();
+    };
+    let mut result = Vec::new();
+    for path in state
+        .recent_charts
+        .into_iter()
+        .chain(state.last_chart.into_iter())
+    {
+        if path.is_file() && !result.iter().any(|existing: &PathBuf| same_path(existing, &path)) {
+            result.push(path);
+            if result.len() >= MAX_RECENT_CHARTS {
+                break;
+            }
+        }
+    }
+    result
+}
+
+fn write_state(state_file: &Path, recent: &[PathBuf]) -> Result<(), std::io::Error> {
     let directory = state_file
         .parent()
         .filter(|parent| !parent.as_os_str().is_empty())
         .unwrap_or_else(|| Path::new("."));
     fs::create_dir_all(directory)?;
     let state = EditorState {
-        last_chart: Some(chart.to_path_buf()),
+        last_chart: recent.first().cloned(),
+        recent_charts: recent.to_vec(),
     };
     let mut file = NamedTempFile::new_in(directory)?;
     serde_json::to_writer_pretty(file.as_file_mut(), &state).map_err(std::io::Error::other)?;
@@ -55,19 +109,25 @@ mod tests {
 
     use tempfile::tempdir;
 
-    use super::{read_last_chart, write_last_chart};
+    use super::{push_recent, read_state, write_state};
 
     #[test]
-    fn persists_last_chart_and_ignores_missing_file() {
+    fn persists_recent_charts_deduplicates_and_ignores_missing_files() {
         let dir = tempdir().unwrap();
         let state_file = dir.path().join("cache/state.json");
-        let chart = dir.path().join("demo.adofai");
-        fs::write(&chart, b"{}").unwrap();
+        let first = dir.path().join("first.adofai");
+        let second = dir.path().join("second.py");
+        fs::write(&first, b"{}").unwrap();
+        fs::write(&second, b"CHART = {}").unwrap();
 
-        write_last_chart(&state_file, &chart).unwrap();
-        assert_eq!(read_last_chart(&state_file), Some(chart.clone()));
+        let mut recent = Vec::new();
+        push_recent(&mut recent, &first);
+        push_recent(&mut recent, &second);
+        push_recent(&mut recent, &first);
+        write_state(&state_file, &recent).unwrap();
+        assert_eq!(read_state(&state_file), vec![first.clone(), second.clone()]);
 
-        fs::remove_file(&chart).unwrap();
-        assert_eq!(read_last_chart(&state_file), None);
+        fs::remove_file(&first).unwrap();
+        assert_eq!(read_state(&state_file), vec![second]);
     }
 }

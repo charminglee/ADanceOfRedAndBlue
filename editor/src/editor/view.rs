@@ -11,7 +11,7 @@ use {gpui::ExternalPaths, std::path::PathBuf};
 
 use super::{
     Drag, Editor, FileAction, Job, SLIDER_THUMB, Split, Surface, TOP_HEIGHT,
-    board_preview::fit_screen,
+    board_preview::fit_screen, state,
 };
 use crate::{
     board::{self, DIRECTIONS},
@@ -77,6 +77,9 @@ impl Render for Editor {
             )
             .child(self.h_splitter("split-timeline", Split::Timeline, theme::DIVIDER, cx))
             .child(self.time_panel(cx, time_height, legend_width))
+            .when_some(self.recent_menu_overlay(window, cx), |body, menu| {
+                body.child(menu)
+            })
             .when_some(self.reload_overlay(cx), |body, overlay| body.child(overlay));
         #[cfg(not(target_os = "windows"))]
         let body = self.chart_drop(body, cx);
@@ -161,15 +164,40 @@ impl Editor {
                 )
             });
 
-        let title = div()
-            .id("titlebar")
+        let recent_anchor = self.recent_anchor.clone();
+        let chevron = icon(
+            "chevron-down",
+            11.5,
+            if self.recent_menu_open {
+                theme::BRIGHT
+            } else {
+                theme::MUTED
+            },
+        )
+        .when(self.recent_menu_open, |chevron| {
+            chevron.with_transformation(Transformation::rotate(radians(std::f32::consts::PI)))
+        });
+        let title_menu = div()
+            .id("title-recent-menu")
+            .relative()
             .flex()
-            .flex_1()
-            .h_full()
+            .h(ui(26.0))
             .min_w_0()
+            .flex_shrink()
             .items_center()
-            .gap(ui(9.0))
-            .pl(ui(2.0))
+            .gap(ui(6.0))
+            .px(ui(7.0))
+            .rounded(px(theme::RADIUS))
+            .when(self.recent_menu_open, |menu| menu.bg(rgb(theme::BORDER)))
+            .when(can_rebuild, |menu| {
+                menu.cursor_pointer()
+                    .hover(|style| style.bg(rgb(theme::HOVER)))
+                    .active(|style| style.bg(rgb(theme::PRESSED)))
+                    .on_click(cx.listener(|editor, _, _, cx| editor.toggle_recent_menu(cx)))
+            })
+            .when(!self.recent_menu_open && can_rebuild, |menu| {
+                menu.tooltip(tooltip("最近打开", None))
+            })
             .child(
                 div()
                     .truncate()
@@ -178,18 +206,31 @@ impl Editor {
                     .font_weight(FontWeight::MEDIUM)
                     .child(title),
             )
-            .when(self.dirty, |title| {
-                title.child(
+            .when(self.dirty, |menu| {
+                menu.child(
                     div()
                         .size(ui(5.0))
                         .flex_shrink_0()
                         .rounded_full()
                         .bg(rgb(theme::MUTED)),
                 )
-            });
+            })
+            .child(chevron)
+            .child(
+                canvas(
+                    move |bounds, _, _| {
+                        recent_anchor.set(bounds);
+                    },
+                    |_, (), _, _| {},
+                )
+                .absolute()
+                .inset_0(),
+            );
+
+        let drag_area = div().id("titlebar").flex_1().h_full().min_w(ui(24.0));
 
         #[cfg(target_os = "windows")]
-        let title = self.titlebar.area(title, WindowControlArea::Drag);
+        let drag_area = self.titlebar.area(drag_area, WindowControlArea::Drag);
 
         let saved = matches!(self.saved, Some((false, _)));
         let saved_as = matches!(self.saved, Some((true, _)));
@@ -202,7 +243,8 @@ impl Editor {
             .border_b_1()
             .border_color(rgb(theme::DIVIDER))
             .child(logo)
-            .child(title)
+            .child(title_menu)
+            .child(drag_area)
             .child(
                 div()
                     .flex()
@@ -340,6 +382,168 @@ impl Editor {
         {
             bar.pr(ui(12.0))
         }
+    }
+
+    fn recent_menu_overlay(&self, window: &Window, cx: &mut Context<Self>) -> Option<Stateful<Div>> {
+        if !self.recent_menu_open || self.is_reloading() {
+            return None;
+        }
+        let anchor = self.recent_anchor.get();
+        let viewport = window.viewport_size();
+        let viewport_width = f32::from(viewport.width);
+        let menu_width = scaled(320.0).min((viewport_width - scaled(16.0)).max(scaled(200.0)));
+        let left = f32::from(anchor.origin.x).clamp(
+            scaled(8.0),
+            (viewport_width - menu_width - scaled(8.0)).max(scaled(8.0)),
+        );
+        let current_path = self.chart.as_ref().and_then(|chart| chart.path.as_deref());
+
+        let header = div()
+            .flex()
+            .items_center()
+            .justify_between()
+            .px(ui(10.0))
+            .py(ui(6.0))
+            .border_b_1()
+            .border_color(rgb(theme::BORDER))
+            .text_size(ui(11.0))
+            .child(
+                div()
+                    .text_color(rgb(theme::MUTED))
+                    .font_weight(FontWeight::MEDIUM)
+                    .child("最近打开"),
+            )
+            .when(!self.recent_charts.is_empty(), |header| {
+                header.child(
+                    div()
+                        .text_color(rgb(theme::MUTED))
+                        .child(format!("{} 项", self.recent_charts.len())),
+                )
+            });
+
+        let mut list = div()
+            .id("recent-menu-list")
+            .flex()
+            .flex_col()
+            .max_h(ui(360.0))
+            .overflow_y_scroll()
+            .p(ui(4.0))
+            .gap(ui(2.0));
+
+        if self.recent_charts.is_empty() {
+            list = list.child(
+                div()
+                    .px(ui(8.0))
+                    .py(ui(12.0))
+                    .text_size(ui(12.0))
+                    .text_color(rgb(theme::MUTED))
+                    .child("暂无打开历史"),
+            );
+        } else {
+            for (index, path) in self.recent_charts.iter().enumerate() {
+                let is_current = current_path.is_some_and(|current| state::same_path(current, path));
+                let file_name = path
+                    .file_name()
+                    .map(|name| name.to_string_lossy().into_owned())
+                    .unwrap_or_else(|| path.to_string_lossy().into_owned());
+                let parent_dir = path
+                    .parent()
+                    .map(|dir| dir.to_string_lossy().into_owned())
+                    .unwrap_or_default();
+                let target = path.clone();
+                let item = div()
+                    .id(("recent-chart-item", index))
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .gap(ui(8.0))
+                    .px(ui(8.0))
+                    .py(ui(6.0))
+                    .rounded(ui(4.0))
+                    .cursor_pointer()
+                    .when(is_current, |item| item.bg(tone(theme::BLUE, 0.16)))
+                    .hover(move |style| {
+                        style.bg(if is_current {
+                            tone(theme::BLUE, 0.24)
+                        } else {
+                            rgb(theme::HOVER).into()
+                        })
+                    })
+                    .active(|style| style.bg(rgb(theme::PRESSED)))
+                    .on_click(cx.listener(move |editor, _, window, cx| {
+                        editor.select_recent_chart(target.clone(), window, cx);
+                    }))
+                    .child(
+                        div()
+                            .flex()
+                            .flex_1()
+                            .min_w_0()
+                            .flex_col()
+                            .gap(ui(1.0))
+                            .child(
+                                div()
+                                    .truncate()
+                                    .text_size(ui(12.0))
+                                    .font_weight(FontWeight::MEDIUM)
+                                    .text_color(rgb(if is_current {
+                                        theme::BRIGHT
+                                    } else {
+                                        theme::TEXT
+                                    }))
+                                    .child(file_name),
+                            )
+                            .when(!parent_dir.is_empty(), |col| {
+                                col.child(
+                                    div()
+                                        .truncate()
+                                        .text_size(ui(10.5))
+                                        .line_height(ui(14.0))
+                                        .text_color(rgb(theme::MUTED))
+                                        .child(parent_dir),
+                                )
+                            }),
+                    )
+                    .when(is_current, |item| {
+                        item.child(icon("check", 12.0, theme::BLUE_TEXT))
+                    });
+                list = list.child(item);
+            }
+        }
+
+        let panel = div()
+            .id("recent-menu-panel")
+            .absolute()
+            .top(px(TOP_HEIGHT + scaled(2.0)))
+            .left(px(left))
+            .w(px(menu_width))
+            .flex()
+            .flex_col()
+            .rounded(px(theme::RADIUS))
+            .border_1()
+            .border_color(rgb(theme::DIVIDER))
+            .bg(rgb(theme::CARD))
+            .shadow_lg()
+            .overflow_hidden()
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .on_mouse_down(MouseButton::Right, |_, _, cx| cx.stop_propagation())
+            .child(header)
+            .child(list);
+
+        Some(
+            div()
+                .id("recent-menu-backdrop")
+                .absolute()
+                .inset_0()
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(|editor, _, _, cx| editor.close_recent_menu(cx)),
+                )
+                .on_mouse_down(
+                    MouseButton::Right,
+                    cx.listener(|editor, _, _, cx| editor.close_recent_menu(cx)),
+                )
+                .child(panel),
+        )
     }
 
     fn viewport(&self, cx: &mut Context<Self>) -> Div {

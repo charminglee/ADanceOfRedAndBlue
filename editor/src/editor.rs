@@ -192,6 +192,9 @@ pub struct Editor {
     dirty: bool,
     job: Option<Job>,
     saved: Option<(bool, Instant)>,
+    recent_charts: Vec<PathBuf>,
+    recent_menu_open: bool,
+    recent_anchor: Rc<Cell<Bounds<Pixels>>>,
     logo_hovered: bool,
     logo_hover_t: f32,
     logo_hover_at: Option<Instant>,
@@ -258,6 +261,9 @@ impl Editor {
             dirty: false,
             job: None,
             saved: None,
+            recent_charts: state::recent_charts(),
+            recent_menu_open: false,
+            recent_anchor: Rc::new(Cell::new(Bounds::default())),
             logo_hovered: false,
             logo_hover_t: 0.0,
             logo_hover_at: None,
@@ -281,10 +287,49 @@ impl Editor {
         self.file_action(FileAction::Open(Some(path)), window, cx);
     }
 
+    pub(super) fn toggle_recent_menu(&mut self, cx: &mut Context<Self>) {
+        if self.job.is_some() || self.is_reloading() {
+            return;
+        }
+        self.recent_menu_open = !self.recent_menu_open;
+        if self.recent_menu_open {
+            self.recent_charts = state::recent_charts();
+            self.show_wheel = false;
+        }
+        cx.notify();
+    }
+
+    pub(super) fn close_recent_menu(&mut self, cx: &mut Context<Self>) {
+        if self.recent_menu_open {
+            self.recent_menu_open = false;
+            cx.notify();
+        }
+    }
+
+    pub(super) fn select_recent_chart(
+        &mut self,
+        path: PathBuf,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.recent_menu_open = false;
+        let is_current = self
+            .chart
+            .as_ref()
+            .and_then(|chart| chart.path.as_deref())
+            .is_some_and(|current| state::same_path(current, &path));
+        if is_current && !self.dirty {
+            cx.notify();
+            return;
+        }
+        self.open_path(path, window, cx);
+    }
+
     fn file_action(&mut self, action: FileAction, window: &mut Window, cx: &mut Context<Self>) {
         if self.job.is_some() || self.is_reloading() {
             return;
         }
+        self.recent_menu_open = false;
         if !self.dirty {
             self.perform_file_action(action, window, cx);
             return;
@@ -362,7 +407,7 @@ impl Editor {
             scale: 66.0,
         };
         if let Some(path) = chart.path.as_deref() {
-            state::save_last_chart(path);
+            self.recent_charts = state::save_last_chart(path);
         }
         self.chart = Some(chart);
         window.set_window_title(&self.window_title());
@@ -631,7 +676,7 @@ impl Editor {
                                     {
                                         chart.title = title.to_string_lossy().into_owned();
                                     }
-                                    state::save_last_chart(&path);
+                                    editor.recent_charts = state::save_last_chart(&path);
                                     chart.path = Some(path);
                                 }
                                 window.set_window_title(&editor.window_title());
@@ -1067,6 +1112,10 @@ impl Editor {
                     if !event.is_held {
                         self.seek_end(cx);
                     }
+                }
+                "escape" if self.recent_menu_open => {
+                    self.recent_menu_open = false;
+                    cx.notify();
                 }
                 "escape" if self.playtest => self.toggle_playtest(window, cx),
                 "escape" if self.show_wheel => {
