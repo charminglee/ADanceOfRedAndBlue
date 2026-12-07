@@ -78,6 +78,17 @@ impl ChartHost {
         }
     }
 
+    pub fn read_py(&mut self, path: &Path) -> Result<Value, String> {
+        let path = path
+            .to_str()
+            .ok_or_else(|| "谱面路径包含无效字符".to_owned())?;
+        self.request(json!({ "action": "read_py", "path": path }))
+    }
+
+    pub fn format_py(&mut self, source: Value) -> Result<String, String> {
+        self.request(json!({ "action": "format_py", "source": source }))
+    }
+
     pub fn compile(&mut self, source: Value, stem: String) -> Result<(Atlas, Vec<u8>), String> {
         let atlas: Atlas =
             self.request(json!({ "action": "compile", "source": source, "stem": stem }))?;

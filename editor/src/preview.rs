@@ -56,6 +56,8 @@ pub struct FrameRequest {
 }
 
 enum Command {
+    ReadPy(PathBuf, Sender<Result<Value, String>>),
+    FormatPy(Value, Sender<Result<String, String>>),
     Compile(Value, String, Sender<Result<Vec<Step>, String>>),
     Frame(FrameRequest, Sender<Result<FrameOutput, String>>),
 }
@@ -105,6 +107,20 @@ impl Preview {
 
             while let Ok(command) = inbox.recv_blocking() {
                 match command {
+                    Command::ReadPy(path, reply) => {
+                        let result = host
+                            .as_mut()
+                            .map_err(|error| error.clone())
+                            .and_then(|host| host.read_py(&path));
+                        let _ = reply.send_blocking(result);
+                    }
+                    Command::FormatPy(source, reply) => {
+                        let result = host
+                            .as_mut()
+                            .map_err(|error| error.clone())
+                            .and_then(|host| host.format_py(source));
+                        let _ = reply.send_blocking(result);
+                    }
                     Command::Compile(source, stem, reply) => {
                         let result = host
                             .as_mut()
@@ -141,6 +157,24 @@ impl Preview {
             }
         });
         (Self(commands), status)
+    }
+
+    pub async fn read_py(&self, path: &Path) -> Result<Value, String> {
+        let (reply, response) = async_channel::bounded(1);
+        self.0
+            .send(Command::ReadPy(path.to_path_buf(), reply))
+            .await
+            .map_err(|_| "模组预览已退出")?;
+        response.recv().await.map_err(|_| "模组预览已退出")?
+    }
+
+    pub async fn format_py(&self, source: &Value) -> Result<String, String> {
+        let (reply, response) = async_channel::bounded(1);
+        self.0
+            .send(Command::FormatPy(source.clone(), reply))
+            .await
+            .map_err(|_| "模组预览已退出")?;
+        response.recv().await.map_err(|_| "模组预览已退出")?
     }
 
     pub async fn compile(&self, source: &Value, path: Option<&Path>) -> Result<Vec<Step>, String> {

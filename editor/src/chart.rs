@@ -51,11 +51,16 @@ impl Chart {
                 else {
                     continue;
                 };
-                match action["eventType"].as_str() {
+                let event_type = action["eventType"]
+                    .as_str()
+                    .or_else(|| action["event_type"].as_str());
+                match event_type {
                     Some("Checkpoint") => {
-                        let target = floor.saturating_add_signed(
-                            action["tileOffset"].as_i64().unwrap_or(0) as isize,
-                        );
+                        let offset = action["tileOffset"]
+                            .as_i64()
+                            .or_else(|| action["tile_offset"].as_i64())
+                            .unwrap_or(0);
+                        let target = floor.saturating_add_signed(offset as isize);
                         if target < steps.len() {
                             sections.insert(target, format!("检查点 · 第 {target} 砖"));
                         }
@@ -131,18 +136,28 @@ impl Chart {
     }
 
     pub fn song_file(&self) -> Option<PathBuf> {
-        let filename = self.source["settings"]["songFilename"].as_str()?;
-        let filename = Path::new(filename);
-        if filename.file_name()? != filename.as_os_str() {
-            return None;
+        let path = self.path.as_deref()?;
+        let directory = path.parent()?;
+        if let Some(filename) = self.source["settings"]["songFilename"]
+            .as_str()
+            .or_else(|| self.source["settings"]["song_filename"].as_str())
+            .filter(|name| !name.is_empty())
+        {
+            let filename = Path::new(filename);
+            if filename.file_name() == Some(filename.as_os_str()) {
+                if let Some(found) = find_song_in_dirs(directory, filename) {
+                    return Some(found);
+                }
+            }
         }
-        let directory = self.path.as_deref()?.parent()?;
-        let in_chart_folder = directory.join(filename);
-        if in_chart_folder.is_file() {
-            return Some(in_chart_folder);
+        let stem = path.file_stem()?.to_str()?;
+        for ext in ["ogg", "wav", "mp3", "flac"] {
+            let candidate = PathBuf::from(format!("{stem}.{ext}"));
+            if let Some(found) = find_song_in_dirs(directory, &candidate) {
+                return Some(found);
+            }
         }
-        let in_songs = directory.parent()?.join("songs").join(filename);
-        in_songs.is_file().then_some(in_songs)
+        None
     }
 
     pub fn floor_at(&self, time: f64) -> usize {
@@ -152,12 +167,13 @@ impl Chart {
     }
 
     pub fn redirected(&self, floor: usize, angle: u16) -> Option<Value> {
-        if self.source["angleData"][floor].as_f64() == Some(f64::from(angle)) {
+        let key = angle_key(&self.source);
+        if self.source[key][floor].as_f64() == Some(f64::from(angle)) {
             return None;
         }
         let mut source = self.source.clone();
         let next = json!(angle);
-        source["angleData"][floor] = next.clone();
+        source[key][floor] = next.clone();
         if let Some(tiles) = source.get_mut("tiles").and_then(Value::as_array_mut) {
             for (index, tile) in tiles.iter_mut().enumerate() {
                 if tile["floor"].as_u64().unwrap_or(index as u64) == floor as u64
@@ -173,15 +189,44 @@ impl Chart {
     }
 
     pub fn extended(&self) -> Value {
+        let key = angle_key(&self.source);
         let mut source = self.source.clone();
         let direction = self.steps.last().unwrap().direction;
-        source["angleData"]
+        source[key]
             .as_array_mut()
             .unwrap()
             .push(json!(direction));
         source.as_object_mut().unwrap().remove("pathData");
         source
     }
+}
+
+fn angle_key(source: &Value) -> &'static str {
+    if source.get("angle_data").is_some() {
+        "angle_data"
+    } else {
+        "angleData"
+    }
+}
+
+fn find_song_in_dirs(directory: &Path, filename: &Path) -> Option<PathBuf> {
+    let in_chart_folder = directory.join(filename);
+    if in_chart_folder.is_file() {
+        return Some(in_chart_folder);
+    }
+    if let Some(parent) = directory.parent() {
+        let in_songs = parent.join("songs").join(filename);
+        if in_songs.is_file() {
+            return Some(in_songs);
+        }
+    }
+    for ancestor in directory.ancestors() {
+        let in_assets = ancestor.join("assets").join("songs").join(filename);
+        if in_assets.is_file() {
+            return Some(in_assets);
+        }
+    }
+    None
 }
 
 pub fn blank_source() -> Value {
@@ -199,10 +244,34 @@ pub fn read_document(path: &Path) -> Result<Value, String> {
         .map_err(|error| format!("JSON 解析失败（{error}）"))
 }
 
-pub fn accepts_drop(path: &Path) -> bool {
+pub fn is_py_chart(path: &Path) -> bool {
     path.extension()
         .and_then(|ext| ext.to_str())
-        .is_some_and(|ext| ext.eq_ignore_ascii_case("adofai") || ext.eq_ignore_ascii_case("txt"))
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("py"))
+}
+
+pub fn accepts_drop(path: &Path) -> bool {
+    path.extension().and_then(|ext| ext.to_str()).is_some_and(|ext| {
+        ext.eq_ignore_ascii_case("adofai")
+            || ext.eq_ignore_ascii_case("json")
+            || ext.eq_ignore_ascii_case("txt")
+            || ext.eq_ignore_ascii_case("py")
+    })
+}
+
+pub fn write_text(path: &Path, content: &str) -> Result<(), String> {
+    let directory = path
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or(Path::new("."));
+    (|| -> gpui::Result<()> {
+        let mut file = tempfile::NamedTempFile::new_in(directory)?;
+        file.as_file_mut().write_all(content.as_bytes())?;
+        file.as_file().sync_all()?;
+        file.persist(path)?;
+        Ok(())
+    })()
+    .map_err(|error| error.to_string())
 }
 
 pub fn write_document(path: &Path, source: &Value) -> Result<(), String> {
@@ -233,4 +302,74 @@ pub fn timecode(seconds: f64) -> String {
         milliseconds / 1000 % 60,
         milliseconds % 1000
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+
+    use serde_json::json;
+    use tempfile::tempdir;
+
+    use super::{Chart, Step, accepts_drop, is_py_chart};
+
+    fn sample_steps() -> Vec<Step> {
+        vec![
+            Step {
+                center: [0.0, 0.0],
+                direction: 0.0,
+                heading: 180.0,
+                midspin: false,
+                time: 0.0,
+                end: 0.5,
+                kind: "普通砖".into(),
+            },
+            Step {
+                center: [1.0, 0.0],
+                direction: 90.0,
+                heading: 180.0,
+                midspin: false,
+                time: 0.5,
+                end: 1.0,
+                kind: "Checkpoint".into(),
+            },
+        ]
+    }
+
+    #[test]
+    fn recognizes_py_chart_extensions_and_edits() {
+        assert!(is_py_chart(std::path::Path::new("get_after_it.py")));
+        assert!(accepts_drop(std::path::Path::new("get_after_it.py")));
+        assert!(accepts_drop(std::path::Path::new("chart.json")));
+
+        let source = json!({
+            "angle_data": [0.0, 90.0],
+            "settings": { "bpm": 120.0, "audio_segments": [[0, "adrb.chart.demo.0"]] },
+            "actions": [
+                { "floor": 1, "event_type": "Checkpoint", "tile_offset": 0 }
+            ]
+        });
+        let dir = tempdir().unwrap();
+        let chart_path = dir.path().join("src/bp/adrb_scripts/lib/charts/demo.py");
+        let song_path = dir.path().join("assets/songs/demo.ogg");
+        fs::create_dir_all(chart_path.parent().unwrap()).unwrap();
+        fs::create_dir_all(song_path.parent().unwrap()).unwrap();
+        fs::write(&chart_path, b"CHART = {}").unwrap();
+        fs::write(&song_path, b"ogg").unwrap();
+
+        let chart = Chart::from_source(source, Some(chart_path), sample_steps());
+        assert_eq!(chart.title, "demo");
+        assert_eq!(chart.song_file(), Some(song_path));
+        assert!(
+            chart
+                .sections
+                .iter()
+                .any(|(floor, label)| *floor == 1 && label == "检查点 · 第 1 砖")
+        );
+
+        let redirected = chart.redirected(0, 45).unwrap();
+        assert_eq!(redirected["angle_data"][0], json!(45));
+        let extended = chart.extended();
+        assert_eq!(extended["angle_data"].as_array().unwrap().len(), 3);
+    }
 }

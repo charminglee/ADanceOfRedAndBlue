@@ -13,6 +13,7 @@
 """
 
 
+import ast
 import json
 import re
 import sys
@@ -29,7 +30,7 @@ from preview_runtime import install_engine_adapters
 
 install_engine_adapters()
 
-from convert_chart import convert_chart
+from convert_chart import convert_chart, format_chart
 from preview_atlas import compile_track_atlas
 from adrb_scripts.common.constant import BeatGrade, ScreenMode
 from adrb_scripts.lib.chart import Chart, EVENT_TYPES
@@ -139,24 +140,73 @@ class PreviewScreen(ScreenView):
         return frame
 
 
+def _read_py_chart(path):
+    """
+    解析 Python 谱面文件中的 CHART 字面量。
+    """
+    chart_path = Path(path)
+    content = chart_path.read_text(encoding="utf-8-sig")
+    tree = ast.parse(content, filename=str(chart_path))
+    for statement in tree.body:
+        if isinstance(statement, ast.Assign) and any(
+            isinstance(target, ast.Name) and target.id == "CHART" for target in statement.targets
+        ):
+            data = ast.literal_eval(statement.value)
+            if not isinstance(data, dict) or 'angle_data' not in data or 'settings' not in data:
+                raise ValueError("Python 谱面的 CHART 缺少 angle_data 或 settings")
+            return data
+    raise ValueError("Python 谱面缺少 CHART 字面量")
+
+
+def _format_py_chart(source):
+    """
+    将内存中的谱面数据格式化为模组可导入的 Python 谱面源码。
+    """
+    if 'angle_data' in source:
+        settings = dict(source['settings']) if 'settings' in source and source['settings'] else {}
+        if 'note_count' in settings:
+            settings['note_count'] = sum(1 for angle in source['angle_data'] if angle != 999)
+        data = {
+            'angle_data': source['angle_data'],
+            'settings': settings,
+            'actions': source['actions'] if 'actions' in source and source['actions'] else (),
+        }
+    else:
+        data, _ = convert_chart(source)
+    return format_chart(data)
+
+
 class Preview(object):
     """
     将桌面播放时钟和输入映射到模组的街机状态。
     """
     def __init__(self, source, stem):
         name = stem.casefold()
-        if (source.get('_source') or {}).get('textAssetPath') == "internallevels/3/main":
-            name = "test_chart3"
-        # 3-X 沿用模组资源构建时为 step 标签指定的定时导入规则。
-        timed_move_track_tag = "step" if name == "test_chart3" else None
-        # 音轨实际由编辑器读取，模组只需用原曲的时间轴构造入口。
-        settings = {'bpm': 120, 'songFilename': ""}
-        settings.update(source.get('settings') or {})
-        data, _ = convert_chart(
-            dict(source, settings=settings, actions=source.get('actions') or ()),
-            timed_move_track_tag=timed_move_track_tag,
-        )
-        data['settings']['song_filename'] = "preview.ogg"
+        if 'angle_data' in source:
+            # 模组 Python 谱面已包含编译后的字段，跳过格式转换并统一接管预览音频占位。
+            settings = dict(source['settings']) if 'settings' in source and source['settings'] else {}
+            settings.pop('note_count', None)
+            settings.pop('audio_segments', None)
+            settings.pop('audio_segment_timing', None)
+            settings['song_filename'] = "preview.ogg"
+            data = {
+                'angle_data': source['angle_data'],
+                'settings': settings,
+                'actions': source['actions'] if 'actions' in source and source['actions'] else (),
+            }
+        else:
+            if (source.get('_source') or {}).get('textAssetPath') == "internallevels/3/main":
+                name = "test_chart3"
+            # 3-X 沿用模组资源构建时为 step 标签指定的定时导入规则。
+            timed_move_track_tag = "step" if name == "test_chart3" else None
+            # 音轨实际由编辑器读取，模组只需用原曲的时间轴构造入口。
+            settings = {'bpm': 120, 'songFilename': ""}
+            settings.update(source.get('settings') or {})
+            data, _ = convert_chart(
+                dict(source, settings=settings, actions=source.get('actions') or ()),
+                timed_move_track_tag=timed_move_track_tag,
+            )
+            data['settings']['song_filename'] = "preview.ogg"
 
         path = CHART_MODULES.get(name, "adrb_scripts.lib.charts.preview")
         background_numbers = {TRACK_NUMBERS[path] for path in SONG_BACKGROUNDS if path in TRACK_NUMBERS}
@@ -291,6 +341,10 @@ def main():
                     candidate.chart, candidate.board.layout, candidate.chart_number,
                 )
                 data = {'steps': candidate.steps, 'size': size, 'limits': limits, 'effects': effects, 'menu': 0}
+            elif request['action'] == "read_py":
+                data = _read_py_chart(request['path'])
+            elif request['action'] == "format_py":
+                data = _format_py_chart(request['source'])
             elif request['action'] == "frame" and active:
                 data = active.frame(request['time'], request['run'], request['playtest'], request['camera'], request['inputs'])
             else:
@@ -298,7 +352,10 @@ def main():
             response = json.dumps({'data': data}, allow_nan=False, ensure_ascii=False).encode("utf-8")
             if candidate:
                 active = candidate
-        except (AttributeError, IndexError, KeyError, OverflowError, StopIteration, TypeError, ValueError) as error:
+        except (
+            AttributeError, IndexError, KeyError, OSError, OverflowError, StopIteration, SyntaxError, TypeError,
+            ValueError,
+        ) as error:
             traceback.print_exc(file=sys.stderr)
             pixels = b""
             response = json.dumps({'error': str(error)}, ensure_ascii=False).encode("utf-8")

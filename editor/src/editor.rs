@@ -390,7 +390,7 @@ impl Editor {
         self.show_wheel = false;
         self.pause();
         let picker = (!new && path.is_none())
-            .then(|| cx.prompt_for_paths(picker_options("打开谱面（.adofai、.json、.txt）")));
+            .then(|| cx.prompt_for_paths(picker_options("打开谱面（.adofai、.json、.txt、.py）")));
         let background = cx.background_executor().clone();
         let renderer = self.preview.renderer.clone();
         let editor = cx.weak_entity();
@@ -403,9 +403,13 @@ impl Editor {
                         None => path,
                     };
                     let source = if let Some(path) = path.clone() {
-                        background
-                            .spawn(async move { chart::read_document(&path) })
-                            .await?
+                        if chart::is_py_chart(&path) {
+                            renderer.read_py(&path).await?
+                        } else {
+                            background
+                                .spawn(async move { chart::read_document(&path) })
+                                .await?
+                        }
                     } else if new {
                         chart::blank_source()
                     } else {
@@ -571,6 +575,7 @@ impl Editor {
             None
         };
         let source = chart.source.clone();
+        let renderer = self.preview.renderer.clone();
         let background = cx.background_executor().clone();
         self.job = Some(Job::Save);
         self.show_wheel = false;
@@ -578,16 +583,30 @@ impl Editor {
         let editor = cx.weak_entity();
         window
             .spawn(cx, async move |cx| {
-                let result = if let Some(path) = direct_path {
-                    background
-                        .spawn(async move {
-                            chart::write_document(&path, &source)?;
-                            Ok(Some(path))
-                        })
-                        .await
+                let target = if let Some(path) = direct_path {
+                    Ok(Some(path))
                 } else {
                     match picker.expect("save picker").await {
-                        Ok(Ok(Some(path))) => {
+                        Ok(Ok(path)) => Ok(path),
+                        Ok(Err(error)) => Err(error.to_string()),
+                        Err(_) => Err("无法打开保存对话框".into()),
+                    }
+                };
+                let result = match target {
+                    Ok(Some(path)) => {
+                        if chart::is_py_chart(&path) {
+                            match renderer.format_py(&source).await {
+                                Ok(content) => {
+                                    background
+                                        .spawn(async move {
+                                            chart::write_text(&path, &content)?;
+                                            Ok(Some(path))
+                                        })
+                                        .await
+                                }
+                                Err(error) => Err(error),
+                            }
+                        } else {
                             background
                                 .spawn(async move {
                                     chart::write_document(&path, &source)?;
@@ -595,10 +614,9 @@ impl Editor {
                                 })
                                 .await
                         }
-                        Ok(Ok(None)) => Ok(None),
-                        Ok(Err(error)) => Err(error.to_string()),
-                        Err(_) => Err("无法打开保存对话框".into()),
                     }
+                    Ok(None) => Ok(None),
+                    Err(error) => Err(error),
                 };
                 let _ = cx.update(|window, app| {
                     let _ = editor.update(app, |editor, cx| {
