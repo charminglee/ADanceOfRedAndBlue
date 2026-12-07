@@ -18,6 +18,10 @@ use serde_json::Value;
 use super::Editor;
 use crate::theme::{self, path, rect, scaled, tone, ui};
 
+const BIN_NAME: &str = env!("CARGO_BIN_NAME");
+#[cfg(target_os = "windows")]
+const EXE_NAME: &str = concat!(env!("CARGO_BIN_NAME"), ".exe");
+
 #[cfg(target_os = "windows")]
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
@@ -158,9 +162,10 @@ impl ReloadState {
             target_progress: 2.0,
             display_progress: 0.0,
             headline: "正在重构编辑器核心二进制".into(),
-            current_command:
-                "cargo build --release --locked --bin adrb-chart-studio --target-dir editor/build"
-                    .into(),
+            current_command: format!(
+                "cargo build --release --locked --bin {BIN_NAME} --target-dir editor/build"
+            )
+            .into(),
             target_label: target_label.into(),
             logs: Vec::new(),
             log_expanded: false,
@@ -306,7 +311,7 @@ impl Editor {
             self.drag = None;
             self.message = None;
 
-            let target_label = "TARGET: release/adrb-chart-studio.exe".to_owned();
+            let target_label = format!("TARGET: release/{EXE_NAME}");
             self.reload = Some(ReloadState::new(target_label));
 
             let (tx, rx) = async_channel::unbounded();
@@ -1469,7 +1474,7 @@ fn run_reload_pipeline(
 
     // ---------- 阶段 1：编译核心二进制 ----------
     let cargo_cmd = format!(
-        "cargo build --release --locked --bin adrb-chart-studio --target-dir {}",
+        "cargo build --release --locked --bin {BIN_NAME} --target-dir {}",
         build_dir.display()
     );
     let _ = tx.send_blocking(ReloadEvent::Stage {
@@ -1490,7 +1495,7 @@ fn run_reload_pipeline(
             "--release",
             "--locked",
             "--bin",
-            "adrb-chart-studio",
+            BIN_NAME,
             "--target-dir",
         ])
         .arg(&build_dir)
@@ -1551,7 +1556,7 @@ fn run_reload_pipeline(
                 if value
                     .pointer("/target/name")
                     .and_then(Value::as_str)
-                    .is_some_and(|name| name == "adrb-chart-studio")
+                    .is_some_and(|name| name == BIN_NAME)
                     && let Some(path) = value.get("executable").and_then(Value::as_str)
                 {
                     executable = Some(PathBuf::from(path));
@@ -1596,7 +1601,7 @@ fn run_reload_pipeline(
     let executable = executable.ok_or_else(|| "编辑器构建完成但未定位到可执行文件".to_owned())?;
 
     // ---------- 阶段 2：同步着色器与脚本资源 ----------
-    let staged_exe = stage.join("adrb-chart-studio.exe");
+    let staged_exe = stage.join(EXE_NAME);
     let staged_resources = stage.join("resources");
     let installed_resources = release_dir.join("resources");
     let previous_resources = stage.join("previous-resources");
@@ -1625,7 +1630,7 @@ fn run_reload_pipeline(
             .map_err(|e| format!("复制编译产物至暂存区失败：{e}"))?;
         let _ = tx.send_blocking(ReloadEvent::Log {
             kind: LogKind::Info,
-            text: "[stage] 已复制 adrb-chart-studio.exe 至隔离暂存区".to_owned(),
+            text: format!("[stage] 已复制 {EXE_NAME} 至隔离暂存区"),
         });
         let _ = tx.send_blocking(ReloadEvent::Progress(63.0));
 
@@ -1775,7 +1780,7 @@ fn run_reload_pipeline(
         });
         let _ = tx.send_blocking(ReloadEvent::Progress(96.0));
 
-        let dest_exe = release_dir.join("adrb-chart-studio.exe");
+        let dest_exe = release_dir.join(EXE_NAME);
         let _ = tx.send_blocking(ReloadEvent::Log {
             kind: LogKind::Ok,
             text: "[ready] 发布包校验通过，即将拉起新进程并退出当前实例".to_owned(),
