@@ -739,6 +739,11 @@ impl Editor {
                         self.toggle_play(cx);
                     }
                 }
+                "home" if !modifiers.shift => {
+                    if !event.is_held {
+                        self.rewind(cx);
+                    }
+                }
                 "escape" if self.playtest => self.toggle_playtest(window, cx),
                 _ if self.playtest
                     && !event.is_held
@@ -775,7 +780,11 @@ impl Editor {
     }
 
     fn key_up(&mut self, event: &KeyUpEvent, _: &mut Window, cx: &mut Context<Self>) {
-        if self.playtest && self.playing && self.speed > 0 && event.keystroke.key != "space" {
+        if self.playtest
+            && self.playing
+            && self.speed > 0
+            && !matches!(event.keystroke.key.as_str(), "space" | "home")
+        {
             self.preview.input(&event.keystroke.key, self.time, "Up");
             cx.notify();
         }
