@@ -63,7 +63,7 @@ impl Render for Editor {
                     .flex_1()
                     .min_h_0()
                     .overflow_hidden()
-                    .child(self.viewport(window, cx))
+                    .child(self.viewport(cx))
                     .child(self.inspector(cx, side_width)),
             )
             .child(self.time_panel(cx, time_height));
@@ -254,7 +254,7 @@ impl Editor {
         }
     }
 
-    fn viewport(&self, window: &Window, cx: &mut Context<Self>) -> Div {
+    fn viewport(&self, cx: &mut Context<Self>) -> Div {
         let mut stage = div()
             .id("viewport")
             .relative()
@@ -352,7 +352,6 @@ impl Editor {
                             .border_1()
                             .border_color(tone(theme::WHITE, 0.0))
                             .rounded(px(theme::RADIUS))
-                            .focus(|style| style.border_color(rgb(theme::BLUE_TRACK)))
                             .hover(|style| style.border_color(tone(theme::BLUE_TRACK, 0.35)))
                             .active(|style| style.bg(tone(theme::BLUE_TRACK, 0.12)))
                             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
@@ -390,10 +389,7 @@ impl Editor {
                     }
                 }
             }
-            let focused = self.board_focus.is_focused(window);
-            stage = stage
-                .when(focused, |stage| stage.border_color(rgb(theme::BLUE_TRACK)))
-                .child(interaction);
+            stage = stage.child(interaction);
         }
         let status = match &self.preview.startup {
             None => Some("正在编译模组着色器"),
@@ -531,8 +527,6 @@ impl Editor {
                         .px(px(10.0))
                         .rounded(px(theme::RADIUS))
                         .cursor_pointer()
-                        .border_1()
-                        .border_color(tone(theme::WHITE, 0.0))
                         .when(active, |row| {
                             row.bg(tone(theme::BLUE, 0.82))
                                 .text_color(rgb(theme::WHITE))
@@ -542,7 +536,6 @@ impl Editor {
                             row.bg(rgb(if active { theme::BLUE } else { theme::HOVER }))
                         })
                         .active(|row| row.bg(rgb(theme::PRESSED)))
-                        .focus(|row| row.border_color(rgb(theme::BLUE_TEXT)))
                         .on_click(cx.listener(move |editor, _, _, cx| editor.jump(floor, cx)))
                         .child(div().truncate().child(title.clone())),
                 );
@@ -858,13 +851,10 @@ impl Editor {
             .id(id)
             .h(px(20.0))
             .rounded(px(theme::RADIUS))
-            .border_1()
-            .border_color(tone(theme::WHITE, 0.0))
             .when(enabled, |slider| {
                 slider
                     .tab_index(0)
                     .cursor_pointer()
-                    .focus(|slider| slider.border_color(rgb(theme::BLUE_TRACK)))
                     .on_mouse_down(
                         MouseButton::Left,
                         cx.listener(move |editor, event: &MouseDownEvent, _, cx| {
@@ -1094,7 +1084,6 @@ fn button(
                 .cursor_pointer()
                 .hover(move |style| style.bg(hover).text_color(rgb(theme::WHITE)))
                 .active(|style| style.bg(rgb(theme::PRESSED)))
-                .focus(|style| style.border_color(rgb(theme::BLUE_TRACK)))
                 .on_click(click)
         })
         .when(!enabled, |button| button.opacity(0.42))
