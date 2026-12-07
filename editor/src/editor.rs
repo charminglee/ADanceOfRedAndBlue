@@ -471,17 +471,18 @@ impl Editor {
         if !self.playing || self.speed == 0 || matches!(self.drag, Some(Drag::Scrub(_))) {
             return;
         }
-        window.request_animation_frame();
         let now = Instant::now();
         let Some(previous) = self.last_frame.replace(now) else {
+            window.request_animation_frame();
             return;
         };
         let dt = (now - previous).as_secs_f64();
         let duration = self.duration();
         let next = self.time + dt * f64::from(self.speed) / 100.0;
+        let ended = next >= duration;
         let Some(chart) = &self.chart else { return };
         let previous_floor = chart.floor_at(self.time);
-        self.time = next.rem_euclid(duration);
+        self.time = next.min(duration);
         let floor = chart.floor_at(self.time);
         if self.tracks.is_empty() && floor != previous_floor && !chart.steps[floor].midspin {
             self.audio.hit(floor.is_multiple_of(4));
@@ -492,9 +493,10 @@ impl Editor {
                 *center += (target - *center) * follow;
             }
         }
-        if next >= duration {
-            self.preview.restart();
-            self.sync_audio();
+        if ended {
+            self.pause();
+        } else {
+            window.request_animation_frame();
         }
     }
 
