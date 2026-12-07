@@ -55,7 +55,7 @@ fn main() {
             };
             cx.open_window(options, |window, cx| {
                 let editor = cx.new(|cx| editor::Editor::new(window, cx));
-                if let Some(path) = input {
+                if let Some(path) = input.or_else(editor::state::last_chart) {
                     editor.update(cx, |editor, cx| editor.open_path(path, window, cx));
                 }
                 let weak = editor.downgrade();

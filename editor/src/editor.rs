@@ -21,6 +21,7 @@ use crate::{
 
 mod board_preview;
 mod history;
+pub(crate) mod state;
 #[cfg(target_os = "windows")]
 mod titlebar;
 mod view;
@@ -345,6 +346,9 @@ impl Editor {
             center: chart.steps[0].center,
             scale: 66.0,
         };
+        if let Some(path) = chart.path.as_deref() {
+            state::save_last_chart(path);
+        }
         self.chart = Some(chart);
         window.set_window_title(&self.window_title());
         self.replace_preview_chart(Some(window), cx);
@@ -564,6 +568,7 @@ impl Editor {
                                     {
                                         chart.title = title.to_string_lossy().into_owned();
                                     }
+                                    state::save_last_chart(&path);
                                     chart.path = Some(path);
                                 }
                                 window.set_window_title(&editor.window_title());
