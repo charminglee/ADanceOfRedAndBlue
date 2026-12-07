@@ -2,9 +2,10 @@ use std::{
     env,
     fmt::Write as _,
     fs::{self, File},
-    io::Read,
+    io::{BufRead, BufReader, Read},
     path::{Path, PathBuf},
     process::{Command, Stdio},
+    thread,
 };
 
 use serde::Deserialize;
@@ -13,6 +14,13 @@ use sha2::{Digest, Sha256};
 use crate::audio::{PEAKS_PER_SECOND, Track};
 
 const STEM_SCRIPT: &str = "editor/extract_stem_waveforms.py";
+const PROGRESS_PREFIX: &str = "ADRB_PROGRESS ";
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct StemProgress {
+    pub ratio: f32,
+    pub stage: String,
+}
 
 #[derive(Deserialize)]
 struct WaveformPayload {
@@ -39,16 +47,28 @@ pub fn load_cached(audio: &Path) -> Option<Vec<Track>> {
     read_waveforms(&json_path).ok()
 }
 
-pub fn separate(audio: &Path) -> Result<Vec<Track>, String> {
+pub fn separate(
+    audio: &Path,
+    mut on_progress: impl FnMut(StemProgress),
+) -> Result<Vec<Track>, String> {
     if !audio.is_file() {
         return Err(format!("未找到音频文件：{}", audio.display()));
     }
     if let Some(tracks) = load_cached(audio) {
+        on_progress(StemProgress {
+            ratio: 1.0,
+            stage: "已加载分轨缓存".into(),
+        });
         return Ok(tracks);
     }
     let (script, python) = resolve_runtime()?;
     let output_dir = resolve_output_dir(audio);
     let json_path = output_dir.join("waveforms.json");
+
+    on_progress(StemProgress {
+        ratio: 0.01,
+        stage: "正在启动分轨进程".into(),
+    });
 
     let mut command = Command::new(&python);
     #[cfg(target_os = "windows")]
@@ -60,7 +80,9 @@ pub fn separate(audio: &Path) -> Result<Vec<Track>, String> {
     command
         .env("PYTHONUTF8", "1")
         .env("PYTHONIOENCODING", "utf-8")
+        .env("PYTHONUNBUFFERED", "1")
         .arg("-B")
+        .arg("-u")
         .arg(&script)
         .arg(audio)
         .arg("-o")
@@ -75,19 +97,69 @@ pub fn separate(audio: &Path) -> Result<Vec<Track>, String> {
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
 
-    let output = command
-        .output()
+    let mut child = command
+        .spawn()
         .map_err(|error| format!("启动 Demucs 分轨进程失败 · {error}"))?;
-    if !output.status.success() {
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        let stdout = String::from_utf8_lossy(&output.stdout);
-        let detail = extract_error_line(&stderr)
-            .or_else(|| extract_error_line(&stdout))
-            .unwrap_or_else(|| format!("退出码 {}", output.status));
+    let stdout = child
+        .stdout
+        .take()
+        .ok_or_else(|| "无法读取分轨进程输出".to_owned())?;
+    let stderr = child.stderr.take();
+    let stderr_handle = thread::spawn(move || {
+        let mut text = String::new();
+        if let Some(mut pipe) = stderr {
+            let _ = pipe.read_to_string(&mut text);
+        }
+        text
+    });
+
+    let mut stdout_tail = String::new();
+    let mut reader = BufReader::new(stdout);
+    let mut line = String::new();
+    while reader.read_line(&mut line).unwrap_or(0) > 0 {
+        if let Some(progress) = parse_progress_line(&line) {
+            on_progress(progress);
+        } else {
+            let trimmed = line.trim();
+            if !trimmed.is_empty() {
+                stdout_tail.clear();
+                stdout_tail.push_str(trimmed);
+            }
+        }
+        line.clear();
+    }
+
+    let status = child
+        .wait()
+        .map_err(|error| format!("等待分轨进程失败 · {error}"))?;
+    let stderr_text = stderr_handle.join().unwrap_or_default();
+    if !status.success() {
+        let detail = extract_error_line(&stderr_text)
+            .or_else(|| (!stdout_tail.is_empty()).then_some(stdout_tail))
+            .unwrap_or_else(|| format!("退出码 {status}"));
         return Err(detail);
     }
 
-    read_waveforms(&json_path)
+    let tracks = read_waveforms(&json_path)?;
+    on_progress(StemProgress {
+        ratio: 1.0,
+        stage: "音轨加载完成".into(),
+    });
+    Ok(tracks)
+}
+
+fn parse_progress_line(line: &str) -> Option<StemProgress> {
+    let rest = line.trim().strip_prefix(PROGRESS_PREFIX)?;
+    let (percent, stage) = rest.split_once(' ')?;
+    let percent: u8 = percent.parse().ok()?;
+    let stage = stage.trim();
+    if stage.is_empty() {
+        return None;
+    }
+    Some(StemProgress {
+        ratio: (f32::from(percent.min(100)) / 100.0).clamp(0.0, 1.0),
+        stage: stage.to_owned(),
+    })
 }
 
 fn read_waveforms(json_path: &Path) -> Result<Vec<Track>, String> {
@@ -211,7 +283,26 @@ mod tests {
 
     use crate::audio::PEAKS_PER_SECOND;
 
-    use super::{load_cached, resolve_output_dir};
+    use super::{StemProgress, load_cached, parse_progress_line, resolve_output_dir};
+
+    #[test]
+    fn parses_structured_progress_lines() {
+        assert_eq!(
+            parse_progress_line("ADRB_PROGRESS 42 正在分离音轨\n"),
+            Some(StemProgress {
+                ratio: 0.42,
+                stage: "正在分离音轨".into(),
+            })
+        );
+        assert_eq!(
+            parse_progress_line("ADRB_PROGRESS 120 正在提取波形 (6/6)\r\n"),
+            Some(StemProgress {
+                ratio: 1.0,
+                stage: "正在提取波形 (6/6)".into(),
+            })
+        );
+        assert_eq!(parse_progress_line("普通日志输出"), None);
+    }
 
     #[test]
     fn cache_dir_lives_under_executable_cache_and_distinguishes_content() {

@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-12-07
+#   Date  : 2026-12-08
 #  ⠀
 # =================================================
 
@@ -18,6 +18,8 @@ import argparse
 import importlib.util
 import json
 import math
+import os
+import re
 import subprocess
 import sys
 import wave
@@ -32,6 +34,16 @@ VENV_PYTHON_CANDIDATES = (
 )
 DEFAULT_MODEL = "htdemucs_6s"
 DEFAULT_FPS = 100
+PROGRESS_PREFIX = "ADRB_PROGRESS"
+PROGRESS_PATTERN = re.compile(r"(\d{1,3})%\|")
+
+
+def emit_progress(percent, stage):
+    """
+    向标准输出写入一行结构化进度消息供编辑器实时解析。
+    """
+    clamped = max(0, min(100, int(percent)))
+    print("{0} {1} {2}".format(PROGRESS_PREFIX, clamped, stage), flush=True)
 
 
 # region Demucs 分轨 ==================================================
@@ -92,15 +104,18 @@ def run_demucs_separation(
     stem_dir = output_dir / model / audio_path.stem
     # 已有分轨且未强制重跑时直接复用缓存，减少重复推理耗时。
     if not force and stem_dir.is_dir() and list(stem_dir.glob("*.wav")):
+        emit_progress(85, "正在提取波形")
         return stem_dir
 
     target_python = python_executable or resolve_default_python()
     ensure_demucs_available(target_python)
     output_dir.mkdir(parents=True, exist_ok=True)
+    emit_progress(2, "正在加载分轨模型")
 
     # 组装 demucs 命令行参数，输出标准 16-bit PCM WAV 以便直接读取波形。
     command = [
         target_python,
+        "-u",
         "-m",
         "demucs",
         "-n",
@@ -112,15 +127,78 @@ def run_demucs_separation(
         command.extend(["-d", device])
     command.append(str(audio_path))
 
-    result = subprocess.run(command)
-    if result.returncode != 0:
-        raise RuntimeError(
-            "demucs 分离失败，退出码：{0}".format(result.returncode)
-        )
+    # 合并标准输出与错误流，逐段解析 tqdm 百分比并实时转发给编辑器。
+    child_env = dict(os.environ)
+    child_env['PYTHONUNBUFFERED'] = "1"
+    process = subprocess.Popen(
+        command,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        env=child_env,
+        bufsize=0,
+    )
+    tail_lines = []
+    buffer = bytearray()
+    downloading = False
+    last_percent = 2
+
+    def handle_segment(raw_segment):
+        """
+        解析单段输出文本，提取下载或推理百分比并保留末尾日志用于报错。
+        """
+        nonlocal downloading, last_percent
+        text = raw_segment.decode("utf-8", errors="replace").strip()
+        if not text:
+            return
+        if "Downloading:" in text:
+            downloading = True
+            emit_progress(last_percent, "正在下载分轨模型")
+        elif "Separated tracks will be stored" in text or "seconds/s" in text:
+            downloading = False
+
+        match = PROGRESS_PATTERN.search(text)
+        if match:
+            raw_pct = min(100, int(match.group(1)))
+            if downloading:
+                mapped = 2 + int(raw_pct * 0.08)
+                if mapped > last_percent:
+                    last_percent = mapped
+                emit_progress(last_percent, "正在下载分轨模型")
+            else:
+                mapped = 10 + int(raw_pct * 0.75)
+                if mapped > last_percent:
+                    last_percent = mapped
+                emit_progress(last_percent, "正在分离音轨")
+            return
+
+        tail_lines.append(text)
+        if len(tail_lines) > 20:
+            del tail_lines[0]
+
+    # 按字节流读取子进程输出，遇到回车或换行即刻处理，避免 tqdm 进度被行缓冲阻塞。
+    if process.stdout:
+        while True:
+            chunk = process.stdout.read(256)
+            if not chunk:
+                break
+            for byte in chunk:
+                if byte in (10, 13):
+                    handle_segment(bytes(buffer))
+                    buffer.clear()
+                else:
+                    buffer.append(byte)
+        if buffer:
+            handle_segment(bytes(buffer))
+
+    return_code = process.wait()
+    if return_code != 0:
+        detail = tail_lines[-1] if tail_lines else "退出码：{0}".format(return_code)
+        raise RuntimeError("demucs 分离失败，{0}".format(detail))
     if not stem_dir.is_dir():
         raise FileNotFoundError(
             "未找到 demucs 输出目录：{0}".format(stem_dir)
         )
+    emit_progress(85, "正在提取波形")
     return stem_dir
 
 
@@ -237,6 +315,7 @@ def build_waveform_payload(audio_path, stem_dir, model, fps=DEFAULT_FPS):
     stems = []
     duration = 0.0
     sample_rate = 0
+    total_stems = len(wav_paths)
     for index, wav_path in enumerate(wav_paths, start=1):
         envelope = extract_wav_envelope(wav_path, fps=fps)
         duration = max(duration, envelope['duration'])
@@ -250,6 +329,9 @@ def build_waveform_payload(audio_path, stem_dir, model, fps=DEFAULT_FPS):
                 'peaks': envelope['peaks'],
             }
         )
+        if total_stems:
+            mapped = 85 + int((index / float(total_stems)) * 13)
+            emit_progress(mapped, "正在提取波形 ({0}/{1})".format(index, total_stems))
 
     return {
         'source_audio': audio_path.as_posix(),
@@ -356,6 +438,7 @@ def main():
         json.dumps(payload, ensure_ascii=False, separators=(",", ":")),
         encoding="utf-8",
     )
+    emit_progress(99, "正在载入音轨")
     print("分轨目录：{0}".format(stem_dir))
     print("波形文件：{0}".format(json_path))
     print(

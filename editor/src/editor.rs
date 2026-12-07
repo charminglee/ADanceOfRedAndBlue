@@ -68,6 +68,12 @@ enum EditTransition {
     Redo,
 }
 
+#[derive(Clone)]
+struct AudioProgress {
+    ratio: Option<f32>,
+    stage: SharedString,
+}
+
 pub struct Editor {
     focus: FocusHandle,
     board_focus: FocusHandle,
@@ -87,6 +93,7 @@ pub struct Editor {
     tracks: Arc<[Track]>,
     track_generation: u64,
     separating_generation: Option<u64>,
+    audio_progress: Option<AudioProgress>,
     audio: Playback,
     time: f64,
     speed: u8,
@@ -145,6 +152,7 @@ impl Editor {
             tracks: Arc::from([]),
             track_generation: 0,
             separating_generation: None,
+            audio_progress: None,
             audio: Playback::new(),
             time: 0.0,
             speed: 100,
@@ -250,6 +258,7 @@ impl Editor {
         self.tracks = tracks.into();
         self.track_generation += 1;
         self.separating_generation = None;
+        self.audio_progress = None;
         self.dirty = self.history.is_dirty();
         self.saved = None;
         self.message = None;
@@ -341,14 +350,47 @@ impl Editor {
     fn start_auto_separate(&mut self, audio: PathBuf, cx: &mut Context<Self>) {
         let generation = self.track_generation;
         self.separating_generation = Some(generation);
+        self.audio_progress = Some(AudioProgress {
+            ratio: Some(0.0),
+            stage: "准备分离音轨".into(),
+        });
+        let (progress_tx, progress_rx) = async_channel::unbounded::<crate::stems::StemProgress>();
+        cx.spawn(async move |editor, cx| {
+            while let Ok(progress) = progress_rx.recv().await {
+                let keep_going = editor
+                    .update(cx, |editor, cx| {
+                        if editor.track_generation != generation
+                            || editor.separating_generation != Some(generation)
+                        {
+                            return false;
+                        }
+                        editor.audio_progress = Some(AudioProgress {
+                            ratio: Some(progress.ratio),
+                            stage: progress.stage.into(),
+                        });
+                        cx.notify();
+                        true
+                    })
+                    .unwrap_or(false);
+                if !keep_going {
+                    break;
+                }
+            }
+        })
+        .detach();
         let background = cx.background_executor().clone();
         cx.spawn(async move |editor, cx| {
             let result = background
-                .spawn(async move { crate::stems::separate(&audio) })
+                .spawn(async move {
+                    crate::stems::separate(&audio, |progress| {
+                        let _ = progress_tx.try_send(progress);
+                    })
+                })
                 .await;
             let _ = editor.update(cx, |editor, cx| {
                 if editor.separating_generation == Some(generation) {
                     editor.separating_generation = None;
+                    editor.audio_progress = None;
                 }
                 if editor.track_generation != generation {
                     cx.notify();

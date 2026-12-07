@@ -730,7 +730,19 @@ impl Editor {
                     .child(timecode(duration)),
             );
 
-        let separating = self.separating_generation.is_some();
+        let progress = self.audio_progress.clone().or_else(|| {
+            (self.job == Some(Job::Open)).then(|| super::AudioProgress {
+                ratio: None,
+                stage: "正在载入音轨".into(),
+            })
+        });
+        let header_label: SharedString = match &progress {
+            Some(state) => match state.ratio {
+                Some(ratio) => format!("音轨 · {}%", (ratio * 100.0).round() as u8).into(),
+                None => "载入音轨中".into(),
+            },
+            None => "音轨".into(),
+        };
         let legend = div()
             .flex()
             .flex_col()
@@ -747,11 +759,7 @@ impl Editor {
                     .px(ui(12.0))
                     .text_size(ui(11.0))
                     .text_color(rgb(theme::MUTED))
-                    .child(if separating {
-                        "分离音轨中"
-                    } else {
-                        "音轨"
-                    }),
+                    .child(header_label),
             )
             .children(self.tracks.iter().enumerate().map(|(index, track)| {
                 div()
@@ -826,19 +834,108 @@ impl Editor {
                 )
                 .size_full(),
             )
-            .when(enabled && self.tracks.is_empty(), |waveforms| {
-                waveforms.child(
-                    div()
-                        .absolute()
-                        .inset_0()
-                        .pt(px(timeline::RULER_HEIGHT))
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .text_size(ui(12.0))
-                        .text_color(rgb(theme::MUTED))
-                        .child("未载入音轨"),
-                )
+            .when(
+                enabled && self.tracks.is_empty() && progress.is_none(),
+                |waveforms| {
+                    waveforms.child(
+                        div()
+                            .absolute()
+                            .inset_0()
+                            .pt(px(timeline::RULER_HEIGHT))
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .text_size(ui(12.0))
+                            .text_color(rgb(theme::MUTED))
+                            .child("未载入音轨"),
+                    )
+                },
+            )
+            .when_some(progress, |waveforms, progress| {
+                let ratio = progress.ratio.map(|value| value.clamp(0.0, 1.0));
+                let percent = ratio.map(|value| format!("{}%", (value * 100.0).round() as u8));
+                let bar_ratio = ratio.unwrap_or(0.28);
+                waveforms
+                    .child(
+                        div()
+                            .absolute()
+                            .left_0()
+                            .right_0()
+                            .top(px(timeline::RULER_HEIGHT))
+                            .h(ui(2.0))
+                            .bg(tone(theme::WHITE, 0.06))
+                            .child(div().h_full().w(relative(bar_ratio)).bg(tone(
+                                theme::BLUE_TRACK,
+                                if ratio.is_some() { 1.0 } else { 0.55 },
+                            ))),
+                    )
+                    .child(
+                        div()
+                            .absolute()
+                            .inset_0()
+                            .pt(px(timeline::RULER_HEIGHT))
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .child(
+                                div()
+                                    .flex()
+                                    .flex_col()
+                                    .gap(ui(7.0))
+                                    .w(ui(248.0))
+                                    .px(ui(14.0))
+                                    .py(ui(10.0))
+                                    .rounded(px(theme::RADIUS))
+                                    .border_1()
+                                    .border_color(rgb(theme::DIVIDER))
+                                    .bg(tone(theme::CARD, 0.92))
+                                    .shadow_md()
+                                    .child(
+                                        div()
+                                            .flex()
+                                            .items_center()
+                                            .justify_between()
+                                            .gap(ui(8.0))
+                                            .text_size(ui(12.0))
+                                            .child(
+                                                div()
+                                                    .min_w_0()
+                                                    .truncate()
+                                                    .text_color(rgb(theme::BRIGHT))
+                                                    .font_weight(FontWeight::MEDIUM)
+                                                    .child(progress.stage),
+                                            )
+                                            .when_some(percent, |row, percent| {
+                                                row.child(
+                                                    div()
+                                                        .flex_shrink_0()
+                                                        .font_family(theme::MONO)
+                                                        .font_weight(FontWeight::MEDIUM)
+                                                        .text_color(rgb(theme::BLUE_TEXT))
+                                                        .child(percent),
+                                                )
+                                            }),
+                                    )
+                                    .child(
+                                        div()
+                                            .h(ui(5.0))
+                                            .w_full()
+                                            .rounded(ui(2.5))
+                                            .overflow_hidden()
+                                            .bg(rgb(0x2c2b2b))
+                                            .child(
+                                                div()
+                                                    .h_full()
+                                                    .w(relative(bar_ratio))
+                                                    .rounded(ui(2.5))
+                                                    .bg(tone(
+                                                        theme::BLUE,
+                                                        if ratio.is_some() { 1.0 } else { 0.55 },
+                                                    )),
+                                            ),
+                                    ),
+                            ),
+                    )
             });
 
         div()
