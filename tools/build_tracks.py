@@ -119,19 +119,16 @@ def _tile_cells(chart, layout, texels):
     """
     cells = defaultdict(list)
     addresses = []
-    # 全部谱面统一使用 Long 切角板芯与两端连接段，包括首尾没有外接段的情况。
+    # 全部谱面统一使用原版 Long 几何，首尾空连接在着色器中补成直线砖。
     directions = [0] + [direction_code(angle) for angle in chart.directions] + [0]
-    proportion = layout.half_width / 0.27
-    outline = max(
-        math.hypot(0.484 + TILE_SHADOW, layout.half_width + TILE_SHADOW),
-        math.hypot(0.36 * proportion + TILE_SHADOW, 0.24 * proportion),
-    )
+    outline = math.hypot(0.5 + TILE_SHADOW, layout.half_width + TILE_SHADOW)
 
     max_tweens = 1
     for tile, pose in enumerate(layout.poses):
         marker = chart.marks.get(tile, 0)
+        midspin = 1 if tile < chart.length and chart.arcs[tile].auto else 0
         entry, leave = directions[tile:tile + 2]
-        geometry = entry + 1024 * (leave + 1024 * marker)
+        geometry = entry + 1024 * (leave + 1024 * (marker + 8 * midspin))
         variants = [track[tile] for track in layout.variants]
         motion, longest = _encode_tweens(texels, variants, len(CHANNELS))
         max_tweens = max(longest, max_tweens)

@@ -70,22 +70,121 @@ highp vec2 trackCenter(highp float pose, highp float channels, highp float tick)
     return vec2(trackAnimatedPose(pose, channels, 0.0, tick), trackAnimatedPose(pose, channels, 1.0, tick));
 }
 
-float trackLongConnector(vec2 p, vec2 direction, float halfWidth) {
-    if (dot(direction, direction) < 0.5) {
-        return 2.0;
+float trackSegmentDistance(vec2 p, vec2 a, vec2 b) {
+    vec2 pa = p - a;
+    vec2 ba = b - a;
+    float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-10), 0.0, 1.0);
+    return length(pa - ba * h);
+}
+
+float trackRoundFactor(float shortAngle) {
+    float t = 0.0;
+    if (shortAngle < 0.08726646) {
+        t = 1.0;
+    } else if (shortAngle < 0.52359878) {
+        t = mix(1.0, 0.83, sqrt((shortAngle - 0.08726646) / 0.43633231));
+    } else if (shortAngle < 0.78539816) {
+        t = mix(0.83, 0.77, (shortAngle - 0.52359878) / 0.26179939);
+    } else if (shortAngle < 1.57079633) {
+        t = mix(0.77, 0.15, pow(max(1e-6, (shortAngle - 0.78539816) / 0.78539816), 0.7));
+    } else if (shortAngle < 2.09439510) {
+        t = mix(0.15, 0.0, sqrt((shortAngle - 1.57079633) / 0.52359878));
     }
-    float along = dot(p, direction);
-    float side = abs(dot(p, vec2(-direction.y, direction.x)));
-    return max(max(-along, along - 0.484), side - halfWidth);
+    return t < 0.001 ? 0.0 : t;
 }
 
 float trackLongEdge(vec2 local, highp float geometry, float halfWidth) {
-    vec2 entry = -directionVector(mod(geometry, 1024.0));
-    vec2 exit = directionVector(mod(floor(geometry / 1024.0), 1024.0));
-    vec2 corner = abs(local);
-    float proportion = halfWidth / 0.27;
-    float plate = max(max(corner.x, corner.y) - 0.36 * proportion, corner.x + corner.y - 0.60 * proportion);
-    return min(plate, min(trackLongConnector(local, entry, halfWidth), trackLongConnector(local, exit, halfWidth)));
+    const float halfLength = 0.5;
+    highp float entryCode = mod(geometry, 1024.0);
+    highp float exitCode = mod(floor(geometry / 1024.0), 1024.0);
+    bool midSpin = floor(geometry / 1048576.0) >= 8.0;
+    vec2 d0 = -directionVector(entryCode);
+    vec2 d1 = directionVector(exitCode);
+    if (entryCode < 0.5) {
+        d0 = midSpin ? d1 : -d1;
+    }
+    if (exitCode < 0.5) {
+        d1 = -d0;
+    }
+
+    float cosTheta = clamp(dot(d0, d1), -1.0, 1.0);
+    if (cosTheta < -0.99999) {
+        vec2 box = vec2(abs(dot(local, d0)) - halfLength, abs(dot(local, vec2(-d0.y, d0.x))) - halfWidth);
+        return length(max(box, 0.0)) + min(max(box.x, box.y), 0.0);
+    }
+    if (cosTheta > 0.99999) {
+        vec2 shifted = local + d0 * (halfLength / 12.0);
+        float x = dot(shifted, d0);
+        float y = abs(dot(shifted, vec2(-d0.y, d0.x)));
+        float shortLength = halfLength * (2.0 / 3.0);
+        if (!midSpin) {
+            if (x <= 0.0) {
+                return length(vec2(x, y)) - halfWidth;
+            }
+            vec2 box = vec2(x - shortLength, y - halfWidth);
+            return length(max(box, 0.0)) + min(max(box.x, box.y), 0.0);
+        }
+        bool inside = x <= shortLength && y <= halfWidth && (y - x) <= halfWidth;
+        vec2 q = vec2(x, y);
+        float dist = min(
+            trackSegmentDistance(q, vec2(-halfWidth, 0.0), vec2(0.0, halfWidth)),
+            min(
+                trackSegmentDistance(q, vec2(0.0, halfWidth), vec2(shortLength, halfWidth)),
+                trackSegmentDistance(q, vec2(shortLength, halfWidth), vec2(shortLength, 0.0))
+            )
+        );
+        return inside ? -dist : dist;
+    }
+
+    vec2 bisector = normalize(d0 + d1);
+    vec2 q = vec2(dot(local, bisector), abs(dot(local, vec2(-bisector.y, bisector.x))));
+    float c = clamp(dot(d0, bisector), 0.0, 1.0);
+    float s = sqrt(max(0.0, 1.0 - c * c));
+    float t = trackRoundFactor(2.0 * atan(s, c));
+    float dc = (1.0 - t) * halfWidth / s;
+    float radius = t * halfWidth;
+
+    vec2 u1 = vec2(c, s);
+    vec2 n1 = vec2(-s, c);
+    vec2 u0 = vec2(c, -s);
+    vec2 m0 = vec2(s, c);
+
+    float along1 = dot(q, u1);
+    float side1 = dot(q, n1);
+    float along0 = dot(q, u0);
+    float side0 = dot(q, m0);
+    float ut = -dc * c;
+    float arcDist = length(q - vec2(-dc, 0.0)) - radius;
+    float outerDist = along1 <= ut ? arcDist : (side1 - halfWidth);
+    bool inside = (along1 >= 0.0 && along1 <= halfLength && abs(side1) <= halfWidth)
+        || (along0 >= 0.0 && along0 <= halfLength && abs(side0) <= halfWidth)
+        || (along1 <= 0.0 && outerDist <= 0.0);
+
+    vec2 p1 = vec2(-dc - radius * s, radius * c);
+    vec2 p2 = u1 * halfLength + n1 * halfWidth;
+    float dist = trackSegmentDistance(q, p1, p2);
+    if (radius > 0.0 && along1 <= ut) {
+        dist = min(dist, abs(arcDist));
+    }
+
+    if (s * halfLength >= c * halfWidth) {
+        vec2 p3 = u1 * halfLength - n1 * halfWidth;
+        vec2 p4 = vec2(halfWidth / s, 0.0);
+        dist = min(dist, min(trackSegmentDistance(q, p2, p3), trackSegmentDistance(q, p3, p4)));
+    } else {
+        float h = (halfWidth - 2.0 * s * c * halfLength) / (c * c - s * s);
+        vec2 p3 = u1 * halfLength + n1 * h;
+        vec2 p4 = u0 * halfLength + m0 * halfWidth;
+        vec2 p5 = vec2(halfLength / c, 0.0);
+        dist = min(
+            dist,
+            min(
+                trackSegmentDistance(q, p2, p3),
+                min(trackSegmentDistance(q, p3, p4), trackSegmentDistance(q, p4, p5))
+            )
+        );
+    }
+    return inside ? -dist : dist;
 }
 
 float trackEffectProgress(highp float from, highp float tick) {
@@ -223,7 +322,7 @@ vec3 drawTrack(vec3 background, highp vec2 point, highp float word, highp float 
         highp vec2 local = mat2(c, -s, s, c) * delta / scale;
         highp float geometry = trackTexel(address);
         highp float relative = (effectRoot > 0.0 ? tileIndex : trackTexel(cellEntry)) - step;
-        float marker = relative < 0.0 ? 0.0 : floor(geometry / 1048576.0);
+        float marker = relative < 0.0 ? 0.0 : mod(floor(geometry / 1048576.0), 8.0);
         float edge = trackLongEdge(local, geometry, TRACK_LONG_HALF_WIDTH);
         vec4 layer = trackTileInk(
             local, edge, relative, marker, tempoFrame, address == finishAddress, tint, flash
