@@ -40,6 +40,7 @@ impl Render for Editor {
         };
         let body = div()
             .id("chart-studio")
+            .relative()
             .track_focus(&self.focus)
             .size_full()
             .flex()
@@ -75,7 +76,8 @@ impl Render for Editor {
                     .child(self.inspector(cx, side_width)),
             )
             .child(self.h_splitter("split-timeline", Split::Timeline, theme::DIVIDER, cx))
-            .child(self.time_panel(cx, time_height, legend_width));
+            .child(self.time_panel(cx, time_height, legend_width))
+            .when_some(self.reload_overlay(cx), |body, overlay| body.child(overlay));
         #[cfg(not(target_os = "windows"))]
         let body = self.chart_drop(body, cx);
         body
@@ -103,8 +105,8 @@ impl Editor {
 
     fn topbar(&self, _window: &Window, cx: &mut Context<Self>) -> Div {
         let title = self.window_title();
-        let ready = self.chart.is_some() && self.job.is_none();
-        let can_rebuild = self.job.is_none();
+        let ready = self.chart.is_some() && self.job.is_none() && !self.is_reloading();
+        let can_rebuild = self.job.is_none() && !self.is_reloading();
         let t = self.logo_hover_t;
         let eased = t * t * (3.0 - 2.0 * t);
         let orb_opacity = 1.0 - 0.50 * eased;
