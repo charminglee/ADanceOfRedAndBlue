@@ -84,6 +84,11 @@ impl Chart {
                 }
             }
         }
+        if let Some(last) = steps.len().checked_sub(1)
+            && last > 0
+        {
+            sections.entry(last).or_insert_with(|| "终点".to_owned());
+        }
         if let Some(tiles) = source["tiles"].as_array() {
             for (index, tile) in tiles.iter().enumerate() {
                 let floor = tile["floor"].as_u64().unwrap_or(index as u64);
