@@ -1,0 +1,701 @@
+use std::{
+    cell::Cell,
+    path::{Path, PathBuf},
+    rc::Rc,
+    sync::Arc,
+    time::{Duration, Instant},
+};
+
+use gpui::{
+    Bounds, Context, FocusHandle, KeyDownEvent, MouseMoveEvent, MouseUpEvent, PathPromptOptions,
+    Pixels, Point, PromptButton, PromptLevel, SharedString, Window, px,
+};
+
+use crate::{
+    audio::{MAX_TRACKS, Playback, Track},
+    board::{Camera, DIRECTIONS},
+    chart::{self, Chart},
+};
+
+#[cfg(target_os = "windows")]
+mod titlebar;
+mod view;
+
+const SLIDER_THUMB: f32 = 11.0;
+
+#[derive(Clone, Copy)]
+enum Surface {
+    Board,
+    Speed,
+    Position,
+    Waves,
+}
+
+enum Drag {
+    Pan {
+        origin: Point<Pixels>,
+        last: Point<Pixels>,
+        moved: bool,
+    },
+    Scrub(Surface),
+}
+
+#[derive(Clone, Copy)]
+enum FileAction {
+    New,
+    Open,
+    Close,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Job {
+    Confirm,
+    Open,
+    Audio,
+    Save,
+}
+
+pub struct Editor {
+    focus: FocusHandle,
+    board_focus: FocusHandle,
+    areas: [Rc<Cell<Bounds<Pixels>>>; 4],
+    #[cfg(target_os = "windows")]
+    titlebar: titlebar::NativeTitlebar,
+    drag: Option<Drag>,
+    wave_hover: Option<f32>,
+    camera: Camera,
+    chart: Option<Chart>,
+    selected: usize,
+    tracks: Arc<[Track]>,
+    audio: Playback,
+    time: f64,
+    speed: u8,
+    playing: bool,
+    last_frame: Option<Instant>,
+    playtest: bool,
+    judgment: Option<(&'static str, u32)>,
+    dirty: bool,
+    job: Option<Job>,
+    saved: Option<Instant>,
+    message: Option<SharedString>,
+}
+
+impl Editor {
+    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let focus = cx.focus_handle();
+        window.focus(&focus);
+        Self {
+            focus,
+            board_focus: cx.focus_handle().tab_stop(true),
+            areas: std::array::from_fn(|_| Rc::new(Cell::new(Bounds::default()))),
+            #[cfg(target_os = "windows")]
+            titlebar: titlebar::NativeTitlebar::new(window),
+            drag: None,
+            wave_hover: None,
+            camera: Camera {
+                center: [0.0, 0.0],
+                scale: 66.0,
+            },
+            chart: None,
+            selected: 0,
+            tracks: Arc::from([]),
+            audio: Playback::new(),
+            time: 0.0,
+            speed: 100,
+            playing: false,
+            last_frame: None,
+            playtest: false,
+            judgment: None,
+            dirty: false,
+            job: None,
+            saved: None,
+            message: None,
+        }
+    }
+
+    pub fn confirm_close(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        if self.job.is_some() {
+            return false;
+        }
+        if !self.dirty {
+            return true;
+        }
+        self.file_action(FileAction::Close, window, cx);
+        false
+    }
+
+    fn file_action(&mut self, action: FileAction, window: &mut Window, cx: &mut Context<Self>) {
+        if self.job.is_some() {
+            return;
+        }
+        if !self.dirty {
+            self.perform_file_action(action, window, cx);
+            return;
+        }
+        self.job = Some(Job::Confirm);
+        let response = window.prompt(
+            PromptLevel::Warning,
+            "放弃未保存的更改？",
+            Some("返回编辑器后可先保存当前谱面。"),
+            &[
+                PromptButton::Cancel("返回编辑器".into()),
+                PromptButton::new("放弃更改"),
+            ],
+            cx,
+        );
+        let editor = cx.weak_entity();
+        window
+            .spawn(cx, async move |cx| {
+                let discard = response.await == Ok(1);
+                let _ = cx.update(|window, app| {
+                    let _ = editor.update(app, |editor, cx| {
+                        editor.job = None;
+                        if discard {
+                            editor.perform_file_action(action, window, cx);
+                        }
+                        cx.notify();
+                    });
+                });
+            })
+            .detach();
+    }
+
+    fn perform_file_action(
+        &mut self,
+        action: FileAction,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        match action {
+            FileAction::New => {
+                self.use_chart(Chart::new(), Vec::new());
+                self.dirty = true;
+                window.focus(&self.board_focus);
+            }
+            FileAction::Open => self.open(cx),
+            FileAction::Close => window.remove_window(),
+        }
+        cx.notify();
+    }
+
+    fn use_chart(&mut self, chart: Chart, tracks: Vec<Track>) {
+        self.playing = false;
+        self.audio.stop();
+        self.time = 0.0;
+        self.speed = 100;
+        self.last_frame = None;
+        self.playtest = false;
+        self.judgment = None;
+        self.selected = 0;
+        self.camera = Camera {
+            center: chart.steps[0].center,
+            scale: 66.0,
+        };
+        self.chart = Some(chart);
+        self.tracks = tracks.into();
+        self.dirty = false;
+        self.saved = None;
+        self.message = None;
+    }
+
+    fn open(&mut self, cx: &mut Context<Self>) {
+        self.job = Some(Job::Open);
+        self.pause();
+        let picker = cx.prompt_for_paths(picker_options("打开谱面（.adofai、.json、.txt）", false));
+        let background = cx.background_executor().clone();
+        cx.spawn(async move |editor, cx| {
+            let result = match picked_paths(picker.await.ok()) {
+                Ok(Some(mut paths)) => {
+                    background
+                        .spawn(async move {
+                            let chart = Chart::open(paths.remove(0))?;
+                            let (tracks, warning) = match chart.song_file().map(Track::read) {
+                                Some(Ok(track)) => (vec![track], None),
+                                Some(Err(error)) => {
+                                    (Vec::new(), Some(format!("音频载入失败 · {error}")))
+                                }
+                                None => (Vec::new(), None),
+                            };
+                            Ok(Some((chart, tracks, warning)))
+                        })
+                        .await
+                }
+                Ok(None) => Ok(None),
+                Err(error) => Err(error),
+            };
+            let _ = editor.update(cx, |editor, cx| {
+                editor.job = None;
+                match result {
+                    Ok(Some((chart, tracks, warning))) => {
+                        editor.use_chart(chart, tracks);
+                        editor.message = warning.map(Into::into);
+                    }
+                    Ok(None) => (),
+                    Err(error) => editor.message = Some(format!("打开谱面失败 · {error}").into()),
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    fn open_audio(&mut self, cx: &mut Context<Self>) {
+        if self.job.is_some() || self.chart.is_none() {
+            return;
+        }
+        self.job = Some(Job::Audio);
+        self.pause();
+        let picker = cx.prompt_for_paths(picker_options("载入音轨（WAV、OGG、MP3、FLAC）", true));
+        let background = cx.background_executor().clone();
+        cx.spawn(async move |editor, cx| {
+            let result = match picked_paths(picker.await.ok()) {
+                Ok(Some(paths)) if paths.len() <= MAX_TRACKS => {
+                    background
+                        .spawn(async move {
+                            paths
+                                .into_iter()
+                                .map(Track::read)
+                                .collect::<Result<Vec<_>, _>>()
+                                .map(Some)
+                        })
+                        .await
+                }
+                Ok(Some(_)) => Err(format!("请选择 {MAX_TRACKS} 条以内的音轨")),
+                Ok(None) => Ok(None),
+                Err(error) => Err(error),
+            };
+            let _ = editor.update(cx, |editor, cx| {
+                editor.job = None;
+                match result {
+                    Ok(Some(tracks)) => {
+                        editor.tracks = tracks.into();
+                        editor.time = editor.time.min(editor.duration());
+                        editor.message = None;
+                    }
+                    Ok(None) => (),
+                    Err(error) => editor.message = Some(format!("载入音轨失败 · {error}").into()),
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+        cx.notify();
+    }
+
+    fn save(&mut self, cx: &mut Context<Self>) {
+        if self.job.is_some() {
+            return;
+        }
+        let Some(chart) = &self.chart else { return };
+        let directory = chart
+            .path
+            .as_deref()
+            .and_then(Path::parent)
+            .map(Path::to_path_buf)
+            .or_else(|| std::env::current_dir().ok())
+            .unwrap_or_else(|| PathBuf::from("."));
+        let filename = chart
+            .path
+            .as_deref()
+            .and_then(Path::file_name)
+            .and_then(|name| name.to_str())
+            .unwrap_or("chart_edited.json");
+        let picker = cx.prompt_for_new_path(&directory, Some(filename));
+        let source = chart.source.clone();
+        let background = cx.background_executor().clone();
+        self.job = Some(Job::Save);
+        self.saved = None;
+        cx.spawn(async move |editor, cx| {
+            let result = match picker.await {
+                Ok(Ok(Some(path))) => {
+                    background
+                        .spawn(async move {
+                            chart::write_document(&path, &source)?;
+                            Ok(Some(path))
+                        })
+                        .await
+                }
+                Ok(Ok(None)) => Ok(None),
+                Ok(Err(error)) => Err(error.to_string()),
+                Err(_) => Err("无法打开保存对话框".into()),
+            };
+            let _ = editor.update(cx, |editor, cx| {
+                editor.job = None;
+                match result {
+                    Ok(Some(path)) => {
+                        if let Some(chart) = &mut editor.chart {
+                            if chart.source["settings"]["song"]
+                                .as_str()
+                                .is_none_or(|title| title.trim().is_empty())
+                                && let Some(title) = path.file_stem()
+                            {
+                                chart.title = title.to_string_lossy().into_owned();
+                            }
+                            chart.path = Some(path);
+                        }
+                        editor.dirty = false;
+                        editor.message = None;
+                        let saved = Instant::now();
+                        editor.saved = Some(saved);
+                        let timer = cx.background_executor().timer(Duration::from_millis(1200));
+                        cx.spawn(async move |editor, cx| {
+                            timer.await;
+                            let _ = editor.update(cx, |editor, cx| {
+                                if editor.saved == Some(saved) {
+                                    editor.saved = None;
+                                    cx.notify();
+                                }
+                            });
+                        })
+                        .detach();
+                    }
+                    Ok(None) => (),
+                    Err(error) => editor.message = Some(format!("保存谱面失败 · {error}").into()),
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+        cx.notify();
+    }
+
+    fn duration(&self) -> f64 {
+        let chart_duration = self.chart.as_ref().map_or(0.0, |chart| chart.duration);
+        self.tracks
+            .iter()
+            .map(|track| track.duration)
+            .fold(chart_duration, f64::max)
+    }
+
+    fn sync_audio(&mut self) {
+        self.last_frame = None;
+        if self.playing && self.speed > 0 && !matches!(self.drag, Some(Drag::Scrub(_))) {
+            self.audio
+                .play(&self.tracks, self.time, f32::from(self.speed) / 100.0);
+        } else {
+            self.audio.stop();
+        }
+    }
+
+    fn pause(&mut self) {
+        self.playing = false;
+        self.sync_audio();
+    }
+
+    fn toggle_play(&mut self, cx: &mut Context<Self>) {
+        if self.chart.is_none() {
+            return;
+        }
+        self.playing = !self.playing;
+        if self.playing && self.time >= self.duration() {
+            self.seek(0.0);
+        }
+        self.sync_audio();
+        cx.notify();
+    }
+
+    fn toggle_playtest(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.chart.is_none() {
+            return;
+        }
+        self.playtest = !self.playtest;
+        self.judgment = None;
+        window.focus(&self.focus);
+        cx.notify();
+    }
+
+    fn advance(&mut self, window: &Window) {
+        if !self.playing || self.speed == 0 || matches!(self.drag, Some(Drag::Scrub(_))) {
+            return;
+        }
+        window.request_animation_frame();
+        let now = Instant::now();
+        let Some(previous) = self.last_frame.replace(now) else {
+            return;
+        };
+        let dt = (now - previous).as_secs_f64();
+        let duration = self.duration();
+        let next = self.time + dt * f64::from(self.speed) / 100.0;
+        let Some(chart) = &self.chart else { return };
+        let previous_floor = chart.floor_at(self.time);
+        self.time = next.rem_euclid(duration);
+        let floor = chart.floor_at(self.time);
+        if self.tracks.is_empty() && floor != previous_floor && !chart.steps[floor].midspin {
+            self.audio.hit(floor.is_multiple_of(4));
+        }
+        if self.drag.is_none() {
+            let follow = 1.0 - (-7.7 * dt as f32).exp();
+            for (center, target) in self.camera.center.iter_mut().zip(chart.steps[floor].center) {
+                *center += (target - *center) * follow;
+            }
+        }
+        if next >= duration {
+            self.sync_audio();
+        }
+    }
+
+    fn seek(&mut self, time: f64) {
+        self.time = time.clamp(0.0, self.duration());
+        if let Some(chart) = &self.chart {
+            self.camera.center = chart.steps[chart.floor_at(self.time)].center;
+        }
+    }
+
+    fn jump(&mut self, floor: usize, cx: &mut Context<Self>) {
+        if let Some(chart) = &self.chart {
+            self.selected = floor.min(chart.steps.len() - 1);
+            let step = &chart.steps[self.selected];
+            self.time = step.time.max(0.0);
+            self.camera.center = step.center;
+            self.sync_audio();
+            cx.notify();
+        }
+    }
+
+    fn edit_direction(&mut self, angle: u16, cx: &mut Context<Self>) {
+        if self.job.is_some() || self.playtest {
+            return;
+        }
+        if let Some(chart) = &mut self.chart {
+            match chart.set_direction(self.selected, angle) {
+                Ok(true) => {
+                    self.dirty = true;
+                    self.saved = None;
+                    self.message = None;
+                    if !self.playing {
+                        self.time = chart.steps[self.selected].time.max(0.0);
+                    } else {
+                        self.time = self.time.min(self.duration());
+                    }
+                }
+                Ok(false) => (),
+                Err(error) => self.message = Some(error.into()),
+            }
+            cx.notify();
+        }
+    }
+
+    fn append_tile(&mut self, cx: &mut Context<Self>) {
+        if self.job.is_some() || self.playtest {
+            return;
+        }
+        if let Some(chart) = &mut self.chart {
+            match chart.append() {
+                Ok(floor) => {
+                    self.dirty = true;
+                    self.saved = None;
+                    self.message = None;
+                    self.jump(floor, cx);
+                }
+                Err(error) => self.message = Some(error.into()),
+            }
+            cx.notify();
+        }
+    }
+
+    fn key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let key = event.keystroke.key.as_str();
+        let modifiers = event.keystroke.modifiers;
+        if modifiers.control || modifiers.platform {
+            if event.is_held {
+                return;
+            }
+            match key {
+                "n" => self.file_action(FileAction::New, window, cx),
+                "o" => self.file_action(FileAction::Open, window, cx),
+                "s" => self.save(cx),
+                _ => return,
+            }
+        } else if !modifiers.alt {
+            match key {
+                "tab" => {
+                    if modifiers.shift {
+                        window.focus_prev();
+                    } else {
+                        window.focus_next();
+                    }
+                }
+                "space" => {
+                    if !event.is_held {
+                        self.toggle_play(cx);
+                    }
+                }
+                "escape" if self.playtest => self.toggle_playtest(window, cx),
+                _ if self.playtest
+                    && !event.is_held
+                    && !modifiers.shift
+                    && self.playing
+                    && self.speed > 0 =>
+                {
+                    self.judge(cx)
+                }
+                _ if self.playtest => return,
+                "left" if self.board_focus.is_focused(window) => {
+                    self.jump(self.selected.saturating_sub(1), cx)
+                }
+                "right" if self.board_focus.is_focused(window) => self.jump(self.selected + 1, cx),
+                "+" | "=" if self.board_focus.is_focused(window) => self.zoom(true, cx),
+                "-" if self.board_focus.is_focused(window) => self.zoom(false, cx),
+                _ => {
+                    let Some(&(_, angle)) = DIRECTIONS
+                        .iter()
+                        .find(|(letter, _)| key.eq_ignore_ascii_case(&letter.to_string()))
+                    else {
+                        return;
+                    };
+                    self.edit_direction(angle, cx);
+                }
+            }
+        } else {
+            return;
+        }
+        window.prevent_default();
+        cx.stop_propagation();
+    }
+
+    fn judge(&mut self, cx: &mut Context<Self>) {
+        let Some(chart) = &self.chart else { return };
+        let step = &chart.steps[chart.floor_at(self.time)];
+        let at_start = self.time - step.time;
+        let at_end = self.time - step.end;
+        let error = 1000.0
+            * if at_end.abs() < at_start.abs() {
+                at_end
+            } else {
+                at_start
+            };
+        let beat = 60_000.0 / step.bpm;
+        let ms = error.abs();
+        let early = error < 0.0;
+        self.judgment = Some(if ms <= (beat * 12.5 / 180.0).max(16.7) {
+            ("完美!", 0x60ff4e)
+        } else if ms <= (beat / 6.0).max(25.0) {
+            (if early { "完美-" } else { "完美+" }, 0x9dff8f)
+        } else if ms <= (beat * 0.25).max(30.0) {
+            (if early { "稍快" } else { "稍慢" }, 0xfcff4d)
+        } else if ms <= (beat / 3.0).max(65.0) {
+            (if early { "太快" } else { "太慢" }, 0xff6f4e)
+        } else {
+            ("失误", 0xd958ff)
+        });
+        self.audio.hit(true);
+        cx.notify();
+    }
+
+    fn zoom(&mut self, inward: bool, cx: &mut Context<Self>) {
+        self.camera.scale =
+            (self.camera.scale * if inward { 1.12 } else { 0.89 }).clamp(24.0, 130.0);
+        cx.notify();
+    }
+
+    fn begin_scrub(&mut self, surface: Surface, position: Point<Pixels>, cx: &mut Context<Self>) {
+        self.drag = Some(Drag::Scrub(surface));
+        self.sync_audio();
+        self.scrub(surface, position, cx);
+    }
+
+    fn scrub(&mut self, surface: Surface, position: Point<Pixels>, cx: &mut Context<Self>) {
+        let bounds = self.areas[surface as usize].get();
+        if bounds.size.width <= px(0.0) {
+            return;
+        }
+        let padding = if matches!(surface, Surface::Speed | Surface::Position) {
+            px(SLIDER_THUMB / 2.0)
+        } else {
+            px(0.0)
+        };
+        let span = (bounds.size.width - padding * 2.0).max(px(1.0));
+        let ratio = f64::from(((position.x - bounds.origin.x - padding) / span).clamp(0.0, 1.0));
+        match surface {
+            Surface::Speed => self.speed = (ratio * 20.0).round() as u8 * 5,
+            Surface::Position | Surface::Waves => self.seek(ratio * self.duration()),
+            Surface::Board => (),
+        }
+        cx.notify();
+    }
+
+    fn pointer_move(&mut self, event: &MouseMoveEvent, _: &mut Window, cx: &mut Context<Self>) {
+        let bounds = self.areas[Surface::Waves as usize].get();
+        let hover = (bounds.size.width > px(0.0)
+            && bounds.contains(&event.position)
+            && self.chart.is_some())
+        .then(|| (event.position.x - bounds.origin.x) / bounds.size.width);
+        if self.wave_hover != hover {
+            self.wave_hover = hover;
+            cx.notify();
+        }
+        if !event.dragging() {
+            if matches!(self.drag.take(), Some(Drag::Scrub(_))) {
+                self.sync_audio();
+                cx.notify();
+            }
+            return;
+        }
+        match &mut self.drag {
+            Some(Drag::Pan {
+                origin,
+                last,
+                moved,
+            }) => {
+                let offset = event.position - *origin;
+                let moved_now = offset.x.abs() + offset.y.abs() > px(3.0);
+                *moved |= moved_now;
+                if *moved {
+                    let delta = event.position - *last;
+                    self.camera.center[0] -= f32::from(delta.x) / self.camera.scale;
+                    self.camera.center[1] -= f32::from(delta.y) / self.camera.scale;
+                    *last = event.position;
+                    cx.notify();
+                }
+            }
+            Some(Drag::Scrub(surface)) => {
+                let surface = *surface;
+                self.scrub(surface, event.position, cx);
+            }
+            None => (),
+        }
+    }
+
+    fn pointer_up(&mut self, event: &MouseUpEvent, _: &mut Window, cx: &mut Context<Self>) {
+        match self.drag.take() {
+            Some(Drag::Pan { moved: false, .. }) if !self.playtest => {
+                let bounds = self.areas[Surface::Board as usize].get();
+                if bounds.contains(&event.position)
+                    && let Some(chart) = &self.chart
+                    && let Some(floor) = self.camera.pick(&chart.steps, bounds, event.position)
+                {
+                    self.selected = floor;
+                    if !self.playing {
+                        self.time = chart.steps[floor].time.max(0.0);
+                    }
+                }
+            }
+            Some(Drag::Scrub(surface)) => {
+                self.scrub(surface, event.position, cx);
+                self.sync_audio();
+            }
+            None => return,
+            _ => (),
+        }
+        cx.notify();
+    }
+}
+
+fn picker_options(title: &'static str, multiple: bool) -> PathPromptOptions {
+    PathPromptOptions {
+        files: true,
+        directories: false,
+        multiple,
+        prompt: Some(title.into()),
+    }
+}
+
+fn picked_paths(
+    response: Option<gpui::Result<Option<Vec<PathBuf>>>>,
+) -> Result<Option<Vec<PathBuf>>, String> {
+    match response {
+        Some(Ok(paths)) => Ok(paths.filter(|paths| !paths.is_empty())),
+        Some(Err(error)) => Err(error.to_string()),
+        None => Err("无法打开文件选择对话框".into()),
+    }
+}

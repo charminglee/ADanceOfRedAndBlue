@@ -1,0 +1,126 @@
+use std::borrow::Cow;
+
+use gpui::{
+    AssetSource, BorderStyle, Bounds, Hsla, PathBuilder, Pixels, Result, SharedString, Styled, Svg,
+    Window, px, quad, rgb, svg, transparent_black,
+};
+
+pub const WINDOW: u32 = 0x0d0d0d;
+pub const CANVAS: u32 = 0x080808;
+pub const CARD: u32 = 0x171717;
+pub const BORDER: u32 = 0x272626;
+pub const DIVIDER: u32 = 0x353434;
+pub const HOVER: u32 = 0x212121;
+pub const PRESSED: u32 = 0x454545;
+pub const TEXT: u32 = 0xcccccc;
+pub const MUTED: u32 = 0x9f9f9f;
+pub const VALUE: u32 = 0xe0dfdf;
+pub const BRIGHT: u32 = 0xeeeeed;
+pub const WHITE: u32 = 0xffffff;
+pub const BLUE: u32 = 0x186add;
+pub const BLUE_HOVER: u32 = 0x3678ee;
+pub const BLUE_TRACK: u32 = 0x5a81ff;
+pub const BLUE_TEXT: u32 = 0xadbbff;
+pub const GREEN: u32 = 0x00da7e;
+pub const ERROR: u32 = 0xff8289;
+#[cfg(target_os = "windows")]
+pub const CLOSE: u32 = 0xc42b1c;
+pub const ORB_RED: u32 = 0xff3b4d;
+pub const ORB_BLUE: u32 = 0x3dadff;
+pub const RADIUS: f32 = 6.0;
+
+pub const FONT: &str = if cfg!(target_os = "windows") {
+    "Segoe UI"
+} else if cfg!(target_os = "macos") {
+    ".AppleSystemUIFont"
+} else {
+    "sans-serif"
+};
+pub const MONO: &str = if cfg!(target_os = "windows") {
+    "Consolas"
+} else if cfg!(target_os = "macos") {
+    "Menlo"
+} else {
+    "monospace"
+};
+
+pub fn tone(color: u32, alpha: f32) -> Hsla {
+    let mut color: Hsla = rgb(color).into();
+    color.a = alpha;
+    color
+}
+
+pub fn rect(window: &mut Window, bounds: Bounds<Pixels>, radius: f32, color: Hsla) {
+    window.paint_quad(quad(
+        bounds,
+        px(radius),
+        color,
+        px(0.0),
+        transparent_black(),
+        BorderStyle::default(),
+    ));
+}
+
+pub fn path(window: &mut Window, builder: PathBuilder, color: Hsla) {
+    if let Ok(path) = builder.build() {
+        window.paint_path(path, color);
+    }
+}
+
+pub fn icon(name: &'static str, size: f32, color: u32) -> Svg {
+    svg()
+        .path(name)
+        .size(px(size))
+        .flex_shrink_0()
+        .text_color(rgb(color))
+}
+
+pub struct Icons;
+
+impl AssetSource for Icons {
+    fn load(&self, name: &str) -> Result<Option<Cow<'static, [u8]>>> {
+        let (outlined, body) = match name {
+            "play" => (
+                false,
+                r#"<path d="M4.2 2.8a.75.75 0 0 1 1.13-.65l8.1 4.9a.75.75 0 0 1 0 1.29l-8.1 4.9A.75.75 0 0 1 4.2 12.6V2.8Z"/>"#,
+            ),
+            "pause" => (
+                false,
+                r#"<rect x="3.5" y="2.5" width="3.2" height="11" rx=".8"/><rect x="9.3" y="2.5" width="3.2" height="11" rx=".8"/>"#,
+            ),
+            "gamepad" => (
+                true,
+                r#"<rect x="2" y="4.5" width="12" height="7" rx="3.2"/><path d="M5.5 6.8v2.4M4.3 8h2.4"/><circle cx="10.6" cy="7.3" r=".6" fill="white" stroke="none"/><circle cx="11.8" cy="8.7" r=".6" fill="white" stroke="none"/>"#,
+            ),
+            "save" => (
+                true,
+                r#"<path d="M3 2.5h8.2L13.5 4.8v8.7a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1ZM5.2 2.5V6h5V2.5M5.2 14.5v-4.2h5.6v4.2"/>"#,
+            ),
+            "check" => (true, r#"<path d="m2.5 8 3.6 3.6 7.4-7.2"/>"#),
+            "minimize" => (true, r#"<path d="M2 8h12"/>"#),
+            "maximize" => (
+                true,
+                r#"<rect x="2" y="2" width="12" height="12" rx=".7"/>"#,
+            ),
+            "restore" => (
+                true,
+                r#"<rect x="2" y="5" width="9" height="9" rx=".5"/><path d="M5 5V2h9v9h-3"/>"#,
+            ),
+            "close" => (true, r#"<path d="m2.6 2.6 10.8 10.8m0-10.8L2.6 13.4"/>"#),
+            _ => return Ok(None),
+        };
+        let style = if outlined {
+            r#"fill="none" stroke="white" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round""#
+        } else {
+            r#"fill="white""#
+        };
+        Ok(Some(Cow::Owned(
+            format!(r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" {style}>{body}</svg>"#)
+                .into_bytes(),
+        )))
+    }
+
+    fn list(&self, _: &str) -> Result<Vec<SharedString>> {
+        Ok(Vec::new())
+    }
+}

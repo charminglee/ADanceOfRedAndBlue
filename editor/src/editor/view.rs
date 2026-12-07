@@ -1,0 +1,1019 @@
+use gpui::{
+    App, Bounds, ClickEvent, Context, CursorStyle, Div, FontWeight, MouseButton, MouseDownEvent,
+    SharedString, Stateful, Window, canvas, div, point, prelude::*, px, relative, rgb, size,
+};
+
+#[cfg(target_os = "windows")]
+use gpui::WindowControlArea;
+
+use super::{Drag, Editor, FileAction, Job, SLIDER_THUMB, Surface};
+use crate::{
+    board::{self, DIRECTIONS},
+    chart::timecode,
+    theme::{self, icon, rect, tone},
+    timeline,
+};
+
+const TOP_HEIGHT: f32 = 38.0;
+const PANEL_WIDTH: f32 = 264.0;
+const TIME_HEIGHT: f32 = 228.0;
+const BOARD_PADDING: f32 = 6.0;
+
+impl Render for Editor {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.advance(window);
+        let compact = window.viewport_size().height < px(650.0);
+        let time_height = if compact { 188.0 } else { TIME_HEIGHT };
+        let side_width = if window.viewport_size().width < px(940.0) {
+            228.0
+        } else {
+            PANEL_WIDTH
+        };
+        div()
+            .id("chart-studio")
+            .track_focus(&self.focus)
+            .size_full()
+            .flex()
+            .flex_col()
+            .overflow_hidden()
+            .border_1()
+            .border_color(rgb(theme::BORDER))
+            .bg(rgb(theme::WINDOW))
+            .text_color(rgb(theme::TEXT))
+            .text_size(px(12.5))
+            .line_height(px(18.0))
+            .font_family(theme::FONT)
+            .on_key_down(cx.listener(Self::key_down))
+            .capture_key_up(|event, window, _| {
+                if event.keystroke.key == "space" && !event.keystroke.modifiers.modified() {
+                    window.prevent_default();
+                }
+            })
+            .on_mouse_move(cx.listener(Self::pointer_move))
+            .on_mouse_up(MouseButton::Left, cx.listener(Self::pointer_up))
+            .on_mouse_up_out(MouseButton::Left, cx.listener(Self::pointer_up))
+            .child(self.topbar(window, cx))
+            .child(
+                div()
+                    .flex()
+                    .flex_1()
+                    .min_h_0()
+                    .overflow_hidden()
+                    .child(self.viewport(window, cx, side_width, time_height))
+                    .child(self.inspector(cx, side_width)),
+            )
+            .child(self.time_panel(cx, time_height))
+    }
+}
+
+impl Editor {
+    fn topbar(&self, _window: &Window, cx: &mut Context<Self>) -> Div {
+        let title = self
+            .chart
+            .as_ref()
+            .map_or("谱面编辑器", |chart| &chart.title);
+        let ready = self.chart.is_some() && self.job.is_none();
+        let title = div()
+            .id("titlebar")
+            .flex()
+            .flex_1()
+            .h_full()
+            .min_w_0()
+            .items_center()
+            .gap(px(9.0))
+            .pl(px(12.0))
+            .child(
+                div()
+                    .flex()
+                    .flex_shrink_0()
+                    .w(px(18.0))
+                    .justify_center()
+                    .child(div().size(px(6.6)).rounded_full().bg(rgb(theme::ORB_RED)))
+                    .child(div().size(px(6.6)).rounded_full().bg(rgb(theme::ORB_BLUE))),
+            )
+            .child(
+                div()
+                    .truncate()
+                    .text_color(rgb(theme::BRIGHT))
+                    .text_size(px(13.0))
+                    .font_weight(FontWeight::MEDIUM)
+                    .child(title.to_owned()),
+            )
+            .when(self.dirty, |title| {
+                title.child(
+                    div()
+                        .size(px(5.0))
+                        .flex_shrink_0()
+                        .rounded_full()
+                        .bg(rgb(theme::MUTED)),
+                )
+            });
+
+        #[cfg(target_os = "windows")]
+        let title = self.titlebar.area(title, WindowControlArea::Drag);
+
+        let bar = div()
+            .flex()
+            .flex_shrink_0()
+            .h(px(TOP_HEIGHT))
+            .items_center()
+            .gap(px(6.0))
+            .border_b_1()
+            .border_color(rgb(theme::DIVIDER))
+            .child(title)
+            .child(button(
+                "new-chart",
+                "新建",
+                None,
+                ButtonStyle::Outline,
+                self.job.is_none(),
+                cx.listener(|editor, _, window, cx| {
+                    editor.file_action(FileAction::New, window, cx)
+                }),
+            ))
+            .child(button(
+                "open-chart",
+                if self.job == Some(Job::Open) {
+                    "打开中"
+                } else {
+                    "打开"
+                },
+                None,
+                ButtonStyle::Outline,
+                self.job.is_none(),
+                cx.listener(|editor, _, window, cx| {
+                    editor.file_action(FileAction::Open, window, cx)
+                }),
+            ))
+            .child(button(
+                "playtest",
+                "试玩",
+                Some("gamepad"),
+                if self.playtest {
+                    ButtonStyle::Selected
+                } else {
+                    ButtonStyle::Outline
+                },
+                ready,
+                cx.listener(|editor, _, window, cx| editor.toggle_playtest(window, cx)),
+            ))
+            .child(button(
+                "save",
+                if self.saved.is_some() {
+                    "已保存"
+                } else if self.job == Some(Job::Save) {
+                    "保存中"
+                } else {
+                    "保存"
+                },
+                Some(if self.saved.is_some() {
+                    "check"
+                } else {
+                    "save"
+                }),
+                if self.saved.is_some() {
+                    ButtonStyle::Saved
+                } else {
+                    ButtonStyle::Outline
+                },
+                ready,
+                cx.listener(|editor, _, _, cx| editor.save(cx)),
+            ));
+
+        #[cfg(target_os = "windows")]
+        {
+            let maximize = if _window.is_maximized() {
+                "restore"
+            } else {
+                "maximize"
+            };
+            bar.child(
+                div()
+                    .flex()
+                    .h_full()
+                    .ml(px(4.0))
+                    .flex_shrink_0()
+                    .child(
+                        self.titlebar
+                            .area(caption("minimize", theme::HOVER), WindowControlArea::Min),
+                    )
+                    .child(
+                        self.titlebar
+                            .area(caption(maximize, theme::HOVER), WindowControlArea::Max),
+                    )
+                    .child(
+                        self.titlebar
+                            .area(caption("close", theme::CLOSE), WindowControlArea::Close),
+                    ),
+            )
+        }
+        #[cfg(not(target_os = "windows"))]
+        {
+            bar.pr(px(12.0))
+        }
+    }
+
+    fn viewport(
+        &self,
+        window: &Window,
+        cx: &mut Context<Self>,
+        side: f32,
+        time_height: f32,
+    ) -> Div {
+        let mut stage = div()
+            .id("viewport")
+            .relative()
+            .size_full()
+            .bg(rgb(theme::CANVAS))
+            .rounded(px(theme::RADIUS))
+            .border_1()
+            .border_color(rgb(theme::BORDER))
+            .overflow_hidden();
+        if let Some(chart) = &self.chart {
+            let steps = chart.steps.clone();
+            let current = chart.floor_at(self.time);
+            let camera = self.camera;
+            let at = self.time;
+            let selection = (!self.playtest).then_some(self.selected);
+            let region = self.areas[Surface::Board as usize].clone();
+            let mut interaction = div()
+                .id("board")
+                .track_focus(&self.board_focus)
+                .tab_index(0)
+                .relative()
+                .size_full()
+                .cursor(
+                    if matches!(self.drag, Some(Drag::Pan { moved: true, .. })) {
+                        CursorStyle::ClosedHand
+                    } else {
+                        CursorStyle::OpenHand
+                    },
+                )
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(|editor, event: &MouseDownEvent, window, _| {
+                        window.focus(&editor.board_focus);
+                        editor.drag = Some(Drag::Pan {
+                            origin: event.position,
+                            last: event.position,
+                            moved: false,
+                        });
+                    }),
+                )
+                .on_scroll_wheel(cx.listener(
+                    |editor, event: &gpui::ScrollWheelEvent, window, cx| {
+                        let delta = event.delta.pixel_delta(px(18.0)).y;
+                        if delta != px(0.0) {
+                            editor.zoom(delta > px(0.0), cx);
+                        }
+                        window.prevent_default();
+                        cx.stop_propagation();
+                    },
+                ))
+                .child(
+                    canvas(
+                        move |bounds, _, _| region.set(bounds),
+                        move |bounds, (), window, _| {
+                            board::paint(window, bounds, camera, &steps, current, at, selection)
+                        },
+                    )
+                    .size_full(),
+                );
+
+            if let Some(floor) = selection {
+                let step = &chart.steps[floor];
+                let offset = self.camera.offset(step.center);
+                let view = window.viewport_size();
+                let frame_padding = px(4.0 + 2.0 * BOARD_PADDING);
+                let half_width = (view.width - px(side) - frame_padding) / 2.0;
+                let half_height =
+                    (view.height - px(TOP_HEIGHT + time_height) - frame_padding) / 2.0;
+                if offset.x.abs() < half_width - px(44.0) && offset.y.abs() < half_height - px(44.0)
+                {
+                    for (letter, angle) in DIRECTIONS {
+                        let (sin, cos) = f32::from(angle).to_radians().sin_cos();
+                        let reverse = floor > 0 && (step.heading - f64::from(angle)).abs() < 1e-6;
+                        let left = offset.x + px((cos * 62.0).round() - 27.0);
+                        let top = offset.y + px((-sin * 62.0).round() - 27.0);
+                        interaction = interaction.child(
+                            div()
+                                .id(("direction", usize::from(angle)))
+                                .tab_index(0)
+                                .absolute()
+                                .left(relative(0.5))
+                                .top(relative(0.5))
+                                .ml(left)
+                                .mt(top)
+                                .size(px(54.0))
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .cursor_pointer()
+                                .occlude()
+                                .border_1()
+                                .border_color(tone(theme::WHITE, 0.0))
+                                .rounded(px(theme::RADIUS))
+                                .focus(|style| style.border_color(rgb(theme::BLUE_TRACK)))
+                                .hover(|style| style.border_color(tone(theme::BLUE_TRACK, 0.35)))
+                                .active(|style| style.bg(tone(theme::BLUE_TRACK, 0.12)))
+                                .on_click(cx.listener(move |editor, _, _, cx| {
+                                    editor.edit_direction(angle, cx);
+                                    cx.stop_propagation();
+                                }))
+                                .child(
+                                    canvas(
+                                        |_, _, _| (),
+                                        move |bounds, (), window, _| {
+                                            board::paint_direction(window, bounds, angle, reverse);
+                                        },
+                                    )
+                                    .absolute()
+                                    .inset_0(),
+                                )
+                                .child(
+                                    div()
+                                        .relative()
+                                        .mb(px(4.0))
+                                        .ml(px(if reverse { 11.0 } else { 0.0 }))
+                                        .text_size(px(16.0))
+                                        .font_weight(FontWeight::EXTRA_BOLD)
+                                        .text_color(rgb(if reverse {
+                                            theme::WHITE
+                                        } else {
+                                            theme::WINDOW
+                                        }))
+                                        .child(letter.to_string()),
+                                ),
+                        );
+                    }
+                }
+            }
+            let focused = self.board_focus.is_focused(window);
+            stage = stage
+                .when(focused, |stage| stage.border_color(rgb(theme::BLUE_TRACK)))
+                .child(interaction);
+        } else {
+            stage = stage.child(
+                div()
+                    .size_full()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .text_size(px(14.0))
+                    .text_color(rgb(theme::MUTED))
+                    .child("打开或新建谱面"),
+            );
+        }
+
+        if self.playtest {
+            let hint = if self.playing && self.speed > 0 {
+                "按任意键击打"
+            } else {
+                "按空格开始试玩"
+            };
+            let (label, color) = self.judgment.unwrap_or((hint, theme::BRIGHT));
+            stage = stage.child(
+                div()
+                    .absolute()
+                    .w_full()
+                    .top(px(14.0))
+                    .flex()
+                    .justify_center()
+                    .child(
+                        div()
+                            .px(px(20.0))
+                            .py(px(6.0))
+                            .rounded(px(theme::RADIUS))
+                            .bg(tone(theme::CARD, 0.9))
+                            .border_1()
+                            .border_color(rgb(theme::DIVIDER))
+                            .shadow_md()
+                            .text_size(px(18.0))
+                            .line_height(px(26.0))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(rgb(color))
+                            .child(label),
+                    ),
+            );
+        }
+        if let Some(message) = &self.message {
+            stage = stage.child(
+                div()
+                    .absolute()
+                    .left(px(12.0))
+                    .right(px(12.0))
+                    .bottom(px(12.0))
+                    .flex()
+                    .child(
+                        div()
+                            .px(px(12.0))
+                            .py(px(6.0))
+                            .rounded(px(theme::RADIUS))
+                            .border_1()
+                            .border_color(rgb(theme::DIVIDER))
+                            .bg(rgb(theme::CARD))
+                            .text_color(rgb(theme::ERROR))
+                            .child(message.clone()),
+                    ),
+            );
+        }
+        div()
+            .flex_1()
+            .min_w_0()
+            .min_h_0()
+            .p(px(BOARD_PADDING))
+            .child(stage)
+    }
+
+    fn inspector(&self, cx: &mut Context<Self>, width: f32) -> Div {
+        let mut card = div()
+            .flex()
+            .flex_col()
+            .gap(px(7.0))
+            .px(px(11.0))
+            .py(px(8.0))
+            .rounded(px(theme::RADIUS))
+            .border_1()
+            .border_color(rgb(theme::BORDER))
+            .bg(rgb(theme::CARD));
+        let mut sections = div()
+            .id("sections")
+            .flex()
+            .flex_1()
+            .min_h_0()
+            .flex_col()
+            .gap(px(2.0))
+            .overflow_y_scroll();
+        if let Some(chart) = &self.chart {
+            let (note, instrument) = chart.details(self.selected);
+            card = card
+                .child(meta(
+                    "地砖种类",
+                    chart.steps[self.selected].kind.clone(),
+                    false,
+                ))
+                .child(meta("砖号", self.selected.to_string(), true))
+                .child(meta("采音", note.to_owned(), false))
+                .child(meta("乐器", instrument.to_owned(), false));
+            let current = chart.floor_at(self.time);
+            let active = chart
+                .sections
+                .partition_point(|&(floor, _)| floor <= current)
+                .saturating_sub(1);
+            for (index, (floor, title)) in chart.sections.iter().enumerate() {
+                let floor = *floor;
+                let active = index == active;
+                sections = sections.child(
+                    div()
+                        .id(("section", floor))
+                        .tab_index(0)
+                        .flex()
+                        .flex_shrink_0()
+                        .items_center()
+                        .h(px(30.0))
+                        .px(px(10.0))
+                        .rounded(px(theme::RADIUS))
+                        .cursor_pointer()
+                        .border_1()
+                        .border_color(tone(theme::WHITE, 0.0))
+                        .when(active, |row| {
+                            row.bg(tone(theme::BLUE, 0.82))
+                                .text_color(rgb(theme::WHITE))
+                                .font_weight(FontWeight::MEDIUM)
+                        })
+                        .hover(move |row| {
+                            row.bg(rgb(if active { theme::BLUE } else { theme::HOVER }))
+                        })
+                        .active(|row| row.bg(rgb(theme::PRESSED)))
+                        .focus(|row| row.border_color(rgb(theme::BLUE_TEXT)))
+                        .on_click(cx.listener(move |editor, _, _, cx| editor.jump(floor, cx)))
+                        .child(div().truncate().child(title.clone())),
+                );
+            }
+        } else {
+            card = card
+                .child(meta("地砖种类", "—", false))
+                .child(meta("砖号", "—", true))
+                .child(meta("采音", "—", false))
+                .child(meta("乐器", "—", false));
+            sections = sections.child(
+                div()
+                    .px(px(4.0))
+                    .text_color(rgb(theme::MUTED))
+                    .child("尚无乐段"),
+            );
+        }
+        let append = self.chart.is_some() && !self.playtest && self.job.is_none();
+        div()
+            .flex()
+            .flex_col()
+            .flex_shrink_0()
+            .min_h_0()
+            .w(px(width))
+            .gap(px(16.0))
+            .px(px(12.0))
+            .pt(px(12.0))
+            .pb(px(10.0))
+            .border_l_1()
+            .border_color(rgb(theme::DIVIDER))
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(8.0))
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .justify_between()
+                            .h(px(17.0))
+                            .child(eyebrow("地砖信息"))
+                            .when(self.chart.is_some(), |row| {
+                                row.child(
+                                    button(
+                                        "append-tile",
+                                        "添加地砖",
+                                        None,
+                                        ButtonStyle::Flat,
+                                        append,
+                                        cx.listener(|editor, _, _, cx| editor.append_tile(cx)),
+                                    )
+                                    .h(px(24.0))
+                                    .px(px(6.0)),
+                                )
+                            }),
+                    )
+                    .child(card),
+            )
+            .child(
+                div()
+                    .flex()
+                    .flex_1()
+                    .min_h_0()
+                    .flex_col()
+                    .gap(px(8.0))
+                    .child(eyebrow("乐段"))
+                    .child(sections),
+            )
+    }
+
+    fn time_panel(&self, cx: &mut Context<Self>, height: f32) -> Div {
+        let enabled = self.chart.is_some();
+        let duration = self.duration();
+        let ratio = if enabled {
+            (self.time / duration) as f32
+        } else {
+            0.0
+        };
+        let speed = f32::from(self.speed) / 100.0;
+        let controls = div()
+            .flex()
+            .h(px(38.0))
+            .flex_shrink_0()
+            .items_center()
+            .gap(px(10.0))
+            .px(px(12.0))
+            .border_b_1()
+            .border_color(rgb(theme::BORDER))
+            .child(
+                button(
+                    "transport",
+                    if self.playing { "暂停" } else { "播放" },
+                    Some(if self.playing { "pause" } else { "play" }),
+                    ButtonStyle::Primary,
+                    enabled,
+                    cx.listener(|editor, _, _, cx| editor.toggle_play(cx)),
+                )
+                .min_w(px(78.0)),
+            )
+            .child(
+                div()
+                    .flex()
+                    .h(px(26.0))
+                    .flex_shrink_0()
+                    .items_center()
+                    .gap(px(7.0))
+                    .px(px(8.0))
+                    .rounded(px(theme::RADIUS))
+                    .border_1()
+                    .border_color(rgb(theme::BORDER))
+                    .bg(rgb(theme::CARD))
+                    .text_size(px(12.0))
+                    .text_color(rgb(theme::MUTED))
+                    .child("倍速")
+                    .child(
+                        self.slider(cx, "playback-speed", Surface::Speed, speed, enabled)
+                            .w(px(92.0)),
+                    )
+                    .child(
+                        div()
+                            .w(px(34.0))
+                            .text_right()
+                            .font_family(theme::MONO)
+                            .text_color(rgb(theme::VALUE))
+                            .child(format!("{}%", self.speed)),
+                    ),
+            )
+            .child(
+                div()
+                    .w(px(1.0))
+                    .h(px(16.0))
+                    .flex_shrink_0()
+                    .bg(rgb(theme::DIVIDER)),
+            )
+            .child(
+                self.slider(cx, "position", Surface::Position, ratio, enabled)
+                    .flex_1()
+                    .min_w_0(),
+            )
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(6.0))
+                    .flex_shrink_0()
+                    .font_family(theme::MONO)
+                    .text_size(px(12.0))
+                    .text_color(rgb(theme::MUTED))
+                    .child(
+                        div()
+                            .text_color(rgb(theme::BRIGHT))
+                            .font_weight(FontWeight::MEDIUM)
+                            .child(timecode(self.time)),
+                    )
+                    .child("/")
+                    .child(timecode(duration)),
+            );
+
+        let import = enabled && self.job.is_none();
+        let legend = div()
+            .flex()
+            .flex_col()
+            .w(px(128.0))
+            .flex_shrink_0()
+            .border_r_1()
+            .border_color(rgb(theme::BORDER))
+            .child(
+                div()
+                    .h(px(timeline::RULER_HEIGHT))
+                    .flex_shrink_0()
+                    .flex()
+                    .items_center()
+                    .px(px(6.0))
+                    .when(enabled, |row| {
+                        row.child(
+                            button(
+                                "load-audio",
+                                if self.job == Some(Job::Audio) {
+                                    "载入中"
+                                } else {
+                                    "载入音轨"
+                                },
+                                None,
+                                ButtonStyle::Flat,
+                                import,
+                                cx.listener(|editor, _, _, cx| editor.open_audio(cx)),
+                            )
+                            .h(px(timeline::RULER_HEIGHT))
+                            .px(px(6.0)),
+                        )
+                    }),
+            )
+            .children(self.tracks.iter().enumerate().map(|(index, track)| {
+                div()
+                    .flex()
+                    .flex_1()
+                    .min_h_0()
+                    .items_center()
+                    .gap(px(8.0))
+                    .px(px(12.0))
+                    .text_size(px(12.0))
+                    .border_t_1()
+                    .border_color(tone(theme::WHITE, 0.04))
+                    .child(
+                        div()
+                            .size(px(6.0))
+                            .flex_shrink_0()
+                            .rounded_full()
+                            .bg(rgb(timeline::TRACK_COLORS[index])),
+                    )
+                    .child(div().min_w_0().truncate().child(track.name.clone()))
+            }));
+        let area = self.areas[Surface::Waves as usize].clone();
+        let tracks = self.tracks.clone();
+        let at = self.time;
+        let hover = self.wave_hover;
+        let waveforms = div()
+            .id("waveforms")
+            .flex_1()
+            .min_w_0()
+            .min_h_0()
+            .relative()
+            .overflow_hidden()
+            .bg(rgb(theme::CANVAS))
+            .when(enabled, |waveforms| {
+                waveforms
+                    .cursor(CursorStyle::ResizeLeftRight)
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(|editor, event: &MouseDownEvent, _, cx| {
+                            editor.begin_scrub(Surface::Waves, event.position, cx)
+                        }),
+                    )
+            })
+            .child(
+                canvas(
+                    move |bounds, _, _| area.set(bounds),
+                    move |bounds, (), window, cx| {
+                        timeline::paint(window, cx, bounds, &tracks, duration, at, hover);
+                    },
+                )
+                .size_full(),
+            )
+            .when(enabled && self.tracks.is_empty(), |waveforms| {
+                waveforms.child(
+                    div()
+                        .absolute()
+                        .inset_0()
+                        .pt(px(timeline::RULER_HEIGHT))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .text_size(px(12.0))
+                        .text_color(rgb(theme::MUTED))
+                        .child("未载入音轨"),
+                )
+            });
+
+        div()
+            .flex()
+            .flex_col()
+            .h(px(height))
+            .flex_shrink_0()
+            .border_t_1()
+            .border_color(rgb(theme::DIVIDER))
+            .child(controls)
+            .child(
+                div()
+                    .flex()
+                    .flex_1()
+                    .min_h_0()
+                    .child(legend)
+                    .child(waveforms),
+            )
+    }
+
+    fn slider(
+        &self,
+        cx: &mut Context<Self>,
+        id: &'static str,
+        surface: Surface,
+        ratio: f32,
+        enabled: bool,
+    ) -> Stateful<Div> {
+        let area = self.areas[surface as usize].clone();
+        div()
+            .id(id)
+            .h(px(20.0))
+            .rounded(px(theme::RADIUS))
+            .border_1()
+            .border_color(tone(theme::WHITE, 0.0))
+            .when(enabled, |slider| {
+                slider
+                    .tab_index(0)
+                    .cursor_pointer()
+                    .focus(|slider| slider.border_color(rgb(theme::BLUE_TRACK)))
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(move |editor, event: &MouseDownEvent, _, cx| {
+                            editor.begin_scrub(surface, event.position, cx);
+                        }),
+                    )
+                    .on_key_down(cx.listener(
+                        move |editor, event: &gpui::KeyDownEvent, window, cx| {
+                            let action = match event.keystroke.key.as_str() {
+                                "left" | "down" => -1,
+                                "right" | "up" => 1,
+                                "home" => -2,
+                                "end" => 2,
+                                _ => return,
+                            };
+                            match surface {
+                                Surface::Speed => {
+                                    editor.speed = match action {
+                                        -2 => 0,
+                                        2 => 100,
+                                        direction => (i32::from(editor.speed) + direction * 5)
+                                            .clamp(0, 100)
+                                            as u8,
+                                    };
+                                }
+                                Surface::Position => {
+                                    let target = match action {
+                                        -2 => 0.0,
+                                        2 => editor.duration(),
+                                        step => editor.time + f64::from(step),
+                                    };
+                                    editor.seek(target);
+                                }
+                                _ => (),
+                            }
+                            editor.sync_audio();
+                            window.prevent_default();
+                            cx.stop_propagation();
+                            cx.notify();
+                        },
+                    ))
+            })
+            .child(
+                canvas(
+                    move |bounds, _, _| area.set(bounds),
+                    move |bounds, (), window, _| {
+                        let width = bounds.size.width;
+                        if width <= px(SLIDER_THUMB) {
+                            return;
+                        }
+                        let center_y = bounds.center().y;
+                        let left = bounds.origin.x + px(SLIDER_THUMB / 2.0);
+                        let span = width - px(SLIDER_THUMB);
+                        let progress = span * ratio.clamp(0.0, 1.0);
+                        let track =
+                            Bounds::new(point(left, center_y - px(1.5)), size(span, px(3.0)));
+                        rect(window, track, 1.5, rgb(0x2c2b2b).into());
+                        if progress > px(0.0) {
+                            let fill = Bounds::new(track.origin, size(progress, px(3.0)));
+                            rect(
+                                window,
+                                fill,
+                                1.5,
+                                tone(theme::BLUE, if enabled { 1.0 } else { 0.4 }),
+                            );
+                        }
+                        let axis = left + progress;
+                        let outer = Bounds::new(
+                            point(
+                                axis - px(SLIDER_THUMB / 2.0),
+                                center_y - px(SLIDER_THUMB / 2.0),
+                            ),
+                            size(px(SLIDER_THUMB), px(SLIDER_THUMB)),
+                        );
+                        let inner = Bounds::new(
+                            point(axis - px(3.5), center_y - px(3.5)),
+                            size(px(7.0), px(7.0)),
+                        );
+                        rect(
+                            window,
+                            outer,
+                            5.5,
+                            tone(theme::BLUE, if enabled { 1.0 } else { 0.35 }),
+                        );
+                        rect(
+                            window,
+                            inner,
+                            3.5,
+                            tone(theme::BRIGHT, if enabled { 1.0 } else { 0.35 }),
+                        );
+                    },
+                )
+                .size_full(),
+            )
+    }
+}
+
+fn eyebrow(label: &'static str) -> Div {
+    div()
+        .px(px(4.0))
+        .text_size(px(11.0))
+        .line_height(px(16.0))
+        .font_weight(FontWeight::MEDIUM)
+        .text_color(rgb(theme::MUTED))
+        .child(label)
+}
+
+fn meta(label: &'static str, value: impl Into<SharedString>, numeric: bool) -> Div {
+    div()
+        .flex()
+        .gap(px(8.0))
+        .child(
+            div()
+                .w(px(60.0))
+                .flex_shrink_0()
+                .text_size(px(12.0))
+                .text_color(rgb(theme::MUTED))
+                .child(label),
+        )
+        .child(
+            div()
+                .min_w_0()
+                .flex_1()
+                .text_color(rgb(if numeric {
+                    theme::BLUE_TEXT
+                } else {
+                    theme::VALUE
+                }))
+                .when(numeric, |value| {
+                    value
+                        .font_family(theme::MONO)
+                        .font_weight(FontWeight::MEDIUM)
+                })
+                .child(value.into()),
+        )
+}
+
+enum ButtonStyle {
+    Outline,
+    Primary,
+    Selected,
+    Saved,
+    Flat,
+}
+
+fn button(
+    id: &'static str,
+    label: &'static str,
+    symbol: Option<&'static str>,
+    style: ButtonStyle,
+    enabled: bool,
+    click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+) -> Stateful<Div> {
+    let unset = tone(theme::WHITE, 0.0);
+    let (background, border, text, symbol_color, hover) = match style {
+        ButtonStyle::Outline => (
+            unset,
+            tone(theme::DIVIDER, 1.0),
+            theme::TEXT,
+            theme::MUTED,
+            tone(theme::BORDER, 1.0),
+        ),
+        ButtonStyle::Primary => (
+            tone(theme::BLUE, 1.0),
+            unset,
+            theme::WHITE,
+            theme::WHITE,
+            tone(theme::BLUE_HOVER, 1.0),
+        ),
+        ButtonStyle::Selected => (
+            tone(theme::BLUE, 0.39),
+            tone(theme::BLUE, 0.65),
+            theme::BRIGHT,
+            theme::BLUE_TEXT,
+            tone(theme::BLUE, 0.56),
+        ),
+        ButtonStyle::Saved => (
+            tone(theme::GREEN, 0.10),
+            tone(theme::GREEN, 0.4),
+            theme::GREEN,
+            theme::GREEN,
+            tone(theme::GREEN, 0.20),
+        ),
+        ButtonStyle::Flat => (
+            unset,
+            unset,
+            theme::MUTED,
+            theme::MUTED,
+            tone(theme::HOVER, 1.0),
+        ),
+    };
+    div()
+        .id(id)
+        .flex()
+        .h(px(26.0))
+        .flex_shrink_0()
+        .items_center()
+        .justify_center()
+        .gap(px(6.0))
+        .px(px(10.0))
+        .rounded(px(theme::RADIUS))
+        .border_1()
+        .bg(background)
+        .border_color(border)
+        .text_color(rgb(text))
+        .font_weight(FontWeight::MEDIUM)
+        .when_some(symbol, |button, symbol| {
+            button.child(icon(symbol, 13.0, symbol_color))
+        })
+        .child(label)
+        .when(enabled, |button| {
+            button
+                .tab_index(0)
+                .cursor_pointer()
+                .hover(move |style| style.bg(hover).text_color(rgb(theme::WHITE)))
+                .active(|style| style.bg(rgb(theme::PRESSED)))
+                .focus(|style| style.border_color(rgb(theme::BLUE_TRACK)))
+                .on_click(click)
+        })
+        .when(!enabled, |button| button.opacity(0.42))
+}
+
+#[cfg(target_os = "windows")]
+fn caption(symbol: &'static str, hover: u32) -> Stateful<Div> {
+    div()
+        .id(symbol)
+        .flex()
+        .w(px(42.0))
+        .h_full()
+        .items_center()
+        .justify_center()
+        .hover(move |style| style.bg(rgb(hover)))
+        .child(icon(symbol, 10.0, theme::MUTED))
+}
