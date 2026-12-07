@@ -231,7 +231,7 @@ impl Editor {
         self.last_frame = None;
         self.playtest = false;
         self.selected = 0;
-        self.show_wheel = true;
+        self.show_wheel = !saved;
         self.history.reset(saved);
         self.camera = Camera {
             center: chart.steps[0].center,
@@ -253,6 +253,7 @@ impl Editor {
         cx: &mut Context<Self>,
     ) {
         self.job = Some(Job::Open);
+        self.show_wheel = false;
         self.pause();
         let picker = (!new && path.is_none()).then(|| {
             cx.prompt_for_paths(picker_options("打开谱面（.adofai、.json、.txt）", false))
@@ -320,6 +321,7 @@ impl Editor {
             return;
         }
         self.job = Some(Job::Audio);
+        self.show_wheel = false;
         self.pause();
         let picker = cx.prompt_for_paths(picker_options("载入音轨（WAV、OGG、MP3、FLAC）", true));
         let background = cx.background_executor().clone();
@@ -368,6 +370,7 @@ impl Editor {
             self.chart.as_ref().and_then(Chart::song_file)
         };
         self.job = Some(Job::Separate);
+        self.show_wheel = false;
         self.pause();
         self.message = None;
         let picker = target.is_none().then(|| {
@@ -433,6 +436,7 @@ impl Editor {
         let source = chart.source.clone();
         let background = cx.background_executor().clone();
         self.job = Some(Job::Save);
+        self.show_wheel = false;
         self.saved = None;
         cx.spawn(async move |editor, cx| {
             let result = match picker.await {
@@ -517,8 +521,11 @@ impl Editor {
             return;
         }
         self.playing = !self.playing;
-        if self.playing && self.time >= self.duration() {
-            self.seek(0.0);
+        if self.playing {
+            self.show_wheel = false;
+            if self.time >= self.duration() {
+                self.seek(0.0);
+            }
         }
         self.sync_audio();
         cx.notify();
@@ -528,6 +535,7 @@ impl Editor {
         if self.chart.is_none() {
             return;
         }
+        self.show_wheel = false;
         self.seek(0.0);
         self.sync_audio();
         cx.notify();
@@ -538,6 +546,7 @@ impl Editor {
             return;
         }
         self.playtest = !self.playtest;
+        self.show_wheel = false;
         self.preview.restart();
         window.focus(&self.focus);
         cx.notify();
@@ -587,6 +596,7 @@ impl Editor {
     fn jump(&mut self, floor: usize, cx: &mut Context<Self>) {
         if let Some(chart) = &self.chart {
             self.selected = floor.min(chart.steps.len() - 1);
+            self.show_wheel = false;
             let step = &chart.steps[self.selected];
             self.time = step.time.max(0.0);
             self.camera.center = step.center;
@@ -745,6 +755,10 @@ impl Editor {
                     }
                 }
                 "escape" if self.playtest => self.toggle_playtest(window, cx),
+                "escape" if self.show_wheel => {
+                    self.show_wheel = false;
+                    cx.notify();
+                }
                 _ if self.playtest
                     && !event.is_held
                     && !modifiers.shift
@@ -798,6 +812,7 @@ impl Editor {
 
     fn begin_scrub(&mut self, surface: Surface, position: Point<Pixels>, cx: &mut Context<Self>) {
         self.drag = Some(Drag::Scrub(surface));
+        self.show_wheel = false;
         self.sync_audio();
         self.scrub(surface, position, cx);
     }
@@ -873,7 +888,7 @@ impl Editor {
                         && let Some(floor) = self.camera.pick(&chart.steps, bounds, event.position)
                     {
                         self.selected = floor;
-                        self.show_wheel = true;
+                        self.show_wheel = !self.playing;
                     } else {
                         self.show_wheel = false;
                     }

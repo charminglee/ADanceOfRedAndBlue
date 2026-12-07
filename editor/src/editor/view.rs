@@ -266,8 +266,8 @@ impl Editor {
             .overflow_hidden();
         if let Some(chart) = &self.chart {
             let image = self.preview.image.clone();
-            let selection =
-                (!self.playtest && self.show_wheel && image.is_some()).then_some(self.selected);
+            let selection = (!self.playtest && !self.playing && self.show_wheel && image.is_some())
+                .then_some(self.selected);
             let region = self.areas[Surface::Board as usize].clone();
             let mut interaction = div()
                 .id("board")
@@ -900,6 +900,7 @@ impl Editor {
                                 }
                                 _ => (),
                             }
+                            editor.show_wheel = false;
                             editor.sync_audio();
                             window.prevent_default();
                             cx.stop_propagation();
