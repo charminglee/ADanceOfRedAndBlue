@@ -28,6 +28,10 @@ try {
     } finally {
         [IO.File]::Delete($stagedFile)
     }
+    $registration = Start-Process -FilePath $destination -ArgumentList '--register-adofai' -WindowStyle Hidden -Wait -PassThru
+    if ($registration.ExitCode -ne 0) {
+        throw '注册 .adofai 文件关联失败。'
+    }
     Get-Item -LiteralPath $destination
 } finally {
     Pop-Location

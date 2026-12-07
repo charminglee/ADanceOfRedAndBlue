@@ -1,6 +1,9 @@
+use std::path::PathBuf;
+
 use gpui::{
-    App, Bounds, ClickEvent, Context, CursorStyle, Div, FontWeight, MouseButton, MouseDownEvent,
-    SharedString, Stateful, Window, canvas, div, point, prelude::*, px, relative, rgb, size,
+    App, Bounds, ClickEvent, Context, CursorStyle, Div, ExternalPaths, FontWeight, MouseButton,
+    MouseDownEvent, SharedString, Stateful, Window, canvas, div, point, prelude::*, px, relative,
+    rgb, size,
 };
 
 #[cfg(target_os = "windows")]
@@ -29,6 +32,7 @@ impl Render for Editor {
         } else {
             PANEL_WIDTH
         };
+        let can_open = self.job.is_none();
         div()
             .id("chart-studio")
             .track_focus(&self.focus)
@@ -49,6 +53,18 @@ impl Render for Editor {
                     window.prevent_default();
                 }
             })
+            .can_drop(move |drag, _, _| {
+                can_open
+                    && drag
+                        .downcast_ref::<ExternalPaths>()
+                        .and_then(dropped_chart)
+                        .is_some()
+            })
+            .on_drop(cx.listener(|editor, files: &ExternalPaths, window, cx| {
+                if let Some(path) = dropped_chart(files) {
+                    editor.open_path(path.clone(), window, cx);
+                }
+            }))
             .on_mouse_move(cx.listener(Self::pointer_move))
             .on_mouse_up(MouseButton::Left, cx.listener(Self::pointer_up))
             .on_mouse_up_out(MouseButton::Left, cx.listener(Self::pointer_up))
@@ -142,7 +158,7 @@ impl Editor {
                 ButtonStyle::Outline,
                 self.job.is_none(),
                 cx.listener(|editor, _, window, cx| {
-                    editor.file_action(FileAction::Open, window, cx)
+                    editor.file_action(FileAction::Open(None), window, cx)
                 }),
             ))
             .child(button(
@@ -361,7 +377,7 @@ impl Editor {
                     .justify_center()
                     .text_size(px(14.0))
                     .text_color(rgb(theme::MUTED))
-                    .child("打开或新建谱面"),
+                    .child("打开、新建或拖入谱面"),
             );
         }
 
@@ -878,6 +894,16 @@ impl Editor {
                 .size_full(),
             )
     }
+}
+
+fn dropped_chart(files: &ExternalPaths) -> Option<&PathBuf> {
+    files.paths().iter().find(|path| {
+        path.extension()
+            .and_then(|ext| ext.to_str())
+            .is_some_and(|ext| {
+                ext.eq_ignore_ascii_case("adofai") || ext.eq_ignore_ascii_case("txt")
+            })
+    })
 }
 
 fn eyebrow(label: &'static str) -> Div {

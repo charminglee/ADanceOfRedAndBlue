@@ -6,15 +6,32 @@ mod chart;
 mod editor;
 mod theme;
 mod timeline;
+#[cfg(target_os = "windows")]
+mod windows_integration;
+
+use std::path::PathBuf;
 
 use gpui::{
     App, AppContext, Application, Bounds, TitlebarOptions, WindowBounds, WindowOptions, px, size,
 };
 
 fn main() {
+    let input = std::env::args_os().nth(1);
+    #[cfg(target_os = "windows")]
+    if input
+        .as_deref()
+        .is_some_and(|arg| arg == "--register-adofai")
+    {
+        if let Err(error) = windows_integration::register_adofai() {
+            eprintln!("注册 .adofai 文件关联失败 · {error}");
+            std::process::exit(1);
+        }
+        return;
+    }
+    let input = input.map(PathBuf::from);
     Application::new()
         .with_assets(theme::Icons)
-        .run(|cx: &mut App| {
+        .run(move |cx: &mut App| {
             let preferred = size(px(1440.0), px(900.0));
             let minimum = size(px(740.0), px(540.0));
             let initial = cx.primary_display().map_or(preferred, |display| {
@@ -36,6 +53,9 @@ fn main() {
             };
             cx.open_window(options, |window, cx| {
                 let editor = cx.new(|cx| editor::Editor::new(window, cx));
+                if let Some(path) = input {
+                    editor.update(cx, |editor, cx| editor.open_path(path, window, cx));
+                }
                 let weak = editor.downgrade();
                 window.on_window_should_close(cx, move |window, cx| {
                     weak.update(cx, |editor, cx| editor.confirm_close(window, cx))

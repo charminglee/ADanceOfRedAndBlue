@@ -40,10 +40,9 @@ enum Drag {
     Scrub(Surface),
 }
 
-#[derive(Clone, Copy)]
 enum FileAction {
     New,
-    Open,
+    Open(Option<PathBuf>),
     Close,
 }
 
@@ -124,6 +123,10 @@ impl Editor {
         false
     }
 
+    pub fn open_path(&mut self, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
+        self.file_action(FileAction::Open(Some(path)), window, cx);
+    }
+
     fn file_action(&mut self, action: FileAction, window: &mut Window, cx: &mut Context<Self>) {
         if self.job.is_some() {
             return;
@@ -172,7 +175,7 @@ impl Editor {
                 self.dirty = true;
                 window.focus(&self.board_focus);
             }
-            FileAction::Open => self.open(cx),
+            FileAction::Open(path) => self.open(path, cx),
             FileAction::Close => window.remove_window(),
         }
         cx.notify();
@@ -198,17 +201,24 @@ impl Editor {
         self.message = None;
     }
 
-    fn open(&mut self, cx: &mut Context<Self>) {
+    fn open(&mut self, path: Option<PathBuf>, cx: &mut Context<Self>) {
         self.job = Some(Job::Open);
         self.pause();
-        let picker = cx.prompt_for_paths(picker_options("打开谱面（.adofai、.json、.txt）", false));
+        let picker = path.is_none().then(|| {
+            cx.prompt_for_paths(picker_options("打开谱面（.adofai、.json、.txt）", false))
+        });
         let background = cx.background_executor().clone();
         cx.spawn(async move |editor, cx| {
-            let result = match picked_paths(picker.await.ok()) {
-                Ok(Some(mut paths)) => {
+            let path = match picker {
+                Some(picker) => picked_paths(picker.await.ok())
+                    .map(|paths| paths.and_then(|paths| paths.into_iter().next())),
+                None => Ok(path),
+            };
+            let result = match path {
+                Ok(Some(path)) => {
                     background
                         .spawn(async move {
-                            let chart = Chart::open(paths.remove(0))?;
+                            let chart = Chart::open(path)?;
                             let (tracks, warning) = match chart.song_file().map(Track::read) {
                                 Some(Ok(track)) => (vec![track], None),
                                 Some(Err(error)) => {
@@ -502,7 +512,7 @@ impl Editor {
             }
             match key {
                 "n" => self.file_action(FileAction::New, window, cx),
-                "o" => self.file_action(FileAction::Open, window, cx),
+                "o" => self.file_action(FileAction::Open(None), window, cx),
                 "s" => self.save(cx),
                 _ => return,
             }
