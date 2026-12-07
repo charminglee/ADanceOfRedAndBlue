@@ -335,7 +335,6 @@ impl Editor {
         self.playing = false;
         self.audio.stop();
         self.time = 0.0;
-        self.wave_view.reset();
         self.speed = 100;
         self.last_frame = None;
         self.playtest = false;
@@ -353,6 +352,8 @@ impl Editor {
         window.set_window_title(&self.window_title());
         self.replace_preview_chart(Some(window), cx);
         self.tracks = tracks.into();
+        let duration = self.duration();
+        self.wave_view.reset(duration);
         self.track_generation += 1;
         self.separating_generation = None;
         self.audio_progress = None;

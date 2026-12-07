@@ -11,6 +11,7 @@ pub const RULER_HEIGHT: f32 = theme::scaled(20.0);
 pub const TRACK_COLORS: [u32; 6] = [0xff6981, 0x5a81ff, 0xb780ff, 0x00c772, 0xe5b869, 0x38bdf8];
 
 const MIN_VISIBLE_SECONDS: f64 = 1.0;
+const DEFAULT_VISIBLE_SECONDS: f64 = 15.0;
 const TICK_STEPS: [f64; 10] = [0.1, 0.2, 0.5, 1.0, 2.0, 5.0, 10.0, 20.0, 30.0, 60.0];
 
 #[derive(Clone, Copy)]
@@ -29,9 +30,13 @@ impl Default for TimelineView {
 }
 
 impl TimelineView {
-    pub fn reset(&mut self) {
-        self.zoom = 1.0;
+    pub fn reset(&mut self, duration: f64) {
         self.start = 0.0;
+        self.zoom = if duration > DEFAULT_VISIBLE_SECONDS {
+            duration / DEFAULT_VISIBLE_SECONDS
+        } else {
+            1.0
+        };
     }
 
     pub fn visible(&self, duration: f64) -> f64 {
@@ -45,7 +50,7 @@ impl TimelineView {
 
     pub fn clamp(&mut self, duration: f64) {
         if duration <= 0.0 {
-            self.reset();
+            self.reset(0.0);
             return;
         }
         let max_zoom = (duration / MIN_VISIBLE_SECONDS).max(1.0);
@@ -262,6 +267,19 @@ pub fn paint(
 #[cfg(test)]
 mod tests {
     use super::TimelineView;
+
+    #[test]
+    fn default_reset_shows_first_fifteen_seconds() {
+        let mut view = TimelineView::default();
+        view.reset(120.0);
+        assert_eq!(view.start, 0.0);
+        assert!((view.visible(120.0) - 15.0).abs() < 1e-9);
+
+        view.reset(8.0);
+        assert_eq!(view.start, 0.0);
+        assert_eq!(view.zoom, 1.0);
+        assert!((view.visible(8.0) - 8.0).abs() < 1e-9);
+    }
 
     #[test]
     fn zoom_keeps_anchor_time_fixed_and_clamps_bounds() {
