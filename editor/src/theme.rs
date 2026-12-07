@@ -101,6 +101,10 @@ impl AssetSource for Icons {
                 false,
                 r#"<rect x="3" y="2.5" width="2.1" height="11" rx=".7"/><path d="M13 3.2a.75.75 0 0 0-1.15-.63l-6.3 4.8a.75.75 0 0 0 0 1.26l6.3 4.8A.75.75 0 0 0 13 12.8V3.2Z"/>"#,
             ),
+            "end" => (
+                false,
+                r#"<rect x="10.9" y="2.5" width="2.1" height="11" rx=".7"/><path d="M3 3.2a.75.75 0 0 1 1.15-.63l6.3 4.8a.75.75 0 0 1 0 1.26l-6.3 4.8A.75.75 0 0 1 3 12.8V3.2Z"/>"#,
+            ),
             "file-plus" => (
                 true,
                 r#"<path d="M4 2.2h5.2L12.8 5.8v7a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V3.2a1 1 0 0 1 1-1Z"/><path d="M9 2.2V6h3.8"/><path d="M8 7.6v4M6 9.6h4"/>"#,

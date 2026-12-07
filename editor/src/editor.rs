@@ -738,6 +738,18 @@ impl Editor {
         cx.notify();
     }
 
+    fn seek_end(&mut self, cx: &mut Context<Self>) {
+        if self.chart.is_none() {
+            return;
+        }
+        self.show_wheel = false;
+        let duration = self.duration();
+        self.seek(duration);
+        self.wave_view.ensure_visible(self.time, duration, 1.0);
+        self.pause();
+        cx.notify();
+    }
+
     fn toggle_tile_numbers(&mut self, cx: &mut Context<Self>) {
         if self.chart.is_none() || self.playtest {
             return;
@@ -1033,6 +1045,11 @@ impl Editor {
                         self.rewind(cx);
                     }
                 }
+                "end" if !modifiers.shift => {
+                    if !event.is_held {
+                        self.seek_end(cx);
+                    }
+                }
                 "escape" if self.playtest => self.toggle_playtest(window, cx),
                 "escape" if self.show_wheel => {
                     self.show_wheel = false;
@@ -1079,7 +1096,7 @@ impl Editor {
         if self.playtest
             && self.playing
             && self.speed > 0
-            && !matches!(event.keystroke.key.as_str(), "space" | "home")
+            && !matches!(event.keystroke.key.as_str(), "space" | "home" | "end")
         {
             self.preview.input(&event.keystroke.key, self.time, "Up");
             cx.notify();

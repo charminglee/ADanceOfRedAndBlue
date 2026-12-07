@@ -830,7 +830,18 @@ impl Editor {
                         ButtonStyle::Primary,
                         enabled,
                         cx.listener(|editor, _, _, cx| editor.toggle_play(cx)),
-                    )),
+                    ))
+                    .child(
+                        button(
+                            "seek-end",
+                            None,
+                            Some("end"),
+                            ButtonStyle::Outline,
+                            enabled,
+                            cx.listener(|editor, _, _, cx| editor.seek_end(cx)),
+                        )
+                        .tooltip(tooltip("跳到末尾", Some("End"))),
+                    ),
             )
             .child(
                 div()
