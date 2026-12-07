@@ -485,11 +485,6 @@ impl Editor {
                             .justify_center()
                             .cursor_pointer()
                             .occlude()
-                            .border_1()
-                            .border_color(tone(theme::WHITE, 0.0))
-                            .rounded(px(theme::RADIUS))
-                            .hover(|style| style.border_color(tone(theme::BLUE_TRACK, 0.35)))
-                            .active(|style| style.bg(tone(theme::BLUE_TRACK, 0.12)))
                             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                             .on_click(cx.listener(move |editor, _, _, cx| {
                                 editor.edit_direction(angle, cx);
