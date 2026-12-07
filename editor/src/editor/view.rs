@@ -1,7 +1,7 @@
 use gpui::{
-    App, Bounds, ClickEvent, Context, CursorStyle, Div, FontWeight, MouseButton, MouseDownEvent,
-    SharedString, Stateful, Transformation, Window, canvas, div, point, prelude::*, px, radians,
-    relative, rgb, size,
+    AnyView, App, Bounds, ClickEvent, Context, CursorStyle, Div, FontWeight, MouseButton,
+    MouseDownEvent, SharedString, Stateful, Transformation, Window, canvas, div, point, prelude::*,
+    px, radians, relative, rgb, size,
 };
 
 #[cfg(target_os = "windows")]
@@ -209,26 +209,32 @@ impl Editor {
                     .flex_shrink_0()
                     .items_center()
                     .gap(ui(4.0))
-                    .child(button(
-                        "new-chart",
-                        None,
-                        Some("file-plus"),
-                        ButtonStyle::Outline,
-                        self.job.is_none(),
-                        cx.listener(|editor, _, window, cx| {
-                            editor.file_action(FileAction::New, window, cx)
-                        }),
-                    ))
-                    .child(button(
-                        "open-chart",
-                        None,
-                        Some("folder-open"),
-                        ButtonStyle::Outline,
-                        self.job.is_none(),
-                        cx.listener(|editor, _, window, cx| {
-                            editor.file_action(FileAction::Open(None), window, cx)
-                        }),
-                    )),
+                    .child(
+                        button(
+                            "new-chart",
+                            None,
+                            Some("file-plus"),
+                            ButtonStyle::Outline,
+                            self.job.is_none(),
+                            cx.listener(|editor, _, window, cx| {
+                                editor.file_action(FileAction::New, window, cx)
+                            }),
+                        )
+                        .tooltip(tooltip("新建", Some("Ctrl+N"))),
+                    )
+                    .child(
+                        button(
+                            "open-chart",
+                            None,
+                            Some("folder-open"),
+                            ButtonStyle::Outline,
+                            self.job.is_none(),
+                            cx.listener(|editor, _, window, cx| {
+                                editor.file_action(FileAction::Open(None), window, cx)
+                            }),
+                        )
+                        .tooltip(tooltip("打开", Some("Ctrl+O"))),
+                    ),
             )
             .child(
                 div()
@@ -243,46 +249,64 @@ impl Editor {
                     .flex_shrink_0()
                     .items_center()
                     .gap(ui(4.0))
-                    .child(button(
-                        "undo",
-                        None,
-                        Some("undo"),
-                        ButtonStyle::Outline,
-                        ready && !self.playtest && self.history.can_undo(),
-                        cx.listener(|editor, _, _, cx| editor.undo(cx)),
-                    ))
-                    .child(button(
-                        "redo",
-                        None,
-                        Some("redo"),
-                        ButtonStyle::Outline,
-                        ready && !self.playtest && self.history.can_redo(),
-                        cx.listener(|editor, _, _, cx| editor.redo(cx)),
-                    ))
-                    .child(button(
-                        "save",
-                        None,
-                        Some(if saved { "check" } else { "save" }),
-                        if saved {
-                            ButtonStyle::Saved
-                        } else {
-                            ButtonStyle::Outline
-                        },
-                        ready && self.dirty,
-                        cx.listener(|editor, _, window, cx| editor.save(window, cx)),
-                    ))
-                    .child(button(
-                        "save-as",
-                        None,
-                        Some(if saved_as { "check" } else { "save-as" }),
-                        if saved_as {
-                            ButtonStyle::Saved
-                        } else {
-                            ButtonStyle::Outline
-                        },
-                        ready,
-                        cx.listener(|editor, _, window, cx| editor.save_as(window, cx)),
-                    )),
+                    .child(
+                        button(
+                            "undo",
+                            None,
+                            Some("undo"),
+                            ButtonStyle::Outline,
+                            ready && !self.playtest && self.history.can_undo(),
+                            cx.listener(|editor, _, _, cx| editor.undo(cx)),
+                        )
+                        .tooltip(tooltip("撤销", Some("Ctrl+Z"))),
+                    )
+                    .child(
+                        button(
+                            "redo",
+                            None,
+                            Some("redo"),
+                            ButtonStyle::Outline,
+                            ready && !self.playtest && self.history.can_redo(),
+                            cx.listener(|editor, _, _, cx| editor.redo(cx)),
+                        )
+                        .tooltip(tooltip("重做", Some("Ctrl+Y"))),
+                    )
+                    .child(
+                        button(
+                            "save",
+                            None,
+                            Some(if saved { "check" } else { "save" }),
+                            if saved {
+                                ButtonStyle::Saved
+                            } else {
+                                ButtonStyle::Outline
+                            },
+                            ready && self.dirty,
+                            cx.listener(|editor, _, window, cx| editor.save(window, cx)),
+                        )
+                        .tooltip(tooltip(
+                            if saved { "已保存" } else { "保存" },
+                            Some("Ctrl+S"),
+                        )),
+                    )
+                    .child(
+                        button(
+                            "save-as",
+                            None,
+                            Some(if saved_as { "check" } else { "save-as" }),
+                            if saved_as {
+                                ButtonStyle::Saved
+                            } else {
+                                ButtonStyle::Outline
+                            },
+                            ready,
+                            cx.listener(|editor, _, window, cx| editor.save_as(window, cx)),
+                        )
+                        .tooltip(tooltip(
+                            if saved_as { "已另存为" } else { "另存为" },
+                            Some("Ctrl+Shift+S"),
+                        )),
+                    ),
             )
             .child(
                 div()
@@ -297,42 +321,68 @@ impl Editor {
                     .flex_shrink_0()
                     .items_center()
                     .gap(ui(4.0))
-                    .child(button(
-                        "tile-numbers",
-                        None,
-                        Some("hash"),
-                        if self.show_tile_numbers {
-                            ButtonStyle::Selected
-                        } else {
-                            ButtonStyle::Outline
-                        },
-                        self.chart.is_some() && !self.playtest,
-                        cx.listener(|editor, _, _, cx| editor.toggle_tile_numbers(cx)),
-                    ))
-                    .child(button(
-                        "preview-camera",
-                        None,
-                        Some("camera"),
-                        if self.preview_camera {
-                            ButtonStyle::Selected
-                        } else {
-                            ButtonStyle::Outline
-                        },
-                        self.chart.is_some() && !self.playtest,
-                        cx.listener(|editor, _, _, cx| editor.toggle_preview_camera(cx)),
-                    ))
-                    .child(button(
-                        "playtest",
-                        None,
-                        Some("gamepad"),
-                        if self.playtest {
-                            ButtonStyle::Selected
-                        } else {
-                            ButtonStyle::Outline
-                        },
-                        ready,
-                        cx.listener(|editor, _, window, cx| editor.toggle_playtest(window, cx)),
-                    )),
+                    .child(
+                        button(
+                            "tile-numbers",
+                            None,
+                            Some("hash"),
+                            if self.show_tile_numbers {
+                                ButtonStyle::Selected
+                            } else {
+                                ButtonStyle::Outline
+                            },
+                            self.chart.is_some() && !self.playtest,
+                            cx.listener(|editor, _, _, cx| editor.toggle_tile_numbers(cx)),
+                        )
+                        .tooltip(tooltip(
+                            if self.show_tile_numbers {
+                                "隐藏砖号"
+                            } else {
+                                "显示砖号"
+                            },
+                            None,
+                        )),
+                    )
+                    .child(
+                        button(
+                            "preview-camera",
+                            None,
+                            Some("camera"),
+                            if self.preview_camera {
+                                ButtonStyle::Selected
+                            } else {
+                                ButtonStyle::Outline
+                            },
+                            self.chart.is_some() && !self.playtest,
+                            cx.listener(|editor, _, _, cx| editor.toggle_preview_camera(cx)),
+                        )
+                        .tooltip(tooltip(
+                            if self.preview_camera {
+                                "退出镜头预览"
+                            } else {
+                                "镜头预览"
+                            },
+                            None,
+                        )),
+                    )
+                    .child(
+                        button(
+                            "playtest",
+                            None,
+                            Some("gamepad"),
+                            if self.playtest {
+                                ButtonStyle::Selected
+                            } else {
+                                ButtonStyle::Outline
+                            },
+                            ready,
+                            cx.listener(|editor, _, window, cx| editor.toggle_playtest(window, cx)),
+                        )
+                        .tooltip(tooltip(
+                            if self.playtest { "退出试玩" } else { "试玩" },
+                            self.playtest.then_some("Esc"),
+                        )),
+                    ),
             );
 
         #[cfg(target_os = "windows")]
@@ -1473,4 +1523,41 @@ fn caption(symbol: &'static str, hover: u32) -> Stateful<Div> {
         .justify_center()
         .hover(move |style| style.bg(rgb(hover)))
         .child(icon(symbol, 10.0, theme::MUTED))
+}
+
+struct Tooltip {
+    label: &'static str,
+    shortcut: Option<&'static str>,
+}
+
+impl Render for Tooltip {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div().pl(ui(8.0)).pt(ui(18.0)).child(
+            div()
+                .flex()
+                .items_center()
+                .gap(ui(6.0))
+                .px(ui(8.0))
+                .py(ui(4.0))
+                .rounded(px(theme::RADIUS))
+                .border_1()
+                .border_color(rgb(theme::DIVIDER))
+                .bg(rgb(theme::CARD))
+                .shadow_md()
+                .font_family(theme::FONT)
+                .text_size(ui(11.5))
+                .whitespace_nowrap()
+                .child(div().text_color(rgb(theme::BRIGHT)).child(self.label))
+                .when_some(self.shortcut, |tip, shortcut| {
+                    tip.child(div().text_color(rgb(theme::MUTED)).child(shortcut))
+                }),
+        )
+    }
+}
+
+fn tooltip(
+    label: &'static str,
+    shortcut: Option<&'static str>,
+) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
+    move |_, cx| cx.new(|_| Tooltip { label, shortcut }).into()
 }
