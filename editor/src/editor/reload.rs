@@ -288,18 +288,17 @@ impl Editor {
         self.reload.is_some()
     }
 
-    pub(super) fn start_fullscreen_reload(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn start_fullscreen_reload(&mut self, cx: &mut Context<Self>) {
         #[cfg(not(target_os = "windows"))]
         {
-            let _ = (window, cx);
             self.message = Some("仅支持在 Windows 下执行全屏重载并自动重启".into());
-            return;
         }
 
         #[cfg(target_os = "windows")]
         {
             let Some(script) = super::find_release_script() else {
                 self.message = Some("未找到 release.cmd，无法重新编译".into());
+                cx.notify();
                 return;
             };
             let script_root = script
@@ -317,36 +316,26 @@ impl Editor {
             let (tx, rx) = async_channel::unbounded();
             spawn_reload_worker(script_root, tx);
 
-            let editor = cx.weak_entity();
-            window
-                .spawn(cx, async move |cx| {
-                    while let Ok(event) = rx.recv().await {
-                        let keep_going = cx
-                            .update(|window, app| {
-                                editor
-                                    .update(app, |editor, cx| {
-                                        if let Some(reload) = &mut editor.reload {
-                                            reload.apply_event(event);
-                                            window.request_animation_frame();
-                                            cx.notify();
-                                            true
-                                        } else {
-                                            false
-                                        }
-                                    })
-                                    .unwrap_or(false)
-                            })
-                            .unwrap_or(false);
-                        if !keep_going {
-                            break;
-                        }
+            cx.spawn(async move |editor, cx| {
+                while let Ok(event) = rx.recv().await {
+                    let keep_going = editor
+                        .update(cx, |editor, cx| {
+                            let Some(reload) = &mut editor.reload else {
+                                return false;
+                            };
+                            reload.apply_event(event);
+                            cx.notify();
+                            true
+                        })
+                        .unwrap_or(false);
+                    if !keep_going {
+                        break;
                     }
-                })
-                .detach();
-
-            window.request_animation_frame();
-            cx.notify();
+                }
+            })
+            .detach();
         }
+        cx.notify();
     }
 
     pub(super) fn advance_reload(&mut self, window: &mut Window) {
@@ -964,8 +953,8 @@ impl Editor {
                                     .text_color(rgb(theme::WHITE))
                                     .cursor_pointer()
                                     .hover(|s| s.bg(rgb(theme::BLUE_HOVER)))
-                                    .on_click(cx.listener(|editor, _, window, cx| {
-                                        editor.start_fullscreen_reload(window, cx);
+                                    .on_click(cx.listener(|editor, _, _, cx| {
+                                        editor.start_fullscreen_reload(cx);
                                     }))
                                     .child("重试重载"),
                             )

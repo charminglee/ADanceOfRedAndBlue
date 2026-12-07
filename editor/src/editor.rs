@@ -327,7 +327,7 @@ impl Editor {
             FileAction::New => self.open(None, true, window, cx),
             FileAction::Open(path) => self.open(path, false, window, cx),
             FileAction::Close => window.remove_window(),
-            FileAction::Rebuild => self.start_fullscreen_reload(window, cx),
+            FileAction::Rebuild => self.start_fullscreen_reload(cx),
         }
         cx.notify();
     }
