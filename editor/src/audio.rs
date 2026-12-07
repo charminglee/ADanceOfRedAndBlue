@@ -2,8 +2,8 @@ use std::{fs::File, path::PathBuf, sync::mpsc, thread, time::Duration};
 
 use rodio::{Decoder, OutputStreamBuilder, Sink, Source, buffer::SamplesBuffer};
 
-const PEAKS_PER_SECOND: usize = 100;
-pub const MAX_TRACKS: usize = 5;
+pub const PEAKS_PER_SECOND: usize = 100;
+pub const MAX_TRACKS: usize = 6;
 
 pub struct Track {
     pub path: PathBuf,
@@ -45,6 +45,15 @@ impl Track {
             duration,
             peaks,
         })
+    }
+
+    pub fn from_peaks(path: PathBuf, name: String, duration: f64, peaks: Vec<f32>) -> Self {
+        Self {
+            path,
+            name,
+            duration,
+            peaks,
+        }
     }
 
     pub fn peak(&self, time: f64, span: f64) -> Option<f32> {

@@ -58,6 +58,7 @@ enum Job {
     Open,
     Edit,
     Audio,
+    Separate,
     Save,
 }
 
@@ -349,6 +350,59 @@ impl Editor {
                     }
                     Ok(None) => (),
                     Err(error) => editor.message = Some(format!("载入音轨失败 · {error}").into()),
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+        cx.notify();
+    }
+
+    fn separate_stems(&mut self, cx: &mut Context<Self>) {
+        if self.job.is_some() || self.chart.is_none() {
+            return;
+        }
+        let target = if self.tracks.len() == 1 && self.tracks[0].path.is_file() {
+            Some(self.tracks[0].path.clone())
+        } else {
+            self.chart.as_ref().and_then(Chart::song_file)
+        };
+        self.job = Some(Job::Separate);
+        self.pause();
+        self.message = None;
+        let picker = target.is_none().then(|| {
+            cx.prompt_for_paths(picker_options(
+                "选择需要分轨的音频（WAV、OGG、MP3、FLAC）",
+                false,
+            ))
+        });
+        let background = cx.background_executor().clone();
+        cx.spawn(async move |editor, cx| {
+            let result = async {
+                let path = match picker {
+                    Some(picker) => {
+                        picked_paths(picker.await.ok())?.and_then(|paths| paths.into_iter().next())
+                    }
+                    None => target,
+                };
+                let Some(path) = path else {
+                    return Ok(None);
+                };
+                background
+                    .spawn(async move { crate::stems::separate(&path).map(Some) })
+                    .await
+            }
+            .await;
+            let _ = editor.update(cx, |editor, cx| {
+                editor.job = None;
+                match result {
+                    Ok(Some(tracks)) => {
+                        editor.tracks = tracks.into();
+                        editor.time = editor.time.min(editor.duration());
+                        editor.message = None;
+                    }
+                    Ok(None) => (),
+                    Err(error) => editor.message = Some(format!("分离音轨失败 · {error}").into()),
                 }
                 cx.notify();
             });

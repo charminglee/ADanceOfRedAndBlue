@@ -5,6 +5,7 @@ mod board;
 mod chart;
 mod editor;
 mod preview;
+mod stems;
 mod theme;
 mod timeline;
 #[cfg(target_os = "windows")]

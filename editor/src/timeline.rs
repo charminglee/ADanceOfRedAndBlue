@@ -8,7 +8,7 @@ use crate::{
 };
 
 pub const RULER_HEIGHT: f32 = 20.0;
-pub const TRACK_COLORS: [u32; 5] = [0xff6981, 0x5a81ff, 0xb780ff, 0x00c772, 0xe5b869];
+pub const TRACK_COLORS: [u32; 6] = [0xff6981, 0x5a81ff, 0xb780ff, 0x00c772, 0xe5b869, 0x38bdf8];
 
 pub fn paint(
     window: &mut Window,
@@ -94,7 +94,10 @@ pub fn paint(
                     origin + point(px(x), px(middle - amplitude)),
                     size(px(2.0), px(amplitude * 2.0)),
                 );
-                let color = tone(TRACK_COLORS[index], if x <= cursor { 0.9 } else { 0.3 });
+                let color = tone(
+                    TRACK_COLORS[index % TRACK_COLORS.len()],
+                    if x <= cursor { 0.9 } else { 0.3 },
+                );
                 rect(window, bar, 1.0, color);
             }
             x += sample_stride;

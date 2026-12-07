@@ -718,7 +718,7 @@ impl Editor {
         let legend = div()
             .flex()
             .flex_col()
-            .w(px(128.0))
+            .w(px(148.0))
             .flex_shrink_0()
             .border_r_1()
             .border_color(rgb(theme::BORDER))
@@ -728,6 +728,7 @@ impl Editor {
                     .flex_shrink_0()
                     .flex()
                     .items_center()
+                    .gap(px(4.0))
                     .px(px(6.0))
                     .when(enabled, |row| {
                         row.child(
@@ -746,6 +747,22 @@ impl Editor {
                             .h(px(timeline::RULER_HEIGHT))
                             .px(px(6.0)),
                         )
+                        .child(
+                            button(
+                                "separate-stems",
+                                Some(if self.job == Some(Job::Separate) {
+                                    "分离中"
+                                } else {
+                                    "分离音轨"
+                                }),
+                                None,
+                                ButtonStyle::Flat,
+                                import,
+                                cx.listener(|editor, _, _, cx| editor.separate_stems(cx)),
+                            )
+                            .h(px(timeline::RULER_HEIGHT))
+                            .px(px(6.0)),
+                        )
                     }),
             )
             .children(self.tracks.iter().enumerate().map(|(index, track)| {
@@ -759,13 +776,9 @@ impl Editor {
                     .text_size(px(12.0))
                     .border_t_1()
                     .border_color(tone(theme::WHITE, 0.04))
-                    .child(
-                        div()
-                            .size(px(6.0))
-                            .flex_shrink_0()
-                            .rounded_full()
-                            .bg(rgb(timeline::TRACK_COLORS[index])),
-                    )
+                    .child(div().size(px(6.0)).flex_shrink_0().rounded_full().bg(rgb(
+                        timeline::TRACK_COLORS[index % timeline::TRACK_COLORS.len()],
+                    )))
                     .child(div().min_w_0().truncate().child(track.name.clone()))
             }));
         let area = self.areas[Surface::Waves as usize].clone();

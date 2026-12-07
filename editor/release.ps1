@@ -1,4 +1,4 @@
-#Requires -Version 7.0
+﻿#Requires -Version 7.0
 
 $ErrorActionPreference = 'Stop'
 $repository = Split-Path -Path $PSScriptRoot -Parent
@@ -72,6 +72,10 @@ try {
         [IO.Directory]::CreateDirectory((Split-Path -Path $target -Parent)) | Out-Null
         Copy-Item -LiteralPath (Join-Path $repository $relative) -Destination $target -Recurse
     }
+    $stemScriptSource = Join-Path $repository '.agents/skills/adrb-chart-design/scripts/extract_stem_waveforms.py'
+    $stemScriptTarget = Join-Path $stagedResources 'scripts/extract_stem_waveforms.py'
+    [IO.Directory]::CreateDirectory((Split-Path -Path $stemScriptTarget -Parent)) | Out-Null
+    Copy-Item -LiteralPath $stemScriptSource -Destination $stemScriptTarget
 
     if (Test-Path -LiteralPath $installedResources) {
         [IO.Directory]::Move($installedResources, $previousResources)
