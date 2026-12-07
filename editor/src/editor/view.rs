@@ -9,7 +9,7 @@ use gpui::{
 #[cfg(target_os = "windows")]
 use gpui::WindowControlArea;
 
-use super::{Drag, Editor, FileAction, Job, SLIDER_THUMB, Surface};
+use super::{Drag, Editor, FileAction, Job, SLIDER_THUMB, Surface, board_preview::fit_screen};
 use crate::{
     board::{self, DIRECTIONS},
     chart::timecode,
@@ -25,6 +25,7 @@ const BOARD_PADDING: f32 = 6.0;
 impl Render for Editor {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.advance(window);
+        self.update_preview(window, cx);
         let compact = window.viewport_size().height < px(650.0);
         let time_height = if compact { 188.0 } else { TIME_HEIGHT };
         let side_width = if window.viewport_size().width < px(940.0) {
@@ -48,6 +49,7 @@ impl Render for Editor {
             .line_height(px(18.0))
             .font_family(theme::FONT)
             .on_key_down(cx.listener(Self::key_down))
+            .on_key_up(cx.listener(Self::key_up))
             .capture_key_up(|event, window, _| {
                 if event.keystroke.key == "space" && !event.keystroke.modifiers.modified() {
                     window.prevent_default();
@@ -75,7 +77,7 @@ impl Render for Editor {
                     .flex_1()
                     .min_h_0()
                     .overflow_hidden()
-                    .child(self.viewport(window, cx, side_width, time_height))
+                    .child(self.viewport(window, cx))
                     .child(self.inspector(cx, side_width)),
             )
             .child(self.time_panel(cx, time_height))
@@ -229,13 +231,7 @@ impl Editor {
         }
     }
 
-    fn viewport(
-        &self,
-        window: &Window,
-        cx: &mut Context<Self>,
-        side: f32,
-        time_height: f32,
-    ) -> Div {
+    fn viewport(&self, window: &Window, cx: &mut Context<Self>) -> Div {
         let mut stage = div()
             .id("viewport")
             .relative()
@@ -246,11 +242,8 @@ impl Editor {
             .border_color(rgb(theme::BORDER))
             .overflow_hidden();
         if let Some(chart) = &self.chart {
-            let steps = chart.steps.clone();
-            let current = chart.floor_at(self.time);
-            let camera = self.camera;
-            let at = self.time;
-            let selection = (!self.playtest).then_some(self.selected);
+            let image = self.preview.image.clone();
+            let selection = (!self.playtest && image.is_some()).then_some(self.selected);
             let region = self.areas[Surface::Board as usize].clone();
             let mut interaction = div()
                 .id("board")
@@ -288,9 +281,18 @@ impl Editor {
                 ))
                 .child(
                     canvas(
-                        move |bounds, _, _| region.set(bounds),
-                        move |bounds, (), window, _| {
-                            board::paint(window, bounds, camera, &steps, current, at, selection)
+                        move |bounds, window, _| {
+                            let fitted = fit_screen(bounds);
+                            if region.replace(fitted) != fitted {
+                                window.request_animation_frame();
+                            }
+                            fitted
+                        },
+                        move |_, fitted, window, _| {
+                            if let Some(image) = image {
+                                let _ =
+                                    window.paint_image(fitted, Default::default(), image, 0, false);
+                            }
                         },
                     )
                     .size_full(),
@@ -299,11 +301,9 @@ impl Editor {
             if let Some(floor) = selection {
                 let step = &chart.steps[floor];
                 let offset = self.camera.offset(step.center);
-                let view = window.viewport_size();
-                let frame_padding = px(4.0 + 2.0 * BOARD_PADDING);
-                let half_width = (view.width - px(side) - frame_padding) / 2.0;
-                let half_height =
-                    (view.height - px(TOP_HEIGHT + time_height) - frame_padding) / 2.0;
+                let view = self.areas[Surface::Board as usize].get().size;
+                let half_width = view.width / 2.0;
+                let half_height = view.height / 2.0;
                 if offset.x.abs() < half_width - px(44.0) && offset.y.abs() < half_height - px(44.0)
                 {
                     for (letter, angle) in DIRECTIONS {
@@ -368,26 +368,31 @@ impl Editor {
             stage = stage
                 .when(focused, |stage| stage.border_color(rgb(theme::BLUE_TRACK)))
                 .child(interaction);
-        } else {
+        }
+        let status = match &self.preview.startup {
+            None => Some("正在编译模组着色器"),
+            Some(Ok(())) if self.chart.is_none() => Some("打开、新建或拖入谱面"),
+            Some(Ok(())) if self.preview.image.is_none() && self.preview.error.is_none() => {
+                Some("正在生成谱面预览")
+            }
+            _ => None,
+        };
+        if let Some(status) = status {
             stage = stage.child(
                 div()
+                    .absolute()
+                    .inset_0()
                     .size_full()
                     .flex()
                     .items_center()
                     .justify_center()
                     .text_size(px(14.0))
                     .text_color(rgb(theme::MUTED))
-                    .child("打开、新建或拖入谱面"),
+                    .child(status),
             );
         }
 
-        if self.playtest {
-            let hint = if self.playing && self.speed > 0 {
-                "按任意键击打"
-            } else {
-                "按空格开始试玩"
-            };
-            let (label, color) = self.judgment.unwrap_or((hint, theme::BRIGHT));
+        if self.playtest && (!self.playing || self.speed == 0) {
             stage = stage.child(
                 div()
                     .absolute()
@@ -407,12 +412,22 @@ impl Editor {
                             .text_size(px(18.0))
                             .line_height(px(26.0))
                             .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(rgb(color))
-                            .child(label),
+                            .text_color(rgb(theme::BRIGHT))
+                            .child("按空格开始试玩"),
                     ),
             );
         }
-        if let Some(message) = &self.message {
+        let startup_error = self
+            .preview
+            .startup
+            .as_ref()
+            .and_then(|status| status.as_ref().err());
+        if let Some(message) = self
+            .message
+            .as_ref()
+            .or(self.preview.error.as_ref())
+            .or(startup_error)
+        {
             stage = stage.child(
                 div()
                     .absolute()

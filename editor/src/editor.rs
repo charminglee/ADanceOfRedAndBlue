@@ -7,9 +7,10 @@ use std::{
 };
 
 use gpui::{
-    Bounds, Context, FocusHandle, KeyDownEvent, MouseMoveEvent, MouseUpEvent, PathPromptOptions,
-    Pixels, Point, PromptButton, PromptLevel, SharedString, Window, px,
+    Bounds, Context, FocusHandle, KeyDownEvent, KeyUpEvent, MouseMoveEvent, MouseUpEvent,
+    PathPromptOptions, Pixels, Point, PromptButton, PromptLevel, SharedString, Window, px,
 };
+use serde_json::Value;
 
 use crate::{
     audio::{MAX_TRACKS, Playback, Track},
@@ -17,9 +18,12 @@ use crate::{
     chart::{self, Chart},
 };
 
+mod board_preview;
 #[cfg(target_os = "windows")]
 mod titlebar;
 mod view;
+
+use board_preview::BoardPreview;
 
 const SLIDER_THUMB: f32 = 11.0;
 
@@ -50,6 +54,7 @@ enum FileAction {
 enum Job {
     Confirm,
     Open,
+    Edit,
     Audio,
     Save,
 }
@@ -64,6 +69,7 @@ pub struct Editor {
     wave_hover: Option<f32>,
     camera: Camera,
     chart: Option<Chart>,
+    preview: BoardPreview,
     selected: usize,
     tracks: Arc<[Track]>,
     audio: Playback,
@@ -72,7 +78,6 @@ pub struct Editor {
     playing: bool,
     last_frame: Option<Instant>,
     playtest: bool,
-    judgment: Option<(&'static str, u32)>,
     dirty: bool,
     job: Option<Job>,
     saved: Option<Instant>,
@@ -96,6 +101,7 @@ impl Editor {
                 scale: 66.0,
             },
             chart: None,
+            preview: BoardPreview::new(cx),
             selected: 0,
             tracks: Arc::from([]),
             audio: Playback::new(),
@@ -104,7 +110,6 @@ impl Editor {
             playing: false,
             last_frame: None,
             playtest: false,
-            judgment: None,
             dirty: false,
             job: None,
             saved: None,
@@ -170,55 +175,75 @@ impl Editor {
         cx: &mut Context<Self>,
     ) {
         match action {
-            FileAction::New => {
-                self.use_chart(Chart::new(), Vec::new());
-                self.dirty = true;
-                window.focus(&self.board_focus);
-            }
-            FileAction::Open(path) => self.open(path, cx),
+            FileAction::New => self.open(None, true, window, cx),
+            FileAction::Open(path) => self.open(path, false, window, cx),
             FileAction::Close => window.remove_window(),
         }
         cx.notify();
     }
 
-    fn use_chart(&mut self, chart: Chart, tracks: Vec<Track>) {
+    fn use_chart(
+        &mut self,
+        chart: Chart,
+        tracks: Vec<Track>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         self.playing = false;
         self.audio.stop();
         self.time = 0.0;
         self.speed = 100;
         self.last_frame = None;
         self.playtest = false;
-        self.judgment = None;
         self.selected = 0;
         self.camera = Camera {
             center: chart.steps[0].center,
             scale: 66.0,
         };
         self.chart = Some(chart);
+        self.replace_preview_chart(Some(window), cx);
         self.tracks = tracks.into();
         self.dirty = false;
         self.saved = None;
         self.message = None;
     }
 
-    fn open(&mut self, path: Option<PathBuf>, cx: &mut Context<Self>) {
+    fn open(
+        &mut self,
+        path: Option<PathBuf>,
+        new: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         self.job = Some(Job::Open);
         self.pause();
-        let picker = path.is_none().then(|| {
+        let picker = (!new && path.is_none()).then(|| {
             cx.prompt_for_paths(picker_options("打开谱面（.adofai、.json、.txt）", false))
         });
         let background = cx.background_executor().clone();
-        cx.spawn(async move |editor, cx| {
-            let path = match picker {
-                Some(picker) => picked_paths(picker.await.ok())
-                    .map(|paths| paths.and_then(|paths| paths.into_iter().next())),
-                None => Ok(path),
-            };
-            let result = match path {
-                Ok(Some(path)) => {
-                    background
+        let renderer = self.preview.renderer.clone();
+        let editor = cx.weak_entity();
+        window
+            .spawn(cx, async move |cx| {
+                let result = async {
+                    let path = match picker {
+                        Some(picker) => picked_paths(picker.await.ok())?
+                            .and_then(|paths| paths.into_iter().next()),
+                        None => path,
+                    };
+                    let source = if let Some(path) = path.clone() {
+                        background
+                            .spawn(async move { chart::read_document(&path) })
+                            .await?
+                    } else if new {
+                        chart::blank_source()
+                    } else {
+                        return Ok(None);
+                    };
+                    let steps = renderer.compile(&source, path.as_deref()).await?;
+                    let chart = Chart::from_source(source, path, steps);
+                    let result = background
                         .spawn(async move {
-                            let chart = Chart::open(path)?;
                             let (tracks, warning) = match chart.song_file().map(Track::read) {
                                 Some(Ok(track)) => (vec![track], None),
                                 Some(Err(error)) => {
@@ -226,27 +251,32 @@ impl Editor {
                                 }
                                 None => (Vec::new(), None),
                             };
-                            Ok(Some((chart, tracks, warning)))
+                            (chart, tracks, warning)
                         })
-                        .await
+                        .await;
+                    Ok::<_, String>(Some(result))
                 }
-                Ok(None) => Ok(None),
-                Err(error) => Err(error),
-            };
-            let _ = editor.update(cx, |editor, cx| {
-                editor.job = None;
-                match result {
-                    Ok(Some((chart, tracks, warning))) => {
-                        editor.use_chart(chart, tracks);
-                        editor.message = warning.map(Into::into);
-                    }
-                    Ok(None) => (),
-                    Err(error) => editor.message = Some(format!("打开谱面失败 · {error}").into()),
-                }
-                cx.notify();
-            });
-        })
-        .detach();
+                .await;
+                let _ = cx.update(|window, app| {
+                    let _ = editor.update(app, |editor, cx| {
+                        editor.job = None;
+                        match result {
+                            Ok(Some((chart, tracks, warning))) => {
+                                editor.use_chart(chart, tracks, window, cx);
+                                editor.dirty = new;
+                                editor.message = warning.map(Into::into);
+                                window.focus(&editor.board_focus);
+                            }
+                            Ok(None) => (),
+                            Err(error) => {
+                                editor.message = Some(format!("打开谱面失败 · {error}").into())
+                            }
+                        }
+                        cx.notify();
+                    });
+                });
+            })
+            .detach();
     }
 
     fn open_audio(&mut self, cx: &mut Context<Self>) {
@@ -409,7 +439,7 @@ impl Editor {
             return;
         }
         self.playtest = !self.playtest;
-        self.judgment = None;
+        self.preview.restart();
         window.focus(&self.focus);
         cx.notify();
     }
@@ -440,12 +470,14 @@ impl Editor {
             }
         }
         if next >= duration {
+            self.preview.restart();
             self.sync_audio();
         }
     }
 
     fn seek(&mut self, time: f64) {
         self.time = time.clamp(0.0, self.duration());
+        self.preview.restart();
         if let Some(chart) = &self.chart {
             self.camera.center = chart.steps[chart.floor_at(self.time)].center;
         }
@@ -457,6 +489,7 @@ impl Editor {
             let step = &chart.steps[self.selected];
             self.time = step.time.max(0.0);
             self.camera.center = step.center;
+            self.preview.restart();
             self.sync_audio();
             cx.notify();
         }
@@ -466,22 +499,10 @@ impl Editor {
         if self.job.is_some() || self.playtest {
             return;
         }
-        if let Some(chart) = &mut self.chart {
-            match chart.set_direction(self.selected, angle) {
-                Ok(true) => {
-                    self.dirty = true;
-                    self.saved = None;
-                    self.message = None;
-                    if !self.playing {
-                        self.time = chart.steps[self.selected].time.max(0.0);
-                    } else {
-                        self.time = self.time.min(self.duration());
-                    }
-                }
-                Ok(false) => (),
-                Err(error) => self.message = Some(error.into()),
-            }
-            cx.notify();
+        if let Some(chart) = &self.chart
+            && let Some(source) = chart.redirected(self.selected, angle)
+        {
+            self.edit_chart(source, None, cx);
         }
     }
 
@@ -489,18 +510,43 @@ impl Editor {
         if self.job.is_some() || self.playtest {
             return;
         }
-        if let Some(chart) = &mut self.chart {
-            match chart.append() {
-                Ok(floor) => {
-                    self.dirty = true;
-                    self.saved = None;
-                    self.message = None;
-                    self.jump(floor, cx);
-                }
-                Err(error) => self.message = Some(error.into()),
-            }
-            cx.notify();
+        if let Some(chart) = &self.chart {
+            self.edit_chart(chart.extended(), Some(chart.steps.len()), cx);
         }
+    }
+
+    fn edit_chart(&mut self, source: Value, jump: Option<usize>, cx: &mut Context<Self>) {
+        let path = self.chart.as_ref().and_then(|chart| chart.path.clone());
+        self.job = Some(Job::Edit);
+        let renderer = self.preview.renderer.clone();
+        cx.spawn(async move |editor, cx| {
+            let result = renderer.compile(&source, path.as_deref()).await;
+            let _ = editor.update(cx, |editor, cx| {
+                editor.job = None;
+                match result {
+                    Ok(steps) => {
+                        let chart = Chart::from_source(source, path, steps);
+                        editor.chart = Some(chart);
+                        editor.dirty = true;
+                        editor.saved = None;
+                        editor.message = None;
+                        editor.replace_preview_chart(None, cx);
+                        if let Some(floor) = jump {
+                            editor.jump(floor, cx);
+                        } else if !editor.playing {
+                            let chart = editor.chart.as_ref().unwrap();
+                            editor.time = chart.steps[editor.selected].time.max(0.0);
+                        } else {
+                            editor.time = editor.time.min(editor.duration());
+                        }
+                    }
+                    Err(error) => editor.message = Some(error.into()),
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+        cx.notify();
     }
 
     fn key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
@@ -537,7 +583,9 @@ impl Editor {
                     && self.playing
                     && self.speed > 0 =>
                 {
-                    self.judge(cx)
+                    self.preview.input(key, self.time, "Down");
+                    self.audio.hit(true);
+                    cx.notify();
                 }
                 _ if self.playtest => return,
                 "left" if self.board_focus.is_focused(window) => {
@@ -563,33 +611,11 @@ impl Editor {
         cx.stop_propagation();
     }
 
-    fn judge(&mut self, cx: &mut Context<Self>) {
-        let Some(chart) = &self.chart else { return };
-        let step = &chart.steps[chart.floor_at(self.time)];
-        let at_start = self.time - step.time;
-        let at_end = self.time - step.end;
-        let error = 1000.0
-            * if at_end.abs() < at_start.abs() {
-                at_end
-            } else {
-                at_start
-            };
-        let beat = 60_000.0 / step.bpm;
-        let ms = error.abs();
-        let early = error < 0.0;
-        self.judgment = Some(if ms <= (beat * 12.5 / 180.0).max(16.7) {
-            ("完美!", 0x60ff4e)
-        } else if ms <= (beat / 6.0).max(25.0) {
-            (if early { "完美-" } else { "完美+" }, 0x9dff8f)
-        } else if ms <= (beat * 0.25).max(30.0) {
-            (if early { "稍快" } else { "稍慢" }, 0xfcff4d)
-        } else if ms <= (beat / 3.0).max(65.0) {
-            (if early { "太快" } else { "太慢" }, 0xff6f4e)
-        } else {
-            ("失误", 0xd958ff)
-        });
-        self.audio.hit(true);
-        cx.notify();
+    fn key_up(&mut self, event: &KeyUpEvent, _: &mut Window, cx: &mut Context<Self>) {
+        if self.playtest && self.playing && self.speed > 0 && event.keystroke.key != "space" {
+            self.preview.input(&event.keystroke.key, self.time, "Up");
+            cx.notify();
+        }
     }
 
     fn zoom(&mut self, inward: bool, cx: &mut Context<Self>) {
@@ -677,6 +703,7 @@ impl Editor {
                     self.selected = floor;
                     if !self.playing {
                         self.time = chart.steps[floor].time.max(0.0);
+                        self.preview.restart();
                     }
                 }
             }
