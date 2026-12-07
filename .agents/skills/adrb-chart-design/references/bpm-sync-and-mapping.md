@@ -20,9 +20,10 @@
 .venv\Scripts\python.exe -B .agents/skills/adrb-chart-design/scripts/extract_stem_waveforms.py "assets/songs/<song_id>.ogg"
 ```
 
-- 默认使用 `htdemucs_6s` 分离 6 条乐器轨（`drums` 鼓组、`bass` 贝斯、`vocals` 人声、`piano` 钢琴、`guitar` 吉他、`other` 其他），并在 `.tmp/<song_id>_stems/` 下生成各分轨 `.wav` 与 `waveforms.json`（默认 100 点/秒，10 ms 精度）。
+- 默认使用 `htdemucs_6s` 分离多条独立音轨，并在 `.tmp/<song_id>_stems/` 下生成各分轨 `.wav` 与 `waveforms.json`（默认 100 点/秒，10 ms 精度）；**脚本不写死乐器分类，也不输出乐器名称**（仅输出中性编号 `stem_1`…、`audio_path` 与波形包络）。
+- **按音色自主识别乐器**：分轨完成后，由大模型通过听辨各分轨 `.wav` 的实际音色识别每条轨道对应的具体乐器，不得直接套用模型默认槽位名或笼统归类。
 - 已有分轨缓存时脚本自动复用；需要重新推理可加 `--force`，切换模型可加 `-m htdemucs`。
-- 后续测 BPM/Offset（优先看 `drums` 鼓组起音瞬态）、确定每段主采/补拍声部、填写每砖采音与乐器信息，以及生成 HTML 预览中的多轨分离波形图，均以这份分离波形结果为准。
+- 后续测 BPM/Offset（优先看打击乐/底鼓所在分轨的起音瞬态）、确定每段主采/补拍声部、填写每砖采音与乐器信息，以及生成 HTML 预览中的多轨分离波形图，均以这份分离波形结果与音色识别结果为准。
 
 ### 1.3 动手前先画乐曲结构与演出协同表
 盲听全曲 2–3 遍，写出乐段结构、主次声部、轨道主走向与预期视觉配合方案，再落第一块砖：

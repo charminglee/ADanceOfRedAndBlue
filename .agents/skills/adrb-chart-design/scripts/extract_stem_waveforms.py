@@ -31,22 +31,6 @@ VENV_PYTHON_CANDIDATES = (
 )
 DEFAULT_MODEL = "htdemucs_6s"
 DEFAULT_FPS = 100
-STEM_ORDER = (
-    "drums",
-    "bass",
-    "vocals",
-    "piano",
-    "guitar",
-    "other",
-)
-STEM_LABELS = {
-    'drums': "鼓组",
-    'bass': "贝斯",
-    'vocals': "人声",
-    'piano': "钢琴",
-    'guitar': "吉他",
-    'other': "其他",
-}
 
 
 # region Demucs 分轨 ==================================================
@@ -244,26 +228,21 @@ def extract_wav_envelope(wav_path, fps=DEFAULT_FPS):
 
 def build_waveform_payload(audio_path, stem_dir, model, fps=DEFAULT_FPS):
     """
-    汇总所有分离乐器音轨的波形包络，组装可被制谱与 HTML 直接消费的数据结构。
+    汇总所有分离音轨的波形包络，组装可被制谱与 HTML 直接消费的数据结构。
     """
-    wav_map = {path.stem: path for path in stem_dir.glob("*.wav")}
-    ordered_names = [name for name in STEM_ORDER if name in wav_map]
-    extra_names = sorted(name for name in wav_map if name not in STEM_ORDER)
-    stem_names = ordered_names + extra_names
+    # 按文件名顺序遍历分轨文件，不预设或输出乐器名称，交由模型依据音色识别。
+    wav_paths = sorted(stem_dir.glob("*.wav"))
 
     stems = []
     duration = 0.0
     sample_rate = 0
-    for name in stem_names:
-        wav_path = wav_map[name]
+    for index, wav_path in enumerate(wav_paths, start=1):
         envelope = extract_wav_envelope(wav_path, fps=fps)
         duration = max(duration, envelope['duration'])
         sample_rate = envelope['sample_rate'] or sample_rate
-        label = STEM_LABELS[name] if name in STEM_LABELS else name
         stems.append(
             {
-                'id': name,
-                'label': label,
+                'id': "stem_{0}".format(index),
                 'audio_path': wav_path.as_posix(),
                 'max_peak': envelope['max_peak'],
                 'rms': envelope['rms'],
@@ -313,7 +292,7 @@ def parse_args():
         "-m",
         "--model",
         default=DEFAULT_MODEL,
-        help="Demucs 模型名称，默认 htdemucs_6s（6 轨：鼓/贝斯/人声/钢琴/吉他/其他）。",
+        help="Demucs 模型名称，默认 htdemucs_6s。",
     )
     parser.add_argument(
         "--fps",
@@ -379,7 +358,7 @@ def main():
     print("分轨目录：{0}".format(stem_dir))
     print("波形文件：{0}".format(json_path))
     print(
-        "已提取 {0} 条乐器波形（时长 {1:.2f}s，{2} 点/秒）：{3}".format(
+        "已提取 {0} 条分轨波形（时长 {1:.2f}s，{2} 点/秒）：{3}".format(
             len(payload['stems']),
             payload['duration'],
             payload['fps'],

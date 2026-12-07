@@ -42,7 +42,7 @@ description: >-
      - 箭头指向选中地砖中心，其中与上一砖来路重合的反向方向以红色底带 `×` 标示，其余为白色标签；
      - 点击方向图标或按下对应按键即可将该地砖切换至该角度并实时重算后续轨道；
      - 编辑后支持保存（导出保存修改后的谱面数据）。
-   - **7. 分离乐器波形图（支持拖动进度）**：使用本技能固定脚本 [extract_stem_waveforms.py](scripts/extract_stem_waveforms.py)（基于开源库 `https://github.com/adefossez/demucs`）提取各乐器分离波形数据并在 HTML 中分层渲染各乐器波形图（如鼓组、贝斯、人声、钢琴、吉他、其他），同时支持在波形图上点击与拖动进度，与歌曲进度条、音频及轨道播放位置实时同步。
+   - **7. 分离乐器波形图（支持拖动进度）**：使用本技能固定脚本 [extract_stem_waveforms.py](scripts/extract_stem_waveforms.py)（基于开源库 `https://github.com/adefossez/demucs`）提取各分轨音频与分离波形数据（脚本不预设、不输出乐器名称）；由大模型听辨各分轨音频的实际音色自行识别每条轨道的乐器名称后，在 HTML 中分层渲染各乐器波形图，同时支持在波形图上点击与拖动进度，与歌曲进度条、音频及轨道播放位置实时同步。
    - **8. 0%–100% 倍速慢放**：支持 `0%` 到 `100%` 播放速度调节，满足慢放核拍需求。
    - **9. 禁止多余设计**：**除上述 0–8 项要素外，不得增加任何多余功能、面板、按钮、统计图、风险扫描或装饰性 UI**。
 4. **过审后再实装**：用户审核反馈后先在 HTML 预览上迭代修订，直到用户明确批准，再执行下文「工程接入与构建命令」正式实装。
@@ -64,7 +64,7 @@ description: >-
      ```powershell
      .venv\Scripts\python.exe -B .agents/skills/adrb-chart-design/scripts/extract_stem_waveforms.py "assets/songs/<song_id>.ogg"
      ```
-   - 结合分离后的各乐器波形与盲听全曲 2–3 遍，写出乐段表（Intro / Verse / Build-up / Drop / Break / Outro），定好目标难度、每段主采声部与补拍声部、主走向趋势和检查点落位。
+   - 脚本不给出乐器名称，需听辨各分轨音频的实际音色自行识别每条轨道对应的乐器，再结合分离后的各轨波形与盲听全曲 2–3 遍，写出乐段表（Intro / Verse / Build-up / Drop / Break / Outro），定好目标难度、每段主采声部与补拍声部、主走向趋势和检查点落位。
 2. **锁定 BPM 与偏移（Offset）**
    - 用波形工具做长跨度（≥64–128 拍）双校验，将恒速段误差压至 $\le 3\text{ ms}$；真变速曲分段标 Tempo Map；明确 `countdown_ticks` 与 `separate_countdown_time`。
    - 详见 [BPM、偏移与采音方法论](references/bpm-sync-and-mapping.md)。
