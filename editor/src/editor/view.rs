@@ -771,6 +771,7 @@ impl Editor {
         let tracks = self.tracks.clone();
         let at = self.time;
         let hover = self.wave_hover;
+        let wave_view = self.wave_view;
         let waveforms = div()
             .id("waveforms")
             .flex_1()
@@ -788,12 +789,37 @@ impl Editor {
                             editor.begin_scrub(Surface::Waves, event.position, cx)
                         }),
                     )
+                    .on_scroll_wheel(cx.listener(
+                        |editor, event: &gpui::ScrollWheelEvent, window, cx| {
+                            let delta = event.delta.pixel_delta(px(18.0));
+                            let axis = if delta.y != px(0.0) { delta.y } else { delta.x };
+                            if axis == px(0.0) {
+                                return;
+                            }
+                            if event.modifiers.alt {
+                                editor.zoom_wave(axis > px(0.0), event.position, cx);
+                                window.prevent_default();
+                                cx.stop_propagation();
+                            } else if editor.wave_view.zoom > 1.0 {
+                                let step = if delta.x != px(0.0) {
+                                    -f64::from(delta.x) / 360.0
+                                } else {
+                                    -f64::from(delta.y) / 360.0
+                                };
+                                editor.pan_wave(step, cx);
+                                window.prevent_default();
+                                cx.stop_propagation();
+                            }
+                        },
+                    ))
             })
             .child(
                 canvas(
                     move |bounds, _, _| area.set(bounds),
                     move |bounds, (), window, cx| {
-                        timeline::paint(window, cx, bounds, &tracks, duration, at, hover);
+                        timeline::paint(
+                            window, cx, bounds, &tracks, duration, at, hover, wave_view,
+                        );
                     },
                 )
                 .size_full(),
@@ -874,12 +900,14 @@ impl Editor {
                                     };
                                 }
                                 Surface::Position => {
+                                    let duration = editor.duration();
                                     let target = match action {
                                         -2 => 0.0,
-                                        2 => editor.duration(),
+                                        2 => duration,
                                         step => editor.time + f64::from(step),
                                     };
                                     editor.seek(target);
+                                    editor.wave_view.ensure_visible(editor.time, duration, 0.5);
                                 }
                                 _ => (),
                             }

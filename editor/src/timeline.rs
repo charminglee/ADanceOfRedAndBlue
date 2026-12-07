@@ -10,6 +10,93 @@ use crate::{
 pub const RULER_HEIGHT: f32 = 20.0;
 pub const TRACK_COLORS: [u32; 6] = [0xff6981, 0x5a81ff, 0xb780ff, 0x00c772, 0xe5b869, 0x38bdf8];
 
+const MIN_VISIBLE_SECONDS: f64 = 1.0;
+const TICK_STEPS: [f64; 10] = [0.1, 0.2, 0.5, 1.0, 2.0, 5.0, 10.0, 20.0, 30.0, 60.0];
+
+#[derive(Clone, Copy)]
+pub struct TimelineView {
+    pub zoom: f64,
+    pub start: f64,
+}
+
+impl Default for TimelineView {
+    fn default() -> Self {
+        Self {
+            zoom: 1.0,
+            start: 0.0,
+        }
+    }
+}
+
+impl TimelineView {
+    pub fn reset(&mut self) {
+        self.zoom = 1.0;
+        self.start = 0.0;
+    }
+
+    pub fn visible(&self, duration: f64) -> f64 {
+        if duration <= 0.0 {
+            return 0.0;
+        }
+        let max_zoom = (duration / MIN_VISIBLE_SECONDS).max(1.0);
+        let zoom = self.zoom.clamp(1.0, max_zoom);
+        (duration / zoom).min(duration)
+    }
+
+    pub fn clamp(&mut self, duration: f64) {
+        if duration <= 0.0 {
+            self.reset();
+            return;
+        }
+        let max_zoom = (duration / MIN_VISIBLE_SECONDS).max(1.0);
+        self.zoom = self.zoom.clamp(1.0, max_zoom);
+        let max_start = (duration - self.visible(duration)).max(0.0);
+        self.start = self.start.clamp(0.0, max_start);
+    }
+
+    pub fn time_at(&self, ratio: f64, duration: f64) -> f64 {
+        if duration <= 0.0 {
+            return 0.0;
+        }
+        let visible = self.visible(duration);
+        (self.start + ratio.clamp(0.0, 1.0) * visible).clamp(0.0, duration)
+    }
+
+    pub fn zoom_at(&mut self, factor: f64, anchor_ratio: f64, duration: f64) {
+        if duration <= 0.0 || factor <= 0.0 {
+            return;
+        }
+        let anchor_ratio = anchor_ratio.clamp(0.0, 1.0);
+        let anchor_time = self.time_at(anchor_ratio, duration);
+        let max_zoom = (duration / MIN_VISIBLE_SECONDS).max(1.0);
+        self.zoom = (self.zoom * factor).clamp(1.0, max_zoom);
+        let visible = self.visible(duration);
+        let max_start = (duration - visible).max(0.0);
+        self.start = (anchor_time - anchor_ratio * visible).clamp(0.0, max_start);
+    }
+
+    pub fn pan(&mut self, delta_ratio: f64, duration: f64) {
+        if duration <= 0.0 || self.zoom <= 1.0 {
+            return;
+        }
+        let visible = self.visible(duration);
+        let max_start = (duration - visible).max(0.0);
+        self.start = (self.start + delta_ratio * visible).clamp(0.0, max_start);
+    }
+
+    pub fn ensure_visible(&mut self, time: f64, duration: f64, lead_ratio: f64) {
+        if duration <= 0.0 || self.zoom <= 1.0 {
+            return;
+        }
+        let visible = self.visible(duration);
+        let end = self.start + visible;
+        if time < self.start || time > end {
+            let max_start = (duration - visible).max(0.0);
+            self.start = (time - visible * lead_ratio).clamp(0.0, max_start);
+        }
+    }
+}
+
 pub fn paint(
     window: &mut Window,
     cx: &mut App,
@@ -18,6 +105,7 @@ pub fn paint(
     duration: f64,
     time: f64,
     hover: Option<f32>,
+    view: TimelineView,
 ) {
     let origin = bounds.origin;
     let width = f32::from(bounds.size.width);
@@ -38,24 +126,46 @@ pub fn paint(
         0.0,
         rgb(theme::BORDER).into(),
     );
-    if duration <= 0.0 || width <= 1.0 || height <= RULER_HEIGHT {
+    let visible = view.visible(duration);
+    if duration <= 0.0 || visible <= 0.0 || width <= 1.0 || height <= RULER_HEIGHT {
         return;
     }
-    let readout_x = |seconds: f64| ((seconds / duration) as f32 * width).round();
+    let start = view.start.clamp(0.0, (duration - visible).max(0.0));
+    let end = (start + visible).min(duration);
+    let readout_x = |seconds: f64| (((seconds - start) / visible) as f32 * width).round();
     let area_height = bounds.size.height - ruler;
-    let mut tick_step = if duration > 40.0 { 10.0_f64 } else { 2.0 };
-    while tick_step / duration * f64::from(width) < 44.0 && tick_step <= duration {
+
+    let mut tick_step = TICK_STEPS
+        .iter()
+        .copied()
+        .find(|&step| step / visible * f64::from(width) >= 48.0)
+        .unwrap_or(60.0);
+    while tick_step / visible * f64::from(width) < 48.0 && tick_step <= visible {
         tick_step *= 2.0;
     }
-    for tick in 0..=(duration / tick_step) as usize {
+    let first_tick = (start / tick_step).floor().max(0.0) as usize;
+    let last_tick = (end / tick_step).ceil().max(0.0) as usize;
+    for tick in first_tick..=last_tick {
         let seconds = tick as f64 * tick_step;
-        let x = px(readout_x(seconds));
+        if seconds > duration + 1e-6 {
+            break;
+        }
+        let x_val = readout_x(seconds);
+        if x_val < -1.0 || x_val > width + 1.0 {
+            continue;
+        }
+        let x = px(x_val);
         let grid_line = Bounds::new(origin + point(x, ruler), size(px(1.0), area_height));
         rect(window, grid_line, 0.0, tone(theme::WHITE, 0.045));
         let ruler_line = Bounds::new(origin + point(x, ruler - px(5.0)), size(px(1.0), px(5.0)));
         rect(window, ruler_line, 0.0, rgb(theme::DIVIDER).into());
-        if x + px(27.0) <= bounds.size.width {
-            let text: SharedString = format!("{seconds:.0}s").into();
+        if x_val >= 0.0 && x + px(30.0) <= bounds.size.width {
+            let text: SharedString = if tick_step < 1.0 {
+                format!("{seconds:.1}s")
+            } else {
+                format!("{seconds:.0}s")
+            }
+            .into();
             let run = TextRun {
                 len: text.len(),
                 font: font(theme::MONO),
@@ -74,7 +184,7 @@ pub fn paint(
     let cursor = readout_x(time);
     let row_height = f32::from(area_height) / tracks.len().max(1) as f32;
     let sample_stride = 3.0_f32.max(width / 1400.0);
-    let span = f64::from(sample_stride / width) * duration;
+    let span = f64::from(sample_stride / width) * visible;
     for (index, track) in tracks.iter().enumerate() {
         let top = RULER_HEIGHT + row_height * index as f32;
         let middle = top + row_height * 0.5;
@@ -87,8 +197,8 @@ pub fn paint(
         }
         let mut x = 0.0;
         while x < width {
-            let time = f64::from(x / width) * duration;
-            if let Some(peak) = track.peak(time, span) {
+            let sample_time = start + f64::from(x / width) * visible;
+            if let Some(peak) = track.peak(sample_time, span) {
                 let amplitude = (peak * row_height * 0.4).max(1.0);
                 let bar = Bounds::new(
                     origin + point(px(x), px(middle - amplitude)),
@@ -96,7 +206,7 @@ pub fn paint(
                 );
                 let color = tone(
                     TRACK_COLORS[index % TRACK_COLORS.len()],
-                    if x <= cursor { 0.9 } else { 0.3 },
+                    if sample_time <= time { 0.9 } else { 0.3 },
                 );
                 rect(window, bar, 1.0, color);
             }
@@ -112,26 +222,69 @@ pub fn paint(
         path(window, dash, tone(theme::VALUE, 0.25));
     }
 
-    let x = px(cursor.min(width - 1.0));
-    let color = rgb(theme::BLUE_TRACK).into();
-    let line = Bounds::new(
-        origin + point(x - px(0.5), ruler - px(6.0)),
-        size(px(1.5), area_height + px(6.0)),
-    );
-    rect(window, line, 0.0, color);
-    let cap = Bounds::new(
-        origin + point(x - px(4.5), px(4.0)),
-        size(px(9.0), px(10.0)),
-    );
-    rect(window, cap, 2.5, color);
-    let mut tip = PathBuilder::fill();
-    tip.add_polygon(
-        &[
-            origin + point(x - px(4.5), px(13.0)),
-            origin + point(x + px(4.5), px(13.0)),
-            origin + point(x, px(18.5)),
-        ],
-        true,
-    );
-    path(window, tip, color);
+    if cursor >= -6.0 && cursor <= width + 6.0 {
+        let x = px(cursor.clamp(0.0, width - 1.0));
+        let color = rgb(theme::BLUE_TRACK).into();
+        let line = Bounds::new(
+            origin + point(x - px(0.5), ruler - px(6.0)),
+            size(px(1.5), area_height + px(6.0)),
+        );
+        rect(window, line, 0.0, color);
+        let cap = Bounds::new(
+            origin + point(x - px(4.5), px(4.0)),
+            size(px(9.0), px(10.0)),
+        );
+        rect(window, cap, 2.5, color);
+        let mut tip = PathBuilder::fill();
+        tip.add_polygon(
+            &[
+                origin + point(x - px(4.5), px(13.0)),
+                origin + point(x + px(4.5), px(13.0)),
+                origin + point(x, px(18.5)),
+            ],
+            true,
+        );
+        path(window, tip, color);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::TimelineView;
+
+    #[test]
+    fn zoom_keeps_anchor_time_fixed_and_clamps_bounds() {
+        let duration = 120.0;
+        let mut view = TimelineView::default();
+        assert_eq!(view.visible(duration), 120.0);
+
+        view.zoom_at(2.0, 0.25, duration);
+        assert!((view.visible(duration) - 60.0).abs() < 1e-9);
+        assert!((view.time_at(0.25, duration) - 30.0).abs() < 1e-9);
+        assert!((view.start - 15.0).abs() < 1e-9);
+
+        view.zoom_at(1000.0, 0.5, duration);
+        assert!((view.visible(duration) - 1.0).abs() < 1e-9);
+
+        view.zoom_at(0.0001, 0.5, duration);
+        assert_eq!(view.zoom, 1.0);
+        assert_eq!(view.start, 0.0);
+    }
+
+    #[test]
+    fn pan_and_ensure_visible_stay_in_range() {
+        let duration = 100.0;
+        let mut view = TimelineView {
+            zoom: 4.0,
+            start: 10.0,
+        };
+        view.pan(0.5, duration);
+        assert!((view.start - 22.5).abs() < 1e-9);
+
+        view.ensure_visible(95.0, duration, 0.2);
+        assert!((view.start - 75.0).abs() < 1e-9);
+
+        view.ensure_visible(0.0, duration, 0.5);
+        assert_eq!(view.start, 0.0);
+    }
 }

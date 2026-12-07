@@ -16,6 +16,7 @@ use crate::{
     audio::{Playback, Track},
     board::{Camera, DIRECTIONS},
     chart::{self, Chart},
+    timeline::TimelineView,
 };
 
 mod board_preview;
@@ -75,6 +76,7 @@ pub struct Editor {
     titlebar: titlebar::NativeTitlebar,
     drag: Option<Drag>,
     wave_hover: Option<f32>,
+    wave_view: TimelineView,
     camera: Camera,
     chart: Option<Chart>,
     preview: BoardPreview,
@@ -129,6 +131,7 @@ impl Editor {
             titlebar: titlebar::NativeTitlebar::new(window),
             drag: None,
             wave_hover: None,
+            wave_view: TimelineView::default(),
             camera: Camera {
                 center: [0.0, 0.0],
                 scale: 66.0,
@@ -231,6 +234,7 @@ impl Editor {
         self.playing = false;
         self.audio.stop();
         self.time = 0.0;
+        self.wave_view.reset();
         self.speed = 100;
         self.last_frame = None;
         self.playtest = false;
@@ -353,7 +357,9 @@ impl Editor {
                 match result {
                     Ok(tracks) => {
                         editor.tracks = tracks.into();
-                        editor.time = editor.time.min(editor.duration());
+                        let duration = editor.duration();
+                        editor.time = editor.time.min(duration);
+                        editor.wave_view.clamp(duration);
                         if editor.playing {
                             editor.sync_audio();
                         }
@@ -481,6 +487,8 @@ impl Editor {
             self.show_wheel = false;
             if self.time >= self.duration() {
                 self.seek(0.0);
+                let duration = self.duration();
+                self.wave_view.ensure_visible(self.time, duration, 0.0);
             }
         }
         self.sync_audio();
@@ -493,6 +501,8 @@ impl Editor {
         }
         self.show_wheel = false;
         self.seek(0.0);
+        let duration = self.duration();
+        self.wave_view.ensure_visible(self.time, duration, 0.0);
         self.sync_audio();
         cx.notify();
     }
@@ -532,6 +542,7 @@ impl Editor {
         let Some(chart) = &self.chart else { return };
         let previous_floor = chart.floor_at(self.time);
         self.time = next.min(duration);
+        self.wave_view.ensure_visible(self.time, duration, 0.15);
         let floor = chart.floor_at(self.time);
         if self.tracks.is_empty() && floor != previous_floor && !chart.steps[floor].midspin {
             self.audio.hit(floor.is_multiple_of(4));
@@ -566,6 +577,8 @@ impl Editor {
             let step = &chart.steps[self.selected];
             self.time = step.time.max(0.0);
             self.camera.center = step.center;
+            let duration = self.duration();
+            self.wave_view.ensure_visible(self.time, duration, 0.5);
             self.preview.restart();
             self.sync_audio();
             cx.notify();
@@ -645,6 +658,8 @@ impl Editor {
                             None
                         };
                         editor.chart = Some(chart);
+                        let duration = editor.duration();
+                        editor.wave_view.clamp(duration);
                         editor.dirty = editor.history.is_dirty();
                         editor.saved = None;
                         editor.message = None;
@@ -776,6 +791,28 @@ impl Editor {
         cx.notify();
     }
 
+    fn zoom_wave(&mut self, inward: bool, position: Point<Pixels>, cx: &mut Context<Self>) {
+        let duration = self.duration();
+        let bounds = self.areas[Surface::Waves as usize].get();
+        if duration <= 0.0 || bounds.size.width <= px(0.0) {
+            return;
+        }
+        let anchor =
+            f64::from(((position.x - bounds.origin.x) / bounds.size.width).clamp(0.0, 1.0));
+        let factor = if inward { 1.25 } else { 0.8 };
+        self.wave_view.zoom_at(factor, anchor, duration);
+        cx.notify();
+    }
+
+    fn pan_wave(&mut self, delta_ratio: f64, cx: &mut Context<Self>) {
+        let duration = self.duration();
+        if duration <= 0.0 || self.wave_view.zoom <= 1.0 {
+            return;
+        }
+        self.wave_view.pan(delta_ratio, duration);
+        cx.notify();
+    }
+
     fn begin_scrub(&mut self, surface: Surface, position: Point<Pixels>, cx: &mut Context<Self>) {
         self.drag = Some(Drag::Scrub(surface));
         self.show_wheel = false;
@@ -797,7 +834,15 @@ impl Editor {
         let ratio = f64::from(((position.x - bounds.origin.x - padding) / span).clamp(0.0, 1.0));
         match surface {
             Surface::Speed => self.speed = (ratio * 20.0).round() as u8 * 5,
-            Surface::Position | Surface::Waves => self.seek(ratio * self.duration()),
+            Surface::Position => {
+                let duration = self.duration();
+                self.seek(ratio * duration);
+                self.wave_view.ensure_visible(self.time, duration, 0.5);
+            }
+            Surface::Waves => {
+                let duration = self.duration();
+                self.seek(self.wave_view.time_at(ratio, duration));
+            }
             Surface::Board => (),
         }
         cx.notify();
