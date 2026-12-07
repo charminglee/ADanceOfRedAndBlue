@@ -307,82 +307,6 @@ impl Editor {
                             Some("Ctrl+Shift+S"),
                         )),
                     ),
-            )
-            .child(
-                div()
-                    .w(px(1.0))
-                    .h(ui(16.0))
-                    .flex_shrink_0()
-                    .bg(rgb(theme::DIVIDER)),
-            )
-            .child(
-                div()
-                    .flex()
-                    .flex_shrink_0()
-                    .items_center()
-                    .gap(ui(4.0))
-                    .child(
-                        button(
-                            "tile-numbers",
-                            None,
-                            Some("hash"),
-                            if self.show_tile_numbers {
-                                ButtonStyle::Selected
-                            } else {
-                                ButtonStyle::Outline
-                            },
-                            self.chart.is_some() && !self.playtest,
-                            cx.listener(|editor, _, _, cx| editor.toggle_tile_numbers(cx)),
-                        )
-                        .tooltip(tooltip(
-                            if self.show_tile_numbers {
-                                "隐藏砖号"
-                            } else {
-                                "显示砖号"
-                            },
-                            None,
-                        )),
-                    )
-                    .child(
-                        button(
-                            "preview-camera",
-                            None,
-                            Some("camera"),
-                            if self.preview_camera {
-                                ButtonStyle::Selected
-                            } else {
-                                ButtonStyle::Outline
-                            },
-                            self.chart.is_some() && !self.playtest,
-                            cx.listener(|editor, _, _, cx| editor.toggle_preview_camera(cx)),
-                        )
-                        .tooltip(tooltip(
-                            if self.preview_camera {
-                                "退出镜头预览"
-                            } else {
-                                "镜头预览"
-                            },
-                            None,
-                        )),
-                    )
-                    .child(
-                        button(
-                            "playtest",
-                            None,
-                            Some("gamepad"),
-                            if self.playtest {
-                                ButtonStyle::Selected
-                            } else {
-                                ButtonStyle::Outline
-                            },
-                            ready,
-                            cx.listener(|editor, _, window, cx| editor.toggle_playtest(window, cx)),
-                        )
-                        .tooltip(tooltip(
-                            if self.playtest { "退出试玩" } else { "试玩" },
-                            self.playtest.then_some("Esc"),
-                        )),
-                    ),
             );
 
         #[cfg(target_os = "windows")]
@@ -651,6 +575,87 @@ impl Editor {
                     ),
             );
         }
+        let ready = self.chart.is_some() && self.job.is_none();
+        stage = stage.child(
+            div()
+                .id("viewport-controls")
+                .absolute()
+                .right_0()
+                .bottom_0()
+                .flex()
+                .items_center()
+                .gap(ui(4.0))
+                .p(ui(4.0))
+                .rounded_tl(px(theme::RADIUS))
+                .bg(tone(theme::CARD, 0.88))
+                .border_t_1()
+                .border_l_1()
+                .border_color(rgb(theme::DIVIDER))
+                .occlude()
+                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                .child(
+                    button(
+                        "tile-numbers",
+                        None,
+                        Some("hash"),
+                        if self.show_tile_numbers {
+                            ButtonStyle::Selected
+                        } else {
+                            ButtonStyle::Outline
+                        },
+                        self.chart.is_some() && !self.playtest,
+                        cx.listener(|editor, _, _, cx| editor.toggle_tile_numbers(cx)),
+                    )
+                    .tooltip(tooltip(
+                        if self.show_tile_numbers {
+                            "隐藏砖号"
+                        } else {
+                            "显示砖号"
+                        },
+                        None,
+                    )),
+                )
+                .child(
+                    button(
+                        "preview-camera",
+                        None,
+                        Some("camera"),
+                        if self.preview_camera {
+                            ButtonStyle::Selected
+                        } else {
+                            ButtonStyle::Outline
+                        },
+                        self.chart.is_some() && !self.playtest,
+                        cx.listener(|editor, _, _, cx| editor.toggle_preview_camera(cx)),
+                    )
+                    .tooltip(tooltip(
+                        if self.preview_camera {
+                            "退出镜头预览"
+                        } else {
+                            "镜头预览"
+                        },
+                        None,
+                    )),
+                )
+                .child(
+                    button(
+                        "playtest",
+                        None,
+                        Some("gamepad"),
+                        if self.playtest {
+                            ButtonStyle::Selected
+                        } else {
+                            ButtonStyle::Outline
+                        },
+                        ready,
+                        cx.listener(|editor, _, window, cx| editor.toggle_playtest(window, cx)),
+                    )
+                    .tooltip(tooltip(
+                        if self.playtest { "退出试玩" } else { "试玩" },
+                        self.playtest.then_some("Esc"),
+                    )),
+                ),
+        );
         div()
             .flex_1()
             .min_w_0()
