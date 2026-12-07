@@ -3,7 +3,6 @@ use std::{fs::File, path::PathBuf, sync::mpsc, thread, time::Duration};
 use rodio::{Decoder, OutputStreamBuilder, Sink, Source, buffer::SamplesBuffer};
 
 pub const PEAKS_PER_SECOND: usize = 100;
-pub const MAX_TRACKS: usize = 6;
 
 pub struct Track {
     pub path: PathBuf,

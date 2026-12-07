@@ -1,10 +1,14 @@
 use std::{
-    env, fs,
+    env,
+    fmt::Write as _,
+    fs::{self, File},
+    io::Read,
     path::{Path, PathBuf},
     process::{Command, Stdio},
 };
 
 use serde::Deserialize;
+use sha2::{Digest, Sha256};
 
 use crate::audio::{PEAKS_PER_SECOND, Track};
 
@@ -24,14 +28,28 @@ struct StemEntry {
     peaks: Vec<f32>,
 }
 
+pub fn load_cached(audio: &Path) -> Option<Vec<Track>> {
+    if !audio.is_file() {
+        return None;
+    }
+    let json_path = resolve_output_dir(audio).join("waveforms.json");
+    if !json_path.is_file() {
+        return None;
+    }
+    read_waveforms(&json_path).ok()
+}
+
 pub fn separate(audio: &Path) -> Result<Vec<Track>, String> {
     if !audio.is_file() {
         return Err(format!("未找到音频文件：{}", audio.display()));
     }
+    if let Some(tracks) = load_cached(audio) {
+        return Ok(tracks);
+    }
     let repo_root = find_repo_root();
     let script = find_script(repo_root.as_deref())?;
     let python = venv_python()?;
-    let output_dir = resolve_output_dir(audio, repo_root.as_deref());
+    let output_dir = resolve_output_dir(audio);
     let json_path = output_dir.join("waveforms.json");
 
     let mut command = Command::new(&python);
@@ -71,7 +89,11 @@ pub fn separate(audio: &Path) -> Result<Vec<Track>, String> {
         return Err(detail);
     }
 
-    let raw = fs::read(&json_path)
+    read_waveforms(&json_path)
+}
+
+fn read_waveforms(json_path: &Path) -> Result<Vec<Track>, String> {
+    let raw = fs::read(json_path)
         .map_err(|error| format!("读取分轨波形数据失败（{}）· {error}", json_path.display()))?;
     let payload: WaveformPayload =
         serde_json::from_slice(&raw).map_err(|error| format!("解析分轨波形数据失败 · {error}"))?;
@@ -170,21 +192,41 @@ fn venv_python() -> Result<PathBuf, String> {
     Ok(python)
 }
 
-fn resolve_output_dir(audio: &Path, repo_root: Option<&Path>) -> PathBuf {
+fn resolve_output_dir(audio: &Path) -> PathBuf {
     let stem = audio
         .file_stem()
         .and_then(|stem| stem.to_str())
         .filter(|stem| !stem.is_empty())
         .unwrap_or("audio");
-    if let Some(root) = repo_root {
-        return root.join(".tmp").join(format!("{stem}_stems"));
-    }
+    let key = match audio_digest(audio) {
+        Ok(digest) => format!("{stem}-{digest}"),
+        Err(_) => stem.to_owned(),
+    };
     if let Ok(executable) = env::current_exe()
         && let Some(directory) = executable.parent()
     {
-        return directory.join("cache/stems").join(stem);
+        return directory.join("cache/stems").join(key);
     }
-    env::temp_dir().join("adrb-stems").join(stem)
+    env::temp_dir().join("adrb-stems").join(key)
+}
+
+fn audio_digest(audio: &Path) -> Result<String, std::io::Error> {
+    let mut file = File::open(audio)?;
+    let mut hasher = Sha256::new();
+    let mut buffer = [0u8; 64 * 1024];
+    loop {
+        let read = file.read(&mut buffer)?;
+        if read == 0 {
+            break;
+        }
+        hasher.update(&buffer[..read]);
+    }
+    let digest = hasher.finalize();
+    let mut hex = String::with_capacity(12);
+    for byte in &digest[..6] {
+        let _ = write!(&mut hex, "{byte:02x}");
+    }
+    Ok(hex)
 }
 
 fn extract_error_line(output: &str) -> Option<String> {
@@ -194,4 +236,72 @@ fn extract_error_line(output: &str) -> Option<String> {
         .map(str::trim)
         .find(|line| !line.is_empty())
         .map(str::to_owned)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::{env, fs};
+
+    use serde_json::json;
+    use tempfile::tempdir;
+
+    use crate::audio::PEAKS_PER_SECOND;
+
+    use super::{load_cached, resolve_output_dir};
+
+    #[test]
+    fn cache_dir_lives_under_executable_cache_and_distinguishes_content() {
+        let dir = tempdir().unwrap();
+        let a = dir.path().join("song.ogg");
+        let b = dir.path().join("sub/song.ogg");
+        fs::create_dir_all(b.parent().unwrap()).unwrap();
+        fs::write(&a, b"audio-content-a").unwrap();
+        fs::write(&b, b"audio-content-b").unwrap();
+
+        let out_a = resolve_output_dir(&a);
+        let out_b = resolve_output_dir(&b);
+        let exe_cache = env::current_exe()
+            .unwrap()
+            .parent()
+            .unwrap()
+            .join("cache/stems");
+        assert!(out_a.starts_with(&exe_cache));
+        assert!(out_b.starts_with(&exe_cache));
+        assert_ne!(out_a, out_b);
+    }
+
+    #[test]
+    fn load_cached_reads_existing_stems_and_skips_missing_files() {
+        let dir = tempdir().unwrap();
+        let audio = dir.path().join("demo.ogg");
+        fs::write(&audio, b"unique-audio-for-cache-test").unwrap();
+
+        let output_dir = resolve_output_dir(&audio);
+        let _ = fs::remove_dir_all(&output_dir);
+        fs::create_dir_all(&output_dir).unwrap();
+
+        let stem_wav = output_dir.join("drums.wav");
+        fs::write(&stem_wav, b"stub").unwrap();
+        let json_path = output_dir.join("waveforms.json");
+        let payload = json!({
+            "duration": 1.0,
+            "fps": PEAKS_PER_SECOND,
+            "stems": [{
+                "id": "drums",
+                "audio_path": stem_wav.to_string_lossy(),
+                "peaks": [0.2, 0.8]
+            }]
+        });
+        fs::write(&json_path, serde_json::to_vec(&payload).unwrap()).unwrap();
+
+        let tracks = load_cached(&audio).expect("expected cached stems");
+        assert_eq!(tracks.len(), 1);
+        assert_eq!(tracks[0].name, "drums");
+        assert_eq!(tracks[0].path, stem_wav);
+
+        fs::remove_file(&stem_wav).unwrap();
+        assert!(load_cached(&audio).is_none());
+
+        let _ = fs::remove_dir_all(&output_dir);
+    }
 }

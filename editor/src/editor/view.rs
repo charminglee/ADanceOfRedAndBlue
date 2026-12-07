@@ -728,11 +728,11 @@ impl Editor {
                     .child(timecode(duration)),
             );
 
-        let import = enabled && self.job.is_none();
+        let separating = self.separating_generation.is_some();
         let legend = div()
             .flex()
             .flex_col()
-            .w(px(148.0))
+            .w(px(128.0))
             .flex_shrink_0()
             .border_r_1()
             .border_color(rgb(theme::BORDER))
@@ -742,41 +742,13 @@ impl Editor {
                     .flex_shrink_0()
                     .flex()
                     .items_center()
-                    .gap(px(4.0))
-                    .px(px(6.0))
-                    .when(enabled, |row| {
-                        row.child(
-                            button(
-                                "load-audio",
-                                Some(if self.job == Some(Job::Audio) {
-                                    "载入中"
-                                } else {
-                                    "载入音轨"
-                                }),
-                                None,
-                                ButtonStyle::Flat,
-                                import,
-                                cx.listener(|editor, _, _, cx| editor.open_audio(cx)),
-                            )
-                            .h(px(timeline::RULER_HEIGHT))
-                            .px(px(6.0)),
-                        )
-                        .child(
-                            button(
-                                "separate-stems",
-                                Some(if self.job == Some(Job::Separate) {
-                                    "分离中"
-                                } else {
-                                    "分离音轨"
-                                }),
-                                None,
-                                ButtonStyle::Flat,
-                                import,
-                                cx.listener(|editor, _, _, cx| editor.separate_stems(cx)),
-                            )
-                            .h(px(timeline::RULER_HEIGHT))
-                            .px(px(6.0)),
-                        )
+                    .px(px(12.0))
+                    .text_size(px(11.0))
+                    .text_color(rgb(theme::MUTED))
+                    .child(if separating {
+                        "分离音轨中"
+                    } else {
+                        "音轨"
                     }),
             )
             .children(self.tracks.iter().enumerate().map(|(index, track)| {

@@ -13,7 +13,7 @@ use gpui::{
 use serde_json::Value;
 
 use crate::{
-    audio::{MAX_TRACKS, Playback, Track},
+    audio::{Playback, Track},
     board::{Camera, DIRECTIONS},
     chart::{self, Chart},
 };
@@ -57,8 +57,6 @@ enum Job {
     Confirm,
     Open,
     Edit,
-    Audio,
-    Separate,
     Save,
 }
 
@@ -85,6 +83,8 @@ pub struct Editor {
     show_tile_numbers: bool,
     history: History,
     tracks: Arc<[Track]>,
+    track_generation: u64,
+    separating_generation: Option<u64>,
     audio: Playback,
     time: f64,
     speed: u8,
@@ -140,6 +140,8 @@ impl Editor {
             show_tile_numbers: false,
             history: History::new(),
             tracks: Arc::from([]),
+            track_generation: 0,
+            separating_generation: None,
             audio: Playback::new(),
             time: 0.0,
             speed: 100,
@@ -242,6 +244,8 @@ impl Editor {
         self.chart = Some(chart);
         self.replace_preview_chart(Some(window), cx);
         self.tracks = tracks.into();
+        self.track_generation += 1;
+        self.separating_generation = None;
         self.dirty = self.history.is_dirty();
         self.saved = None;
         self.message = None;
@@ -257,9 +261,8 @@ impl Editor {
         self.job = Some(Job::Open);
         self.show_wheel = false;
         self.pause();
-        let picker = (!new && path.is_none()).then(|| {
-            cx.prompt_for_paths(picker_options("打开谱面（.adofai、.json、.txt）", false))
-        });
+        let picker = (!new && path.is_none())
+            .then(|| cx.prompt_for_paths(picker_options("打开谱面（.adofai、.json、.txt）")));
         let background = cx.background_executor().clone();
         let renderer = self.preview.renderer.clone();
         let editor = cx.weak_entity();
@@ -284,14 +287,24 @@ impl Editor {
                     let chart = Chart::from_source(source, path, steps);
                     let result = background
                         .spawn(async move {
-                            let (tracks, warning) = match chart.song_file().map(Track::read) {
-                                Some(Ok(track)) => (vec![track], None),
-                                Some(Err(error)) => {
-                                    (Vec::new(), Some(format!("音频载入失败 · {error}")))
+                            let (tracks, warning, auto_separate) = match chart.song_file() {
+                                Some(song) => {
+                                    if let Some(stems) = crate::stems::load_cached(&song) {
+                                        (stems, None, None)
+                                    } else {
+                                        match Track::read(song.clone()) {
+                                            Ok(track) => (vec![track], None, Some(song)),
+                                            Err(error) => (
+                                                Vec::new(),
+                                                Some(format!("音频载入失败 · {error}")),
+                                                None,
+                                            ),
+                                        }
+                                    }
                                 }
-                                None => (Vec::new(), None),
+                                None => (Vec::new(), None, None),
                             };
-                            (chart, tracks, warning)
+                            (chart, tracks, warning, auto_separate)
                         })
                         .await;
                     Ok::<_, String>(Some(result))
@@ -301,10 +314,13 @@ impl Editor {
                     let _ = editor.update(app, |editor, cx| {
                         editor.job = None;
                         match result {
-                            Ok(Some((chart, tracks, warning))) => {
+                            Ok(Some((chart, tracks, warning, auto_separate))) => {
                                 editor.use_chart(chart, tracks, !new, window, cx);
                                 editor.message = warning.map(Into::into);
                                 window.focus(&editor.board_focus);
+                                if let Some(song) = auto_separate {
+                                    editor.start_auto_separate(song, cx);
+                                }
                             }
                             Ok(None) => (),
                             Err(error) => {
@@ -318,102 +334,40 @@ impl Editor {
             .detach();
     }
 
-    fn open_audio(&mut self, cx: &mut Context<Self>) {
-        if self.job.is_some() || self.chart.is_none() {
-            return;
-        }
-        self.job = Some(Job::Audio);
-        self.show_wheel = false;
-        self.pause();
-        let picker = cx.prompt_for_paths(picker_options("载入音轨（WAV、OGG、MP3、FLAC）", true));
+    fn start_auto_separate(&mut self, audio: PathBuf, cx: &mut Context<Self>) {
+        let generation = self.track_generation;
+        self.separating_generation = Some(generation);
         let background = cx.background_executor().clone();
         cx.spawn(async move |editor, cx| {
-            let result = match picked_paths(picker.await.ok()) {
-                Ok(Some(paths)) if paths.len() <= MAX_TRACKS => {
-                    background
-                        .spawn(async move {
-                            paths
-                                .into_iter()
-                                .map(Track::read)
-                                .collect::<Result<Vec<_>, _>>()
-                                .map(Some)
-                        })
-                        .await
-                }
-                Ok(Some(_)) => Err(format!("请选择 {MAX_TRACKS} 条以内的音轨")),
-                Ok(None) => Ok(None),
-                Err(error) => Err(error),
-            };
+            let result = background
+                .spawn(async move { crate::stems::separate(&audio) })
+                .await;
             let _ = editor.update(cx, |editor, cx| {
-                editor.job = None;
+                if editor.separating_generation == Some(generation) {
+                    editor.separating_generation = None;
+                }
+                if editor.track_generation != generation {
+                    cx.notify();
+                    return;
+                }
                 match result {
-                    Ok(Some(tracks)) => {
+                    Ok(tracks) => {
                         editor.tracks = tracks.into();
                         editor.time = editor.time.min(editor.duration());
-                        editor.message = None;
+                        if editor.playing {
+                            editor.sync_audio();
+                        }
                     }
-                    Ok(None) => (),
-                    Err(error) => editor.message = Some(format!("载入音轨失败 · {error}").into()),
+                    Err(error) => {
+                        if editor.message.is_none() {
+                            editor.message = Some(format!("自动分离音轨失败 · {error}").into());
+                        }
+                    }
                 }
                 cx.notify();
             });
         })
         .detach();
-        cx.notify();
-    }
-
-    fn separate_stems(&mut self, cx: &mut Context<Self>) {
-        if self.job.is_some() || self.chart.is_none() {
-            return;
-        }
-        let target = if self.tracks.len() == 1 && self.tracks[0].path.is_file() {
-            Some(self.tracks[0].path.clone())
-        } else {
-            self.chart.as_ref().and_then(Chart::song_file)
-        };
-        self.job = Some(Job::Separate);
-        self.show_wheel = false;
-        self.pause();
-        self.message = None;
-        let picker = target.is_none().then(|| {
-            cx.prompt_for_paths(picker_options(
-                "选择需要分轨的音频（WAV、OGG、MP3、FLAC）",
-                false,
-            ))
-        });
-        let background = cx.background_executor().clone();
-        cx.spawn(async move |editor, cx| {
-            let result = async {
-                let path = match picker {
-                    Some(picker) => {
-                        picked_paths(picker.await.ok())?.and_then(|paths| paths.into_iter().next())
-                    }
-                    None => target,
-                };
-                let Some(path) = path else {
-                    return Ok(None);
-                };
-                background
-                    .spawn(async move { crate::stems::separate(&path).map(Some) })
-                    .await
-            }
-            .await;
-            let _ = editor.update(cx, |editor, cx| {
-                editor.job = None;
-                match result {
-                    Ok(Some(tracks)) => {
-                        editor.tracks = tracks.into();
-                        editor.time = editor.time.min(editor.duration());
-                        editor.message = None;
-                    }
-                    Ok(None) => (),
-                    Err(error) => editor.message = Some(format!("分离音轨失败 · {error}").into()),
-                }
-                cx.notify();
-            });
-        })
-        .detach();
-        cx.notify();
     }
 
     fn save(&mut self, cx: &mut Context<Self>) {
@@ -917,11 +871,11 @@ impl Editor {
     }
 }
 
-fn picker_options(title: &'static str, multiple: bool) -> PathPromptOptions {
+fn picker_options(title: &'static str) -> PathPromptOptions {
     PathPromptOptions {
         files: true,
         directories: false,
-        multiple,
+        multiple: false,
         prompt: Some(title.into()),
     }
 }
