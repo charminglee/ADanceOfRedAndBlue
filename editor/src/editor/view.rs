@@ -746,6 +746,8 @@ impl Editor {
             },
             None => "音轨".into(),
         };
+        let all_muted = self.all_tracks_muted();
+        let has_tracks = !self.tracks.is_empty();
         let legend = div()
             .flex()
             .flex_col()
@@ -757,29 +759,54 @@ impl Editor {
                     .flex_shrink_0()
                     .flex()
                     .items_center()
-                    .px(ui(12.0))
+                    .gap(ui(6.0))
+                    .pl(ui(10.0))
+                    .pr(ui(6.0))
                     .text_size(ui(11.0))
                     .text_color(rgb(theme::MUTED))
-                    .child(header_label),
+                    .child(div().flex_1().min_w_0().truncate().child(header_label))
+                    .child(mute_button(
+                        "mute-all-tracks",
+                        all_muted,
+                        has_tracks,
+                        cx.listener(|editor, _, _, cx| editor.toggle_all_tracks_mute(cx)),
+                    )),
             )
             .children(self.tracks.iter().enumerate().map(|(index, track)| {
+                let muted = self.is_track_muted(index);
                 div()
                     .flex()
                     .flex_1()
                     .min_h_0()
                     .items_center()
-                    .gap(ui(8.0))
-                    .px(ui(12.0))
+                    .gap(ui(6.0))
+                    .pl(ui(10.0))
+                    .pr(ui(6.0))
                     .text_size(ui(12.0))
                     .border_t_1()
                     .border_color(tone(theme::WHITE, 0.04))
-                    .child(div().size(ui(6.0)).flex_shrink_0().rounded_full().bg(rgb(
+                    .child(div().size(ui(6.0)).flex_shrink_0().rounded_full().bg(tone(
                         timeline::TRACK_COLORS[index % timeline::TRACK_COLORS.len()],
+                        if muted { 0.25 } else { 1.0 },
                     )))
-                    .child(div().min_w_0().truncate().child(track.name.clone()))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .truncate()
+                            .when(muted, |name| name.text_color(rgb(theme::MUTED)))
+                            .child(track.name.clone()),
+                    )
+                    .child(mute_button(
+                        ("mute-track", index),
+                        muted,
+                        true,
+                        cx.listener(move |editor, _, _, cx| editor.toggle_track_mute(index, cx)),
+                    ))
             }));
         let area = self.areas[Surface::Waves as usize].clone();
         let tracks = self.tracks.clone();
+        let muted_tracks = self.muted_tracks.clone();
         let at = self.time;
         let hover = self.wave_hover;
         let wave_view = self.wave_view;
@@ -829,7 +856,15 @@ impl Editor {
                     move |bounds, _, _| area.set(bounds),
                     move |bounds, (), window, cx| {
                         timeline::paint(
-                            window, cx, bounds, &tracks, duration, at, hover, wave_view,
+                            window,
+                            cx,
+                            bounds,
+                            &tracks,
+                            &muted_tracks,
+                            duration,
+                            at,
+                            hover,
+                            wave_view,
                         );
                     },
                 )
@@ -1283,6 +1318,43 @@ fn button(
                 .on_click(click)
         })
         .when(!enabled, |button| button.opacity(0.42))
+}
+
+fn mute_button(
+    id: impl Into<gpui::ElementId>,
+    muted: bool,
+    enabled: bool,
+    click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+) -> Stateful<Div> {
+    div()
+        .id(id)
+        .flex()
+        .flex_shrink_0()
+        .w(ui(20.0))
+        .h(ui(18.0))
+        .items_center()
+        .justify_center()
+        .rounded(ui(4.0))
+        .when(muted, |button| button.bg(tone(theme::ERROR, 0.16)))
+        .when(enabled, |button| {
+            button
+                .cursor_pointer()
+                .hover(move |style| {
+                    style.bg(if muted {
+                        tone(theme::ERROR, 0.26)
+                    } else {
+                        rgb(theme::HOVER).into()
+                    })
+                })
+                .active(|style| style.bg(rgb(theme::PRESSED)))
+                .on_click(click)
+        })
+        .when(!enabled, |button| button.opacity(0.35))
+        .child(icon(
+            if muted { "volume-mute" } else { "volume" },
+            12.0,
+            if muted { theme::ERROR } else { theme::MUTED },
+        ))
 }
 
 #[cfg(target_os = "windows")]

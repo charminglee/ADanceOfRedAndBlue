@@ -176,6 +176,7 @@ pub struct Editor {
     show_tile_numbers: bool,
     history: History,
     tracks: Arc<[Track]>,
+    muted_tracks: Vec<bool>,
     track_generation: u64,
     separating_generation: Option<u64>,
     audio_progress: Option<AudioProgress>,
@@ -236,6 +237,7 @@ impl Editor {
             show_tile_numbers: false,
             history: History::new(),
             tracks: Arc::from([]),
+            muted_tracks: Vec::new(),
             track_generation: 0,
             separating_generation: None,
             audio_progress: None,
@@ -352,6 +354,7 @@ impl Editor {
         window.set_window_title(&self.window_title());
         self.replace_preview_chart(Some(window), cx);
         self.tracks = tracks.into();
+        self.muted_tracks = vec![false; self.tracks.len()];
         let duration = self.duration();
         self.wave_view.reset(duration);
         self.track_generation += 1;
@@ -496,7 +499,9 @@ impl Editor {
                 }
                 match result {
                     Ok(tracks) => {
+                        let all_muted = editor.all_tracks_muted();
                         editor.tracks = tracks.into();
+                        editor.muted_tracks = vec![all_muted; editor.tracks.len()];
                         let duration = editor.duration();
                         editor.time = editor.time.min(duration);
                         editor.wave_view.clamp(duration);
@@ -612,11 +617,49 @@ impl Editor {
             .fold(chart_duration, f64::max)
     }
 
+    pub(super) fn is_track_muted(&self, index: usize) -> bool {
+        self.muted_tracks.get(index).copied().unwrap_or(false)
+    }
+
+    pub(super) fn all_tracks_muted(&self) -> bool {
+        !self.tracks.is_empty() && (0..self.tracks.len()).all(|index| self.is_track_muted(index))
+    }
+
+    fn toggle_track_mute(&mut self, index: usize, cx: &mut Context<Self>) {
+        if index >= self.tracks.len() {
+            return;
+        }
+        if self.muted_tracks.len() != self.tracks.len() {
+            self.muted_tracks.resize(self.tracks.len(), false);
+        }
+        self.muted_tracks[index] = !self.muted_tracks[index];
+        if self.playing && self.speed > 0 && !matches!(self.drag, Some(Drag::Scrub(_))) {
+            self.audio.set_muted(&self.muted_tracks);
+        }
+        cx.notify();
+    }
+
+    fn toggle_all_tracks_mute(&mut self, cx: &mut Context<Self>) {
+        if self.tracks.is_empty() {
+            return;
+        }
+        let target = !self.all_tracks_muted();
+        self.muted_tracks = vec![target; self.tracks.len()];
+        if self.playing && self.speed > 0 && !matches!(self.drag, Some(Drag::Scrub(_))) {
+            self.audio.set_muted(&self.muted_tracks);
+        }
+        cx.notify();
+    }
+
     fn sync_audio(&mut self) {
         self.last_frame = None;
         if self.playing && self.speed > 0 && !matches!(self.drag, Some(Drag::Scrub(_))) {
-            self.audio
-                .play(&self.tracks, self.time, f32::from(self.speed) / 100.0);
+            self.audio.play(
+                &self.tracks,
+                &self.muted_tracks,
+                self.time,
+                f32::from(self.speed) / 100.0,
+            );
         } else {
             self.audio.stop();
         }

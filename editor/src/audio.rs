@@ -67,10 +67,11 @@ impl Track {
 
 enum Command {
     Play {
-        files: Vec<PathBuf>,
+        tracks: Vec<Option<(PathBuf, bool)>>,
         time: f64,
         rate: f32,
     },
+    SetMuted(Vec<bool>),
     Stop,
     Tick(bool),
 }
@@ -88,27 +89,45 @@ impl Playback {
                 };
                 output.log_on_drop(false);
                 let ticks = [tick(590.0), tick(840.0)];
-                let mut sinks = Vec::new();
+                let mut sinks: Vec<Option<Sink>> = Vec::new();
+                let mut base_volume = 1.0_f32;
                 while let Ok(command) = receive.recv() {
                     match command {
-                        Command::Play { files, time, rate } => {
+                        Command::Play { tracks, time, rate } => {
                             sinks.clear();
-                            let volume = 1.0 / files.len().max(1) as f32;
-                            for file in files {
-                                let Ok(file) = File::open(file) else { continue };
+                            base_volume = 1.0 / tracks.len().max(1) as f32;
+                            for entry in tracks {
+                                let Some((file, muted)) = entry else {
+                                    sinks.push(None);
+                                    continue;
+                                };
+                                let Ok(file) = File::open(file) else {
+                                    sinks.push(None);
+                                    continue;
+                                };
                                 let Ok(mut source) = Decoder::try_from(file) else {
+                                    sinks.push(None);
                                     continue;
                                 };
                                 if time > 0.0
                                     && source.try_seek(Duration::from_secs_f64(time)).is_err()
                                 {
+                                    sinks.push(None);
                                     continue;
                                 }
                                 let sink = Sink::connect_new(output.mixer());
                                 sink.set_speed(rate);
-                                sink.set_volume(volume);
+                                sink.set_volume(if muted { 0.0 } else { base_volume });
                                 sink.append(source);
-                                sinks.push(sink);
+                                sinks.push(Some(sink));
+                            }
+                        }
+                        Command::SetMuted(muted) => {
+                            for (index, sink) in sinks.iter().enumerate() {
+                                if let Some(sink) = sink {
+                                    let is_muted = muted.get(index).copied().unwrap_or(false);
+                                    sink.set_volume(if is_muted { 0.0 } else { base_volume });
+                                }
                             }
                         }
                         Command::Stop => sinks.clear(),
@@ -121,13 +140,28 @@ impl Playback {
         Self(thread.ok().map(|_| send))
     }
 
-    pub fn play(&self, tracks: &[Track], time: f64, rate: f32) {
-        let files = tracks
+    pub fn play(&self, tracks: &[Track], muted: &[bool], time: f64, rate: f32) {
+        let entries = tracks
             .iter()
-            .filter(|track| time < track.duration)
-            .map(|track| track.path.clone())
+            .enumerate()
+            .map(|(index, track)| {
+                (time < track.duration).then(|| {
+                    (
+                        track.path.clone(),
+                        muted.get(index).copied().unwrap_or(false),
+                    )
+                })
+            })
             .collect();
-        self.send(Command::Play { files, time, rate });
+        self.send(Command::Play {
+            tracks: entries,
+            time,
+            rate,
+        });
+    }
+
+    pub fn set_muted(&self, muted: &[bool]) {
+        self.send(Command::SetMuted(muted.to_vec()));
     }
 
     pub fn stop(&self) {

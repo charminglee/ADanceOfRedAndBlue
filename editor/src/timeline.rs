@@ -107,6 +107,7 @@ pub fn paint(
     cx: &mut App,
     bounds: Bounds<Pixels>,
     tracks: &[Track],
+    muted: &[bool],
     duration: f64,
     time: f64,
     hover: Option<f32>,
@@ -201,6 +202,7 @@ pub fn paint(
     let sample_stride = 3.0_f32.max(width / 1400.0);
     let span = f64::from(sample_stride / width) * visible;
     for (index, track) in tracks.iter().enumerate() {
+        let is_muted = muted.get(index).copied().unwrap_or(false);
         let top = RULER_HEIGHT + row_height * index as f32;
         let middle = top + row_height * 0.5;
         for y in [top, middle] {
@@ -219,10 +221,13 @@ pub fn paint(
                     origin + point(px(x), px(middle - amplitude)),
                     size(px(2.0), px(amplitude * 2.0)),
                 );
-                let color = tone(
-                    TRACK_COLORS[index % TRACK_COLORS.len()],
-                    if sample_time <= time { 0.9 } else { 0.3 },
-                );
+                let alpha = match (is_muted, sample_time <= time) {
+                    (true, true) => 0.18,
+                    (true, false) => 0.09,
+                    (false, true) => 0.9,
+                    (false, false) => 0.3,
+                };
+                let color = tone(TRACK_COLORS[index % TRACK_COLORS.len()], alpha);
                 rect(window, bar, 1.0, color);
             }
             x += sample_stride;
