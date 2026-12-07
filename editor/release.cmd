@@ -36,66 +36,6 @@ $releaseDirectory = Join-Path $ScriptRoot 'release'
 $stagingRoot = Join-Path $repository '.tmp/editor-release'
 $stage = Join-Path $stagingRoot ([guid]::NewGuid().ToString('N'))
 
-function Copy-DirectoryTree {
-    param(
-        [Parameter(Mandatory)]
-        [string]$Source,
-        [Parameter(Mandatory)]
-        [string]$Destination,
-        [string[]]$ExcludeDirs = @()
-    )
-    [IO.Directory]::CreateDirectory($Destination) | Out-Null
-    $args = @($Source, $Destination, '/E', '/NFL', '/NDL', '/NJH', '/NJS', '/NC', '/NS', '/NP', '/MT')
-    if ($ExcludeDirs.Count -gt 0) {
-        $args += '/XD'
-        $args += $ExcludeDirs
-    }
-    & robocopy @args | Out-Null
-    if ($LASTEXITCODE -ge 8) {
-        throw "复制目录失败：$Source -> $Destination（robocopy 退出码 $LASTEXITCODE）"
-    }
-}
-
-function Add-VirtualEnv($repository, $destination) {
-    $venvRoot = Join-Path $repository '.venv'
-    $venvPython = Join-Path $venvRoot 'Scripts\python.exe'
-    $venvSitePackages = Join-Path $venvRoot 'Lib\site-packages'
-    if (!(Test-Path -LiteralPath $venvPython -PathType Leaf)) {
-        throw "未找到项目虚拟环境：$venvPython"
-    }
-    if (!(Test-Path -LiteralPath $venvSitePackages -PathType Container)) {
-        throw "未找到项目虚拟环境依赖目录：$venvSitePackages"
-    }
-
-    $basePrefix = (& $venvPython -c 'import sys; print(sys.base_prefix)').Trim()
-    if ($LASTEXITCODE -ne 0 -or !$basePrefix -or !(Test-Path -LiteralPath $basePrefix -PathType Container)) {
-        throw '无法从项目虚拟环境解析基础 Python 路径。'
-    }
-
-    $dllsDir = Join-Path $destination 'DLLs'
-    $libDir = Join-Path $destination 'Lib'
-    $sitePackagesDir = Join-Path $libDir 'site-packages'
-    [IO.Directory]::CreateDirectory($destination) | Out-Null
-
-    foreach ($pattern in @('python.exe', 'pythonw.exe', 'python*.dll', 'vcruntime140*.dll')) {
-        Get-ChildItem -LiteralPath $basePrefix -File -Filter $pattern | ForEach-Object {
-            Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $destination $_.Name)
-        }
-    }
-    if (!(Test-Path -LiteralPath (Join-Path $destination 'python.exe') -PathType Leaf)) {
-        throw "基础 Python 目录缺少 python.exe：$basePrefix"
-    }
-
-    $baseDlls = Join-Path $basePrefix 'DLLs'
-    if (Test-Path -LiteralPath $baseDlls -PathType Container) {
-        Copy-DirectoryTree -Source $baseDlls -Destination $dllsDir -ExcludeDirs @('__pycache__')
-    }
-    Copy-DirectoryTree -Source (Join-Path $basePrefix 'Lib') -Destination $libDir -ExcludeDirs @(
-        'site-packages', 'test', 'tests', 'idlelib', 'tkinter', 'turtledemo', 'ensurepip', '__pycache__'
-    )
-    Copy-DirectoryTree -Source $venvSitePackages -Destination $sitePackagesDir -ExcludeDirs @('__pycache__')
-}
-
 function Compile-PythonTree($pythonExe, [string[]]$targets) {
     $existing = @($targets | Where-Object { Test-Path -LiteralPath $_ })
     if ($existing.Count -eq 0) {
@@ -103,7 +43,7 @@ function Compile-PythonTree($pythonExe, [string[]]$targets) {
     }
     & $pythonExe -m compileall -q -j 0 -f @existing
     if ($LASTEXITCODE -ne 0) {
-        throw '编译打包后的虚拟环境字节码失败。'
+        throw '编译脚本字节码失败。'
     }
 }
 
@@ -127,10 +67,10 @@ try {
     $installedResources = Join-Path $releaseDirectory 'resources'
     $previousResources = Join-Path $stage 'previous-resources'
     [IO.Directory]::CreateDirectory($releaseDirectory) | Out-Null
+    [IO.Directory]::CreateDirectory($installedResources) | Out-Null
     [IO.Directory]::CreateDirectory($stagedResources) | Out-Null
+    [IO.Directory]::CreateDirectory($previousResources) | Out-Null
     [IO.File]::Copy($executable, $stagedFile)
-    $stagedPython = Join-Path $stagedResources 'python'
-    Add-VirtualEnv $repository $stagedPython
 
     $modSources = @(
         'src/bp/adrb_scripts/common'
@@ -155,25 +95,41 @@ try {
         Copy-Item -LiteralPath (Join-Path $repository $relative) -Destination $target -Recurse
     }
 
-    Compile-PythonTree (Join-Path $stagedPython 'python.exe') @(
-        (Join-Path $stagedPython 'Lib')
-        (Join-Path $stagedResources 'editor')
-        (Join-Path $stagedResources 'tools')
-        (Join-Path $stagedResources 'src\bp')
-    )
-
-    if (Test-Path -LiteralPath $installedResources) {
-        [IO.Directory]::Move($installedResources, $previousResources)
+    $installedPython = Join-Path $installedResources 'python\python.exe'
+    if (Test-Path -LiteralPath $installedPython -PathType Leaf) {
+        Compile-PythonTree $installedPython @(
+            (Join-Path $stagedResources 'editor')
+            (Join-Path $stagedResources 'tools')
+            (Join-Path $stagedResources 'src\bp')
+        )
     }
+
+    $resourceSections = @('editor', 'tools', 'src')
+    $swapped = New-Object System.Collections.Generic.List[string]
     try {
-        [IO.Directory]::Move($stagedResources, $installedResources)
+        foreach ($section in $resourceSections) {
+            $installedSection = Join-Path $installedResources $section
+            $previousSection = Join-Path $previousResources $section
+            $stagedSection = Join-Path $stagedResources $section
+            if (Test-Path -LiteralPath $installedSection) {
+                [IO.Directory]::Move($installedSection, $previousSection)
+            }
+            [IO.Directory]::Move($stagedSection, $installedSection)
+            $swapped.Add($section)
+        }
         [IO.File]::Move($stagedFile, $destination, $true)
     } catch {
-        if (Test-Path -LiteralPath $installedResources) {
-            [IO.Directory]::Move($installedResources, $stagedResources)
-        }
-        if (Test-Path -LiteralPath $previousResources) {
-            [IO.Directory]::Move($previousResources, $installedResources)
+        for ($i = $swapped.Count - 1; $i -ge 0; $i--) {
+            $section = $swapped[$i]
+            $installedSection = Join-Path $installedResources $section
+            $previousSection = Join-Path $previousResources $section
+            $stagedSection = Join-Path $stagedResources $section
+            if (Test-Path -LiteralPath $installedSection) {
+                [IO.Directory]::Move($installedSection, $stagedSection)
+            }
+            if (Test-Path -LiteralPath $previousSection) {
+                [IO.Directory]::Move($previousSection, $installedSection)
+            }
         }
         throw
     }
