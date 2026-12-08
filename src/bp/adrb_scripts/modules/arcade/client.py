@@ -36,6 +36,7 @@ from .config import (
 )
 from .page_transition import page_progress
 from .playback import ScreenPlayback
+from .post_process import ArcadePostProcess
 from .rhythm import RhythmRun
 from .session import RUN_SYNC_FIELDS, apply_judgment, start_run, start_saved_run
 
@@ -78,6 +79,7 @@ class ArcadeClient(BaseClient):
         self.screens = {}
         self.active = ""
         self.camera = ScreenCamera()
+        self.post_process = ArcadePostProcess()
         self.inputs = []
         self.local_run = None
         self.menu_open = False
@@ -150,6 +152,7 @@ class ArcadeClient(BaseClient):
         """
         恢复进入之前的视角、输入和界面状态。
         """
+        self.post_process.clear()
         if not self.active:
             if not transition:
                 self.camera.release()
@@ -756,7 +759,7 @@ class ArcadeClient(BaseClient):
                 render_offset = self.run_input_offset
             frame_data = {
                 'pos': pos, 'dimension': dimension, 'now': now, 'active': self.active,
-                'input_offset': render_offset, 'player_camera': (), 'player_fov_scale': 1.0,
+                'input_offset': render_offset, 'player_camera': (), 'player_fov_scale': 1.0, 'board_camera': (),
                 'calibration_heading': calibration[3] if calibration and calibration[0] != CalibrationPhase.READY else None,
             }
             self.BroadcastEvent(ClientEvent.AdrbRenderFrame, frame_data)
@@ -772,6 +775,10 @@ class ArcadeClient(BaseClient):
                 self._send("exit")
                 self._end(transition=False)
                 return
+            if frame_data and dimension == view.state['dimension']:
+                self.post_process.update(view, now, frame_data['board_camera'])
+            else:
+                self.post_process.clear()
         if pos:
             # 先画出转场落点，再用新的歌曲时钟启动自动游玩。
             view = self.screens.get(self.active)
@@ -810,6 +817,8 @@ class ArcadeClient(BaseClient):
         """
         if self.active:
             self.shader_reload_notice = (1 if args.updated else 2, self.clock() + 2.0)
+        if args.updated:
+            self.post_process.reload()
 
     @particle_event
     def AdrbUIAction(self, args):

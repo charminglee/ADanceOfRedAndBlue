@@ -9,7 +9,7 @@
 
 
 """
-按音轨的原曲时间取样背景动画。
+供背景和谱面演出共用的原曲时钟。
 """
 
 
@@ -17,9 +17,9 @@ from ....common.constant import ScreenMode
 from .config import BACKGROUND_TIME_STEPS
 
 
-def background_tick(duration, state, now, start, origin):
+def song_position(state, now, start, origin):
     """
-    将当前音轨在原曲上的位置量化到整段背景的时间范围内。
+    取起播、游玩、定格或尾奏状态对应的原曲秒数。
     """
     mode = state['mode']
     if mode == ScreenMode.READY:
@@ -28,6 +28,12 @@ def background_tick(duration, state, now, start, origin):
         elapsed = now - start
     else:
         elapsed = state['elapsed']
-    # 开播前显示起播画面，失败或中断留在当时的画面，尾奏播尽后停在曲终。
-    position = origin + max(0.0, elapsed)
-    return int(round(BACKGROUND_TIME_STEPS * min(1.0, max(0.0, position / duration))))
+    return origin + max(0.0, elapsed)
+
+
+def song_tick(position, start, end):
+    """
+    把指定范围内的原曲秒数量化到现有 14 位屏幕时钟。
+    """
+    progress = min(1.0, max(0.0, (position - start) / (end - start)))
+    return int(BACKGROUND_TIME_STEPS * progress + 0.5)

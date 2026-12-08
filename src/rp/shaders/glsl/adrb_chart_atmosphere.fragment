@@ -1,0 +1,66 @@
+// __multiversion__
+#include "adrb_post_filter.h"
+
+uniform highp vec4 EXTRA_VECTOR1; // VHS、雪花噪声、颗粒、压缩
+uniform highp vec4 EXTRA_VECTOR2; // 八十年代电视、雨、暴雪、像素雪
+uniform highp vec4 EXTRA_VECTOR3; // 原曲秒数、开关
+
+void main() {
+    highp float time = EXTRA_VECTOR3.x;
+    highp float mask = EXTRA_VECTOR3.y;
+    highp vec2 point = uv;
+    float vhs = chartFilterEnabled(mask, 1.0) ? clamp(EXTRA_VECTOR1.x, 0.0, 2.0) : 0.0;
+    if (vhs > 0.0) {
+        highp float band = floor(point.y * 110.0);
+        highp float drift = sin(point.y * 55.0 + time * 7.0) + chartFilterNoise(vec2(band, floor(time * 14.0))) - 0.5;
+        point.x += 0.006 * vhs * drift;
+    }
+    vec3 color = texture2D(TEXTURE_0, point).rgb;
+    highp vec2 pixel = floor(point * vec2(640.0, 360.0));
+    float noise = chartFilterNoise(pixel + floor(time * 18.0)) - 0.5;
+    if (vhs > 0.0) {
+        color.r = mix(color.r, texture2D(TEXTURE_0, point + vec2(0.006, 0.0)).r, min(1.0, vhs));
+        color += vhs * (noise * 0.09 - 0.055 * sin(point.y * 720.0));
+    }
+    if (chartFilterEnabled(mask, 2.0)) {
+        color = mix(color, vec3(noise + 0.5), 0.48 * clamp(EXTRA_VECTOR1.y, 0.0, 1.0));
+    }
+    if (chartFilterEnabled(mask, 4.0)) {
+        color += noise * clamp(EXTRA_VECTOR1.z, 0.0, 2.0) * (0.04 + 0.07 * (1.0 - color));
+    }
+    if (chartFilterEnabled(mask, 8.0)) {
+        highp vec2 size = vec2(64.0, 36.0);
+        highp vec2 block = floor(point * size);
+        vec3 compressed = texture2D(TEXTURE_0, (block + 0.5) / size).rgb;
+        compressed = floor(compressed * 16.0 + 0.5) / 16.0;
+        float glitch = step(0.79, chartFilterNoise(block + floor(time * 8.0)));
+        color = mix(color, compressed, glitch * clamp(EXTRA_VECTOR1.w, 0.0, 1.0));
+    }
+    if (chartFilterEnabled(mask, 16.0)) {
+        highp vec2 centered = point * 2.0 - 1.0;
+        float scanline = 0.86 + 0.14 * cos(point.y * 1100.0);
+        float vignette = 1.0 - 0.3 * smoothstep(0.25, 1.8, dot(centered, centered));
+        color = mix(color, color * scanline * vignette * vec3(1.06, 1.0, 0.9), clamp(EXTRA_VECTOR2.x, 0.0, 1.0));
+    }
+    if (chartFilterEnabled(mask, 32.0)) {
+        highp vec2 rain = vec2(point.x + point.y * 0.17, point.y - time * 1.2) * vec2(102.0, 17.0);
+        float seed = chartFilterNoise(floor(rain));
+        float streak = (1.0 - smoothstep(0.027, 0.092, abs(fract(rain.x) - 0.5)))
+            * smoothstep(0.0, 0.55, fract(rain.y)) * step(0.6, seed);
+        color += vec3(0.51, 0.68, 0.84) * (0.35 * streak * clamp(EXTRA_VECTOR2.y, 0.0, 2.0));
+    }
+    if (chartFilterEnabled(mask, 64.0)) {
+        float strength = clamp(EXTRA_VECTOR2.z, 0.0, 2.0);
+        highp vec2 snow = point * vec2(70.0, 43.0) - time * vec2(6.0, 11.0) * strength;
+        float seed = chartFilterNoise(floor(snow));
+        vec2 flake = fract(snow) - vec2(0.25 + 0.5 * seed, 0.5);
+        float cover = (1.0 - smoothstep(0.035, 0.14, length(flake))) * step(0.56, seed);
+        color = mix(color, vec3(0.84, 0.91, 1.0), min(0.7, cover * strength));
+    }
+    if (chartFilterEnabled(mask, 128.0)) {
+        highp vec2 grid = floor(point * vec2(180.0, 106.0)) + vec2(0.0, -floor(time * 16.0));
+        float cover = step(0.97, chartFilterNoise(grid));
+        color = mix(color, vec3(0.9, 0.95, 1.0), cover * clamp(EXTRA_VECTOR2.w * 0.7, 0.0, 0.85));
+    }
+    gl_FragColor = vec4(clamp(color, 0.0, 1.0), 1.0);
+}

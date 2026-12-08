@@ -148,6 +148,8 @@ class RendererClient(BaseClient):
                 if not active and view.state['mode'] == ScreenMode.CALIBRATION:
                     heading = ((view.menu_at - args.now) * PI / BEAT) % TAU
                 view.draw(args.now, args.input_offset if active else 0.0, heading)
+                if active:
+                    args.board_camera = view.board_camera
                 # 玩家镜头只接收本地对局的开局机位和游玩演出，通关或失败时立即回正。
                 if (
                     active and view.camera_track and not view.state['interrupted']

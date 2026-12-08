@@ -1,0 +1,45 @@
+// __multiversion__
+#include "adrb_post_filter.h"
+
+uniform highp vec4 EXTRA_VECTOR1; // 亮度阈值、辉光强度、像素尺寸
+
+#ifdef ADRB_BLOOM_PICK
+vec3 chartBloomHighlight(highp vec2 point) {
+    vec3 color = texture2D(TEXTURE_0, point).rgb;
+    float brightness = max(max(color.r, color.g), color.b);
+    float knee = max(0.01, EXTRA_VECTOR1.x * 0.2);
+    float soft = clamp(brightness - EXTRA_VECTOR1.x + knee, 0.0, 2.0 * knee);
+    float energy = max(brightness - EXTRA_VECTOR1.x, soft * soft / (4.0 * knee));
+    return color * energy / max(brightness, 0.001);
+}
+#endif
+
+#ifdef ADRB_BLOOM_COMBINE
+LAYOUT_BINDING(1) uniform sampler2D TEXTURE_1;
+uniform vec4 EXTRA_VECTOR2; // 辉光颜色
+#endif
+
+void main() {
+#if defined(ADRB_BLOOM_PICK)
+    highp vec2 d = 0.5 * EXTRA_VECTOR1.zw;
+    vec3 light = chartBloomHighlight(uv - d) + chartBloomHighlight(uv + d)
+        + chartBloomHighlight(uv + vec2(d.x, -d.y)) + chartBloomHighlight(uv + vec2(-d.x, d.y));
+    gl_FragColor = vec4(0.25 * light, 1.0);
+#elif defined(ADRB_BLOOM_HORIZONTAL) || defined(ADRB_BLOOM_VERTICAL)
+    // 半分辨率下用双线性取样合并相邻权重，横纵两遍形成柔边。
+    #ifdef ADRB_BLOOM_HORIZONTAL
+    highp vec2 d = vec2(3.6 * EXTRA_VECTOR1.z, 0.0);
+    #else
+    highp vec2 d = vec2(0.0, 3.6 * EXTRA_VECTOR1.w);
+    #endif
+    vec3 blur = 0.375 * texture2D(TEXTURE_0, uv).rgb
+        + 0.3125 * (texture2D(TEXTURE_0, uv - d).rgb + texture2D(TEXTURE_0, uv + d).rgb);
+    gl_FragColor = vec4(blur, 1.0);
+#elif defined(ADRB_BLOOM_COMBINE)
+    vec4 base = texture2D(TEXTURE_1, uv);
+    vec3 glow = texture2D(TEXTURE_0, uv).rgb * EXTRA_VECTOR1.y * EXTRA_VECTOR2.rgb;
+    gl_FragColor = vec4(base.rgb + max(vec3(1.0) - base.rgb, 0.0) * (1.0 - exp(-glow)), base.a);
+#else
+    gl_FragColor = texture2D(TEXTURE_0, uv);
+#endif
+}

@@ -23,6 +23,7 @@ const vec3 PANEL_BACKGROUND = vec3(12.0, 14.0, 17.0) / 255.0;
 #include "adrb_tile_icons.h"
 #include "adrb_tiles.h"
 #include "adrb_track.h"
+#include "adrb_flash.h"
 
 const vec2 BOARD_ORIGIN = vec2(0.39, 0.51);
 const vec2 BOARD_GRID_SCALE = vec2(0.112 / 1.5, -0.112);
@@ -285,6 +286,7 @@ void main() {
         face = dominoFaceAt(p, motion.xy);
     }
     vec3 color = PANEL_BACKGROUND;
+    vec4 foregroundFlash = vec4(0.0);
     if (mode == 1.0) {
         color = drawTitleScreen(p, session, screen, scene.zw);
     } else if (mode == 2.0 && face.side == 1.0) {
@@ -325,8 +327,15 @@ void main() {
             flightPoint = boardPoint(p, view) / view.tileSize;
             flightOrbit = orbit.xy / view.tileSize;
         }
-        color = drawSongBackground(color, mod(track.z, TRACK_CHART_BASE), backgroundTick, p,
-                                   boardPoint(p, view) + track.xy);
+        highp float chart = mod(track.z, TRACK_CHART_BASE);
+        highp float flashTable = screenFlashTable(chart);
+        highp float songBackgroundTick = flashTable > 0.0 ? flashBackgroundTick(flashTable, backgroundTick) : backgroundTick;
+        color = drawSongBackground(color, chart, songBackgroundTick, p, boardPoint(p, view) + track.xy);
+        if (flashTable > 0.0) {
+            vec4 backgroundFlash = screenFlashAt(flashTable, backgroundTick);
+            color = mix(color, backgroundFlash.rgb, backgroundFlash.a);
+            foregroundFlash = screenFlashAt(flashTable + 2.0, backgroundTick);
+        }
         highp vec4 history = vec4(1.0);
         if (playing) history = vec4(session.y, session.w, scene.w, scene.y);
         if (boardTail) flightHistory = history;
@@ -340,6 +349,7 @@ void main() {
             float flash = 1.0 - smoothstep(0.0, 0.14, failAge - FAIL_COLLISION_TIME);
             color = mix(color, vec3(0.91, 0.91, 1.0), 0.55 * flash * flash);
         }
+        if (!hasFlight) color = mix(color, foregroundFlash.rgb, foregroundFlash.a);
         bool failureMarker = scene.z > -1.0 && scene.z < 0.0;
         if (!hasFlight && view.zoom > 0.0 && (playing || (mode == 4.0 && failureMarker)) && scene.z != 0.0) {
             highp float marker = failureMarker ? -scene.z * 16777216.0 : scene.z;
@@ -368,6 +378,7 @@ void main() {
             color = mix(color, PANEL_BACKGROUND, 0.96 * shade);
         }
         color = drawPlanets(color, flightPoint, flightOrbit, screen, flightHistory, flight);
+        color = mix(color, foregroundFlash.rgb, foregroundFlash.a);
     }
     vec4 outputColor = vec4(drawFrame(color, p), 1.0);
     applyFog(outputColor, fogColor);

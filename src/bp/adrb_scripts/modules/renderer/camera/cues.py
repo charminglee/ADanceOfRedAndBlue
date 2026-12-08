@@ -119,6 +119,40 @@ def floor_entries(chart):
     )
 
 
+def floor_entry_beats(chart, beats):
+    """
+    计算 RepeatEvents 按砖重复时使用的累计拍数。
+    """
+    entry_beats = [-1.0, 0.0]
+    for arc, beat in zip(chart.arcs[1:], beats[1:]):
+        entry_beats.append(entry_beats[-1] + abs(arc.sweep) / 180.0 + (arc.motion_start - arc.start) / beat)
+    return entry_beats
+
+
+def repeat_placements(action, repeats, entry_beats):
+    """
+    按标签展开动作，依次提供触发砖和附加角偏移。
+    """
+    floor = action['floor']
+    tagged = repeats.get(floor, {})
+    repeat = next((tagged[tag] for tag in action.get('event_tag', "").split() if tag in tagged), None)
+    count, interval, gap, execute_here = 0, 0.0, 1, False
+    if repeat:
+        by_beat = choice(repeat['repeat_type'], ("Beat", "Floor"), "RepeatEvents.repeat_type") == "Beat"
+        count = _integer(repeat['repetitions' if by_beat else 'floor_count'], "RepeatEvents.count", 0)
+        if by_beat:
+            interval = _number(repeat['interval'], "RepeatEvents.interval", 0.0)
+        gap = _integer(repeat.get('gap_length', 1), "RepeatEvents.gap_length", 0)
+        execute_here = boolean(repeat.get('execute_on_current_floor', False), "RepeatEvents.execute_on_current_floor")
+
+    for index in range(count + 1):
+        target = floor if interval else floor + index * gap
+        if target >= len(entry_beats):
+            break
+        offset = interval * index if interval else (0.0 if execute_here else entry_beats[target] - entry_beats[floor])
+        yield target if execute_here else floor, offset * 180.0
+
+
 def _condition_tags(action):
     """
     优先取各判定专用标签，再读取该判定组的共用标签。
@@ -176,9 +210,7 @@ class CameraTrack(object):
         }
 
         # 重复事件的 Floor 模式也需要按砖累计的拍数。
-        entry_beats = [-1.0, 0.0]
-        for arc, beat in zip(chart.arcs[1:], self.beats[1:]):
-            entry_beats.append(entry_beats[-1] + abs(arc.sweep) / 180.0 + (arc.motion_start - arc.start) / beat)
+        entry_beats = floor_entry_beats(chart, self.beats)
         repeats = defaultdict(dict)
         conditions = {}
         for action in chart.camera_actions:
@@ -275,23 +307,9 @@ class CameraTrack(object):
         floor = action['floor']
         tag = action.get('event_tag', "")
         tags = tag.split()
-        repeat = next((repeats[floor][key] for key in tags if key in repeats[floor]), None)
-        count, interval, gap, execute_here = 0, 0.0, 1, False
-        if repeat:
-            by_beat = choice(repeat['repeat_type'], ("Beat", "Floor"), "RepeatEvents.repeat_type") == "Beat"
-            count = _integer(repeat['repetitions' if by_beat else 'floor_count'], "RepeatEvents.count", 0)
-            if by_beat:
-                interval = _number(repeat['interval'], "RepeatEvents.interval", 0.0)
-            gap = _integer(repeat.get('gap_length', 1), "RepeatEvents.gap_length", 0)
-            execute_here = boolean(repeat.get('execute_on_current_floor', False), "RepeatEvents.execute_on_current_floor")
-
         matches = [i for i, name in enumerate(conditions.get(floor, ())) if name and name == tag]
-        for index in range(count + 1):
-            target = floor if interval else floor + index * gap
-            if target >= len(self.tiles):
-                break
-            offset = interval * index if interval else (0.0 if execute_here else entry_beats[target] - entry_beats[floor])
-            cue = self._cue(action, target if execute_here else floor, offset * 180.0, base_beat)
+        for target, angle in repeat_placements(action, repeats, entry_beats):
+            cue = self._cue(action, target, angle, base_beat)
             if not matches:
                 self.automatic.append(cue)
             for name in set(tags):

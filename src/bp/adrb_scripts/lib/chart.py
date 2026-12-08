@@ -18,6 +18,7 @@ EVENT_TYPES = ("SetSpeed", "Twirl", "Checkpoint", "Pause")
 TRACK_APPEARANCE_TYPES = ("ColorTrack", "AnimateTrack", "ChangeTrack")
 TRACK_EFFECT_TYPES = TRACK_APPEARANCE_TYPES + ("LightBridge", "CollectTrack")
 TRACK_EVENT_TYPES = ("PositionTrack", "MoveTrack") + TRACK_EFFECT_TYPES
+SCREEN_EFFECT_TYPES = ("Flash", "SetFilter", "Bloom")
 CAMERA_EVENT_TYPES = (
     "MoveCamera", "ShakeScreen", "RepeatEvents", "SetConditionalEvents", "SetInputEvent",
     "JerkCamera", "RestoreCamera", "SetCameraPulse", "RotateCamera",
@@ -148,7 +149,7 @@ class Chart(object):
             for key in ('tile_shape', 'stick_to_floors')
             if key in settings
         }
-        camera_actions, track_actions = [], []
+        camera_actions, track_actions, screen_actions = [], [], []
         events = [[] for _ in angles]
         for action in data.get('actions', ()):
             kind = action['event_type']
@@ -156,6 +157,11 @@ class Chart(object):
                 _integer(action['floor'], kind + ".floor", 0, self.length)
                 if action.get('active', True):
                     track_actions.append(action)
+                continue
+            if kind in SCREEN_EFFECT_TYPES:
+                _integer(action['floor'], kind + ".floor", 0, self.length)
+                if action.get('active', True):
+                    screen_actions.append(action)
                 continue
             if kind in CAMERA_EVENT_TYPES:
                 _integer(action['floor'], kind + ".floor", 0, self.length)
@@ -168,7 +174,10 @@ class Chart(object):
             events[floor].append(action)
         self.track_actions = tuple(track_actions)
         self.camera_actions = tuple(camera_actions)
-        self.has_camera = bool(self.camera_settings or self.camera_actions)
+        self.screen_actions = tuple(screen_actions)
+        self.has_camera = bool(self.camera_settings or any(
+            action['event_type'] != "RepeatEvents" or not screen_actions for action in self.camera_actions
+        ))
         self.has_camera_input = any(action['event_type'] == "SetInputEvent" for action in camera_actions)
 
         self.arcs = []

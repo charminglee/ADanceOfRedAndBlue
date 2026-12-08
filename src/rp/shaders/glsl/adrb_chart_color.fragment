@@ -1,0 +1,53 @@
+// __multiversion__
+#include "adrb_post_filter.h"
+
+uniform highp vec4 EXTRA_VECTOR1; // 灰度、棕褐、反相、对比度
+uniform highp vec4 EXTRA_VECTOR2; // 色阶、描线、油画、开关
+uniform highp vec4 EXTRA_VECTOR3; // 像素尺寸
+
+const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
+
+void main() {
+    highp float mask = EXTRA_VECTOR2.w;
+    bool drawing = chartFilterEnabled(mask, 32.0);
+    bool oilPaint = chartFilterEnabled(mask, 64.0);
+    vec3 color = texture2D(TEXTURE_0, uv).rgb;
+    if (drawing || oilPaint) {
+        highp vec2 d = EXTRA_VECTOR3.xy * 2.0;
+        vec3 left = texture2D(TEXTURE_0, uv - vec2(d.x, 0.0)).rgb;
+        vec3 right = texture2D(TEXTURE_0, uv + vec2(d.x, 0.0)).rgb;
+        vec3 down = texture2D(TEXTURE_0, uv - vec2(0.0, d.y)).rgb;
+        vec3 up = texture2D(TEXTURE_0, uv + vec2(0.0, d.y)).rgb;
+        if (oilPaint) {
+            float quiet = step(abs(dot(left - right, LUMA)), abs(dot(down - up, LUMA)));
+            vec3 stroke = floor((color * 0.5 + 0.25 * mix(down + up, left + right, quiet)) * 12.0 + 0.5) / 12.0;
+            color = mix(color, stroke, clamp(EXTRA_VECTOR2.z, 0.0, 1.0));
+        }
+        if (drawing) {
+            float edge = abs(dot(left - right, LUMA)) + abs(dot(down - up, LUMA));
+            vec3 paper = vec3(0.98, 0.95, 0.88);
+            vec3 ink = paper * (1.0 - 0.9 * smoothstep(0.025, 0.22, edge));
+            color = mix(color, ink, clamp(EXTRA_VECTOR2.y, 0.0, 1.0));
+        }
+    }
+    if (chartFilterEnabled(mask, 1.0)) {
+        color = mix(color, vec3(dot(color, LUMA)), clamp(EXTRA_VECTOR1.x, 0.0, 1.0));
+    }
+    if (chartFilterEnabled(mask, 2.0)) {
+        vec3 sepia = vec3(dot(color, vec3(0.393, 0.769, 0.189)), dot(color, vec3(0.349, 0.686, 0.168)),
+                          dot(color, vec3(0.272, 0.534, 0.131)));
+        color = mix(color, sepia, clamp(EXTRA_VECTOR1.y, 0.0, 1.0));
+    }
+    if (chartFilterEnabled(mask, 4.0)) {
+        color = mix(color, 1.0 - color, clamp(EXTRA_VECTOR1.z, 0.0, 1.0));
+    }
+    if (chartFilterEnabled(mask, 8.0)) {
+        color = (color - 0.5) * clamp(1.0 + EXTRA_VECTOR1.w, 0.0, 32.0) + 0.5;
+    }
+    if (chartFilterEnabled(mask, 16.0)) {
+        float levels = clamp(floor(EXTRA_VECTOR2.x * 20.0 + 0.5), 2.0, 128.0);
+        vec3 quantized = floor(color * levels + 0.5) / levels;
+        color = mix(color, quantized, clamp(EXTRA_VECTOR2.x * 4.0, 0.0, 1.0));
+    }
+    gl_FragColor = vec4(clamp(color, 0.0, 1.0), 1.0);
+}

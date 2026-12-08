@@ -16,6 +16,8 @@ from PIL import Image
 
 from adrb_scripts.common.worlds import WORLD_IDS
 from adrb_scripts.modules.arcade.menu import CALIBRATION_TILE, CONTINUE_TILE, EXIT_TILE, MAP_TILES, WORLD_TILES
+from adrb_scripts.modules.renderer.background.background import song_tick
+from adrb_scripts.modules.renderer.background.config import SONG_BACKGROUNDS
 from adrb_scripts.modules.renderer.camera.cues import TILE_SIZE
 from adrb_scripts.modules.renderer.camera.easing import EASE_NAMES
 from adrb_scripts.modules.renderer.board.track import (
@@ -113,6 +115,46 @@ def _encode_effects(texels, layout):
     return start, longest
 
 
+def encode_flashes(texels, chart, effects):
+    """
+    烘焙两层闪光的断点、颜色和透明度，返回该曲时间表地址。
+    """
+    if not effects or not effects.flash_range:
+        return 0
+
+    bounds = effects.flash_range
+    channels = []
+    for flashes in effects.flash:
+        channels.extend((len(texels), len(flashes)))
+        for flash in flashes:
+            r0, g0, b0, a0 = flash.initial
+            r1, g1, b1, a1 = flash.target
+            texels.extend((
+                song_tick(flash.at, *bounds), song_tick(flash.end, *bounds),
+                r0 + 256 * g0 + 65536 * b0, r1 + 256 * g1 + 65536 * b1,
+                int(255 * a0 + 0.5) + 256 * int(255 * a1 + 0.5) + 65536 * EASE_NAMES.index(flash.ease),
+            ))
+
+    # 背景函数的输入仍为相对原曲时长的刻度，记录零点和曲终在共用时钟中的位置。
+    background_end = SONG_BACKGROUNDS[chart.path][1] if chart.path in SONG_BACKGROUNDS else 0.0
+    address = len(texels)
+    texels.extend(channels + [song_tick(0.0, *bounds), song_tick(background_end, *bounds)])
+    return address
+
+
+def encode_effect_index(texels, tracks, flashes):
+    """
+    在同一个索引下排列地砖特效和屏幕闪光两个曲目地址表。
+    """
+    if not any(tracks) and not any(flashes):
+        return 0
+    index = len(texels)
+    texels.extend(tracks)
+    texels.extend([0] * (TRACK_CHART_BASE - len(tracks)))
+    texels.extend(flashes)
+    return index
+
+
 def _tile_cells(chart, layout, texels):
     """
     每砖只写一次原始姿态，并记录空间格和砖号对应的姿态地址。
@@ -187,11 +229,12 @@ def build_tracks(charts, stage):
     if len(TRACK_PATHS) >= TRACK_CHART_BASE:
         raise ValueError("曲目数量超出轨道时钟字的曲目编号范围")
     texels = [0] * (CHART_HEADER * len(TRACK_PATHS))
-    effect_roots = []
+    effect_roots, screen_effects = [], []
     max_probes, max_tiles, max_tweens, max_effect_tweens = 1, 1, 1, 1
     for index, path in enumerate(TRACK_PATHS):
         chart = charts[path]
         layout = TrackLayout(chart)
+        screen_effects.append(layout.screen_effects)
         root, effect_tweens = _encode_effects(texels, layout)
         effect_roots.append(root)
         cells, addresses, tweens = _tile_cells(chart, layout, texels)
@@ -242,9 +285,8 @@ def build_tracks(charts, stage):
         for y in range(min_y, max_y + 1)
         for x in range(min_x, max_x + 1)
     )
-    effect_index = len(texels) if any(effect_roots) else 0
-    if effect_index:
-        texels.extend(effect_roots)
+    flash_roots = [encode_flashes(texels, charts[path], effects) for path, effects in zip(TRACK_PATHS, screen_effects)]
+    effect_index = encode_effect_index(texels, effect_roots, flash_roots)
     map_layout = [
         "const highp float TRACK_EFFECT_INDEX = {0}.0;".format(effect_index),
         "const highp float MENU_MAP_OFFSET = {0}.0;".format(map_offset),

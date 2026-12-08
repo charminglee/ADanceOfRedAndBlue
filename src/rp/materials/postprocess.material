@@ -1,0 +1,61 @@
+{
+    "adrb_chart_distortion": {
+        "vertexShader": "shaders/uv_fullscreen.vertex",
+        "fragmentShader": "shaders/adrb_chart_distortion.fragment",
+        "vertexFields": [
+            {
+                "field": "Position"
+            },
+            {
+                "field": "UV0"
+            }
+        ],
+        "samplerStates": [
+            {
+                "samplerIndex": 0,
+                "textureWrap": "Clamp",
+                "textureFilter": "Bilinear"
+            }
+        ],
+        "states": [
+            "DisableDepthTest"
+        ],
+        "msaaSupport": "Both"
+    },
+    "adrb_chart_color:adrb_chart_distortion": {
+        "fragmentShader": "shaders/adrb_chart_color.fragment"
+    },
+    "adrb_chart_atmosphere:adrb_chart_distortion": {
+        "fragmentShader": "shaders/adrb_chart_atmosphere.fragment"
+    },
+    "adrb_bloom_base:adrb_chart_distortion": {
+        "fragmentShader": "shaders/adrb_chart_bloom.fragment"
+    },
+    "adrb_bloom_pick:adrb_bloom_base": {
+        "+defines": [
+            "ADRB_BLOOM_PICK"
+        ]
+    },
+    "adrb_bloom_horizontal:adrb_bloom_base": {
+        "+defines": [
+            "ADRB_BLOOM_HORIZONTAL"
+        ]
+    },
+    "adrb_bloom_vertical:adrb_bloom_base": {
+        "+defines": [
+            "ADRB_BLOOM_VERTICAL"
+        ]
+    },
+    "adrb_bloom_combine:adrb_bloom_base": {
+        "+defines": [
+            "ADRB_BLOOM_COMBINE"
+        ],
+        "+samplerStates": [
+            {
+                "samplerIndex": 1,
+                "textureWrap": "Clamp",
+                "textureFilter": "Bilinear"
+            }
+        ]
+    }
+}

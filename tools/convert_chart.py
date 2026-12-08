@@ -54,6 +54,9 @@ TRACK_ANIMATION_FIELDS = (
 )
 TRACK_SINGLE_TILE = (('justThisTile', 'just_this_tile'),)
 PLAYER_CAMERA_FIELDS = (('playerRoll', 'player_roll'), ('playerFovOffset', 'player_fov_offset'))
+SCREEN_TIMING_FIELDS = (
+    ('duration', 'duration'), ('angleOffset', 'angle_offset'), ('ease', 'ease'), ('eventTag', 'event_tag'),
+)
 ACTION_FIELDS = {
     'SetSpeed': (('angleOffset', 'angle_offset'),),
     'Twirl': (),
@@ -75,6 +78,16 @@ ACTION_FIELDS = {
         ('duration', 'duration'), ('strength', 'strength'), ('intensity', 'intensity'),
         ('fadeOut', 'fade_out'), ('angleOffset', 'angle_offset'), ('ease', 'ease'), ('eventTag', 'event_tag'),
         ('playerStrength', 'player_strength'),
+    ),
+    'Flash': SCREEN_TIMING_FIELDS + (
+        ('plane', 'plane'), ('startColor', 'start_color'), ('startOpacity', 'start_opacity'),
+        ('endColor', 'end_color'), ('endOpacity', 'end_opacity'),
+    ),
+    'SetFilter': SCREEN_TIMING_FIELDS + (
+        ('filter', 'filter'), ('enabled', 'enabled'), ('intensity', 'intensity'), ('disableOthers', 'disable_others'),
+    ),
+    'Bloom': SCREEN_TIMING_FIELDS + (
+        ('enabled', 'enabled'), ('threshold', 'threshold'), ('intensity', 'intensity'), ('color', 'color'),
     ),
     'PositionTrack': (
         ('positionOffset', 'position_offset'), ('relativeTo', 'relative_to'), ('rotation', 'rotation'),
@@ -119,7 +132,7 @@ BOOL_FIELDS = (
     'player_rotation_and_shake',
     'pulse_on_floor', 'player_pulse_on_floor', 'start_cam_low_vfx', 'dont_disable', 'min_vfx_only', 'fade_out',
     'execute_on_current_floor', 'ignore_input', 'just_this_tile', 'editor_only', 'stick_to_floors', 'max_vfx_only',
-    'turn_off',
+    'turn_off', 'enabled', 'disable_others',
 )
 DEPENDENCIES = ("RepeatEvents", "SetConditionalEvents", "SetInputEvent")
 SCENE_TRACK_APPEAR = {0: "None", 3: "Extend", 6: "Fade"}
@@ -128,20 +141,25 @@ SCENE_TRACK_DISAPPEAR = {0: "None", 3: "Retract", 6: "Fade"}
 
 # 直接复用模组的谱面编译器校验输出。
 sys.path.insert(0, str(BP))
-from adrb_scripts.lib.chart import Chart
+from adrb_scripts.lib.chart import Chart, SCREEN_EFFECT_TYPES
 from adrb_scripts.modules.renderer.camera.cues import CameraTrack
 from adrb_scripts.modules.renderer.board.track import TrackLayout
+from adrb_scripts.modules.renderer.screen_effects import FILTERS
 
 
 def _camera_dependencies(source_actions):
     """
-    找出镜头标签用到的重复、判定和输入动作。
+    找出镜头和屏幕效果用到的重复、判定和输入动作。
     """
     actions = [action for action in source_actions if action.get('active') is not False]
     effects = [action for action in actions if action['eventType'] in ("MoveCamera", "ShakeScreen")]
     raw_tags = {(action['floor'], action['eventTag']) for action in effects if action.get('eventTag')}
     tags = {tag for _, raw_tag in raw_tags for tag in raw_tag.split()}
     referenced = {(floor, tag) for floor, raw_tag in raw_tags for tag in raw_tag.split()}
+    referenced.update(
+        (action['floor'], tag) for action in actions if action['eventType'] in SCREEN_EFFECT_TYPES
+        for tag in action.get('eventTag', "").split()
+    )
     selected = set()
     condition_keys = [key for key, _ in ACTION_FIELDS['SetConditionalEvents']]
     conditions = [action for action in actions if action['eventType'] == "SetConditionalEvents"]
@@ -286,7 +304,30 @@ def convert_chart(source, timed_move_track_tag=None):
             continue
         source_actions.append(source_action)
 
-    # 保留其余事件的原始砖号、声明顺序和缺省镜头属性。
+    # 由输入或判定触发的屏幕动作不可改在原曲时间轴上自动执行。
+    bindings = {
+        (action['floor'], action[original])
+        for action in source_actions if action['eventType'] in ("SetInputEvent", "SetConditionalEvents")
+        for original in (
+            ('targetEventTag',) if action['eventType'] == "SetInputEvent"
+            else tuple(key for key, _ in ACTION_FIELDS['SetConditionalEvents'])
+        ) if action.get(original)
+    }
+    kept = []
+    for action in source_actions:
+        kind = action['eventType']
+        tag = action.get('eventTag', "")
+        if kind in SCREEN_EFFECT_TYPES and any(
+            (action['floor'], key) in bindings for key in (tag,) + tuple(tag.split()) if key
+        ):
+            skipped["{0}（第 {1} 砖的输入或判定绑定）".format(kind, action['floor'])] += 1
+        elif kind == "SetFilter" and action.get('filter', "Grayscale") not in FILTERS:
+            skipped["SetFilter（第 {0} 砖的 {1}）".format(action['floor'], action['filter'])] += 1
+        else:
+            kept.append(action)
+
+    # 保留其余事件的原始砖号、声明顺序和缺省属性。
+    source_actions = kept
     dependencies = _camera_dependencies(source_actions)
     actions = []
     for source_action in source_actions:

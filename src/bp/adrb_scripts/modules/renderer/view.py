@@ -20,7 +20,7 @@ from ...lib.chart import START_LEAD
 from ...nuoyanlib.client import LvComp
 from ..arcade.menu import INTRO_DURATION
 from ..arcade.page_transition import BALL_FLIGHT, page_progress
-from .background.background import background_tick
+from .background.background import song_position, song_tick
 from .background.config import SONG_BACKGROUNDS
 from .board.board import BoardLayer, TEMPO_ICON_FPS, TEMPO_ICON_LOOP_FRAMES
 from .board.planets import ORBIT_DASHES_PER_SECOND, SMOKE_LIFETIME, PlanetMotion
@@ -85,9 +85,14 @@ class ScreenView(object):
 
         frame = self.frame(now, input_offset, calibration_heading, landing)
         if self.state['mode'] in (ScreenMode.READY, ScreenMode.PLAY, ScreenMode.FAIL, ScreenMode.CLEAR):
-            background = self.background
-            tick = background_tick(background[1], self.state, now, self.start, self.origin) if background else 0
-            frame = pack_board_frame(frame, self.board.chart.layout, self.state['step'], self.judgments, now, tick)
+            layout = self.board.chart.layout
+            effects = layout.screen_effects
+            clock_range = effects.flash_range if effects else ()
+            if not clock_range and self.background:
+                clock_range = 0.0, self.background[1]
+            position = song_position(self.state, now, self.start, self.origin)
+            tick = song_tick(position, *clock_range) if clock_range else 0
+            frame = pack_board_frame(frame, layout, self.state['step'], self.judgments, now, tick)
         scene_frame = (frame, self.ball_positions)
         if self.page_motion:
             frame = self.page_motion.compose(frame, self.ball_positions, progress, tail_age, playing)
@@ -187,6 +192,7 @@ class ScreenView(object):
         state = self.state
         mode = state['mode']
         self.ball_positions = ()
+        self.board_camera = ()
         if mode in (ScreenMode.CALIBRATION, ScreenMode.SONGS):
             frame, self.ball_positions = draw_planets(mode, now=now, heading=calibration_heading)
             return frame
@@ -226,6 +232,7 @@ class ScreenView(object):
             camera_time = self.start + elapsed if failed else now
             focus = self.camera.frame(camera_time, grid_pivot, chart.tiles[min(step + 1, chart.length)])
             rotation, zoom = 0.0, 1.0
+        self.board_camera = focus, rotation, zoom
         tempo_frame = int(max(0.0, elapsed - input_offset) * TEMPO_ICON_FPS) % TEMPO_ICON_LOOP_FRAMES
         dash_phase = self.board.planets.dash_phase
         if ready:

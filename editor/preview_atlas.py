@@ -15,7 +15,7 @@
 
 from build_tracks import (
     ATLAS_WIDTH, CELL_BIAS, CELL_HASHES, CHART_HEADER, MAX_ATLAS_HEIGHT,
-    _encode_effects, _hash_cells, _tile_cells,
+    _encode_effects, _hash_cells, _tile_cells, encode_effect_index, encode_flashes,
 )
 
 
@@ -56,10 +56,9 @@ def compile_track_atlas(chart, layout, number):
     header = (number - 1) * CHART_HEADER
     texels[header:header + CHART_HEADER] = [bucket_count, bucket_offset, *factors, ranks, poses]
 
-    effects = len(texels) if effect_root else 0
-    if effects:
-        texels.extend([0] * (number - 1))
-        texels.append(effect_root)
+    flash_root = encode_flashes(texels, chart, layout.screen_effects)
+    padding = [0] * (number - 1)
+    effects = encode_effect_index(texels, padding + [effect_root], padding + [flash_root])
 
     # 对齐 GPU 纹理尺寸后发送原始 RGB，省去生成和读取 PNG。
     rows = (len(texels) + ATLAS_WIDTH - 1) // ATLAS_WIDTH

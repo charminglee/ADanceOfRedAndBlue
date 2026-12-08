@@ -19,6 +19,7 @@ from ....common.worlds import WORLDS
 from ....lib.chart import _number
 from ..camera.cues import boolean, choice, floor_beat, floor_entries, tile_size, vector
 from ..camera.easing import EASE_NAMES, ease_value
+from ..screen_effects import ScreenEffects
 from .track_effects import Tween, compile_effects, tile_index, timed_range
 
 
@@ -158,6 +159,7 @@ class TrackLayout(object):
         self.judgment_floors = tuple(step for step, arc in enumerate(chart.arcs) if not arc.auto) + (chart.length,)
         self.judgment_ranks = {floor: rank for rank, floor in enumerate(self.judgment_floors)}
         self.entries = floor_entries(chart)
+        self.screen_effects = ScreenEffects(chart) if chart.screen_actions else None
         self.checkpoints = ()
         automatic = []
         resets = defaultdict(list)
