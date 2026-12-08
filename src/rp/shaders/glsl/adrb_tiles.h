@@ -1,6 +1,10 @@
 #ifndef ADRB_TILES_H
 #define ADRB_TILES_H
 
+const float TRACK_BORDER_WIDTH = 0.038;
+const float TRACK_EDGE_AA = 0.008;
+const float TRACK_SHADOW_EXTENT = 0.042;
+
 vec3 drawMapTile(vec3 color, vec2 point, float scale, bool hasIcon, vec3 accent) {
     if (max(abs(point.x), abs(point.y)) >= scale * 35.0 / 76.0) {
         return color;
@@ -9,16 +13,19 @@ vec3 drawMapTile(vec3 color, vec2 point, float scale, bool hasIcon, vec3 accent)
     return hasIcon ? drawDiamondIcon(face, point, scale, accent) : face;
 }
 
+float trackTileShadow(float edge) {
+    return 1.0 - smoothstep(0.008, TRACK_SHADOW_EXTENT, edge);
+}
+
 vec4 trackTileInk(
     vec2 q, float edge, float index, float marker, float tempoFrame, bool finish, vec4 tint, vec4 flash
 ) {
-    if (edge >= 0.042) {
+    if (edge >= TRACK_EDGE_AA) {
         return vec4(0.0);
     }
 
-    float shadow = 1.0 - smoothstep(0.008, 0.044, edge);
-    float cover = 1.0 - smoothstep(-0.009, 0.009, edge);
-    float rim = smoothstep(-0.055, -0.019, edge);
+    float cover = 1.0 - smoothstep(-TRACK_EDGE_AA, TRACK_EDGE_AA, edge);
+    float rim = smoothstep(-TRACK_BORDER_WIDTH - TRACK_EDGE_AA, -TRACK_BORDER_WIDTH + TRACK_EDGE_AA, edge);
 
     vec3 edgeColor = vec3(0.48, 0.37, 0.29);
     vec3 face = vec3(0.19, 0.20, 0.22);
@@ -37,8 +44,7 @@ vec4 trackTileInk(
         edgeColor = tint.rgb;
         face = tint.rgb * 0.54;
     }
-    float bevel = clamp(0.87 + 0.38 * q.y - 0.20 * q.x, 0.65, 1.12);
-    vec3 ink = mix(mix(face, edgeColor * bevel, rim), flash.rgb, flash.a);
+    vec3 ink = mix(mix(face, edgeColor, rim), flash.rgb, flash.a);
 
     if (finish) {
         ink = drawFinishVortex(ink, q, edge);
@@ -59,9 +65,7 @@ vec4 trackTileInk(
     } else if (marker == 1.0 || marker == 4.0) {
         ink = drawTwirlIcon(ink, iconPoint, marker == 4.0);
     }
-    // 预乘颜色保留砖面遮住自身阴影的顺序。
-    float shade = shadow * 0.72 * (1.0 - cover);
-    return vec4(ink * cover + vec3(0.025, 0.031, 0.038) * shade, cover + shade);
+    return vec4(ink * cover, cover);
 }
 
 #endif

@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-12-06
+#   Date  : 2026-12-08
 #  ⠀
 # =================================================
 
@@ -34,6 +34,7 @@ MAX_ATLAS_HEIGHT = 4096
 CELL_BIAS = 1 << 23
 POSE_STEPS = 4096
 CHART_HEADER = 6
+TILE_HALF_LENGTH = 0.519
 TILE_SHADOW = 0.042
 CELL_HASHES = ((7, 13), (13, 31), (31, 13), (7, 67), (7, 433), (13, 101),
                (19, 137), (31, 37), (31, 313), (37, 557), (853, 137))
@@ -163,7 +164,7 @@ def _tile_cells(chart, layout, texels):
     addresses = []
     # 全部谱面统一使用原版 Long 几何，首尾空连接在着色器中补成直线砖。
     directions = [0] + [direction_code(angle) for angle in chart.directions] + [0]
-    outline = math.hypot(0.5 + TILE_SHADOW, layout.half_width + TILE_SHADOW)
+    outline = math.hypot(TILE_HALF_LENGTH + TILE_SHADOW, layout.half_width + TILE_SHADOW)
 
     max_tweens = 1
     for tile, pose in enumerate(layout.poses):

@@ -94,7 +94,9 @@ float trackRoundFactor(float shortAngle) {
 }
 
 float trackLongEdge(vec2 local, highp float geometry, float halfWidth) {
-    const float halfLength = 0.5;
+    // 端头外延半个边框宽，让相邻两砖的连接边框在接缝处重合为一道边框。
+    const float baseHalfLength = 0.5;
+    const float halfLength = baseHalfLength + 0.5 * TRACK_BORDER_WIDTH;
     highp float entryCode = mod(geometry, 1024.0);
     highp float exitCode = mod(floor(geometry / 1024.0), 1024.0);
     bool midSpin = floor(geometry / 1048576.0) >= 8.0;
@@ -113,10 +115,10 @@ float trackLongEdge(vec2 local, highp float geometry, float halfWidth) {
         return length(max(box, 0.0)) + min(max(box.x, box.y), 0.0);
     }
     if (cosTheta > 0.99999) {
-        vec2 shifted = local + d0 * (halfLength / 12.0);
+        vec2 shifted = local + d0 * (baseHalfLength / 12.0);
         float x = dot(shifted, d0);
         float y = abs(dot(shifted, vec2(-d0.y, d0.x)));
-        float shortLength = halfLength * (2.0 / 3.0);
+        float shortLength = baseHalfLength * (2.0 / 3.0);
         if (!midSpin) {
             if (x <= 0.0) {
                 return length(vec2(x, y)) - halfWidth;
@@ -288,6 +290,7 @@ vec3 drawTrack(vec3 background, highp vec2 point, highp float word, highp float 
     highp float finishAddress = bucketBase - 8.0;
     vec3 color = vec3(0.0);
     float transmission = 1.0;
+    float shadow = 0.0;
 
     // 候选格覆盖砖的整个动作范围；先计算所在帧的轮廓，再按砖号合成。
     for (int tile = 0; tile < TRACK_CELL_TILES; ++tile) {
@@ -321,16 +324,21 @@ vec3 drawTrack(vec3 background, highp vec2 point, highp float word, highp float 
         float s = sin(angle);
         highp vec2 local = mat2(c, -s, s, c) * delta / scale;
         highp float geometry = trackTexel(address);
+        float edge = trackLongEdge(local, geometry, TRACK_LONG_HALF_WIDTH);
+        if (edge >= TRACK_SHADOW_EXTENT) continue;
+        // 阴影统一垫在全部地砖背后，避免相邻砖的阴影压暗连接边框。
+        shadow = max(shadow, trackTileShadow(edge) * opacity);
+        if (edge >= TRACK_EDGE_AA) continue;
         highp float relative = (effectRoot > 0.0 ? tileIndex : trackTexel(cellEntry)) - step;
         float marker = relative < 0.0 ? 0.0 : mod(floor(geometry / 1048576.0), 8.0);
-        float edge = trackLongEdge(local, geometry, TRACK_LONG_HALF_WIDTH);
         vec4 layer = trackTileInk(
             local, edge, relative, marker, tempoFrame, address == finishAddress, tint, flash
         ) * opacity;
         color += transmission * layer.rgb;
         transmission *= 1.0 - layer.a;
     }
-    return color + transmission * background;
+    vec3 shaded = mix(background, vec3(0.025, 0.031, 0.038), shadow * 0.72);
+    return color + transmission * shaded;
 }
 
 #endif

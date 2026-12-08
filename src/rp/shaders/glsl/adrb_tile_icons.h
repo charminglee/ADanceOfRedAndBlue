@@ -4,7 +4,7 @@
 vec3 drawFinishVortex(vec3 color, highp vec2 point, float edge) {
     const highp float radius = 0.315;
     highp float r = length(point) / radius;
-    if (r >= 1.0 || edge >= -0.018) {
+    if (r >= 1.0 || edge >= -0.038) {
         return color;
     }
 
@@ -30,7 +30,7 @@ vec3 drawFinishVortex(vec3 color, highp vec2 point, float edge) {
     vec3 light = mix(tint, vec3(0.94, 0.86, 1.0), 0.11 + 0.14 * flow);
     vec3 paint = mix(shadow, light, brush);
     float coverage = taper * feather * (0.38 + 0.53 * brush) * (0.79 + 0.21 * flow);
-    float face = 1.0 - smoothstep(-0.066, -0.018, edge);
+    float face = 1.0 - smoothstep(-0.072, -0.038, edge);
     return mix(color, mix(ink, paint, coverage), face);
 }
 
