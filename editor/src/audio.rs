@@ -1,6 +1,20 @@
-use std::{fs::File, path::PathBuf, sync::mpsc, thread, time::Duration};
+use std::{
+    fs::File,
+    path::PathBuf,
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+        mpsc::{self, RecvTimeoutError},
+    },
+    thread,
+    time::{Duration, Instant},
+};
 
-use rodio::{Decoder, OutputStreamBuilder, Sink, Source, buffer::SamplesBuffer};
+use rodio::{
+    Decoder, DeviceTrait, OutputStream, OutputStreamBuilder, Sink, Source,
+    buffer::SamplesBuffer,
+    cpal::{self, traits::HostTrait},
+};
 
 pub const PEAKS_PER_SECOND: usize = 100;
 
@@ -80,6 +94,215 @@ enum Command {
     Tick(bool),
 }
 
+const HEALTH_CHECK_INTERVAL: Duration = Duration::from_millis(350);
+const IDLE_RELEASE_TIMEOUT: Duration = Duration::from_secs(5);
+
+struct ActiveOutput {
+    stream: OutputStream,
+    device_name: Option<String>,
+    broken: Arc<AtomicBool>,
+}
+
+impl ActiveOutput {
+    fn open() -> Option<Self> {
+        let device = cpal::default_host().default_output_device()?;
+        let device_name = device.name().ok();
+        let broken = Arc::new(AtomicBool::new(false));
+        let flag = Arc::clone(&broken);
+        let mut stream = OutputStreamBuilder::from_device(device)
+            .ok()?
+            .with_error_callback(move |_| flag.store(true, Ordering::Release))
+            .open_stream_or_fallback()
+            .ok()?;
+        stream.log_on_drop(false);
+        Some(Self {
+            stream,
+            device_name,
+            broken,
+        })
+    }
+
+    fn is_stale(&self) -> bool {
+        if self.broken.load(Ordering::Acquire) {
+            return true;
+        }
+        let current_name = cpal::default_host()
+            .default_output_device()
+            .and_then(|device| device.name().ok());
+        current_name != self.device_name
+    }
+}
+
+struct ActivePlayback {
+    tracks: Vec<Option<PathBuf>>,
+    muted: Vec<bool>,
+    start_time: f64,
+    started_at: Instant,
+    rate: f32,
+}
+
+impl ActivePlayback {
+    fn elapsed_position(&self) -> f64 {
+        self.start_time + self.started_at.elapsed().as_secs_f64() * f64::from(self.rate)
+    }
+}
+
+struct AudioEngine {
+    output: Option<ActiveOutput>,
+    sinks: Vec<Option<Sink>>,
+    base_volume: f32,
+    active: Option<ActivePlayback>,
+    ticks: [SamplesBuffer; 2],
+    last_activity: Instant,
+}
+
+impl AudioEngine {
+    fn new() -> Self {
+        Self {
+            output: None,
+            sinks: Vec::new(),
+            base_volume: 1.0,
+            active: None,
+            ticks: [tick(590.0), tick(840.0)],
+            last_activity: Instant::now(),
+        }
+    }
+
+    fn ensure_output(&mut self, check_device: bool) -> bool {
+        let needs_reopen = match &self.output {
+            None => true,
+            Some(output) if check_device => output.is_stale(),
+            Some(output) => output.broken.load(Ordering::Acquire),
+        };
+        if needs_reopen {
+            self.sinks.clear();
+            self.output = ActiveOutput::open();
+        }
+        self.output.is_some()
+    }
+
+    fn start_sinks(&mut self, tracks: &[Option<PathBuf>], muted: &[bool], time: f64, rate: f32) {
+        self.sinks.clear();
+        let Some(output) = &self.output else {
+            return;
+        };
+        self.base_volume = 1.0 / tracks.len().max(1) as f32;
+        for (index, entry) in tracks.iter().enumerate() {
+            let Some(path) = entry else {
+                self.sinks.push(None);
+                continue;
+            };
+            let Ok(file) = File::open(path) else {
+                self.sinks.push(None);
+                continue;
+            };
+            let Ok(mut source) = Decoder::try_from(file) else {
+                self.sinks.push(None);
+                continue;
+            };
+            if time > 0.0 && source.try_seek(Duration::from_secs_f64(time)).is_err() {
+                self.sinks.push(None);
+                continue;
+            }
+            let sink = Sink::connect_new(output.stream.mixer());
+            sink.set_speed(rate);
+            let is_muted = muted.get(index).copied().unwrap_or(false);
+            sink.set_volume(if is_muted { 0.0 } else { self.base_volume });
+            sink.append(source);
+            self.sinks.push(Some(sink));
+        }
+    }
+
+    fn handle_play(&mut self, tracks: Vec<Option<(PathBuf, bool)>>, time: f64, rate: f32) {
+        self.last_activity = Instant::now();
+        let paths: Vec<Option<PathBuf>> = tracks
+            .iter()
+            .map(|entry| entry.as_ref().map(|(path, _)| path.clone()))
+            .collect();
+        let muted: Vec<bool> = tracks
+            .iter()
+            .map(|entry| entry.as_ref().is_some_and(|(_, is_muted)| *is_muted))
+            .collect();
+
+        if self.ensure_output(true) {
+            self.start_sinks(&paths, &muted, time, rate);
+        }
+        self.active = Some(ActivePlayback {
+            tracks: paths,
+            muted,
+            start_time: time,
+            started_at: Instant::now(),
+            rate,
+        });
+    }
+
+    fn handle_set_muted(&mut self, muted: Vec<bool>) {
+        if let Some(active) = &mut self.active {
+            active.muted = muted.clone();
+        }
+        for (index, sink) in self.sinks.iter().enumerate() {
+            if let Some(sink) = sink {
+                let is_muted = muted.get(index).copied().unwrap_or(false);
+                sink.set_volume(if is_muted { 0.0 } else { self.base_volume });
+            }
+        }
+    }
+
+    fn handle_stop(&mut self) {
+        self.sinks.clear();
+        self.active = None;
+        self.last_activity = Instant::now();
+    }
+
+    fn handle_tick(&mut self, accent: bool) {
+        self.last_activity = Instant::now();
+        if self.ensure_output(false)
+            && let Some(output) = &self.output
+        {
+            output
+                .stream
+                .mixer()
+                .add(self.ticks[usize::from(accent)].clone());
+        }
+    }
+
+    fn maintain(&mut self) {
+        if self.active.is_some() {
+            let all_finished =
+                !self.sinks.is_empty() && self.sinks.iter().flatten().all(Sink::empty);
+            if all_finished {
+                self.sinks.clear();
+                self.active = None;
+                self.last_activity = Instant::now();
+                return;
+            }
+            if self.output.as_ref().is_none_or(ActiveOutput::is_stale) {
+                self.sinks.clear();
+                self.output = ActiveOutput::open();
+                if self.output.is_some()
+                    && let Some(active) = &self.active
+                {
+                    let resume_time = active.elapsed_position();
+                    let tracks = active.tracks.clone();
+                    let muted = active.muted.clone();
+                    let rate = active.rate;
+                    self.start_sinks(&tracks, &muted, resume_time, rate);
+                    if let Some(active) = &mut self.active {
+                        active.start_time = resume_time;
+                        active.started_at = Instant::now();
+                    }
+                }
+            }
+            return;
+        }
+
+        if self.output.is_some() && self.last_activity.elapsed() >= IDLE_RELEASE_TIMEOUT {
+            self.sinks.clear();
+            self.output = None;
+        }
+    }
+}
+
 pub struct Playback(Option<mpsc::Sender<Command>>);
 
 impl Playback {
@@ -88,55 +311,54 @@ impl Playback {
         let thread = thread::Builder::new()
             .name("chart-audio".into())
             .spawn(move || {
-                let Ok(mut output) = OutputStreamBuilder::open_default_stream() else {
-                    return;
-                };
-                output.log_on_drop(false);
-                let ticks = [tick(590.0), tick(840.0)];
-                let mut sinks: Vec<Option<Sink>> = Vec::new();
-                let mut base_volume = 1.0_f32;
-                while let Ok(command) = receive.recv() {
-                    match command {
-                        Command::Play { tracks, time, rate } => {
-                            sinks.clear();
-                            base_volume = 1.0 / tracks.len().max(1) as f32;
-                            for entry in tracks {
-                                let Some((file, muted)) = entry else {
-                                    sinks.push(None);
-                                    continue;
-                                };
-                                let Ok(file) = File::open(file) else {
-                                    sinks.push(None);
-                                    continue;
-                                };
-                                let Ok(mut source) = Decoder::try_from(file) else {
-                                    sinks.push(None);
-                                    continue;
-                                };
-                                if time > 0.0
-                                    && source.try_seek(Duration::from_secs_f64(time)).is_err()
-                                {
-                                    sinks.push(None);
-                                    continue;
-                                }
-                                let sink = Sink::connect_new(output.mixer());
-                                sink.set_speed(rate);
-                                sink.set_volume(if muted { 0.0 } else { base_volume });
-                                sink.append(source);
-                                sinks.push(Some(sink));
+                let mut engine = AudioEngine::new();
+                loop {
+                    let first = if engine.output.is_some() || engine.active.is_some() {
+                        match receive.recv_timeout(HEALTH_CHECK_INTERVAL) {
+                            Ok(command) => Some(command),
+                            Err(RecvTimeoutError::Timeout) => {
+                                engine.maintain();
+                                continue;
                             }
+                            Err(RecvTimeoutError::Disconnected) => break,
                         }
-                        Command::SetMuted(muted) => {
-                            for (index, sink) in sinks.iter().enumerate() {
-                                if let Some(sink) = sink {
-                                    let is_muted = muted.get(index).copied().unwrap_or(false);
-                                    sink.set_volume(if is_muted { 0.0 } else { base_volume });
+                    } else {
+                        match receive.recv() {
+                            Ok(command) => Some(command),
+                            Err(_) => break,
+                        }
+                    };
+
+                    // 合并队列中积压的连续播放/停止/静音指令，避免快速拖动时重复解码。
+                    let mut pending = Vec::new();
+                    if let Some(cmd) = first {
+                        pending.push(cmd);
+                    }
+                    while let Ok(cmd) = receive.try_recv() {
+                        pending.push(cmd);
+                    }
+
+                    let last_transport = pending
+                        .iter()
+                        .rposition(|cmd| matches!(cmd, Command::Play { .. } | Command::Stop));
+                    for (index, command) in pending.into_iter().enumerate() {
+                        match command {
+                            Command::Play { tracks, time, rate } => {
+                                if Some(index) == last_transport {
+                                    engine.handle_play(tracks, time, rate);
                                 }
                             }
-                        }
-                        Command::Stop => sinks.clear(),
-                        Command::Tick(accent) => {
-                            output.mixer().add(ticks[usize::from(accent)].clone())
+                            Command::Stop => {
+                                if Some(index) == last_transport {
+                                    engine.handle_stop();
+                                }
+                            }
+                            Command::SetMuted(muted) => {
+                                if last_transport.is_none_or(|pos| index > pos) {
+                                    engine.handle_set_muted(muted);
+                                }
+                            }
+                            Command::Tick(accent) => engine.handle_tick(accent),
                         }
                     }
                 }
