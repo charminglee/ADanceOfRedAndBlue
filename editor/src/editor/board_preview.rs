@@ -15,23 +15,16 @@ const PERF_IDLE_TIMEOUT: Duration = Duration::from_millis(700);
 const PERF_REFRESH_INTERVAL: Duration = Duration::from_millis(120);
 const PERF_MIN_SPAN: Duration = Duration::from_millis(16);
 
-#[derive(Clone, Copy)]
-struct FrameSample {
-    at: Instant,
-    render_ms: f32,
-}
-
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(super) struct PerfSnapshot {
     pub fps: Option<f32>,
     pub frame_ms: Option<f32>,
-    pub render_ms: Option<f32>,
 }
 
 #[derive(Default)]
 pub(super) struct PerfStats {
-    samples: VecDeque<FrameSample>,
-    last_render_ms: Option<f32>,
+    samples: VecDeque<Instant>,
+    last_frame_ms: Option<f32>,
     last_refresh_at: Option<Instant>,
     cached: PerfSnapshot,
 }
@@ -39,27 +32,26 @@ pub(super) struct PerfStats {
 impl PerfStats {
     pub fn reset(&mut self) {
         self.samples.clear();
-        self.last_render_ms = None;
+        self.last_frame_ms = None;
         self.last_refresh_at = None;
         self.cached = PerfSnapshot::default();
     }
 
     pub fn record(&mut self, now: Instant, render_time: Duration) {
-        let render_ms = render_time.as_secs_f32() * 1000.0;
-        self.last_render_ms = Some(render_ms);
+        self.last_frame_ms = Some(render_time.as_secs_f32() * 1000.0);
         if self
             .samples
             .back()
-            .is_some_and(|prev| now.saturating_duration_since(prev.at) > PERF_IDLE_TIMEOUT)
+            .is_some_and(|&prev| now.saturating_duration_since(prev) > PERF_IDLE_TIMEOUT)
         {
             self.samples.clear();
             self.last_refresh_at = None;
         }
-        self.samples.push_back(FrameSample { at: now, render_ms });
+        self.samples.push_back(now);
         while self
             .samples
             .front()
-            .is_some_and(|oldest| now.saturating_duration_since(oldest.at) > PERF_WINDOW)
+            .is_some_and(|&oldest| now.saturating_duration_since(oldest) > PERF_WINDOW)
         {
             self.samples.pop_front();
         }
@@ -74,24 +66,20 @@ impl PerfStats {
 
     fn refresh(&mut self, now: Instant) {
         if self.samples.len() >= 2
-            && let (Some(oldest), Some(newest)) = (self.samples.front(), self.samples.back())
+            && let (Some(&oldest), Some(&newest)) = (self.samples.front(), self.samples.back())
         {
-            let span = newest.at.saturating_duration_since(oldest.at);
+            let span = newest.saturating_duration_since(oldest);
             if span >= PERF_MIN_SPAN {
                 let fps = ((self.samples.len() - 1) as f64 / span.as_secs_f64()) as f32;
-                let frame_ms = 1000.0 / fps;
-                let avg_render_ms = self.samples.iter().map(|sample| sample.render_ms).sum::<f32>()
-                    / self.samples.len() as f32;
                 self.cached = PerfSnapshot {
                     fps: Some(fps),
-                    frame_ms: Some(frame_ms),
-                    render_ms: Some(avg_render_ms),
+                    frame_ms: Some(1000.0 / fps),
                 };
                 self.last_refresh_at = Some(now);
                 return;
             }
         }
-        self.cached.render_ms = self.last_render_ms;
+        self.cached.frame_ms = self.last_frame_ms;
     }
 
     pub fn expire_if_idle(&mut self, now: Instant, pending: bool) -> bool {
@@ -101,17 +89,16 @@ impl PerfStats {
         let stale = self
             .samples
             .back()
-            .is_some_and(|last| now.saturating_duration_since(last.at) >= PERF_IDLE_TIMEOUT);
+            .is_some_and(|&last| now.saturating_duration_since(last) >= PERF_IDLE_TIMEOUT);
         if !stale {
             return false;
         }
         self.samples.clear();
         self.last_refresh_at = None;
-        let changed = self.cached.fps.is_some() || self.cached.frame_ms.is_some();
+        let changed = self.cached.fps.is_some();
         self.cached = PerfSnapshot {
             fps: None,
-            frame_ms: None,
-            render_ms: self.last_render_ms,
+            frame_ms: self.last_frame_ms,
         };
         changed
     }
@@ -120,8 +107,8 @@ impl PerfStats {
         if self.cached.fps.is_none() && self.samples.len() < 2 {
             return None;
         }
-        let last = self.samples.back()?;
-        let elapsed = now.saturating_duration_since(last.at);
+        let &last = self.samples.back()?;
+        let elapsed = now.saturating_duration_since(last);
         Some(
             PERF_IDLE_TIMEOUT
                 .saturating_sub(elapsed)
@@ -363,7 +350,7 @@ mod tests {
     use super::{PERF_IDLE_TIMEOUT, PerfStats};
 
     #[test]
-    fn computes_fps_frame_time_and_render_time_over_active_stream() {
+    fn computes_fps_and_frame_time_over_active_stream() {
         let mut perf = PerfStats::default();
         let start = Instant::now();
         for index in 0..=15 {
@@ -373,14 +360,12 @@ mod tests {
         let snapshot = perf.snapshot();
         let fps = snapshot.fps.expect("active stream should report fps");
         let frame_ms = snapshot.frame_ms.expect("active stream should report frame_ms");
-        let render_ms = snapshot.render_ms.expect("active stream should report render_ms");
         assert!((fps - 60.0).abs() < 1.0, "unexpected fps: {fps}");
         assert!((frame_ms - 16.67).abs() < 0.3, "unexpected frame_ms: {frame_ms}");
-        assert!((render_ms - 4.2).abs() < 0.05, "unexpected render_ms: {render_ms}");
     }
 
     #[test]
-    fn expires_to_idle_while_preserving_last_render_time_and_resets_after_gap() {
+    fn expires_to_idle_while_preserving_last_frame_time_and_resets_after_gap() {
         let mut perf = PerfStats::default();
         let start = Instant::now();
         perf.record(start, Duration::from_millis(5));
@@ -393,8 +378,7 @@ mod tests {
 
         let idle = perf.snapshot();
         assert_eq!(idle.fps, None);
-        assert_eq!(idle.frame_ms, None);
-        assert!((idle.render_ms.unwrap() - 7.0).abs() < 0.01);
+        assert!((idle.frame_ms.unwrap() - 7.0).abs() < 0.01);
 
         // 恢复渲染时不应被静默间隔拉低帧率
         let resumed = after_timeout + Duration::from_secs(2);

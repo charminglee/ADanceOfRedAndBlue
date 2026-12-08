@@ -944,16 +944,9 @@ impl Editor {
                 }
                 if self.show_perf {
                     let snapshot = self.preview.perf.snapshot();
-                    let text = match (snapshot.fps, snapshot.frame_ms, snapshot.render_ms) {
-                        (Some(fps), Some(frame_ms), Some(render_ms)) => {
-                            format!("{fps:.0} FPS / {frame_ms:.1} ms · 渲染 {render_ms:.1} ms")
-                        }
-                        (Some(fps), Some(frame_ms), None) => {
-                            format!("{fps:.0} FPS / {frame_ms:.1} ms")
-                        }
-                        (_, _, Some(render_ms)) => {
-                            format!("-- FPS / -- ms · 渲染 {render_ms:.1} ms")
-                        }
+                    let text = match (snapshot.fps, snapshot.frame_ms) {
+                        (Some(fps), Some(frame_ms)) => format!("{fps:.0} FPS / {frame_ms:.1} ms"),
+                        (None, Some(frame_ms)) => format!("-- FPS / {frame_ms:.1} ms"),
                         _ => "-- FPS / -- ms".to_owned(),
                     };
                     stage = stage.child(
