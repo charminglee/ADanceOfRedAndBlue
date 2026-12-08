@@ -199,33 +199,15 @@ fn read_waveforms(json_path: &Path) -> Result<Vec<Track>, String> {
 }
 
 fn resolve_runtime() -> Result<(PathBuf, PathBuf), String> {
-    let executable = env::current_exe().map_err(|error| error.to_string())?;
-    let directory = executable.parent().ok_or("无法确定编辑器路径")?;
-    let bundled = directory.join("resources");
-    let (root, python) = if bundled.join("editor/preview.py").is_file() {
-        let python = if cfg!(target_os = "windows") {
-            bundled.join("python/python.exe")
-        } else {
-            bundled.join("python/bin/python")
-        };
-        (bundled, python)
-    } else {
-        let repo = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..");
-        let python = if cfg!(target_os = "windows") {
-            repo.join(".venv/Scripts/python.exe")
-        } else {
-            repo.join(".venv/bin/python")
-        };
-        (repo, python)
-    };
-    let script = root.join(STEM_SCRIPT);
+    let runtime = crate::resources::resolve_runtime()?;
+    let script = runtime.root.join(STEM_SCRIPT);
     if !script.is_file() {
         return Err(format!("未找到分轨脚本：{}", script.display()));
     }
-    if !python.is_file() {
-        return Err(format!("未找到虚拟环境 Python：{}", python.display()));
+    if !runtime.python.is_file() {
+        return Err(format!("未找到虚拟环境 Python：{}", runtime.python.display()));
     }
-    Ok((script, python))
+    Ok((script, runtime.python))
 }
 
 fn resolve_output_dir(audio: &Path) -> PathBuf {

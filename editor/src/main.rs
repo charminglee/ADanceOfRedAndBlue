@@ -8,6 +8,7 @@ mod editor;
 mod mcp;
 mod preview;
 mod project;
+mod resources;
 mod stems;
 mod theme;
 mod timeline;
@@ -34,6 +35,21 @@ fn main() {
         return;
     }
     let input = input.map(PathBuf::from);
+    let resource_sync_error = match resources::sync_bundled_resources_on_startup() {
+        Ok(resources::SyncOutcome::Synced {
+            added,
+            updated,
+            removed,
+        }) => {
+            eprintln!("启动同步模组资源完成：新增 {added}，更新 {updated}，移除 {removed}");
+            None
+        }
+        Ok(resources::SyncOutcome::UpToDate | resources::SyncOutcome::Skipped) => None,
+        Err(error) => {
+            eprintln!("启动同步模组资源失败 · {error}");
+            Some(format!("同步模组资源失败 · {error}"))
+        }
+    };
     Application::new()
         .with_assets(theme::Icons)
         .run(move |cx: &mut App| {
@@ -57,7 +73,8 @@ fn main() {
                 ..Default::default()
             };
             cx.open_window(options, |window, cx| {
-                let editor = cx.new(|cx| editor::Editor::new(window, cx));
+                let editor =
+                    cx.new(|cx| editor::Editor::new(resource_sync_error.clone(), window, cx));
                 if let Err(error) = mcp::start(editor.clone(), window, cx) {
                     eprintln!("启动内置 MCP 服务失败 · {error}");
                 }

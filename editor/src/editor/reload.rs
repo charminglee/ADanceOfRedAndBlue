@@ -1662,17 +1662,7 @@ fn run_reload_pipeline(
         });
         let _ = tx.send_blocking(ReloadEvent::Progress(63.0));
 
-        let static_paths = [
-            "editor/extract_stem_waveforms.py",
-            "editor/preview.py",
-            "editor/preview_atlas.py",
-            "editor/preview_runtime.py",
-            "tools/convert_chart.py",
-            "tools/build_tracks.py",
-            "src/rp/shaders/glsl",
-            "src/rp/textures/entity/adrb/font_atlas.png",
-            "src/rp/textures/entity/adrb/graphics_atlas.png",
-        ];
+        let static_paths = crate::resources::STATIC_PATHS;
         for (idx, rel) in static_paths.iter().enumerate() {
             let src = repository.join(rel);
             let dst = staged_resources.join(rel);
@@ -1688,12 +1678,7 @@ fn run_reload_pipeline(
             text: "[sync]  已同步 GLSL 着色器、图集与编辑器脚本".to_owned(),
         });
 
-        let mod_roots = [
-            "src/bp/adrb_scripts/common",
-            "src/bp/adrb_scripts/lib",
-            "src/bp/adrb_scripts/modules/arcade",
-            "src/bp/adrb_scripts/modules/renderer",
-        ];
+        let mod_roots = crate::resources::MOD_PY_ROOTS;
         let mut py_count = 0usize;
         let _ = tx.send_blocking(ReloadEvent::Command(
             "Copy-Item src/bp/adrb_scripts/**/*.py -> stage/resources/src/bp/...".to_owned(),

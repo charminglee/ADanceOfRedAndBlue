@@ -920,6 +920,7 @@ impl Editor {
                     .as_ref()
                     .or(self.preview.error.as_ref())
                     .or(startup_error)
+                    .or(self.resource_sync_error.as_ref())
                 {
                     stage = stage.child(
                         div()

@@ -272,11 +272,16 @@ pub struct Editor {
     reload: Option<reload::ReloadState>,
     mcp_state: crate::mcp::McpState,
     mcp_copied_at: Option<Instant>,
+    resource_sync_error: Option<SharedString>,
     message: Option<SharedString>,
 }
 
 impl Editor {
-    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub fn new(
+        resource_sync_error: Option<String>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let focus = cx.focus_handle();
         window.focus(&focus);
         #[cfg(target_os = "windows")]
@@ -410,6 +415,7 @@ impl Editor {
             reload: None,
             mcp_state: crate::mcp::McpState::Starting,
             mcp_copied_at: None,
+            resource_sync_error: resource_sync_error.map(Into::into),
             message,
         }
     }

@@ -116,28 +116,9 @@ impl Preview {
         let (commands, inbox) = async_channel::unbounded();
         let (ready, status) = async_channel::bounded(1);
         thread::spawn(move || {
-            let locations = (|| {
-                let executable = std::env::current_exe().map_err(|error| error.to_string())?;
-                let directory = executable.parent().ok_or("无法确定编辑器路径")?;
-                let bundled = directory.join("resources");
-                let (root, python) = if bundled.join("editor/preview.py").is_file() {
-                    let python = if cfg!(target_os = "windows") {
-                        bundled.join("python/python.exe")
-                    } else {
-                        bundled.join("python/bin/python")
-                    };
-                    (bundled, python)
-                } else {
-                    let repo = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..");
-                    let python = if cfg!(target_os = "windows") {
-                        repo.join(".venv/Scripts/python.exe")
-                    } else {
-                        repo.join(".venv/bin/python")
-                    };
-                    (repo, python)
-                };
-                Ok::<_, String>((root, python, directory.join("cache")))
-            })();
+            let locations = crate::resources::resolve_runtime().map(|runtime| {
+                (runtime.root, runtime.python, runtime.exe_dir.join("cache"))
+            });
             let (root, python, cache) = match locations {
                 Ok(locations) => locations,
                 Err(error) => {
