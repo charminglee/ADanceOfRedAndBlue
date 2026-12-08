@@ -236,6 +236,109 @@ pub fn blank_source() -> Value {
     })
 }
 
+pub fn format_chart_json(source: &Value) -> String {
+    let mut out = String::new();
+    write_pretty_json(&mut out, source, 0, None);
+    out.push('\n');
+    out
+}
+
+fn write_pretty_json(out: &mut String, value: &Value, depth: usize, parent_key: Option<&str>) {
+    match value {
+        Value::Object(map) => {
+            if map.is_empty() {
+                out.push_str("{}");
+                return;
+            }
+            out.push_str("{\n");
+            let next = depth + 1;
+            for (index, (key, val)) in map.iter().enumerate() {
+                push_indent(out, next);
+                out.push_str(&serde_json::to_string(key).unwrap());
+                out.push_str(": ");
+                write_pretty_json(out, val, next, Some(key.as_str()));
+                if index + 1 < map.len() {
+                    out.push(',');
+                }
+                out.push('\n');
+            }
+            push_indent(out, depth);
+            out.push('}');
+        }
+        Value::Array(items) => {
+            if items.is_empty() {
+                out.push_str("[]");
+                return;
+            }
+            let all_scalars = items
+                .iter()
+                .all(|item| !matches!(item, Value::Object(_) | Value::Array(_)));
+            let is_angle_array = matches!(parent_key, Some("angle_data" | "angleData"));
+            if all_scalars && !is_angle_array && items.len() <= 6 {
+                out.push('[');
+                for (index, item) in items.iter().enumerate() {
+                    if index > 0 {
+                        out.push_str(", ");
+                    }
+                    out.push_str(&serde_json::to_string(item).unwrap());
+                }
+                out.push(']');
+                return;
+            }
+            if all_scalars && is_angle_array {
+                if items.len() <= 16 {
+                    out.push('[');
+                    for (index, item) in items.iter().enumerate() {
+                        if index > 0 {
+                            out.push_str(", ");
+                        }
+                        out.push_str(&serde_json::to_string(item).unwrap());
+                    }
+                    out.push(']');
+                    return;
+                }
+                out.push_str("[\n");
+                let next = depth + 1;
+                for (row_idx, chunk) in items.chunks(16).enumerate() {
+                    push_indent(out, next);
+                    for (col_idx, item) in chunk.iter().enumerate() {
+                        if col_idx > 0 {
+                            out.push_str(", ");
+                        }
+                        out.push_str(&serde_json::to_string(item).unwrap());
+                    }
+                    if (row_idx + 1) * 16 < items.len() {
+                        out.push(',');
+                    }
+                    out.push('\n');
+                }
+                push_indent(out, depth);
+                out.push(']');
+                return;
+            }
+            out.push_str("[\n");
+            let next = depth + 1;
+            for (index, item) in items.iter().enumerate() {
+                push_indent(out, next);
+                write_pretty_json(out, item, next, None);
+                if index + 1 < items.len() {
+                    out.push(',');
+                }
+                out.push('\n');
+            }
+            push_indent(out, depth);
+            out.push(']');
+        }
+        _ => out.push_str(&serde_json::to_string(value).unwrap()),
+    }
+}
+
+fn push_indent(out: &mut String, depth: usize) {
+    for _ in 0..depth {
+        out.push_str("  ");
+    }
+}
+
 pub fn read_document(path: &Path) -> Result<Value, String> {
     let bytes = fs::read(path).map_err(|error| error.to_string())?;
     serde_json::from_slice(bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(&bytes))
@@ -386,5 +489,9 @@ mod tests {
         assert_eq!(redirected["angle_data"][0], json!(45));
         let extended = chart.extended();
         assert_eq!(extended["angle_data"].as_array().unwrap().len(), 3);
+
+        let formatted = super::format_chart_json(&extended);
+        let reparsed: serde_json::Value = serde_json::from_str(&formatted).unwrap();
+        assert_eq!(reparsed, extended);
     }
 }

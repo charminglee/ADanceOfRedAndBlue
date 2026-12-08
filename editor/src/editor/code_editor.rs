@@ -35,7 +35,7 @@ vec3 drawBackground_custom(vec2 uv, highp vec2 world, highp float songTime) {
 }
 ";
 
-const PLACEHOLDER_LINES: [&str; 4] = [
+pub(super) const SHADER_PLACEHOLDER: &[&str] = &[
     "// 在此编写或粘贴背景着色器代码（与 adrb_bg_artificial_chariot.h 写法一致）",
     "// 可使用 uv、world、songTime、graphicsSample、decodeBoardView、boardPoint、EXTRA_ACTOR_UNIFORM1..4 等",
     "vec3 drawBackground_custom(vec2 uv, highp vec2 world, highp float songTime) {",
@@ -43,7 +43,14 @@ const PLACEHOLDER_LINES: [&str; 4] = [
     "}",
 ];
 
-const INDENT: &str = "    ";
+pub(super) const JSON_PLACEHOLDER: &[&str] = &[
+    "{",
+    "  \"angle_data\": [0.0],",
+    "  \"settings\": { \"bpm\": 120.0 },",
+    "  \"actions\": []",
+    "}",
+];
+
 const MAX_UNDO: usize = 200;
 const MERGE_WINDOW: Duration = Duration::from_millis(600);
 const SCROLLBAR_WIDTH: f32 = scaled(8.0);
@@ -55,11 +62,28 @@ const SYN_TYPE: u32 = 0x4ec9b0;
 const SYN_BUILTIN: u32 = 0xdcdcaa;
 const SYN_NUMBER: u32 = 0xb5cea8;
 const SYN_PUNCT: u32 = 0x9ea7b3;
+const SYN_JSON_KEY: u32 = 0x9cdcfe;
+const SYN_JSON_STRING: u32 = 0xce9178;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum CodeSyntax {
+    Glsl,
+    Json,
+}
+
+impl CodeSyntax {
+    fn indent(self) -> &'static str {
+        match self {
+            Self::Glsl => "    ",
+            Self::Json => "  ",
+        }
+    }
+}
 
 #[derive(Clone, Copy)]
-pub(super) enum ShaderEditorEvent {
+pub(super) enum CodeEditorEvent {
     Changed,
-    CompileNow,
+    ApplyNow,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -121,7 +145,10 @@ enum DragMode {
     },
 }
 
-pub(super) struct ShaderEditor {
+pub(super) struct CodeEditor {
+    id: &'static str,
+    syntax: CodeSyntax,
+    placeholder: &'static [&'static str],
     focus: FocusHandle,
     value: String,
     line_starts: Vec<usize>,
@@ -139,11 +166,19 @@ pub(super) struct ShaderEditor {
     layout: Rc<RefCell<LayoutCache>>,
 }
 
-impl EventEmitter<ShaderEditorEvent> for ShaderEditor {}
+impl EventEmitter<CodeEditorEvent> for CodeEditor {}
 
-impl ShaderEditor {
-    pub fn new(cx: &mut Context<Self>) -> Self {
+impl CodeEditor {
+    pub fn new(
+        id: &'static str,
+        syntax: CodeSyntax,
+        placeholder: &'static [&'static str],
+        cx: &mut Context<Self>,
+    ) -> Self {
         let mut editor = Self {
+            id,
+            syntax,
+            placeholder,
             focus: cx.focus_handle().tab_stop(true),
             value: String::new(),
             line_starts: vec![0],
@@ -183,7 +218,7 @@ impl ShaderEditor {
         }
     }
 
-    /// 切换工程时重置编辑器内容与历史栈（不触发 Changed）。
+    /// 切换工程或从外部刷新时重置内容与历史栈（不触发 Changed）。
     pub fn reset_text(&mut self, text: impl Into<String>, cx: &mut Context<Self>) {
         self.value = normalize_newlines(&text.into());
         self.selection = 0..0;
@@ -199,6 +234,28 @@ impl ShaderEditor {
             cache.scroll_x = 0.0;
             cache.scroll_y = 0.0;
         }
+        self.rebuild_line_index();
+        cx.notify();
+    }
+
+    /// 外部同步内容时尽量保留滚动位置（不触发 Changed）。
+    pub fn sync_text(&mut self, text: impl Into<String>, cx: &mut Context<Self>) {
+        let clean = normalize_newlines(&text.into());
+        if clean == self.value {
+            if self.error_line.take().is_some() {
+                cx.notify();
+            }
+            return;
+        }
+        self.value = clean;
+        let len = self.value.len();
+        self.selection = self.selection.start.min(len)..self.selection.end.min(len);
+        self.marked_range = None;
+        self.preferred_x = None;
+        self.error_line = None;
+        self.undo_stack.clear();
+        self.redo_stack.clear();
+        self.last_edit = None;
         self.rebuild_line_index();
         cx.notify();
     }
@@ -222,7 +279,7 @@ impl ShaderEditor {
         }
         self.ensure_cursor_visible = true;
         self.rebuild_line_index();
-        cx.emit(ShaderEditorEvent::Changed);
+        cx.emit(CodeEditorEvent::Changed);
         cx.notify();
     }
 
@@ -235,12 +292,14 @@ impl ShaderEditor {
             }
         }
         self.block_comment_at_line.clear();
-        self.block_comment_at_line.reserve(self.line_starts.len());
-        let mut in_comment = false;
-        for line_idx in 0..self.line_starts.len() {
-            self.block_comment_at_line.push(in_comment);
-            let line = self.line_str(line_idx);
-            in_comment = advance_block_comment_state(line, in_comment);
+        if self.syntax == CodeSyntax::Glsl {
+            self.block_comment_at_line.reserve(self.line_starts.len());
+            let mut in_comment = false;
+            for line_idx in 0..self.line_starts.len() {
+                self.block_comment_at_line.push(in_comment);
+                let line = self.line_str(line_idx);
+                in_comment = advance_block_comment_state(line, in_comment);
+            }
         }
     }
 
@@ -310,7 +369,7 @@ impl ShaderEditor {
         self.last_edit = None;
         self.ensure_cursor_visible = true;
         self.rebuild_line_index();
-        cx.emit(ShaderEditorEvent::Changed);
+        cx.emit(CodeEditorEvent::Changed);
         cx.notify();
     }
 
@@ -327,7 +386,7 @@ impl ShaderEditor {
         self.last_edit = None;
         self.ensure_cursor_visible = true;
         self.rebuild_line_index();
-        cx.emit(ShaderEditorEvent::Changed);
+        cx.emit(CodeEditorEvent::Changed);
         cx.notify();
     }
 
@@ -376,7 +435,7 @@ impl ShaderEditor {
         self.preferred_x = None;
         self.ensure_cursor_visible = true;
         self.rebuild_line_index();
-        cx.emit(ShaderEditorEvent::Changed);
+        cx.emit(CodeEditorEvent::Changed);
     }
 
     fn delete_selection_or(&mut self, forward: bool, word: bool, cx: &mut Context<Self>) {
@@ -414,16 +473,19 @@ impl ShaderEditor {
             .count();
         let mut inserted = String::from("\n");
         inserted.push_str(&before[..indent_len]);
-        if before.trim_end().ends_with('{') {
-            inserted.push_str(INDENT);
+        let trimmed = before.trim_end();
+        if trimmed.ends_with('{') || (self.syntax == CodeSyntax::Json && trimmed.ends_with('[')) {
+            inserted.push_str(self.syntax.indent());
         }
         self.replace_utf8(range, &inserted, EditKind::Other, cx);
     }
 
     fn indent_lines(&mut self, dedent: bool, cx: &mut Context<Self>) {
+        let indent = self.syntax.indent();
+        let indent_width = indent.len();
         let has_selection = self.selection.start != self.selection.end;
         if !dedent && !has_selection {
-            self.replace_utf8(self.selection.clone(), INDENT, EditKind::Insert, cx);
+            self.replace_utf8(self.selection.clone(), indent, EditKind::Insert, cx);
             return;
         }
         let start_line = self.line_index_for_offset(self.selection.start);
@@ -440,7 +502,8 @@ impl ShaderEditor {
         let block_start = self.line_starts[start_line];
         let block_end = self.line_range(end_line).end;
         let original = &self.value[block_start..block_end];
-        let mut updated = String::with_capacity(original.len() + (end_line - start_line + 1) * 4);
+        let mut updated =
+            String::with_capacity(original.len() + (end_line - start_line + 1) * indent_width);
         let mut first_delta: isize = 0;
         let mut total_delta: isize = 0;
 
@@ -452,7 +515,7 @@ impl ShaderEditor {
                 let remove = if line.starts_with('\t') {
                     1
                 } else {
-                    line.bytes().take(4).take_while(|&b| b == b' ').count()
+                    line.bytes().take(indent_width).take_while(|&b| b == b' ').count()
                 };
                 updated.push_str(&line[remove..]);
                 let delta = -(remove as isize);
@@ -461,9 +524,9 @@ impl ShaderEditor {
                 }
                 total_delta += delta;
             } else {
-                updated.push_str(INDENT);
+                updated.push_str(indent);
                 updated.push_str(line);
-                let delta = INDENT.len() as isize;
+                let delta = indent_width as isize;
                 if i == 0 {
                     first_delta = delta;
                 }
@@ -475,18 +538,23 @@ impl ShaderEditor {
         }
         self.record_undo(EditKind::Other);
         self.value.replace_range(block_start..block_end, &updated);
-        let new_start = ((self.selection.start as isize + first_delta).max(block_start as isize)) as usize;
-        let new_end = ((self.selection.end as isize + total_delta).max(new_start as isize)) as usize;
+        let new_start =
+            ((self.selection.start as isize + first_delta).max(block_start as isize)) as usize;
+        let new_end =
+            ((self.selection.end as isize + total_delta).max(new_start as isize)) as usize;
         self.selection = clamp_char_boundary(&self.value, new_start)
             ..clamp_char_boundary(&self.value, new_end);
         self.marked_range = None;
         self.preferred_x = None;
         self.ensure_cursor_visible = true;
         self.rebuild_line_index();
-        cx.emit(ShaderEditorEvent::Changed);
+        cx.emit(CodeEditorEvent::Changed);
     }
 
     fn toggle_line_comment(&mut self, cx: &mut Context<Self>) {
+        if self.syntax != CodeSyntax::Glsl {
+            return;
+        }
         let has_selection = self.selection.start != self.selection.end;
         let start_line = self.line_index_for_offset(self.selection.start);
         let end_offset = if has_selection
@@ -548,24 +616,20 @@ impl ShaderEditor {
         self.preferred_x = None;
         self.ensure_cursor_visible = true;
         self.rebuild_line_index();
-        cx.emit(ShaderEditorEvent::Changed);
+        cx.emit(CodeEditorEvent::Changed);
     }
 
     fn move_vertical(&mut self, delta_lines: isize, keep_anchor: bool) {
         let cursor = self.cursor_offset();
         let current_line = self.line_index_for_offset(cursor);
         let current_start = self.line_starts[current_line];
-        let target_x = self.preferred_x.unwrap_or_else(|| {
-            self.x_for_line_offset(current_line, cursor - current_start)
-        });
+        let target_x = self
+            .preferred_x
+            .unwrap_or_else(|| self.x_for_line_offset(current_line, cursor - current_start));
         let target_line = (current_line as isize + delta_lines)
             .clamp(0, (self.line_starts.len() - 1) as isize) as usize;
         if target_line == current_line {
-            let edge = if delta_lines < 0 {
-                0
-            } else {
-                self.value.len()
-            };
+            let edge = if delta_lines < 0 { 0 } else { self.value.len() };
             self.move_to(edge, keep_anchor);
             self.preferred_x = None;
             return;
@@ -608,7 +672,8 @@ impl ShaderEditor {
 
     fn index_for_mouse_position(&self, position: Point<Pixels>) -> usize {
         let cache = self.layout.borrow();
-        let rel_y = f32::from(position.y - cache.bounds.origin.y) - cache.content_top + cache.scroll_y;
+        let rel_y =
+            f32::from(position.y - cache.bounds.origin.y) - cache.content_top + cache.scroll_y;
         let line_idx = if rel_y < 0.0 {
             0
         } else {
@@ -623,7 +688,10 @@ impl ShaderEditor {
             .iter()
             .find(|(idx, _)| *idx == line_idx)
         {
-            clamp_char_boundary(self.line_str(line_idx), shaped.closest_index_for_x(px(local_x)))
+            clamp_char_boundary(
+                self.line_str(line_idx),
+                shaped.closest_index_for_x(px(local_x)),
+            )
         } else {
             drop(cache);
             return self.line_starts[line_idx] + self.offset_in_line_for_x(line_idx, local_x);
@@ -645,7 +713,7 @@ impl ShaderEditor {
             match key {
                 "s" | "o" | "n" => return,
                 "enter" => {
-                    cx.emit(ShaderEditorEvent::CompileNow);
+                    cx.emit(CodeEditorEvent::ApplyNow);
                 }
                 "a" => {
                     self.selection = 0..self.value.len();
@@ -814,7 +882,8 @@ impl ShaderEditor {
                 });
             } else if max_scroll_y > 0.0 {
                 let track_h = f32::from(track.size.height).max(1.0);
-                let ratio = ((f32::from(event.position.y - track.origin.y)) / track_h).clamp(0.0, 1.0);
+                let ratio =
+                    (f32::from(event.position.y - track.origin.y) / track_h).clamp(0.0, 1.0);
                 self.layout.borrow_mut().scroll_y = ratio * max_scroll_y;
                 self.drag = Some(DragMode::Scrollbar {
                     origin_y: f32::from(event.position.y),
@@ -891,12 +960,7 @@ impl ShaderEditor {
         cx.notify();
     }
 
-    fn handle_mouse_up(
-        &mut self,
-        _: &MouseUpEvent,
-        _: &mut Window,
-        _: &mut Context<Self>,
-    ) {
+    fn handle_mouse_up(&mut self, _: &MouseUpEvent, _: &mut Window, _: &mut Context<Self>) {
         self.drag = None;
     }
 
@@ -950,7 +1014,7 @@ impl ShaderEditor {
     }
 }
 
-impl EntityInputHandler for ShaderEditor {
+impl EntityInputHandler for CodeEditor {
     fn text_for_range(
         &mut self,
         range_utf16: Range<usize>,
@@ -1043,7 +1107,7 @@ impl EntityInputHandler for ShaderEditor {
         self.preferred_x = None;
         self.ensure_cursor_visible = true;
         self.rebuild_line_index();
-        cx.emit(ShaderEditorEvent::Changed);
+        cx.emit(CodeEditorEvent::Changed);
         cx.notify();
     }
 
@@ -1063,7 +1127,10 @@ impl EntityInputHandler for ShaderEditor {
             + line_idx as f32 * cache.line_height
             - cache.scroll_y;
         let rel_start = range.start.saturating_sub(line_start);
-        let rel_end = range.end.saturating_sub(line_start).min(self.line_str(line_idx).len());
+        let rel_end = range
+            .end
+            .saturating_sub(line_start)
+            .min(self.line_str(line_idx).len());
         let (sx, ex) = if let Some((_, shaped)) = cache
             .visible_lines
             .iter()
@@ -1096,12 +1163,14 @@ impl EntityInputHandler for ShaderEditor {
     }
 }
 
-impl Render for ShaderEditor {
+impl Render for CodeEditor {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let focused = self.focus.is_focused(window);
         let focus = self.focus.clone();
         let entity = cx.entity().clone();
         let layout = self.layout.clone();
+        let syntax = self.syntax;
+        let placeholder = self.placeholder;
         let value = self.value.clone();
         let line_starts = self.line_starts.clone();
         let block_comments = self.block_comment_at_line.clone();
@@ -1113,7 +1182,7 @@ impl Render for ShaderEditor {
         let ensure_visible = std::mem::take(&mut self.ensure_cursor_visible);
 
         div()
-            .id("shader-code-editor")
+            .id(self.id)
             .track_focus(&self.focus)
             .flex_1()
             .min_w_0()
@@ -1217,12 +1286,14 @@ impl Render for ShaderEditor {
                             } else {
                                 value.len()
                             };
-                            let rel_cursor = cursor.saturating_sub(line_start).min(line_end - line_start);
+                            let rel_cursor =
+                                cursor.saturating_sub(line_start).min(line_end - line_start);
                             let line_text = &value[line_start..line_end];
                             let cursor_x = if line_text.is_empty() {
                                 0.0
                             } else {
                                 let runs = highlight_line_runs(
+                                    syntax,
                                     line_text,
                                     block_comments.get(cursor_line).copied().unwrap_or(false),
                                     &mono_font,
@@ -1231,7 +1302,12 @@ impl Render for ShaderEditor {
                                 f32::from(
                                     window
                                         .text_system()
-                                        .shape_line(line_text.to_owned().into(), font_size, &runs, None)
+                                        .shape_line(
+                                            line_text.to_owned().into(),
+                                            font_size,
+                                            &runs,
+                                            None,
+                                        )
                                         .x_for_index(rel_cursor),
                                 )
                             };
@@ -1246,7 +1322,6 @@ impl Render for ShaderEditor {
                         let scroll_x = cache.scroll_x;
                         let scroll_y = cache.scroll_y;
 
-                        // 绘制左侧行号槽背景与分隔线
                         let gutter_bounds = Bounds::new(
                             bounds.origin,
                             size(px(gutter_width), bounds.size.height),
@@ -1270,7 +1345,7 @@ impl Render for ShaderEditor {
 
                         let is_empty = value.is_empty();
                         if is_empty {
-                            for (idx, placeholder) in PLACEHOLDER_LINES.iter().enumerate() {
+                            for (idx, line) in placeholder.iter().enumerate() {
                                 let y = f32::from(bounds.origin.y)
                                     + content_top
                                     + idx as f32 * line_height;
@@ -1278,7 +1353,7 @@ impl Render for ShaderEditor {
                                     break;
                                 }
                                 let run = [TextRun {
-                                    len: placeholder.len(),
+                                    len: line.len(),
                                     font: mono_font.clone(),
                                     color: tone(theme::MUTED, 0.45),
                                     background_color: None,
@@ -1286,7 +1361,7 @@ impl Render for ShaderEditor {
                                     strikethrough: None,
                                 }];
                                 let shaped = window.text_system().shape_line(
-                                    (*placeholder).into(),
+                                    (*line).into(),
                                     font_size,
                                     &run,
                                     None,
@@ -1300,7 +1375,8 @@ impl Render for ShaderEditor {
                             }
                         }
 
-                        let code_clip_right = f32::from(bounds.origin.x) + view_width - SCROLLBAR_WIDTH;
+                        let code_clip_right =
+                            f32::from(bounds.origin.x) + view_width - SCROLLBAR_WIDTH;
                         for line_idx in first_line..=last_line {
                             let y = f32::from(bounds.origin.y)
                                 + content_top
@@ -1375,6 +1451,7 @@ impl Render for ShaderEditor {
 
                             let shaped_line = if !line_text.is_empty() {
                                 let runs = highlight_line_runs(
+                                    syntax,
                                     line_text,
                                     block_comments.get(line_idx).copied().unwrap_or(false),
                                     &mono_font,
@@ -1392,7 +1469,6 @@ impl Render for ShaderEditor {
                                 None
                             };
 
-                            // 选区高亮
                             if selection.start != selection.end {
                                 let line_sel_end_limit = if line_idx + 1 < line_starts.len() {
                                     line_starts[line_idx + 1]
@@ -1414,10 +1490,12 @@ impl Render for ShaderEditor {
                                     if spans_newline {
                                         ex += char_width * 0.7;
                                     }
-                                    let left = (f32::from(bounds.origin.x) + content_left + sx - scroll_x)
-                                        .max(f32::from(bounds.origin.x) + gutter_width);
-                                    let right = (f32::from(bounds.origin.x) + content_left + ex - scroll_x)
-                                        .min(code_clip_right);
+                                    let left =
+                                        (f32::from(bounds.origin.x) + content_left + sx - scroll_x)
+                                            .max(f32::from(bounds.origin.x) + gutter_width);
+                                    let right =
+                                        (f32::from(bounds.origin.x) + content_left + ex - scroll_x)
+                                            .min(code_clip_right);
                                     if right > left {
                                         let sel_bounds = Bounds::new(
                                             point(px(left), px(y)),
@@ -1441,13 +1519,16 @@ impl Render for ShaderEditor {
                                 let _ = shaped.paint(text_origin, px(line_height), window, cx);
                             }
 
-                            // 光标
-                            if focused && line_idx == cursor_line && selection.start == selection.end {
-                                let rel_cursor = cursor.saturating_sub(line_start).min(line_text.len());
+                            if focused && line_idx == cursor_line && selection.start == selection.end
+                            {
+                                let rel_cursor =
+                                    cursor.saturating_sub(line_start).min(line_text.len());
                                 let caret_offset = shaped_line
                                     .as_ref()
                                     .map_or(0.0, |s| f32::from(s.x_for_index(rel_cursor)));
-                                let caret_x = f32::from(bounds.origin.x) + content_left + caret_offset - scroll_x;
+                                let caret_x = f32::from(bounds.origin.x) + content_left
+                                    + caret_offset
+                                    - scroll_x;
                                 if caret_x >= f32::from(bounds.origin.x) + gutter_width
                                     && caret_x <= code_clip_right
                                 {
@@ -1460,7 +1541,6 @@ impl Render for ShaderEditor {
                             }
                         }
 
-                        // 若横向滚动使正文越过左边界，重绘行号槽遮罩确保行号不被代码盖住
                         if scroll_x > 0.0 {
                             rect(window, gutter_bounds, 0.0, rgb(theme::CARD).into());
                             rect(window, divider, 0.0, rgb(theme::BORDER).into());
@@ -1513,14 +1593,16 @@ impl Render for ShaderEditor {
                             }
                         }
 
-                        // 垂直滚动条
                         if max_scroll_y > 0.5 {
                             let track = Bounds::new(
                                 point(
                                     bounds.origin.x + px(view_width - SCROLLBAR_WIDTH - scaled(2.0)),
                                     bounds.origin.y + px(scaled(4.0)),
                                 ),
-                                size(px(SCROLLBAR_WIDTH), px((view_height - scaled(8.0)).max(1.0))),
+                                size(
+                                    px(SCROLLBAR_WIDTH),
+                                    px((view_height - scaled(8.0)).max(1.0)),
+                                ),
                             );
                             let track_h = f32::from(track.size.height);
                             let thumb_h = (track_h * (view_height / total_height))
@@ -1721,11 +1803,104 @@ fn advance_block_comment_state(line: &str, mut in_comment: bool) -> bool {
 }
 
 fn highlight_line_runs(
+    syntax: CodeSyntax,
     line: &str,
-    mut in_block_comment: bool,
+    in_block_comment: bool,
     mono: &gpui::Font,
     marked: Option<Range<usize>>,
 ) -> Vec<TextRun> {
+    let spans = match syntax {
+        CodeSyntax::Glsl => highlight_glsl_spans(line, in_block_comment),
+        CodeSyntax::Json => highlight_json_spans(line),
+    };
+    spans_to_runs(spans, line.len(), mono, marked)
+}
+
+fn highlight_json_spans(line: &str) -> Vec<(usize, u32)> {
+    let mut spans: Vec<(usize, u32)> = Vec::new();
+    let bytes = line.as_bytes();
+    let len = bytes.len();
+    let mut i = 0;
+
+    while i < len {
+        let b = bytes[i];
+        if b == b'"' {
+            let start = i;
+            i += 1;
+            while i < len {
+                if bytes[i] == b'\\' && i + 1 < len {
+                    i += 2;
+                } else if bytes[i] == b'"' {
+                    i += 1;
+                    break;
+                } else {
+                    let ch = line[i..].chars().next().unwrap();
+                    i += ch.len_utf8();
+                }
+            }
+            let mut lookahead = i;
+            while lookahead < len && bytes[lookahead].is_ascii_whitespace() {
+                lookahead += 1;
+            }
+            let is_key = lookahead < len && bytes[lookahead] == b':';
+            let color = if is_key {
+                SYN_JSON_KEY
+            } else {
+                SYN_JSON_STRING
+            };
+            push_span(&mut spans, i - start, color);
+            continue;
+        }
+        if b.is_ascii_digit() || (b == b'-' && i + 1 < len && bytes[i + 1].is_ascii_digit()) {
+            let start = i;
+            i += 1;
+            while i < len
+                && (bytes[i].is_ascii_digit()
+                    || matches!(bytes[i], b'.' | b'e' | b'E')
+                    || ((bytes[i] == b'+' || bytes[i] == b'-')
+                        && matches!(bytes[i - 1], b'e' | b'E')))
+            {
+                i += 1;
+            }
+            push_span(&mut spans, i - start, SYN_NUMBER);
+            continue;
+        }
+        if b.is_ascii_alphabetic() {
+            let start = i;
+            i += 1;
+            while i < len && bytes[i].is_ascii_alphanumeric() {
+                i += 1;
+            }
+            let word = &line[start..i];
+            let color = if matches!(word, "true" | "false" | "null") {
+                SYN_KEYWORD
+            } else {
+                theme::ERROR
+            };
+            push_span(&mut spans, i - start, color);
+            continue;
+        }
+        if b.is_ascii_whitespace() {
+            let start = i;
+            while i < len && bytes[i].is_ascii_whitespace() {
+                i += 1;
+            }
+            push_span(&mut spans, i - start, theme::BRIGHT);
+            continue;
+        }
+        if !b.is_ascii() {
+            let ch = line[i..].chars().next().unwrap();
+            push_span(&mut spans, ch.len_utf8(), theme::BRIGHT);
+            i += ch.len_utf8();
+            continue;
+        }
+        push_span(&mut spans, 1, SYN_PUNCT);
+        i += 1;
+    }
+    spans
+}
+
+fn highlight_glsl_spans(line: &str, mut in_block_comment: bool) -> Vec<(usize, u32)> {
     let mut spans: Vec<(usize, u32)> = Vec::new();
     let bytes = line.as_bytes();
     let len = bytes.len();
@@ -1733,87 +1908,94 @@ fn highlight_line_runs(
 
     if !in_block_comment && line.trim_start().starts_with('#') {
         spans.push((len, SYN_PREPROC));
-    } else {
-        while i < len {
-            if in_block_comment {
-                let start = i;
-                while i < len {
-                    if i + 1 < len && bytes[i] == b'*' && bytes[i + 1] == b'/' {
-                        i += 2;
-                        in_block_comment = false;
-                        break;
-                    }
-                    i += 1;
-                }
-                push_span(&mut spans, i - start, SYN_COMMENT);
-                continue;
-            }
-            if i + 1 < len && bytes[i] == b'/' && bytes[i + 1] == b'/' {
-                push_span(&mut spans, len - i, SYN_COMMENT);
-                break;
-            }
-            if i + 1 < len && bytes[i] == b'/' && bytes[i + 1] == b'*' {
-                let start = i;
-                i += 2;
-                in_block_comment = true;
-                while i < len {
-                    if i + 1 < len && bytes[i] == b'*' && bytes[i + 1] == b'/' {
-                        i += 2;
-                        in_block_comment = false;
-                        break;
-                    }
-                    i += 1;
-                }
-                push_span(&mut spans, i - start, SYN_COMMENT);
-                continue;
-            }
-            let b = bytes[i];
-            if b.is_ascii_alphabetic() || b == b'_' {
-                let start = i;
-                i += 1;
-                while i < len && (bytes[i].is_ascii_alphanumeric() || bytes[i] == b'_') {
-                    i += 1;
-                }
-                let word = &line[start..i];
-                let color = classify_glsl_ident(word);
-                push_span(&mut spans, i - start, color);
-                continue;
-            }
-            if b.is_ascii_digit()
-                || (b == b'.' && i + 1 < len && bytes[i + 1].is_ascii_digit())
-            {
-                let start = i;
-                i += 1;
-                while i < len
-                    && (bytes[i].is_ascii_alphanumeric()
-                        || bytes[i] == b'.'
-                        || ((bytes[i] == b'+' || bytes[i] == b'-')
-                            && matches!(bytes[i - 1], b'e' | b'E')))
-                {
-                    i += 1;
-                }
-                push_span(&mut spans, i - start, SYN_NUMBER);
-                continue;
-            }
-            if b.is_ascii_whitespace() {
-                let start = i;
-                while i < len && bytes[i].is_ascii_whitespace() {
-                    i += 1;
-                }
-                push_span(&mut spans, i - start, theme::BRIGHT);
-                continue;
-            }
-            if !b.is_ascii() {
-                let ch = line[i..].chars().next().unwrap();
-                push_span(&mut spans, ch.len_utf8(), theme::BRIGHT);
-                i += ch.len_utf8();
-                continue;
-            }
-            push_span(&mut spans, 1, SYN_PUNCT);
-            i += 1;
-        }
+        return spans;
     }
 
+    while i < len {
+        if in_block_comment {
+            let start = i;
+            while i < len {
+                if i + 1 < len && bytes[i] == b'*' && bytes[i + 1] == b'/' {
+                    i += 2;
+                    in_block_comment = false;
+                    break;
+                }
+                i += 1;
+            }
+            push_span(&mut spans, i - start, SYN_COMMENT);
+            continue;
+        }
+        if i + 1 < len && bytes[i] == b'/' && bytes[i + 1] == b'/' {
+            push_span(&mut spans, len - i, SYN_COMMENT);
+            break;
+        }
+        if i + 1 < len && bytes[i] == b'/' && bytes[i + 1] == b'*' {
+            let start = i;
+            i += 2;
+            in_block_comment = true;
+            while i < len {
+                if i + 1 < len && bytes[i] == b'*' && bytes[i + 1] == b'/' {
+                    i += 2;
+                    in_block_comment = false;
+                    break;
+                }
+                i += 1;
+            }
+            push_span(&mut spans, i - start, SYN_COMMENT);
+            continue;
+        }
+        let b = bytes[i];
+        if b.is_ascii_alphabetic() || b == b'_' {
+            let start = i;
+            i += 1;
+            while i < len && (bytes[i].is_ascii_alphanumeric() || bytes[i] == b'_') {
+                i += 1;
+            }
+            let word = &line[start..i];
+            let color = classify_glsl_ident(word);
+            push_span(&mut spans, i - start, color);
+            continue;
+        }
+        if b.is_ascii_digit() || (b == b'.' && i + 1 < len && bytes[i + 1].is_ascii_digit()) {
+            let start = i;
+            i += 1;
+            while i < len
+                && (bytes[i].is_ascii_alphanumeric()
+                    || bytes[i] == b'.'
+                    || ((bytes[i] == b'+' || bytes[i] == b'-')
+                        && matches!(bytes[i - 1], b'e' | b'E')))
+            {
+                i += 1;
+            }
+            push_span(&mut spans, i - start, SYN_NUMBER);
+            continue;
+        }
+        if b.is_ascii_whitespace() {
+            let start = i;
+            while i < len && bytes[i].is_ascii_whitespace() {
+                i += 1;
+            }
+            push_span(&mut spans, i - start, theme::BRIGHT);
+            continue;
+        }
+        if !b.is_ascii() {
+            let ch = line[i..].chars().next().unwrap();
+            push_span(&mut spans, ch.len_utf8(), theme::BRIGHT);
+            i += ch.len_utf8();
+            continue;
+        }
+        push_span(&mut spans, 1, SYN_PUNCT);
+        i += 1;
+    }
+    spans
+}
+
+fn spans_to_runs(
+    spans: Vec<(usize, u32)>,
+    len: usize,
+    mono: &gpui::Font,
+    marked: Option<Range<usize>>,
+) -> Vec<TextRun> {
     let Some(marked) = marked.filter(|r| r.start < r.end && r.end <= len) else {
         return spans
             .into_iter()

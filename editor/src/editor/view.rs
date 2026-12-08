@@ -10,8 +10,9 @@ use gpui::WindowControlArea;
 use {gpui::ExternalPaths, std::path::PathBuf};
 
 use super::{
-    Drag, Editor, FileAction, InspectorTab, Job, SLIDER_THUMB, ShaderCompileStatus, Split, Surface,
-    TOP_HEIGHT, ViewportMode, board_preview::fit_screen, metadata_modal::format_bytes, state,
+    ChartDataStatus, Drag, Editor, FileAction, InspectorTab, Job, SLIDER_THUMB,
+    ShaderCompileStatus, Split, Surface, TOP_HEIGHT, ViewportMode, board_preview::fit_screen,
+    metadata_modal::format_bytes, state,
 };
 use crate::{
     board::{self, DIRECTIONS},
@@ -887,6 +888,9 @@ impl Editor {
                         ),
                 );
             }
+            ViewportMode::ChartData => {
+                stage = stage.child(self.chart_data_panel(cx));
+            }
             ViewportMode::Shader => {
                 stage = stage.child(self.shader_panel(cx));
             }
@@ -928,6 +932,23 @@ impl Editor {
                 )
                 .child(
                     button(
+                        "viewport-mode-chart-data",
+                        None,
+                        Some("chart-json"),
+                        if self.viewport_mode == ViewportMode::ChartData {
+                            ButtonStyle::Selected
+                        } else {
+                            ButtonStyle::Outline
+                        },
+                        true,
+                        cx.listener(|editor, _, window, cx| {
+                            editor.set_viewport_mode(ViewportMode::ChartData, window, cx)
+                        }),
+                    )
+                    .tooltip(tooltip("谱面数据", None)),
+                )
+                .child(
+                    button(
                         "viewport-mode-shader",
                         None,
                         Some("shader-code"),
@@ -951,6 +972,149 @@ impl Editor {
             .min_h_0()
             .p(px(BOARD_PADDING))
             .child(stage)
+    }
+
+    fn chart_data_panel(&self, cx: &mut Context<Self>) -> Div {
+        let can_action = self.chart.is_some() && self.job.is_none() && !self.is_reloading();
+        let tile_count = self.chart.as_ref().map_or(0, |chart| chart.steps.len());
+        let (dot_color, status_text, status_color, error_detail): (
+            u32,
+            SharedString,
+            u32,
+            Option<SharedString>,
+        ) = if self.chart.is_none() {
+            (theme::MUTED, "未载入谱面".into(), theme::MUTED, None)
+        } else {
+            match &self.chart_data_status {
+                ChartDataStatus::Synced => (
+                    theme::GREEN,
+                    format!("已同步 · {tile_count} 砖").into(),
+                    theme::MUTED,
+                    None,
+                ),
+                ChartDataStatus::Compiling => {
+                    (theme::BLUE_TRACK, "正在编译谱面…".into(), theme::BLUE_TEXT, None)
+                }
+                ChartDataStatus::Applied => (
+                    theme::GREEN,
+                    format!("已应用 · {tile_count} 砖").into(),
+                    theme::GREEN,
+                    None,
+                ),
+                ChartDataStatus::Error(error) => (
+                    theme::ERROR,
+                    "JSON 或谱面数据错误".into(),
+                    theme::ERROR,
+                    Some(error.clone()),
+                ),
+            }
+        };
+
+        let toolbar = div()
+            .flex()
+            .flex_shrink_0()
+            .h(ui(34.0))
+            .items_center()
+            .justify_between()
+            .gap(ui(8.0))
+            .pl(ui(10.0))
+            .pr(ui(114.0))
+            .bg(rgb(theme::CARD))
+            .border_b_1()
+            .border_color(rgb(theme::BORDER))
+            .child(
+                div()
+                    .flex()
+                    .min_w_0()
+                    .flex_1()
+                    .items_center()
+                    .gap(ui(7.0))
+                    .child(
+                        div()
+                            .size(ui(6.5))
+                            .flex_shrink_0()
+                            .rounded_full()
+                            .bg(rgb(dot_color)),
+                    )
+                    .child(
+                        div()
+                            .truncate()
+                            .text_size(ui(11.5))
+                            .font_family(theme::MONO)
+                            .text_color(rgb(status_color))
+                            .child(status_text),
+                    ),
+            )
+            .child(
+                div()
+                    .flex()
+                    .flex_shrink_0()
+                    .items_center()
+                    .gap(ui(4.0))
+                    .child(
+                        button(
+                            "chart-json-format",
+                            Some("格式化"),
+                            Some("chart-json"),
+                            ButtonStyle::Outline,
+                            can_action,
+                            cx.listener(|editor, _, window, cx| {
+                                editor.format_chart_data(window, cx)
+                            }),
+                        )
+                        .h(ui(24.0))
+                        .px(ui(8.0))
+                        .tooltip(tooltip("格式化 JSON", None)),
+                    ),
+            );
+
+        let body = if self.chart.is_some() {
+            div()
+                .flex()
+                .flex_1()
+                .min_w_0()
+                .min_h_0()
+                .child(self.chart_data_editor.clone())
+        } else {
+            div()
+                .flex()
+                .flex_1()
+                .min_w_0()
+                .min_h_0()
+                .items_center()
+                .justify_center()
+                .text_size(ui(14.0))
+                .text_color(rgb(theme::MUTED))
+                .child("打开工程、新建或拖入谱面以编辑谱面 JSON 数据")
+        };
+
+        div()
+            .flex()
+            .flex_col()
+            .size_full()
+            .min_w_0()
+            .min_h_0()
+            .child(toolbar)
+            .child(body)
+            .when_some(error_detail, |panel, error| {
+                panel.child(
+                    div()
+                        .id("chart-data-error-panel")
+                        .flex_shrink_0()
+                        .max_h(ui(112.0))
+                        .overflow_y_scroll()
+                        .px(ui(10.0))
+                        .py(ui(6.0))
+                        .bg(rgb(theme::CARD))
+                        .border_t_1()
+                        .border_color(tone(theme::ERROR, 0.35))
+                        .font_family(theme::MONO)
+                        .text_size(ui(11.0))
+                        .line_height(ui(16.0))
+                        .text_color(rgb(theme::ERROR))
+                        .child(error),
+                )
+            })
     }
 
     fn shader_panel(&self, cx: &mut Context<Self>) -> Div {
@@ -984,7 +1148,7 @@ impl Editor {
             .justify_between()
             .gap(ui(8.0))
             .pl(ui(10.0))
-            .pr(ui(80.0))
+            .pr(ui(114.0))
             .bg(rgb(theme::CARD))
             .border_b_1()
             .border_color(rgb(theme::BORDER))

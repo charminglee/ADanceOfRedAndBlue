@@ -23,10 +23,10 @@ use crate::{
 };
 
 mod board_preview;
+mod code_editor;
 mod history;
 mod metadata_modal;
 mod reload;
-mod shader_editor;
 pub(crate) mod state;
 mod text_field;
 #[cfg(target_os = "windows")]
@@ -34,8 +34,8 @@ mod titlebar;
 mod view;
 
 use board_preview::BoardPreview;
+use code_editor::{CodeEditor, CodeEditorEvent, CodeSyntax};
 use history::History;
-use shader_editor::{ShaderEditor, ShaderEditorEvent};
 
 const TOP_HEIGHT: f32 = crate::theme::scaled(38.0);
 const SLIDER_THUMB: f32 = crate::theme::scaled(11.0);
@@ -64,7 +64,15 @@ enum InspectorTab {
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum ViewportMode {
     Chart,
+    ChartData,
     Shader,
+}
+
+pub(super) enum ChartDataStatus {
+    Synced,
+    Compiling,
+    Applied,
+    Error(SharedString),
 }
 
 pub(super) enum ShaderCompileStatus {
@@ -213,9 +221,15 @@ pub struct Editor {
     panels: PanelSizes,
     inspector_tab: InspectorTab,
     viewport_mode: ViewportMode,
-    shader_editor: Entity<ShaderEditor>,
+    chart_data_editor: Entity<CodeEditor>,
+    chart_data_status: ChartDataStatus,
+    chart_data_seq: u64,
+    chart_data_dirty: bool,
+    _chart_data_subscription: Subscription,
+    shader_editor: Entity<CodeEditor>,
     shader_status: ShaderCompileStatus,
     shader_compile_seq: u64,
+    shader_compile_pending: bool,
     _shader_subscription: Subscription,
     wave_hover: Option<f32>,
     wave_view: TimelineView,
@@ -282,11 +296,41 @@ impl Editor {
         };
         #[cfg(not(target_os = "windows"))]
         let message = None;
-        let shader_editor = cx.new(ShaderEditor::new);
-        let shader_subscription =
-            cx.subscribe(&shader_editor, |editor, _, event: &ShaderEditorEvent, cx| {
+        let chart_data_editor = cx.new(|cx| {
+            CodeEditor::new(
+                "chart-data-editor",
+                CodeSyntax::Json,
+                code_editor::JSON_PLACEHOLDER,
+                cx,
+            )
+        });
+        let chart_data_subscription =
+            cx.subscribe(&chart_data_editor, |editor, _, event: &CodeEditorEvent, cx| {
                 match event {
-                    ShaderEditorEvent::Changed => {
+                    CodeEditorEvent::Changed => {
+                        if editor.chart.is_some() {
+                            editor.chart_data_dirty = true;
+                            editor.schedule_chart_data_apply(cx);
+                            cx.notify();
+                        }
+                    }
+                    CodeEditorEvent::ApplyNow => {
+                        editor.apply_chart_data_now(cx);
+                    }
+                }
+            });
+        let shader_editor = cx.new(|cx| {
+            CodeEditor::new(
+                "shader-code-editor",
+                CodeSyntax::Glsl,
+                code_editor::SHADER_PLACEHOLDER,
+                cx,
+            )
+        });
+        let shader_subscription =
+            cx.subscribe(&shader_editor, |editor, _, event: &CodeEditorEvent, cx| {
+                match event {
+                    CodeEditorEvent::Changed => {
                         if editor.chart.is_some() {
                             editor.project_dirty = true;
                             editor.sync_dirty();
@@ -295,7 +339,7 @@ impl Editor {
                         editor.schedule_shader_compile(cx);
                         cx.notify();
                     }
-                    ShaderEditorEvent::CompileNow => {
+                    CodeEditorEvent::ApplyNow => {
                         editor.compile_shader_now(cx);
                     }
                 }
@@ -310,9 +354,15 @@ impl Editor {
             panels: PanelSizes::default(),
             inspector_tab: InspectorTab::Tile,
             viewport_mode: ViewportMode::Chart,
+            chart_data_editor,
+            chart_data_status: ChartDataStatus::Synced,
+            chart_data_seq: 0,
+            chart_data_dirty: false,
+            _chart_data_subscription: chart_data_subscription,
             shader_editor,
             shader_status: ShaderCompileStatus::Default,
             shader_compile_seq: 0,
+            shader_compile_pending: false,
             _shader_subscription: shader_subscription,
             wave_hover: None,
             wave_view: TimelineView::default(),
@@ -387,11 +437,25 @@ impl Editor {
         if self.viewport_mode == mode {
             return;
         }
+        let previous = self.viewport_mode;
+        if previous == ViewportMode::ChartData && self.chart_data_dirty {
+            self.apply_chart_data_now(cx);
+        } else if previous == ViewportMode::Shader && self.shader_compile_pending {
+            self.compile_shader_now(cx);
+        }
         self.viewport_mode = mode;
         self.show_wheel = false;
         match mode {
             ViewportMode::Chart => {
                 window.focus(&self.board_focus);
+            }
+            ViewportMode::ChartData => {
+                if self.playtest {
+                    self.playtest = false;
+                    self.preview.restart();
+                }
+                let focus = self.chart_data_editor.read(cx).focus_handle().clone();
+                window.focus(&focus);
             }
             ViewportMode::Shader => {
                 if self.playtest {
@@ -405,13 +469,159 @@ impl Editor {
         cx.notify();
     }
 
-    fn is_shader_editor_focused(&self, window: &Window, cx: &Context<Self>) -> bool {
-        self.viewport_mode == ViewportMode::Shader
-            && self.shader_editor.read(cx).focus_handle().is_focused(window)
+    fn is_code_editor_focused(&self, window: &Window, cx: &Context<Self>) -> bool {
+        match self.viewport_mode {
+            ViewportMode::Chart => false,
+            ViewportMode::ChartData => self.chart_data_editor.read(cx).focus_handle().is_focused(window),
+            ViewportMode::Shader => self.shader_editor.read(cx).focus_handle().is_focused(window),
+        }
+    }
+
+    fn sync_chart_data_editor(&mut self, reset: bool, cx: &mut Context<Self>) {
+        self.chart_data_seq += 1;
+        self.chart_data_dirty = false;
+        self.chart_data_status = ChartDataStatus::Synced;
+        let text = self
+            .chart
+            .as_ref()
+            .map(|chart| chart::format_chart_json(&chart.source))
+            .unwrap_or_default();
+        self.chart_data_editor.update(cx, |editor, cx| {
+            if reset {
+                editor.reset_text(text, cx);
+            } else {
+                editor.sync_text(text, cx);
+            }
+        });
+    }
+
+    fn schedule_chart_data_apply(&mut self, cx: &mut Context<Self>) {
+        self.chart_data_seq += 1;
+        let seq = self.chart_data_seq;
+        let timer = cx.background_executor().timer(Duration::from_millis(350));
+        cx.spawn(async move |editor, cx| {
+            timer.await;
+            let _ = editor.update(cx, |editor, cx| {
+                if editor.chart_data_seq == seq {
+                    editor.apply_chart_data_now(cx);
+                }
+            });
+        })
+        .detach();
+    }
+
+    pub(super) fn apply_chart_data_now(&mut self, cx: &mut Context<Self>) {
+        let Some(current_chart) = &self.chart else {
+            return;
+        };
+        let path = current_chart.path.clone();
+        let text = self.chart_data_editor.read(cx).text().to_owned();
+        self.chart_data_seq += 1;
+        let seq = self.chart_data_seq;
+
+        let parsed: Value = match serde_json::from_str(&text) {
+            Ok(value) => value,
+            Err(error) => {
+                let line = error.line();
+                let column = error.column();
+                self.chart_data_editor
+                    .update(cx, |ed, cx| ed.set_error_line((line > 0).then_some(line), cx));
+                self.chart_data_status =
+                    ChartDataStatus::Error(format!("第 {line} 行第 {column} 列 · {error}").into());
+                cx.notify();
+                return;
+            }
+        };
+        if !parsed.is_object() {
+            self.chart_data_editor
+                .update(cx, |ed, cx| ed.set_error_line(Some(1), cx));
+            self.chart_data_status = ChartDataStatus::Error("谱面数据根节点必须是 JSON 对象".into());
+            cx.notify();
+            return;
+        }
+        if current_chart.source == parsed {
+            self.chart_data_dirty = false;
+            self.chart_data_status = ChartDataStatus::Synced;
+            self.chart_data_editor
+                .update(cx, |ed, cx| ed.set_error_line(None, cx));
+            cx.notify();
+            return;
+        }
+
+        self.chart_data_status = ChartDataStatus::Compiling;
+        let renderer = self.preview.renderer.clone();
+        let previous_selected = self.selected;
+        cx.spawn(async move |editor, cx| {
+            let result = renderer.compile(&parsed, path.as_deref()).await;
+            let _ = editor.update(cx, |editor, cx| {
+                if editor.chart_data_seq != seq {
+                    return;
+                }
+                match result {
+                    Ok(steps) => {
+                        let mut chart = Chart::from_source(parsed, path, steps);
+                        chart.title = editor.project_meta.display_title(&chart.title).to_owned();
+                        if let Some(previous) = &editor.chart {
+                            editor.history.record(&previous.source, previous_selected);
+                        }
+                        editor.chart = Some(chart);
+                        let duration = editor.duration();
+                        editor.wave_view.clamp(duration);
+                        if let Some(chart) = &editor.chart {
+                            editor.selected = editor.selected.min(chart.steps.len() - 1);
+                            editor.time = editor.time.min(duration);
+                        }
+                        editor.sync_dirty();
+                        editor.saved = None;
+                        editor.clear_message();
+                        editor.replace_preview_chart(None, cx);
+                        editor.chart_data_dirty = false;
+                        editor.chart_data_status = ChartDataStatus::Applied;
+                        editor
+                            .chart_data_editor
+                            .update(cx, |ed, cx| ed.set_error_line(None, cx));
+                    }
+                    Err(error) => {
+                        editor.chart_data_status =
+                            ChartDataStatus::Error(format!("谱面编译失败 · {error}").into());
+                    }
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+        cx.notify();
+    }
+
+    pub(super) fn format_chart_data(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.chart.is_none() {
+            return;
+        }
+        let text = self.chart_data_editor.read(cx).text().to_owned();
+        match serde_json::from_str::<Value>(&text) {
+            Ok(value) => {
+                let formatted = chart::format_chart_json(&value);
+                self.chart_data_editor
+                    .update(cx, |ed, cx| ed.replace_all(&formatted, cx));
+                self.apply_chart_data_now(cx);
+            }
+            Err(error) => {
+                let line = error.line();
+                let column = error.column();
+                self.chart_data_editor
+                    .update(cx, |ed, cx| ed.set_error_line((line > 0).then_some(line), cx));
+                self.chart_data_status =
+                    ChartDataStatus::Error(format!("第 {line} 行第 {column} 列 · {error}").into());
+            }
+        }
+        let focus = self.chart_data_editor.read(cx).focus_handle().clone();
+        window.focus(&focus);
+        cx.notify();
     }
 
     fn schedule_shader_compile(&mut self, cx: &mut Context<Self>) {
         self.shader_compile_seq += 1;
+        self.shader_compile_pending = true;
         let seq = self.shader_compile_seq;
         let timer = cx.background_executor().timer(Duration::from_millis(280));
         cx.spawn(async move |editor, cx| {
@@ -429,6 +639,7 @@ impl Editor {
         let source = self.shader_editor.read(cx).text().to_owned();
         let line_count = self.shader_editor.read(cx).line_count();
         self.shader_compile_seq += 1;
+        self.shader_compile_pending = false;
         let seq = self.shader_compile_seq;
 
         let is_empty = source.trim().is_empty();
@@ -527,7 +738,7 @@ impl Editor {
 
     pub(super) fn insert_shader_template(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.shader_editor.update(cx, |se, cx| {
-            se.replace_all(shader_editor::DEFAULT_BACKGROUND_TEMPLATE, cx);
+            se.replace_all(code_editor::DEFAULT_BACKGROUND_TEMPLATE, cx);
         });
         self.compile_shader_now(cx);
         let focus = self.shader_editor.read(cx).focus_handle().clone();
@@ -553,6 +764,10 @@ impl Editor {
     fn focus_active_viewport(&self, window: &mut Window, cx: &Context<Self>) {
         match self.viewport_mode {
             ViewportMode::Chart => window.focus(&self.board_focus),
+            ViewportMode::ChartData => {
+                let focus = self.chart_data_editor.read(cx).focus_handle().clone();
+                window.focus(&focus);
+            }
             ViewportMode::Shader => {
                 let focus = self.shader_editor.read(cx).focus_handle().clone();
                 window.focus(&focus);
@@ -592,6 +807,7 @@ impl Editor {
                     .unwrap_or("未命名谱面");
                 chart.title = self.project_meta.display_title(fallback).to_owned();
             }
+            self.sync_chart_data_editor(false, cx);
             self.project_dirty = true;
             self.sync_dirty();
             self.saved = None;
@@ -666,6 +882,7 @@ impl Editor {
                         {
                             settings.insert("song_filename".into(), Value::String(filename.clone()));
                         }
+                        editor.sync_chart_data_editor(false, cx);
                         editor.tracks = tracks.into();
                         editor.muted_tracks = vec![false; editor.tracks.len()];
                         editor.track_generation += 1;
@@ -707,6 +924,7 @@ impl Editor {
         {
             settings.insert("song_filename".into(), Value::String(String::new()));
         }
+        self.sync_chart_data_editor(false, cx);
         self.tracks = Arc::from([]);
         self.muted_tracks.clear();
         self.track_generation += 1;
@@ -889,7 +1107,9 @@ impl Editor {
         self.chart = Some(loaded.chart);
         window.set_window_title(&self.window_title());
         self.replace_preview_chart(Some(window), cx);
+        self.sync_chart_data_editor(true, cx);
         self.shader_compile_seq += 1;
+        self.shader_compile_pending = false;
         let shader_text = loaded.shader.unwrap_or_default();
         self.shader_editor.update(cx, |se, cx| {
             se.reset_text(shader_text, cx);
@@ -937,6 +1157,7 @@ impl Editor {
         self.show_wheel = false;
         self.metadata_form = None;
         self.shader_compile_seq += 1;
+        self.shader_compile_pending = false;
         self.pause();
         let picker = (!new && path.is_none()).then(|| {
             cx.prompt_for_paths(picker_options(
@@ -1673,6 +1894,7 @@ impl Editor {
                             None
                         };
                         editor.chart = Some(chart);
+                        editor.sync_chart_data_editor(false, cx);
                         let duration = editor.duration();
                         editor.wave_view.clamp(duration);
                         editor.sync_dirty();
@@ -1738,7 +1960,7 @@ impl Editor {
             }
             return;
         }
-        if self.is_shader_editor_focused(window, cx) {
+        if self.is_code_editor_focused(window, cx) {
             if (modifiers.control || modifiers.platform) && !modifiers.alt {
                 match key {
                     "n" if !event.is_held && !modifiers.shift => {
@@ -1839,7 +2061,7 @@ impl Editor {
     }
 
     fn key_up(&mut self, event: &KeyUpEvent, _: &mut Window, cx: &mut Context<Self>) {
-        if self.is_reloading() || self.viewport_mode == ViewportMode::Shader {
+        if self.is_reloading() || self.viewport_mode != ViewportMode::Chart {
             return;
         }
         if self.playtest
