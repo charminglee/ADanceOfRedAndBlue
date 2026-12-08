@@ -5,6 +5,7 @@ mod board;
 mod chart;
 mod convert;
 mod editor;
+mod mcp;
 mod preview;
 mod project;
 mod stems;
@@ -57,6 +58,9 @@ fn main() {
             };
             cx.open_window(options, |window, cx| {
                 let editor = cx.new(|cx| editor::Editor::new(window, cx));
+                if let Err(error) = mcp::start(editor.clone(), window, cx) {
+                    eprintln!("启动内置 MCP 服务失败 · {error}");
+                }
                 if let Some(path) = input.or_else(editor::state::last_chart) {
                     editor.update(cx, |editor, cx| editor.open_path(path, window, cx));
                 }

@@ -14,7 +14,7 @@ use gpui::{
 
 use crate::theme::{self, rect, scaled, tone, ui};
 
-pub(super) const DEFAULT_BACKGROUND_TEMPLATE: &str = "\
+pub(crate) const DEFAULT_BACKGROUND_TEMPLATE: &str = "\
 // 背景着色器写法与 src/rp/shaders/glsl/adrb_bg_*.h 相同。
 // uv 为屏幕坐标，world 为棋盘世界坐标，songTime 为原曲秒数。
 vec3 drawBackground_custom(vec2 uv, highp vec2 world, highp float songTime) {

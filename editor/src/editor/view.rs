@@ -17,6 +17,7 @@ use super::{
 use crate::{
     board::{self, DIRECTIONS},
     chart::timecode,
+    mcp::McpState,
     theme::{self, icon, rect, scaled, tone, ui},
     timeline,
 };
@@ -249,6 +250,7 @@ impl Editor {
             .child(logo)
             .child(title_menu)
             .child(drag_area)
+            .child(self.mcp_status_badge(cx))
             .child(
                 div()
                     .flex()
@@ -346,6 +348,122 @@ impl Editor {
         {
             bar.pr(ui(12.0))
         }
+    }
+
+    fn mcp_status_badge(&self, cx: &mut Context<Self>) -> Stateful<Div> {
+        let copied = self.mcp_copied_at.is_some();
+        let (dot_color, bg_color, border_color, text_color, label, tip_title, tip_detail, clickable) =
+            match &self.mcp_state {
+                McpState::Starting => (
+                    theme::MUTED,
+                    tone(theme::CARD, 1.0),
+                    tone(theme::BORDER, 1.0),
+                    theme::MUTED,
+                    SharedString::from("MCP 启动中"),
+                    SharedString::from("内置 MCP 服务正在启动"),
+                    None,
+                    false,
+                ),
+                McpState::Error(error) => (
+                    theme::ERROR,
+                    tone(theme::ERROR, 0.12),
+                    tone(theme::ERROR, 0.38),
+                    theme::ERROR,
+                    SharedString::from("MCP 异常"),
+                    SharedString::from("内置 MCP 服务启动失败"),
+                    Some(SharedString::from(error.clone())),
+                    false,
+                ),
+                McpState::Listening {
+                    port,
+                    endpoint,
+                    agents,
+                } => {
+                    if let Some(first) = agents.first() {
+                        let short_label = if copied {
+                            "已复制 MCP 地址".to_owned()
+                        } else if agents.len() == 1 {
+                            format!("MCP · {}", first.name)
+                        } else {
+                            format!("MCP · {} +{}", first.name, agents.len() - 1)
+                        };
+                        let names = agents
+                            .iter()
+                            .map(|agent| agent.name.as_str())
+                            .collect::<Vec<_>>()
+                            .join("、");
+                        let detail = match agents.last().and_then(|a| a.last_tool.as_deref()) {
+                            Some(tool) => format!("{endpoint} · 最近调用 {tool}（点击复制）"),
+                            None => format!("{endpoint}（点击复制地址）"),
+                        };
+                        (
+                            theme::GREEN,
+                            tone(theme::GREEN, 0.12),
+                            tone(theme::GREEN, 0.36),
+                            theme::BRIGHT,
+                            SharedString::from(short_label),
+                            SharedString::from(format!("已连接 Agent：{names}")),
+                            Some(SharedString::from(detail)),
+                            true,
+                        )
+                    } else {
+                        let short_label = if copied {
+                            "已复制 MCP 地址".to_owned()
+                        } else {
+                            format!("MCP: {port}")
+                        };
+                        (
+                            theme::ORB_BLUE,
+                            tone(theme::CARD, 1.0),
+                            tone(theme::BORDER, 1.0),
+                            theme::MUTED,
+                            SharedString::from(short_label),
+                            SharedString::from("MCP 已就绪，等待 Agent 连接"),
+                            Some(SharedString::from(format!("{endpoint}（点击复制地址）"))),
+                            true,
+                        )
+                    }
+                }
+            };
+
+        div()
+            .id("mcp-status-badge")
+            .flex()
+            .flex_shrink_0()
+            .h(ui(24.0))
+            .max_w(ui(210.0))
+            .items_center()
+            .gap(ui(6.0))
+            .px(ui(8.0))
+            .rounded(px(theme::RADIUS))
+            .border_1()
+            .border_color(border_color)
+            .bg(bg_color)
+            .when(clickable, |badge| {
+                badge
+                    .cursor_pointer()
+                    .hover(|style| style.bg(rgb(theme::HOVER)))
+                    .active(|style| style.bg(rgb(theme::PRESSED)))
+                    .on_click(cx.listener(|editor, _, _, cx| editor.copy_mcp_endpoint(cx)))
+            })
+            .tooltip(dynamic_tooltip(tip_title, tip_detail))
+            .child(
+                div()
+                    .size(ui(6.0))
+                    .flex_shrink_0()
+                    .rounded_full()
+                    .bg(rgb(dot_color)),
+            )
+            .child(
+                div()
+                    .truncate()
+                    .min_w_0()
+                    .font_family(theme::MONO)
+                    .text_size(ui(11.0))
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(rgb(text_color))
+                    .child(label),
+            )
     }
 
     fn recent_menu_overlay(&self, window: &Window, cx: &mut Context<Self>) -> Option<Stateful<Div>> {
@@ -2340,8 +2458,8 @@ fn caption(symbol: &'static str, hover: u32) -> Stateful<Div> {
 }
 
 struct Tooltip {
-    label: &'static str,
-    shortcut: Option<&'static str>,
+    label: SharedString,
+    shortcut: Option<SharedString>,
 }
 
 impl Render for Tooltip {
@@ -2361,8 +2479,8 @@ impl Render for Tooltip {
                 .font_family(theme::FONT)
                 .text_size(ui(11.5))
                 .whitespace_nowrap()
-                .child(div().text_color(rgb(theme::BRIGHT)).child(self.label))
-                .when_some(self.shortcut, |tip, shortcut| {
+                .child(div().text_color(rgb(theme::BRIGHT)).child(self.label.clone()))
+                .when_some(self.shortcut.clone(), |tip, shortcut| {
                     tip.child(div().text_color(rgb(theme::MUTED)).child(shortcut))
                 }),
         )
@@ -2373,5 +2491,26 @@ fn tooltip(
     label: &'static str,
     shortcut: Option<&'static str>,
 ) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
-    move |_, cx| cx.new(|_| Tooltip { label, shortcut }).into()
+    move |_, cx| {
+        cx.new(|_| Tooltip {
+            label: label.into(),
+            shortcut: shortcut.map(Into::into),
+        })
+        .into()
+    }
+}
+
+fn dynamic_tooltip(
+    label: SharedString,
+    detail: Option<SharedString>,
+) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
+    move |_, cx| {
+        let label = label.clone();
+        let detail = detail.clone();
+        cx.new(|_| Tooltip {
+            label,
+            shortcut: detail,
+        })
+        .into()
+    }
 }

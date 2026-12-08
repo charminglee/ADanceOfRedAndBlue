@@ -7,9 +7,9 @@ use std::{
 };
 
 use gpui::{
-    AppContext, Bounds, Context, Entity, FocusHandle, KeyDownEvent, KeyUpEvent, MouseMoveEvent,
-    MouseUpEvent, PathPromptOptions, Pixels, Point, PromptButton, PromptLevel, SharedString, Size,
-    Subscription, Window, px,
+    AppContext, Bounds, ClipboardItem, Context, Entity, FocusHandle, KeyDownEvent, KeyUpEvent,
+    MouseMoveEvent, MouseUpEvent, PathPromptOptions, Pixels, Point, PromptButton, PromptLevel,
+    SharedString, Size, Subscription, Window, px,
 };
 use serde_json::Value;
 
@@ -23,8 +23,9 @@ use crate::{
 };
 
 mod board_preview;
-mod code_editor;
+pub(crate) mod code_editor;
 mod history;
+pub(crate) mod mcp_api;
 mod metadata_modal;
 mod reload;
 pub(crate) mod state;
@@ -183,19 +184,19 @@ enum Job {
     Shader,
 }
 
-struct LoadedProject {
-    chart: Chart,
-    metadata: ProjectMetadata,
-    audio: Option<EmbeddedAudio>,
-    shader: Option<String>,
-    shader_result: Result<Option<String>, String>,
-    tracks: Vec<Track>,
-    auto_separate: Option<PathBuf>,
-    warning: Option<String>,
-    saved: bool,
-    suggested_dir: Option<PathBuf>,
-    suggested_stem: Option<String>,
-    recent_path: Option<PathBuf>,
+pub(crate) struct LoadedProject {
+    pub(crate) chart: Chart,
+    pub(crate) metadata: ProjectMetadata,
+    pub(crate) audio: Option<EmbeddedAudio>,
+    pub(crate) shader: Option<String>,
+    pub(crate) shader_result: Result<Option<String>, String>,
+    pub(crate) tracks: Vec<Track>,
+    pub(crate) auto_separate: Option<PathBuf>,
+    pub(crate) warning: Option<String>,
+    pub(crate) saved: bool,
+    pub(crate) suggested_dir: Option<PathBuf>,
+    pub(crate) suggested_stem: Option<String>,
+    pub(crate) recent_path: Option<PathBuf>,
 }
 
 #[derive(Clone, Copy)]
@@ -269,6 +270,8 @@ pub struct Editor {
     logo_hover_t: f32,
     logo_hover_at: Option<Instant>,
     reload: Option<reload::ReloadState>,
+    mcp_state: crate::mcp::McpState,
+    mcp_copied_at: Option<Instant>,
     message: Option<SharedString>,
 }
 
@@ -405,8 +408,31 @@ impl Editor {
             logo_hover_t: 0.0,
             logo_hover_at: None,
             reload: None,
+            mcp_state: crate::mcp::McpState::Starting,
+            mcp_copied_at: None,
             message,
         }
+    }
+
+    pub(super) fn copy_mcp_endpoint(&mut self, cx: &mut Context<Self>) {
+        let Some(endpoint) = self.mcp_state.endpoint().map(str::to_owned) else {
+            return;
+        };
+        cx.write_to_clipboard(ClipboardItem::new_string(endpoint));
+        let copied_at = Instant::now();
+        self.mcp_copied_at = Some(copied_at);
+        let timer = cx.background_executor().timer(Duration::from_millis(1400));
+        cx.spawn(async move |editor, cx| {
+            timer.await;
+            let _ = editor.update(cx, |editor, cx| {
+                if editor.mcp_copied_at == Some(copied_at) {
+                    editor.mcp_copied_at = None;
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+        cx.notify();
     }
 
     fn set_error(&mut self, text: impl Into<SharedString>) {
