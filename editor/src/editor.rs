@@ -1428,8 +1428,16 @@ impl Editor {
         .detach();
     }
 
+    pub(super) fn can_save(&self) -> bool {
+        self.dirty
+            || self
+                .chart
+                .as_ref()
+                .is_some_and(|chart| !chart.path.as_deref().is_some_and(chart::is_adrb_project))
+    }
+
     fn save(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if !self.dirty {
+        if !self.can_save() {
             return;
         }
         self.save_chart(false, window, cx);
@@ -1444,7 +1452,10 @@ impl Editor {
             return;
         }
         let Some(chart) = &self.chart else { return };
-        let direct_path = (!save_as).then(|| chart.path.clone()).flatten();
+        let direct_path = (!save_as)
+            .then(|| chart.path.clone())
+            .flatten()
+            .filter(|path| chart::is_adrb_project(path));
         let picker = if direct_path.is_none() {
             let directory = chart
                 .path
@@ -1468,7 +1479,6 @@ impl Editor {
         let audio = self.project_audio.clone();
         let shader_text = self.shader_editor.read(cx).text().to_owned();
         let shader = (!shader_text.trim().is_empty()).then_some(shader_text);
-        let renderer = self.preview.renderer.clone();
         let background = cx.background_executor().clone();
         self.job = Some(Job::Save);
         self.show_wheel = false;
@@ -1480,46 +1490,25 @@ impl Editor {
                     Ok(Some(path))
                 } else {
                     match picker.expect("save picker").await {
-                        Ok(Ok(path)) => Ok(path.map(ensure_save_extension)),
+                        Ok(Ok(path)) => Ok(path.map(ensure_project_extension)),
                         Ok(Err(error)) => Err(error.to_string()),
                         Err(_) => Err("无法打开保存对话框".into()),
                     }
                 };
                 let result = match target {
                     Ok(Some(path)) => {
-                        if chart::is_adrb_project(&path) {
-                            let project = AdrbProject {
-                                metadata,
-                                chart: source,
-                                audio,
-                                shader,
-                            };
-                            background
-                                .spawn(async move {
-                                    project.write(&path)?;
-                                    Ok(Some(path))
-                                })
-                                .await
-                        } else if chart::is_py_chart(&path) {
-                            match renderer.format_py(&source).await {
-                                Ok(content) => {
-                                    background
-                                        .spawn(async move {
-                                            chart::write_text(&path, &content)?;
-                                            Ok(Some(path))
-                                        })
-                                        .await
-                                }
-                                Err(error) => Err(error),
-                            }
-                        } else {
-                            background
-                                .spawn(async move {
-                                    chart::write_document(&path, &source)?;
-                                    Ok(Some(path))
-                                })
-                                .await
-                        }
+                        let project = AdrbProject {
+                            metadata,
+                            chart: source,
+                            audio,
+                            shader,
+                        };
+                        background
+                            .spawn(async move {
+                                project.write(&path)?;
+                                Ok(Some(path))
+                            })
+                            .await
                     }
                     Ok(None) => Ok(None),
                     Err(error) => Err(error),
@@ -2352,11 +2341,15 @@ fn default_save_filename(
     format!("{clean}.adrb")
 }
 
-fn ensure_save_extension(path: PathBuf) -> PathBuf {
-    if path.extension().is_none() {
+fn ensure_project_extension(path: PathBuf) -> PathBuf {
+    if chart::is_adrb_project(&path) {
+        path
+    } else if path.extension().is_none() {
         path.with_extension("adrb")
     } else {
-        path
+        let mut name = path.into_os_string();
+        name.push(".adrb");
+        PathBuf::from(name)
     }
 }
 
@@ -2408,9 +2401,31 @@ fn find_release_script() -> Option<PathBuf> {
 
 #[cfg(test)]
 mod tests {
+    use std::path::PathBuf;
+
     use gpui::{point, px, size};
 
-    use super::{PanelSizes, Split};
+    use super::{PanelSizes, Split, ensure_project_extension};
+
+    #[test]
+    fn ensures_adrb_extension_for_all_saved_paths() {
+        assert_eq!(
+            ensure_project_extension(PathBuf::from("demo.adrb")),
+            PathBuf::from("demo.adrb")
+        );
+        assert_eq!(
+            ensure_project_extension(PathBuf::from("demo.ADRB")),
+            PathBuf::from("demo.ADRB")
+        );
+        assert_eq!(
+            ensure_project_extension(PathBuf::from("demo")),
+            PathBuf::from("demo.adrb")
+        );
+        assert_eq!(
+            ensure_project_extension(PathBuf::from("demo.py")),
+            PathBuf::from("demo.py.adrb")
+        );
+    }
 
     #[test]
     fn panel_sizes_clamp_and_resize_along_each_axis() {

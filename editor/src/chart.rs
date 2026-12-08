@@ -1,7 +1,6 @@
 use std::{
     collections::BTreeMap,
     fs,
-    io::{BufWriter, Write},
     path::{Path, PathBuf},
     sync::Arc,
 };
@@ -375,41 +374,6 @@ pub fn accepts_drop(path: &Path) -> bool {
                 || ext.eq_ignore_ascii_case("txt")
                 || ext.eq_ignore_ascii_case("py")
         })
-}
-
-pub fn write_text(path: &Path, content: &str) -> Result<(), String> {
-    let directory = path
-        .parent()
-        .filter(|p| !p.as_os_str().is_empty())
-        .unwrap_or(Path::new("."));
-    (|| -> gpui::Result<()> {
-        let mut file = tempfile::NamedTempFile::new_in(directory)?;
-        file.as_file_mut().write_all(content.as_bytes())?;
-        file.as_file().sync_all()?;
-        file.persist(path)?;
-        Ok(())
-    })()
-    .map_err(|error| error.to_string())
-}
-
-pub fn write_document(path: &Path, source: &Value) -> Result<(), String> {
-    let directory = path
-        .parent()
-        .filter(|p| !p.as_os_str().is_empty())
-        .unwrap_or(Path::new("."));
-    (|| -> gpui::Result<()> {
-        let mut file = tempfile::NamedTempFile::new_in(directory)?;
-        {
-            let mut output = BufWriter::new(file.as_file_mut());
-            serde_json::to_writer_pretty(&mut output, source)?;
-            output.write_all(b"\n")?;
-            output.flush()?;
-        }
-        file.as_file().sync_all()?;
-        file.persist(path)?;
-        Ok(())
-    })()
-    .map_err(|error| error.to_string())
 }
 
 pub fn timecode(seconds: f64) -> String {

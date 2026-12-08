@@ -287,7 +287,7 @@ impl Editor {
                             } else {
                                 ButtonStyle::Outline
                             },
-                            ready && self.dirty,
+                            ready && self.can_save(),
                             cx.listener(|editor, _, window, cx| editor.save(window, cx)),
                         )
                         .tooltip(tooltip(
