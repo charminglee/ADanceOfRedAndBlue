@@ -1,14 +1,18 @@
 use std::{
     path::{Path, PathBuf},
     sync::Arc,
+    time::Instant,
 };
 
-use glow::{HasContext, NativeTexture, NativeUniformLocation, PixelPackData, PixelUnpackData};
+use glow::{
+    HasContext, NativeBuffer, NativeFence, NativeTexture, NativeUniformLocation, PixelPackData,
+    PixelUnpackData,
+};
 use gpui::RenderImage;
 use image::{Frame, ImageReader, RgbaImage};
 
 use super::{
-    Atlas, context,
+    Atlas, FrameOutput, ViewCamera, context,
     post_process::{FrameEffects, PostProcess, TargetTexture},
     shader,
 };
@@ -76,6 +80,97 @@ impl ProgramBindings {
     }
 }
 
+fn allocate_uninit_rgba_buffer(byte_len: usize) -> Vec<u8> {
+    let mut buffer = Vec::with_capacity(byte_len);
+    // 调用方会通过 OpenGL read_pixels 或 ptr::copy_nonoverlapping 完整覆盖全部字节。
+    #[allow(clippy::uninit_vec)]
+    unsafe {
+        buffer.set_len(byte_len);
+    }
+    buffer
+}
+
+struct PendingReadback {
+    generation: u64,
+    pbo_index: usize,
+    size: [u32; 2],
+    camera: ViewCamera,
+    started: Instant,
+    sync: Option<NativeFence>,
+}
+
+struct PboReadback {
+    buffers: Option<[NativeBuffer; 2]>,
+    size: [u32; 2],
+    write_index: usize,
+    pending: Option<PendingReadback>,
+}
+
+impl Default for PboReadback {
+    fn default() -> Self {
+        Self {
+            buffers: None,
+            size: [0, 0],
+            write_index: 0,
+            pending: None,
+        }
+    }
+}
+
+impl PboReadback {
+    fn ensure_buffers(&mut self, gl: &glow::Context, size: [u32; 2]) -> Result<[NativeBuffer; 2], String> {
+        let byte_len = size[0] as usize * size[1] as usize * 4;
+        let byte_len_i32 = i32::try_from(byte_len).map_err(|_| "预览帧像素尺寸过大".to_owned())?;
+        let buffers = match self.buffers {
+            Some(buffers) => buffers,
+            None => unsafe {
+                let first = gl.create_buffer()?;
+                let second = match gl.create_buffer() {
+                    Ok(second) => second,
+                    Err(error) => {
+                        gl.delete_buffer(first);
+                        return Err(error);
+                    }
+                };
+                self.buffers = Some([first, second]);
+                [first, second]
+            },
+        };
+        if self.size != size {
+            unsafe {
+                for buffer in buffers {
+                    gl.bind_buffer(glow::PIXEL_PACK_BUFFER, Some(buffer));
+                    gl.buffer_data_size(glow::PIXEL_PACK_BUFFER, byte_len_i32, glow::STREAM_READ);
+                }
+                gl.bind_buffer(glow::PIXEL_PACK_BUFFER, None);
+            }
+            self.size = size;
+            self.write_index = 0;
+        }
+        Ok(buffers)
+    }
+
+    fn delete(&mut self, gl: &glow::Context) {
+        if let Some(pending) = self.pending.take()
+            && let Some(sync) = pending.sync
+        {
+            unsafe {
+                gl.delete_sync(sync);
+            }
+        }
+        if let Some(buffers) = self.buffers.take() {
+            unsafe {
+                gl.bind_buffer(glow::PIXEL_PACK_BUFFER, None);
+                for buffer in buffers {
+                    gl.delete_buffer(buffer);
+                }
+            }
+        }
+        self.size = [0, 0];
+        self.write_index = 0;
+    }
+}
+
 pub struct Gpu {
     gl: glow::Context,
     _context: context::PreviewContext,
@@ -89,6 +184,8 @@ pub struct Gpu {
     shader_directory: PathBuf,
     shader_cache: PathBuf,
     post_process: Option<PostProcess>,
+    board_state_dirty: bool,
+    pbo: PboReadback,
     max_size: u32,
 }
 
@@ -168,6 +265,8 @@ impl Gpu {
                 shader_directory,
                 shader_cache: cache.to_path_buf(),
                 post_process: None,
+                board_state_dirty: true,
+                pbo: PboReadback::default(),
                 max_size,
             })
         }
@@ -181,6 +280,8 @@ impl Gpu {
         &mut self,
         source: Option<&str>,
     ) -> Result<Option<String>, String> {
+        self.discard_stream_pending();
+        self.board_state_dirty = true;
         let custom = source.filter(|code| !code.trim().is_empty());
         unsafe {
             while self.gl.get_error() != glow::NO_ERROR {}
@@ -224,6 +325,8 @@ impl Gpu {
     }
 
     pub fn upload(&mut self, atlas: &Atlas, rgb: &[u8]) -> Result<(), String> {
+        self.discard_stream_pending();
+        self.board_state_dirty = true;
         let layout = AtlasLayout {
             size: atlas.size,
             limits: atlas.limits,
@@ -267,6 +370,203 @@ impl Gpu {
         ]
     }
 
+    pub fn discard_stream_pending(&mut self) {
+        if let Some(pending) = self.pbo.pending.take()
+            && let Some(sync) = pending.sync
+        {
+            unsafe {
+                self.gl.delete_sync(sync);
+            }
+        }
+        unsafe {
+            self.gl.bind_buffer(glow::PIXEL_PACK_BUFFER, None);
+        }
+    }
+
+    pub fn has_stream_pending(&self) -> bool {
+        self.pbo.pending.is_some()
+    }
+
+    fn draw_board_to_target(
+        &mut self,
+        size: [u32; 2],
+        time: f64,
+        song_time: f32,
+        words: [[f32; 4]; 4],
+        effects: &FrameEffects,
+    ) -> Result<(), String> {
+        let gl = &self.gl;
+        if !effects.is_empty() && self.post_process.is_none() {
+            self.post_process = Some(PostProcess::new(
+                gl,
+                &self.shader_directory,
+                &self.shader_cache,
+            )?);
+            self.board_state_dirty = true;
+        }
+        let resized = self.color.attach(gl, size, self.board_state_dirty)?;
+        let need_bind = self.board_state_dirty || resized;
+        let active = self.active_program();
+        unsafe {
+            if need_bind {
+                // 后处理或上传图集后会改写程序或纹理槽，回到棋盘前重新绑定它的程序与图集。
+                gl.use_program(Some(active.program));
+                for (slot, texture) in self.textures.into_iter().enumerate() {
+                    gl.active_texture(glow::TEXTURE0 + slot as u32);
+                    gl.bind_texture(glow::TEXTURE_2D, Some(texture));
+                }
+            }
+            gl.uniform_1_f32(active.clock.as_ref(), time.rem_euclid(210.0) as f32);
+            gl.uniform_1_f32(active.custom_bg_time.as_ref(), song_time);
+            for (location, word) in active.uniforms.iter().zip(words) {
+                gl.uniform_4_f32_slice(location.as_ref(), &word);
+            }
+            gl.draw_arrays(glow::TRIANGLES, 0, 3);
+        }
+        self.board_state_dirty = false;
+        if !effects.is_empty()
+            && let Some(post_process) = &mut self.post_process
+        {
+            post_process.render(gl, &mut self.color, size, effects)?;
+            self.board_state_dirty = true;
+        }
+        Ok(())
+    }
+
+    fn read_pbo_slot(&self, pending: &PendingReadback) -> Result<Vec<u8>, String> {
+        let gl = &self.gl;
+        let buffers = self
+            .pbo
+            .buffers
+            .ok_or_else(|| "PBO 读回缓冲尚未初始化".to_owned())?;
+        let buffer = buffers[pending.pbo_index];
+        let [width, height] = pending.size;
+        let byte_len = width as usize * height as usize * 4;
+        let byte_len_i32 = i32::try_from(byte_len).map_err(|_| "预览帧像素尺寸过大".to_owned())?;
+        unsafe {
+            if let Some(sync) = pending.sync {
+                let wait = gl.client_wait_sync(sync, glow::SYNC_FLUSH_COMMANDS_BIT, 1_000_000_000);
+                gl.delete_sync(sync);
+                if wait == glow::WAIT_FAILED {
+                    gl.bind_buffer(glow::PIXEL_PACK_BUFFER, None);
+                    return Err("等待 GPU 预览帧同步失败".to_owned());
+                }
+            }
+            gl.bind_buffer(glow::PIXEL_PACK_BUFFER, Some(buffer));
+            let ptr = gl.map_buffer_range(
+                glow::PIXEL_PACK_BUFFER,
+                0,
+                byte_len_i32,
+                glow::MAP_READ_BIT,
+            );
+            if ptr.is_null() {
+                gl.bind_buffer(glow::PIXEL_PACK_BUFFER, None);
+                return Err("映射 PBO 预览帧像素失败".to_owned());
+            }
+            let mut pixels = allocate_uninit_rgba_buffer(byte_len);
+            std::ptr::copy_nonoverlapping(ptr, pixels.as_mut_ptr(), byte_len);
+            gl.unmap_buffer(glow::PIXEL_PACK_BUFFER);
+            gl.bind_buffer(glow::PIXEL_PACK_BUFFER, None);
+            Ok(pixels)
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn submit_stream_frame(
+        &mut self,
+        generation: u64,
+        size: [u32; 2],
+        time: f64,
+        song_time: f32,
+        words: [[f32; 4]; 4],
+        effects: &FrameEffects,
+        camera: ViewCamera,
+        started: Instant,
+    ) -> Result<Option<(u64, FrameOutput)>, String> {
+        if self
+            .pbo
+            .pending
+            .as_ref()
+            .is_some_and(|pending| pending.generation != generation || pending.size != size)
+        {
+            self.discard_stream_pending();
+        }
+        self.draw_board_to_target(size, time, song_time, words, effects)?;
+        let [width, height] = size;
+        let buffers = self.pbo.ensure_buffers(&self.gl, size)?;
+        let pbo_index = self.pbo.write_index;
+        let gl = &self.gl;
+        let sync = unsafe {
+            gl.bind_buffer(glow::PIXEL_PACK_BUFFER, Some(buffers[pbo_index]));
+            gl.read_pixels(
+                0,
+                0,
+                width as i32,
+                height as i32,
+                glow::BGRA,
+                glow::UNSIGNED_BYTE,
+                PixelPackData::BufferOffset(0),
+            );
+            let sync = gl.fence_sync(glow::SYNC_GPU_COMMANDS_COMPLETE, 0).ok();
+            gl.flush();
+            gl.bind_buffer(glow::PIXEL_PACK_BUFFER, None);
+            #[cfg(debug_assertions)]
+            {
+                let error = gl.get_error();
+                if error != glow::NO_ERROR {
+                    if let Some(sync) = sync {
+                        gl.delete_sync(sync);
+                    }
+                    return Err(format!("绘制谱面失败 · OpenGL {error:#x}"));
+                }
+            }
+            sync
+        };
+
+        let next = PendingReadback {
+            generation,
+            pbo_index,
+            size,
+            camera,
+            started,
+            sync,
+        };
+        let prev = self.pbo.pending.replace(next);
+        self.pbo.write_index ^= 1;
+
+        let Some(prev) = prev else {
+            return Ok(None);
+        };
+        let pixels = self.read_pbo_slot(&prev)?;
+        let [prev_w, prev_h] = prev.size;
+        let frame = Frame::new(RgbaImage::from_raw(prev_w, prev_h, pixels).unwrap());
+        Ok(Some((
+            prev.generation,
+            FrameOutput {
+                image: Arc::new(RenderImage::new([frame])),
+                camera: prev.camera,
+                render_time: started.elapsed(),
+            },
+        )))
+    }
+
+    pub fn flush_stream_pending(&mut self) -> Result<Option<(u64, FrameOutput)>, String> {
+        let Some(pending) = self.pbo.pending.take() else {
+            return Ok(None);
+        };
+        let pixels = self.read_pbo_slot(&pending)?;
+        let [width, height] = pending.size;
+        let frame = Frame::new(RgbaImage::from_raw(width, height, pixels).unwrap());
+        Ok(Some((
+            pending.generation,
+            FrameOutput {
+                image: Arc::new(RenderImage::new([frame])),
+                camera: pending.camera,
+                render_time: pending.started.elapsed(),
+            },
+        )))
+    }
+
     pub fn render(
         &mut self,
         size: [u32; 2],
@@ -304,36 +604,13 @@ impl Gpu {
         effects: &FrameEffects,
         pixel_format: u32,
     ) -> Result<Vec<u8>, String> {
+        self.discard_stream_pending();
+        self.draw_board_to_target(size, time, song_time, words, effects)?;
         let gl = &self.gl;
         let [width, height] = size;
-        let mut pixels = vec![0; width as usize * height as usize * 4];
-        if !effects.is_empty() && self.post_process.is_none() {
-            self.post_process = Some(PostProcess::new(
-                gl,
-                &self.shader_directory,
-                &self.shader_cache,
-            )?);
-        }
-        self.color.attach(gl, size)?;
-        let active = self.active_program();
+        let mut pixels = allocate_uninit_rgba_buffer(width as usize * height as usize * 4);
         unsafe {
-            // 后处理使用同一组纹理槽，回到棋盘前重新绑定它的图集。
-            gl.use_program(Some(active.program));
-            for (slot, texture) in self.textures.into_iter().enumerate() {
-                gl.active_texture(glow::TEXTURE0 + slot as u32);
-                gl.bind_texture(glow::TEXTURE_2D, Some(texture));
-            }
-            gl.uniform_1_f32(active.clock.as_ref(), time.rem_euclid(210.0) as f32);
-            gl.uniform_1_f32(active.custom_bg_time.as_ref(), song_time);
-            for (location, word) in active.uniforms.iter().zip(words) {
-                gl.uniform_4_f32_slice(location.as_ref(), &word);
-            }
-            gl.draw_arrays(glow::TRIANGLES, 0, 3);
-        }
-        if !effects.is_empty() && let Some(post_process) = &mut self.post_process {
-            post_process.render(gl, &mut self.color, size, effects)?;
-        }
-        unsafe {
+            gl.bind_buffer(glow::PIXEL_PACK_BUFFER, None);
             gl.read_pixels(
                 0,
                 0,
@@ -354,6 +631,7 @@ impl Gpu {
 
 impl Drop for Gpu {
     fn drop(&mut self) {
+        self.pbo.delete(&self.gl);
         if let Some(post_process) = &self.post_process {
             post_process.delete(&self.gl);
         }
@@ -514,5 +792,137 @@ mod tests {
             after_clear.as_bytes(0).unwrap(),
             "清空着色器后应与初始空着色器画面完全一致"
         );
+    }
+
+    #[test]
+    fn double_pbo_stream_matches_synchronous_render_and_resets_cleanly() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        let python = if cfg!(target_os = "windows") {
+            root.join(".venv/Scripts/python.exe")
+        } else {
+            root.join(".venv/bin/python")
+        };
+        let chart_path = root.join("src/bp/adrb_scripts/lib/charts/test_chart12.py");
+        if !python.is_file() || !chart_path.is_file() {
+            return;
+        }
+        let cache = tempdir().unwrap();
+        let mut host = ChartHost::new(&root, &python).expect("start preview host");
+        let mut gpu = Gpu::new(&root, cache.path()).expect("init OpenGL context");
+
+        let source = host.read_py(&chart_path).expect("read test_chart12.py");
+        let (atlas, rgb) = host
+            .compile(source, "test_chart12".into())
+            .expect("compile test_chart12");
+        gpu.upload(&atlas, &rgb).expect("upload atlas");
+
+        let size = [360, 240];
+        let mut expected_frames = Vec::new();
+        let mut payloads = Vec::new();
+        for time in [10.0, 20.0, 30.0] {
+            let payload = host
+                .frame(
+                    FrameRequest {
+                        view: FrameView {
+                            size,
+                            time,
+                            camera: None,
+                            run: 1,
+                            playtest: false,
+                            shader_revision: 0,
+                        },
+                        inputs: Vec::new(),
+                    },
+                    size,
+                )
+                .expect("frame payload");
+            let expected = gpu
+                .render(size, time, payload.song_time, payload.uniforms, &payload.effects)
+                .expect("sync render");
+            expected_frames.push(expected);
+            payloads.push((time, payload));
+        }
+
+        // 第 1 帧进入 PBO0，尚未读回
+        let (t0, p0) = &payloads[0];
+        let r0 = gpu
+            .submit_stream_frame(
+                1,
+                size,
+                *t0,
+                p0.song_time,
+                p0.uniforms,
+                &p0.effects,
+                p0.camera,
+                std::time::Instant::now(),
+            )
+            .expect("submit frame 0");
+        assert!(r0.is_none());
+        assert!(gpu.has_stream_pending());
+
+        // 第 2 帧进入 PBO1，读回第 1 帧
+        let (t1, p1) = &payloads[1];
+        let (gen0, out0) = gpu
+            .submit_stream_frame(
+                1,
+                size,
+                *t1,
+                p1.song_time,
+                p1.uniforms,
+                &p1.effects,
+                p1.camera,
+                std::time::Instant::now(),
+            )
+            .expect("submit frame 1")
+            .expect("should return frame 0");
+        assert_eq!(gen0, 1);
+        assert_eq!(out0.image.as_bytes(0), expected_frames[0].as_bytes(0));
+
+        // 第 3 帧进入 PBO0，读回第 2 帧
+        let (t2, p2) = &payloads[2];
+        let (gen1, out1) = gpu
+            .submit_stream_frame(
+                1,
+                size,
+                *t2,
+                p2.song_time,
+                p2.uniforms,
+                &p2.effects,
+                p2.camera,
+                std::time::Instant::now(),
+            )
+            .expect("submit frame 2")
+            .expect("should return frame 1");
+        assert_eq!(gen1, 1);
+        assert_eq!(out1.image.as_bytes(0), expected_frames[1].as_bytes(0));
+
+        // flush 读回第 3 帧
+        let (gen2, out2) = gpu
+            .flush_stream_pending()
+            .expect("flush frame 2")
+            .expect("should flush frame 2");
+        assert_eq!(gen2, 1);
+        assert_eq!(out2.image.as_bytes(0), expected_frames[2].as_bytes(0));
+        assert!(!gpu.has_stream_pending());
+
+        // 挂起状态被 discard 后，同步 render_rgba 仍需完全正常
+        let _ = gpu
+            .submit_stream_frame(
+                2,
+                size,
+                *t0,
+                p0.song_time,
+                p0.uniforms,
+                &p0.effects,
+                p0.camera,
+                std::time::Instant::now(),
+            )
+            .expect("submit pending before render_rgba");
+        assert!(gpu.has_stream_pending());
+        let rgba = gpu
+            .render_rgba(size, *t1, p1.song_time, p1.uniforms, &p1.effects)
+            .expect("render_rgba after pending stream");
+        assert!(!gpu.has_stream_pending());
+        assert_eq!(rgba.dimensions(), (360, 240));
     }
 }

@@ -1862,11 +1862,13 @@ impl Editor {
                     ))
             }));
         let area = self.areas[Surface::Waves as usize].clone();
+        let track_generation = self.track_generation;
         let tracks = self.tracks.clone();
         let muted_tracks = self.muted_tracks.clone();
         let at = self.time;
         let hover = self.wave_hover;
         let wave_view = self.wave_view;
+        let timeline_cache = self.timeline_cache.clone();
         let waveforms = div()
             .id("waveforms")
             .flex_1()
@@ -1916,12 +1918,14 @@ impl Editor {
                             window,
                             cx,
                             bounds,
+                            track_generation,
                             &tracks,
                             &muted_tracks,
                             duration,
                             at,
                             hover,
                             wave_view,
+                            &mut timeline_cache.borrow_mut(),
                         );
                     },
                 )

@@ -6,9 +6,10 @@ use std::{
 
 use gpui::{Bounds, Context, Pixels, RenderImage, SharedString, Window, point, px, size};
 
-use super::{Editor, Job, Surface};
-use crate::preview::{FrameRequest, FrameView, Preview, ViewCamera};
+use super::{Editor, Job, Surface, ViewportMode};
+use crate::preview::{FrameView, Preview, StreamFrameRequest, ViewCamera};
 
+const MAX_PREVIEW_HALF_HEIGHT: u32 = 540;
 const PERF_WINDOW: Duration = Duration::from_secs(1);
 const PERF_IDLE_TIMEOUT: Duration = Duration::from_millis(700);
 const PERF_REFRESH_INTERVAL: Duration = Duration::from_millis(120);
@@ -140,7 +141,6 @@ pub(super) struct BoardPreview {
     pub camera: Option<ViewCamera>,
     pub error: Option<SharedString>,
     pub perf: PerfStats,
-    pub(super) pending: bool,
     last_view: Option<FrameView>,
     generation: u64,
     run: u64,
@@ -149,8 +149,8 @@ pub(super) struct BoardPreview {
 }
 
 impl BoardPreview {
-    pub fn new(cx: &mut Context<Editor>) -> Self {
-        let (renderer, startup) = Preview::start();
+    pub fn new(window: &mut Window, cx: &mut Context<Editor>) -> Self {
+        let (renderer, startup, stream_rx) = Preview::start();
         cx.spawn(async move |editor, cx| {
             let result = startup
                 .recv()
@@ -167,6 +167,44 @@ impl BoardPreview {
             });
         })
         .detach();
+        let weak_editor = cx.weak_entity();
+        window
+            .spawn(cx, async move |cx| {
+                while let Ok(mut latest) = stream_rx.recv().await {
+                    while let Ok(newer) = stream_rx.try_recv() {
+                        latest = newer;
+                    }
+                    let update_ok = cx.update(|window, app| {
+                        weak_editor
+                            .update(app, |editor, cx| {
+                                let preview = &mut editor.preview;
+                                if preview.generation == latest.generation {
+                                    match latest.result {
+                                        Ok(output) => {
+                                            if let Some(old) = preview.image.replace(output.image) {
+                                                let _ = window.drop_image(old);
+                                            }
+                                            preview.camera = Some(output.camera);
+                                            preview.error = None;
+                                            preview.perf.record(Instant::now(), output.render_time);
+                                            editor.schedule_perf_idle_refresh(cx);
+                                        }
+                                        Err(error) => {
+                                            preview.error =
+                                                Some(format!("谱面预览失败 · {error}").into());
+                                        }
+                                    }
+                                }
+                                cx.notify();
+                            })
+                            .is_ok()
+                    });
+                    if !matches!(update_ok, Ok(true)) {
+                        break;
+                    }
+                }
+            })
+            .detach();
         Self {
             renderer,
             startup: None,
@@ -174,13 +212,16 @@ impl BoardPreview {
             camera: None,
             error: None,
             perf: PerfStats::default(),
-            pending: false,
             last_view: None,
             generation: 0,
             run: 0,
             shader_revision: 0,
             inputs: Vec::new(),
         }
+    }
+
+    pub fn is_busy(&self) -> bool {
+        self.renderer.is_stream_busy()
     }
 
     pub fn bump_shader_revision(&mut self) {
@@ -223,13 +264,14 @@ impl Editor {
         self.preview.perf.reset();
         self.preview.last_view = None;
         self.preview.generation += 1;
+        self.preview.renderer.cancel_stream(self.preview.generation);
         self.preview.restart();
     }
 
-    pub(super) fn update_preview(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.chart.is_none()
+    pub(super) fn update_preview(&mut self, window: &mut Window, _cx: &mut Context<Self>) {
+        if self.viewport_mode != ViewportMode::Chart
+            || self.chart.is_none()
             || !matches!(self.preview.startup, Some(Ok(())))
-            || self.preview.pending
             || matches!(self.job, Some(Job::Open | Job::Edit))
         {
             return;
@@ -238,7 +280,8 @@ impl Editor {
         if height < 1.0 {
             return;
         }
-        let half_height = (height * window.scale_factor() * 0.5).round().max(1.0) as u32;
+        let half_height = ((height * window.scale_factor() * 0.5).round().max(1.0) as u32)
+            .min(MAX_PREVIEW_HALF_HEIGHT);
         let use_mod_camera = self.playtest || self.preview_camera;
         let camera = (!use_mod_camera).then(|| {
             // Map the editor's center to the screen shader's authored-camera origin (0.5, 0.515).
@@ -257,43 +300,13 @@ impl Editor {
         if self.preview.last_view == Some(view) && self.preview.inputs.is_empty() {
             return;
         }
-        let request = FrameRequest {
+        let request = StreamFrameRequest {
+            generation: self.preview.generation,
             view,
             inputs: std::mem::take(&mut self.preview.inputs),
         };
         self.preview.last_view = Some(view);
-        self.preview.pending = true;
-        let generation = self.preview.generation;
-        let renderer = self.preview.renderer.clone();
-        let editor = cx.weak_entity();
-        window
-            .spawn(cx, async move |cx| {
-                let result = renderer.frame(request).await;
-                let _ = cx.update(|window, app| {
-                    let _ = editor.update(app, |editor, cx| {
-                        let preview = &mut editor.preview;
-                        preview.pending = false;
-                        if preview.generation == generation {
-                            match result {
-                                Ok(output) => {
-                                    if let Some(old) = preview.image.replace(output.image) {
-                                        let _ = window.drop_image(old);
-                                    }
-                                    preview.camera = Some(output.camera);
-                                    preview.error = None;
-                                    preview.perf.record(Instant::now(), output.render_time);
-                                    editor.schedule_perf_idle_refresh(cx);
-                                }
-                                Err(error) => {
-                                    preview.error = Some(format!("谱面预览失败 · {error}").into())
-                                }
-                            }
-                        }
-                        cx.notify();
-                    });
-                });
-            })
-            .detach();
+        self.preview.renderer.submit_stream(request);
     }
 }
 

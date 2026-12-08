@@ -29,6 +29,7 @@ impl FrameEffects {
 pub(super) struct TargetTexture {
     texture: NativeTexture,
     size: [u32; 2],
+    attached: bool,
 }
 
 impl TargetTexture {
@@ -43,12 +44,24 @@ impl TargetTexture {
             for parameter in [glow::TEXTURE_WRAP_S, glow::TEXTURE_WRAP_T] {
                 gl.tex_parameter_i32(glow::TEXTURE_2D, parameter, glow::CLAMP_TO_EDGE as i32);
             }
-            Ok(Self { texture, size: [0, 0] })
+            Ok(Self {
+                texture,
+                size: [0, 0],
+                attached: false,
+            })
         }
     }
 
-    pub fn attach(&mut self, gl: &glow::Context, [width, height]: [u32; 2]) -> Result<(), String> {
+    pub fn attach(
+        &mut self,
+        gl: &glow::Context,
+        [width, height]: [u32; 2],
+        force_attach: bool,
+    ) -> Result<bool, String> {
         let resize = self.size != [width, height];
+        if !resize && !force_attach && self.attached {
+            return Ok(false);
+        }
         unsafe {
             if resize {
                 gl.active_texture(glow::TEXTURE3);
@@ -65,13 +78,16 @@ impl TargetTexture {
                     PixelUnpackData::Slice(None),
                 );
             }
-            gl.framebuffer_texture_2d(
-                glow::FRAMEBUFFER,
-                glow::COLOR_ATTACHMENT0,
-                glow::TEXTURE_2D,
-                Some(self.texture),
-                0,
-            );
+            if resize || force_attach || !self.attached {
+                gl.framebuffer_texture_2d(
+                    glow::FRAMEBUFFER,
+                    glow::COLOR_ATTACHMENT0,
+                    glow::TEXTURE_2D,
+                    Some(self.texture),
+                    0,
+                );
+                self.attached = true;
+            }
             if resize {
                 if gl.check_framebuffer_status(glow::FRAMEBUFFER) != glow::FRAMEBUFFER_COMPLETE {
                     return Err("无法创建谱面预览帧缓冲".into());
@@ -80,7 +96,7 @@ impl TargetTexture {
             }
             gl.viewport(0, 0, width as i32, height as i32);
         }
-        Ok(())
+        Ok(resize)
     }
 
     pub fn delete(&self, gl: &glow::Context) {
@@ -116,7 +132,7 @@ impl Pass {
         source: NativeTexture,
         original: Option<NativeTexture>,
     ) -> Result<(), String> {
-        target.attach(gl, size)?;
+        target.attach(gl, size, true)?;
         unsafe {
             gl.use_program(Some(self.program));
             gl.active_texture(glow::TEXTURE0);

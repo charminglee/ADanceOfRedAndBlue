@@ -8,12 +8,12 @@ pub use shader::extract_error_line;
 
 use std::{
     path::{Path, PathBuf},
-    sync::Arc,
+    sync::{Arc, Condvar, Mutex},
     thread,
     time::{Duration, Instant},
 };
 
-use async_channel::{Receiver, Sender};
+use async_channel::{Receiver, Sender, TryRecvError};
 use gpui::RenderImage;
 use image::RgbaImage;
 use serde::{Deserialize, Serialize};
@@ -99,6 +99,92 @@ pub struct FrameRequest {
     pub inputs: Vec<(f64, &'static str, &'static str)>,
 }
 
+pub struct StreamFrameRequest {
+    pub generation: u64,
+    pub view: FrameView,
+    pub inputs: Vec<(f64, &'static str, &'static str)>,
+}
+
+pub struct StreamFrameEvent {
+    pub generation: u64,
+    pub result: Result<FrameOutput, String>,
+}
+
+const STREAM_FLUSH_DELAY: Duration = Duration::from_millis(2);
+
+#[derive(Default)]
+struct StreamState {
+    pending: Option<StreamFrameRequest>,
+    min_generation: u64,
+    control_pending: usize,
+    in_flight: bool,
+    closed: bool,
+}
+
+#[derive(Default)]
+struct StreamMailbox {
+    state: Mutex<StreamState>,
+    wake: Condvar,
+}
+
+impl StreamMailbox {
+    fn submit(&self, request: StreamFrameRequest) {
+        let mut state = self.state.lock().unwrap();
+        if request.generation < state.min_generation {
+            return;
+        }
+        match &mut state.pending {
+            Some(existing) if existing.generation == request.generation => {
+                existing.view = request.view;
+                existing.inputs.extend(request.inputs);
+            }
+            slot => {
+                *slot = Some(request);
+            }
+        }
+        self.wake.notify_one();
+    }
+
+    fn cancel(&self, min_generation: u64) {
+        let mut state = self.state.lock().unwrap();
+        state.min_generation = state.min_generation.max(min_generation);
+        if state
+            .pending
+            .as_ref()
+            .is_some_and(|request| request.generation < state.min_generation)
+        {
+            state.pending = None;
+        }
+        self.wake.notify_one();
+    }
+
+    #[cfg(test)]
+    fn take_pending(&self) -> Option<StreamFrameRequest> {
+        let mut state = self.state.lock().unwrap();
+        let min_generation = state.min_generation;
+        if let Some(request) = state.pending.take()
+            && request.generation >= min_generation
+        {
+            state.in_flight = true;
+            return Some(request);
+        }
+        None
+    }
+
+    fn min_generation(&self) -> u64 {
+        self.state.lock().unwrap().min_generation
+    }
+
+    fn set_in_flight(&self, in_flight: bool) {
+        self.state.lock().unwrap().in_flight = in_flight;
+    }
+
+    fn is_busy(&self) -> bool {
+        let state = self.state.lock().unwrap();
+        state.pending.is_some() || state.in_flight
+    }
+}
+
 enum Command {
     ReadPy(PathBuf, Sender<Result<Value, String>>),
     FormatPy(Value, Sender<Result<String, String>>),
@@ -110,13 +196,29 @@ enum Command {
     RenderRgba(FrameRequest, Sender<Result<RgbaFrameOutput, String>>),
 }
 
+struct PreviewInner {
+    commands: Sender<Command>,
+    mailbox: Arc<StreamMailbox>,
+}
+
+impl Drop for PreviewInner {
+    fn drop(&mut self) {
+        let mut state = self.mailbox.state.lock().unwrap();
+        state.closed = true;
+        self.mailbox.wake.notify_all();
+    }
+}
+
 #[derive(Clone)]
-pub struct Preview(Sender<Command>);
+pub struct Preview(Arc<PreviewInner>);
 
 impl Preview {
-    pub fn start() -> (Self, Receiver<Result<(), String>>) {
+    pub fn start() -> (Self, Receiver<Result<(), String>>, Receiver<StreamFrameEvent>) {
         let (commands, inbox) = async_channel::unbounded();
         let (ready, status) = async_channel::bounded(1);
+        let (stream_tx, stream_rx) = async_channel::unbounded();
+        let mailbox = Arc::new(StreamMailbox::default());
+        let worker_mailbox = Arc::clone(&mailbox);
         thread::spawn(move || {
             let locations = crate::resources::resolve_runtime().map(|runtime| {
                 (runtime.root, runtime.python, runtime.exe_dir.join("cache"))
@@ -135,200 +237,431 @@ impl Preview {
             let mut upload_error = None;
             let mut last_atlas_stats: Option<AtlasStats> = None;
 
-            while let Ok(command) = inbox.recv_blocking() {
-                match command {
-                    Command::ReadPy(path, reply) => {
-                        let result = host
-                            .as_mut()
-                            .map_err(|error| error.clone())
-                            .and_then(|host| host.read_py(&path));
-                        let _ = reply.send_blocking(result);
+            loop {
+                let mut channel_closed = false;
+                loop {
+                    match inbox.try_recv() {
+                        Ok(command) => {
+                            {
+                                let mut state = worker_mailbox.state.lock().unwrap();
+                                state.control_pending = state.control_pending.saturating_sub(1);
+                            }
+                            Self::handle_command(
+                                command,
+                                &mut host,
+                                &mut gpu,
+                                &mut upload_error,
+                                &mut last_atlas_stats,
+                            );
+                        }
+                        Err(TryRecvError::Empty) => break,
+                        Err(TryRecvError::Closed) => {
+                            channel_closed = true;
+                            break;
+                        }
                     }
-                    Command::FormatPy(source, reply) => {
-                        let result = host
-                            .as_mut()
-                            .map_err(|error| error.clone())
-                            .and_then(|host| host.format_py(source));
-                        let _ = reply.send_blocking(result);
+                }
+                if channel_closed {
+                    break;
+                }
+
+                let next_stream = {
+                    let mut state = worker_mailbox.state.lock().unwrap();
+                    if state.closed {
+                        break;
                     }
-                    Command::Compile(source, stem, reply) => {
-                        let result = host
+                    if state.control_pending > 0 {
+                        continue;
+                    }
+                    let min_generation = state.min_generation;
+                    match state.pending.take() {
+                        Some(request) if request.generation >= min_generation => {
+                            state.in_flight = true;
+                            Some(request)
+                        }
+                        _ => None,
+                    }
+                };
+
+                if let Some(request) = next_stream {
+                    let started = Instant::now();
+                    let generation = request.generation;
+                    let view = request.view;
+                    let outcome = (|| {
+                        if let Some(error) = &upload_error {
+                            return Err(error.clone());
+                        }
+                        let output = gpu.as_mut().map_err(|error| error.clone())?;
+                        let size = output.frame_size(view.size);
+                        let payload = host
                             .as_mut()
-                            .map_err(|error| error.clone())
-                            .and_then(|host| host.compile(source, stem))
-                            .map(|(atlas, rgb)| {
-                                last_atlas_stats = Some(atlas.stats());
-                                if let Ok(gpu) = &mut gpu {
-                                    upload_error = gpu.upload(&atlas, &rgb).err();
+                            .map_err(|error| error.clone())?
+                            .frame(
+                                FrameRequest {
+                                    view,
+                                    inputs: request.inputs,
+                                },
+                                size,
+                            )?;
+                        output.submit_stream_frame(
+                            generation,
+                            size,
+                            view.time,
+                            payload.song_time,
+                            payload.uniforms,
+                            &payload.effects,
+                            payload.camera,
+                            started,
+                        )
+                    })();
+                    match outcome {
+                        Ok(Some((frame_gen, output))) => {
+                            if frame_gen >= worker_mailbox.min_generation() {
+                                let _ = stream_tx.try_send(StreamFrameEvent {
+                                    generation: frame_gen,
+                                    result: Ok(output),
+                                });
+                            }
+                        }
+                        Ok(None) => {}
+                        Err(error) => {
+                            if let Ok(output) = &mut gpu {
+                                output.discard_stream_pending();
+                            }
+                            if generation >= worker_mailbox.min_generation() {
+                                let _ = stream_tx.try_send(StreamFrameEvent {
+                                    generation,
+                                    result: Err(error),
+                                });
+                            }
+                        }
+                    }
+                    continue;
+                }
+
+                let has_pending_pbo = gpu.as_ref().is_ok_and(Gpu::has_stream_pending);
+                if has_pending_pbo {
+                    let should_flush = {
+                        let mut state = worker_mailbox.state.lock().unwrap();
+                        let mut remaining = STREAM_FLUSH_DELAY;
+                        while state.pending.is_none() && state.control_pending == 0 && !state.closed
+                        {
+                            let (next_state, wait_result) =
+                                worker_mailbox.wake.wait_timeout(state, remaining).unwrap();
+                            state = next_state;
+                            if wait_result.timed_out() {
+                                break;
+                            }
+                            remaining = Duration::ZERO;
+                        }
+                        state.pending.is_none() && state.control_pending == 0 && !state.closed
+                    };
+                    if should_flush {
+                        let flushed = match &mut gpu {
+                            Ok(output) => output.flush_stream_pending(),
+                            Err(error) => Err(error.clone()),
+                        };
+                        match flushed {
+                            Ok(Some((frame_gen, output))) => {
+                                if frame_gen >= worker_mailbox.min_generation() {
+                                    let _ = stream_tx.try_send(StreamFrameEvent {
+                                        generation: frame_gen,
+                                        result: Ok(output),
+                                    });
                                 }
-                                atlas.steps
-                            });
-                        let _ = reply.send_blocking(result);
-                    }
-                    Command::AtlasStats(reply) => {
-                        let _ = reply.send_blocking(last_atlas_stats);
-                    }
-                    Command::SetBackgroundShader(source, reply) => {
-                        let result = gpu
-                            .as_mut()
-                            .map_err(|error| error.clone())
-                            .and_then(|gpu| gpu.set_background_shader(source.as_deref()));
-                        let _ = reply.send_blocking(result);
-                    }
-                    Command::Frame(request, reply) => {
-                        let started = Instant::now();
-                        let result = (|| {
-                            if let Some(error) = &upload_error {
-                                return Err(error.clone());
                             }
-                            let output = gpu.as_mut().map_err(|error| error.clone())?;
-                            let view = request.view;
-                            let size = output.frame_size(view.size);
-                            let payload = host
-                                .as_mut()
-                                .map_err(|error| error.clone())?
-                                .frame(request, size)?;
-                            let image = output.render(
-                                size,
-                                view.time,
-                                payload.song_time,
-                                payload.uniforms,
-                                &payload.effects,
-                            )?;
-                            Ok(FrameOutput {
-                                image,
-                                camera: payload.camera,
-                                render_time: started.elapsed(),
-                            })
-                        })();
-                        let _ = reply.send_blocking(result);
-                    }
-                    Command::InspectFrame(request, reply) => {
-                        let result = (|| {
-                            let view = request.view;
-                            let size = [view.size[0].max(1), view.size[1].max(1)];
-                            let payload = host
-                                .as_mut()
-                                .map_err(|error| error.clone())?
-                                .frame(request, size)?;
-                            Ok(FrameInspection {
-                                song_time: payload.song_time,
-                                camera: payload.camera,
-                                state: payload.state,
-                                effects: payload.effects,
-                            })
-                        })();
-                        let _ = reply.send_blocking(result);
-                    }
-                    Command::RenderRgba(request, reply) => {
-                        let result = (|| {
-                            if let Some(error) = &upload_error {
-                                return Err(error.clone());
+                            Ok(None) => {}
+                            Err(error) => {
+                                if let Ok(output) = &mut gpu {
+                                    output.discard_stream_pending();
+                                }
+                                let _ = stream_tx.try_send(StreamFrameEvent {
+                                    generation: worker_mailbox.min_generation(),
+                                    result: Err(error),
+                                });
                             }
-                            let output = gpu.as_mut().map_err(|error| error.clone())?;
-                            let view = request.view;
-                            let size = output.frame_size(view.size);
-                            let payload = host
-                                .as_mut()
-                                .map_err(|error| error.clone())?
-                                .frame(request, size)?;
-                            let image = output.render_rgba(
-                                size,
-                                view.time,
-                                payload.song_time,
-                                payload.uniforms,
-                                &payload.effects,
-                            )?;
-                            Ok(RgbaFrameOutput {
-                                image,
-                                camera: payload.camera,
-                                song_time: payload.song_time,
-                            })
-                        })();
-                        let _ = reply.send_blocking(result);
+                        }
+                        worker_mailbox.set_in_flight(false);
                     }
+                    continue;
+                }
+
+                let mut state = worker_mailbox.state.lock().unwrap();
+                state.in_flight = false;
+                while state.pending.is_none() && state.control_pending == 0 && !state.closed {
+                    state = worker_mailbox.wake.wait(state).unwrap();
+                }
+                if state.closed {
+                    break;
                 }
             }
         });
-        (Self(commands), status)
+        (
+            Self(Arc::new(PreviewInner { commands, mailbox })),
+            status,
+            stream_rx,
+        )
+    }
+
+    fn handle_command(
+        command: Command,
+        host: &mut Result<ChartHost, String>,
+        gpu: &mut Result<Gpu, String>,
+        upload_error: &mut Option<String>,
+        last_atlas_stats: &mut Option<AtlasStats>,
+    ) {
+        match command {
+            Command::ReadPy(path, reply) => {
+                let result = host
+                    .as_mut()
+                    .map_err(|error| error.clone())
+                    .and_then(|host| host.read_py(&path));
+                let _ = reply.send_blocking(result);
+            }
+            Command::FormatPy(source, reply) => {
+                let result = host
+                    .as_mut()
+                    .map_err(|error| error.clone())
+                    .and_then(|host| host.format_py(source));
+                let _ = reply.send_blocking(result);
+            }
+            Command::Compile(source, stem, reply) => {
+                let result = host
+                    .as_mut()
+                    .map_err(|error| error.clone())
+                    .and_then(|host| host.compile(source, stem))
+                    .map(|(atlas, rgb)| {
+                        *last_atlas_stats = Some(atlas.stats());
+                        if let Ok(gpu) = gpu.as_mut() {
+                            *upload_error = gpu.upload(&atlas, &rgb).err();
+                        }
+                        atlas.steps
+                    });
+                let _ = reply.send_blocking(result);
+            }
+            Command::AtlasStats(reply) => {
+                let _ = reply.send_blocking(*last_atlas_stats);
+            }
+            Command::SetBackgroundShader(source, reply) => {
+                let result = gpu
+                    .as_mut()
+                    .map_err(|error| error.clone())
+                    .and_then(|gpu| gpu.set_background_shader(source.as_deref()));
+                let _ = reply.send_blocking(result);
+            }
+            Command::Frame(request, reply) => {
+                let started = Instant::now();
+                let result = (|| {
+                    if let Some(error) = upload_error.as_ref() {
+                        return Err(error.clone());
+                    }
+                    let output = gpu.as_mut().map_err(|error| error.clone())?;
+                    let view = request.view;
+                    let size = output.frame_size(view.size);
+                    let payload = host
+                        .as_mut()
+                        .map_err(|error| error.clone())?
+                        .frame(request, size)?;
+                    let image = output.render(
+                        size,
+                        view.time,
+                        payload.song_time,
+                        payload.uniforms,
+                        &payload.effects,
+                    )?;
+                    Ok(FrameOutput {
+                        image,
+                        camera: payload.camera,
+                        render_time: started.elapsed(),
+                    })
+                })();
+                let _ = reply.send_blocking(result);
+            }
+            Command::InspectFrame(request, reply) => {
+                let result = (|| {
+                    let view = request.view;
+                    let size = [view.size[0].max(1), view.size[1].max(1)];
+                    let payload = host
+                        .as_mut()
+                        .map_err(|error| error.clone())?
+                        .frame(request, size)?;
+                    Ok(FrameInspection {
+                        song_time: payload.song_time,
+                        camera: payload.camera,
+                        state: payload.state,
+                        effects: payload.effects,
+                    })
+                })();
+                let _ = reply.send_blocking(result);
+            }
+            Command::RenderRgba(request, reply) => {
+                let result = (|| {
+                    if let Some(error) = upload_error.as_ref() {
+                        return Err(error.clone());
+                    }
+                    let output = gpu.as_mut().map_err(|error| error.clone())?;
+                    let view = request.view;
+                    let size = output.frame_size(view.size);
+                    let payload = host
+                        .as_mut()
+                        .map_err(|error| error.clone())?
+                        .frame(request, size)?;
+                    let image = output.render_rgba(
+                        size,
+                        view.time,
+                        payload.song_time,
+                        payload.uniforms,
+                        &payload.effects,
+                    )?;
+                    Ok(RgbaFrameOutput {
+                        image,
+                        camera: payload.camera,
+                        song_time: payload.song_time,
+                    })
+                })();
+                let _ = reply.send_blocking(result);
+            }
+        }
+    }
+
+    async fn send_command<T>(&self, build: impl FnOnce(Sender<T>) -> Command) -> Result<T, String> {
+        let (reply, response) = async_channel::bounded(1);
+        {
+            let mut state = self.0.mailbox.state.lock().unwrap();
+            state.control_pending += 1;
+        }
+        if self.0.commands.send(build(reply)).await.is_err() {
+            let mut state = self.0.mailbox.state.lock().unwrap();
+            state.control_pending = state.control_pending.saturating_sub(1);
+            return Err("模组预览已退出".to_owned());
+        }
+        self.0.mailbox.wake.notify_one();
+        response.recv().await.map_err(|_| "模组预览已退出".to_owned())
+    }
+
+    pub fn submit_stream(&self, request: StreamFrameRequest) {
+        self.0.mailbox.submit(request);
+    }
+
+    pub fn cancel_stream(&self, min_generation: u64) {
+        self.0.mailbox.cancel(min_generation);
+    }
+
+    pub fn is_stream_busy(&self) -> bool {
+        self.0.mailbox.is_busy()
     }
 
     pub async fn read_py(&self, path: &Path) -> Result<Value, String> {
-        let (reply, response) = async_channel::bounded(1);
-        self.0
-            .send(Command::ReadPy(path.to_path_buf(), reply))
-            .await
-            .map_err(|_| "模组预览已退出")?;
-        response.recv().await.map_err(|_| "模组预览已退出".to_owned())?
+        let path = path.to_path_buf();
+        self.send_command(|reply| Command::ReadPy(path, reply))
+            .await?
     }
 
     pub async fn format_py(&self, source: &Value) -> Result<String, String> {
-        let (reply, response) = async_channel::bounded(1);
-        self.0
-            .send(Command::FormatPy(source.clone(), reply))
-            .await
-            .map_err(|_| "模组预览已退出")?;
-        response.recv().await.map_err(|_| "模组预览已退出".to_owned())?
+        let source = source.clone();
+        self.send_command(|reply| Command::FormatPy(source, reply))
+            .await?
     }
 
     pub async fn atlas_stats(&self) -> Result<Option<AtlasStats>, String> {
-        let (reply, response) = async_channel::bounded(1);
-        self.0
-            .send(Command::AtlasStats(reply))
-            .await
-            .map_err(|_| "模组预览已退出")?;
-        response.recv().await.map_err(|_| "模组预览已退出".to_owned())
+        self.send_command(Command::AtlasStats).await
     }
 
     pub async fn compile(&self, source: &Value, path: Option<&Path>) -> Result<Vec<Step>, String> {
         let stem = path
             .and_then(Path::file_stem)
             .and_then(|stem| stem.to_str())
-            .unwrap_or_default();
-        let (reply, response) = async_channel::bounded(1);
-        self.0
-            .send(Command::Compile(source.clone(), stem.to_owned(), reply))
-            .await
-            .map_err(|_| "模组预览已退出")?;
-        response.recv().await.map_err(|_| "模组预览已退出".to_owned())?
+            .unwrap_or_default()
+            .to_owned();
+        let source = source.clone();
+        self.send_command(|reply| Command::Compile(source, stem, reply))
+            .await?
     }
 
     pub async fn set_background_shader(
         &self,
         source: Option<String>,
     ) -> Result<Option<String>, String> {
-        let (reply, response) = async_channel::bounded(1);
-        self.0
-            .send(Command::SetBackgroundShader(source, reply))
-            .await
-            .map_err(|_| "模组预览已退出")?;
-        response.recv().await.map_err(|_| "模组预览已退出".to_owned())?
+        self.send_command(|reply| Command::SetBackgroundShader(source, reply))
+            .await?
     }
 
+    #[allow(dead_code)]
     pub async fn frame(&self, frame: FrameRequest) -> Result<FrameOutput, String> {
-        let (reply, response) = async_channel::bounded(1);
-        self.0
-            .send(Command::Frame(frame, reply))
-            .await
-            .map_err(|_| "模组预览已退出")?;
-        response.recv().await.map_err(|_| "模组预览已退出".to_owned())?
+        self.send_command(|reply| Command::Frame(frame, reply))
+            .await?
     }
 
     pub async fn inspect_frame(&self, frame: FrameRequest) -> Result<FrameInspection, String> {
-        let (reply, response) = async_channel::bounded(1);
-        self.0
-            .send(Command::InspectFrame(frame, reply))
-            .await
-            .map_err(|_| "模组预览已退出")?;
-        response.recv().await.map_err(|_| "模组预览已退出".to_owned())?
+        self.send_command(|reply| Command::InspectFrame(frame, reply))
+            .await?
     }
 
     pub async fn render_rgba(&self, frame: FrameRequest) -> Result<RgbaFrameOutput, String> {
-        let (reply, response) = async_channel::bounded(1);
-        self.0
-            .send(Command::RenderRgba(frame, reply))
-            .await
-            .map_err(|_| "模组预览已退出")?;
-        response.recv().await.map_err(|_| "模组预览已退出".to_owned())?
+        self.send_command(|reply| Command::RenderRgba(frame, reply))
+            .await?
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{FrameView, StreamFrameRequest, StreamMailbox};
+
+    fn dummy_view(time: f64) -> FrameView {
+        FrameView {
+            size: [1500, 1000],
+            time,
+            camera: None,
+            run: 1,
+            playtest: false,
+            shader_revision: 0,
+        }
+    }
+
+    #[test]
+    fn mailbox_coalesces_view_without_dropping_inputs_and_respects_cancel() {
+        let mailbox = StreamMailbox::default();
+        mailbox.submit(StreamFrameRequest {
+            generation: 1,
+            view: dummy_view(1.0),
+            inputs: vec![(1.0, "Action1", "Down")],
+        });
+        mailbox.submit(StreamFrameRequest {
+            generation: 1,
+            view: dummy_view(1.5),
+            inputs: vec![(1.4, "Action2", "Down")],
+        });
+        assert!(mailbox.is_busy());
+
+        let pending = mailbox.take_pending().expect("pending request");
+        assert_eq!(pending.view.time, 1.5);
+        assert_eq!(
+            pending.inputs,
+            vec![(1.0, "Action1", "Down"), (1.4, "Action2", "Down")]
+        );
+
+        mailbox.submit(StreamFrameRequest {
+            generation: 1,
+            view: dummy_view(2.0),
+            inputs: Vec::new(),
+        });
+        mailbox.cancel(2);
+        assert!(mailbox.take_pending().is_none());
+
+        mailbox.submit(StreamFrameRequest {
+            generation: 1,
+            view: dummy_view(2.5),
+            inputs: Vec::new(),
+        });
+        assert!(mailbox.take_pending().is_none());
+
+        mailbox.submit(StreamFrameRequest {
+            generation: 2,
+            view: dummy_view(0.5),
+            inputs: Vec::new(),
+        });
+        let latest = mailbox.take_pending().expect("new generation request");
+        assert_eq!(latest.generation, 2);
+        assert_eq!(latest.view.time, 0.5);
     }
 }

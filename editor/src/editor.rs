@@ -1,5 +1,5 @@
 use std::{
-    cell::Cell,
+    cell::{Cell, RefCell},
     path::{Path, PathBuf},
     rc::Rc,
     sync::Arc,
@@ -234,6 +234,7 @@ pub struct Editor {
     _shader_subscription: Subscription,
     wave_hover: Option<f32>,
     wave_view: TimelineView,
+    timeline_cache: Rc<RefCell<crate::timeline::TimelineCache>>,
     camera: Camera,
     chart: Option<Chart>,
     project_meta: ProjectMetadata,
@@ -376,6 +377,7 @@ impl Editor {
             _shader_subscription: shader_subscription,
             wave_hover: None,
             wave_view: TimelineView::default(),
+            timeline_cache: Rc::new(RefCell::new(crate::timeline::TimelineCache::default())),
             camera: Camera {
                 center: [0.0, 0.0],
                 scale: 66.0,
@@ -387,7 +389,7 @@ impl Editor {
             suggested_save_dir: None,
             suggested_save_stem: None,
             metadata_form: None,
-            preview: BoardPreview::new(cx),
+            preview: BoardPreview::new(window, cx),
             selected: 0,
             show_wheel: false,
             show_tile_numbers: false,
@@ -1453,6 +1455,7 @@ impl Editor {
                         let all_muted = editor.all_tracks_muted();
                         editor.tracks = tracks.into();
                         editor.muted_tracks = vec![all_muted; editor.tracks.len()];
+                        editor.track_generation += 1;
                         let duration = editor.duration();
                         editor.time = editor.time.min(duration);
                         editor.wave_view.clamp(duration);
@@ -1725,14 +1728,14 @@ impl Editor {
         if self.show_perf {
             self.preview
                 .perf
-                .expire_if_idle(Instant::now(), self.preview.pending);
+                .expire_if_idle(Instant::now(), self.preview.is_busy());
             self.schedule_perf_idle_refresh(cx);
         }
         cx.notify();
     }
 
     pub(super) fn schedule_perf_idle_refresh(&mut self, cx: &mut Context<Self>) {
-        if !self.show_perf || self.perf_idle_scheduled || self.preview.pending {
+        if !self.show_perf || self.perf_idle_scheduled || self.preview.is_busy() {
             return;
         }
         let Some(wait) = self.preview.perf.idle_wait(Instant::now()) else {
@@ -1744,13 +1747,13 @@ impl Editor {
             timer.await;
             let _ = editor.update(cx, |editor, cx| {
                 editor.perf_idle_scheduled = false;
-                if !editor.show_perf || editor.preview.pending {
+                if !editor.show_perf || editor.preview.is_busy() {
                     return;
                 }
                 if editor
                     .preview
                     .perf
-                    .expire_if_idle(Instant::now(), editor.preview.pending)
+                    .expire_if_idle(Instant::now(), editor.preview.is_busy())
                 {
                     cx.notify();
                 } else {

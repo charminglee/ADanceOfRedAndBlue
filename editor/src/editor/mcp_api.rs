@@ -484,6 +484,7 @@ impl Editor {
         let all_muted = self.all_tracks_muted();
         self.tracks = tracks.into();
         self.muted_tracks = vec![all_muted; self.tracks.len()];
+        self.track_generation += 1;
         self.separating_generation = None;
         self.audio_progress = None;
         let duration = self.duration();
