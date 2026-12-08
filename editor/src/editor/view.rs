@@ -377,22 +377,19 @@ impl Editor {
                 McpState::Listening {
                     port,
                     endpoint,
-                    agents,
+                    ..
                 } => {
-                    if let Some(first) = agents.first() {
+                    let unique_names = self.mcp_state.distinct_agent_names();
+                    if let Some(first_name) = unique_names.first() {
                         let short_label = if copied {
                             "已复制 MCP 地址".to_owned()
-                        } else if agents.len() == 1 {
-                            format!("MCP · {}", first.name)
+                        } else if unique_names.len() == 1 {
+                            format!("MCP · {first_name}")
                         } else {
-                            format!("MCP · {} +{}", first.name, agents.len() - 1)
+                            format!("MCP · {first_name} +{}", unique_names.len() - 1)
                         };
-                        let names = agents
-                            .iter()
-                            .map(|agent| agent.name.as_str())
-                            .collect::<Vec<_>>()
-                            .join("、");
-                        let detail = match agents.last().and_then(|a| a.last_tool.as_deref()) {
+                        let names = unique_names.join("、");
+                        let detail = match self.mcp_state.latest_tool() {
                             Some(tool) => format!("{endpoint} · 最近调用 {tool}（点击复制）"),
                             None => format!("{endpoint}（点击复制地址）"),
                         };

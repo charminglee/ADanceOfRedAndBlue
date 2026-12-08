@@ -25,6 +25,8 @@ const HOT_RESTORE_WINDOW_SECS: u64 = 120;
 const SESSION_TTL_SECS: u64 = 24 * 60 * 60;
 /// 常规工具调用刷新磁盘时间戳的最小间隔，避免高频写盘。
 const TOUCH_FLUSH_INTERVAL_SECS: u64 = 30;
+/// 内存与磁盘保留的最多活跃/可恢复会话数量，避免长跑无限膨胀。
+const MAX_SESSIONS: usize = 64;
 
 #[derive(Clone, Debug)]
 pub struct ConnectedAgent {
@@ -108,10 +110,7 @@ impl SessionStore {
         let clean_version = version
             .map(|v| v.trim().to_owned())
             .filter(|v| !v.is_empty());
-        // 同名同版本重新握手时清理旧 session_id，避免持久化表积压失效记录。
-        self.sessions.retain(|id, item| {
-            id == &session_id || item.name != clean_name || item.version != clean_version
-        });
+        // 不同客户端或同一宿主的并发会话按 session_id 独立存续，避免后发握手顶掉仍在使用的会话。
         self.sessions.insert(
             session_id.clone(),
             PersistedSession {
@@ -121,8 +120,44 @@ impl SessionStore {
                 updated_at: now,
             },
         );
+        self.prune_overflow(now);
         self.last_flushed.insert(session_id, now);
         self.flush(now);
+    }
+
+    fn ensure_session(&mut self, session_id: String, now: u64) -> PersistedSession {
+        if let Some(saved) = self.lookup(&session_id, now) {
+            self.touch(&session_id, now);
+            return saved;
+        }
+        let created = PersistedSession {
+            session_id: session_id.clone(),
+            name: "MCP Agent".to_owned(),
+            version: None,
+            updated_at: now,
+        };
+        self.sessions.insert(session_id.clone(), created.clone());
+        self.prune_overflow(now);
+        self.last_flushed.insert(session_id, now);
+        self.flush(now);
+        created
+    }
+
+    fn prune_overflow(&mut self, now: u64) {
+        self.sessions
+            .retain(|_, item| now.saturating_sub(item.updated_at) <= SESSION_TTL_SECS);
+        while self.sessions.len() > MAX_SESSIONS {
+            let Some(oldest_id) = self
+                .sessions
+                .iter()
+                .min_by_key(|(_, item)| item.updated_at)
+                .map(|(id, _)| id.clone())
+            else {
+                break;
+            };
+            self.sessions.remove(&oldest_id);
+            self.last_flushed.remove(&oldest_id);
+        }
     }
 
     fn touch(&mut self, session_id: &str, now: u64) {
@@ -145,14 +180,28 @@ impl SessionStore {
     }
 
     fn flush(&mut self, now: u64) {
-        self.sessions
-            .retain(|_, item| now.saturating_sub(item.updated_at) <= SESSION_TTL_SECS);
+        self.prune_overflow(now);
         let list: Vec<&PersistedSession> = self.sessions.values().collect();
         if let Some(parent) = self.path.parent() {
             let _ = fs::create_dir_all(parent);
         }
         if let Ok(text) = serde_json::to_string_pretty(&list) {
-            let _ = fs::write(&self.path, text);
+            let tmp_name = format!(
+                "{}.tmp",
+                self.path
+                    .file_name()
+                    .and_then(|n| n.to_str())
+                    .unwrap_or("mcp_sessions.json")
+            );
+            let tmp_path = self.path.with_file_name(tmp_name);
+            if fs::write(&tmp_path, &text).is_ok() {
+                if fs::rename(&tmp_path, &self.path).is_err() {
+                    let _ = fs::write(&self.path, &text);
+                    let _ = fs::remove_file(&tmp_path);
+                }
+            } else {
+                let _ = fs::write(&self.path, &text);
+            }
         }
     }
 }
@@ -211,15 +260,6 @@ impl McpState {
             existing.last_active = now;
             return;
         }
-        // 同一客户端重新握手时替换其历史条目，避免短连接客户端重复堆叠同名记录。
-        if let Some(existing) = agents
-            .iter_mut()
-            .find(|a| a.name == clean_name && a.version == clean_version)
-        {
-            existing.session_id = session_id;
-            existing.last_active = now;
-            return;
-        }
         agents.push(ConnectedAgent {
             session_id,
             name: clean_name,
@@ -227,6 +267,44 @@ impl McpState {
             last_tool: None,
             last_active: now,
         });
+        while agents.len() > MAX_SESSIONS {
+            if let Some((oldest_idx, _)) = agents
+                .iter()
+                .enumerate()
+                .min_by_key(|(_, agent)| agent.last_active)
+            {
+                agents.remove(oldest_idx);
+            } else {
+                break;
+            }
+        }
+    }
+
+    /// 按首次出现顺序去重返回当前在线 Agent 名称列表，供顶栏徽章展示。
+    pub fn distinct_agent_names(&self) -> Vec<&str> {
+        let Self::Listening { agents, .. } = self else {
+            return Vec::new();
+        };
+        let mut names = Vec::new();
+        for agent in agents {
+            let name = agent.name.as_str();
+            if !names.contains(&name) {
+                names.push(name);
+            }
+        }
+        names
+    }
+
+    /// 从所有在线会话中选取最近一次活跃的工具调用名。
+    pub fn latest_tool(&self) -> Option<&str> {
+        let Self::Listening { agents, .. } = self else {
+            return None;
+        };
+        agents
+            .iter()
+            .filter(|agent| agent.last_tool.is_some())
+            .max_by_key(|agent| agent.last_active)
+            .and_then(|agent| agent.last_tool.as_deref())
     }
 
     pub fn record_activity(&mut self, session_id: &str, tool: Option<String>) {
@@ -345,26 +423,22 @@ async fn handle_jsonrpc(
     let params = obj.get("params").cloned().unwrap_or(Value::Null);
     let now = unix_now_secs();
 
-    // 非 initialize 请求若携带了 Mcp-Session-Id：优先命中当前会话，其次从持久化表无感复活，
-    // 若均不存在则返回标准 HTTP 404，触发客户端自动重新 initialize 握手。
+    // 非 initialize 请求若携带了 Mcp-Session-Id：优先命中当前会话，否则从持久化表或本地自动复活，
+    // 避免对合法本地客户端返回 404 触发宿主把 MCP 标记为掉线失效。
     if method != "initialize" && explicit_session {
         let active = cx
             .update(|_, app| editor.read(app).mcp_has_session(session_id))
             .unwrap_or(false);
         if !active {
-            if let Some(saved) = store.lookup(session_id, now) {
-                let sid = saved.session_id.clone();
-                let name = saved.name.clone();
-                let version = saved.version.clone();
-                let _ = cx.update(|_, app| {
-                    editor.update(app, |ed, cx| {
-                        ed.mcp_agent_connected(sid, name, version, cx);
-                    });
+            let saved = store.ensure_session(session_id.to_owned(), now);
+            let sid = saved.session_id;
+            let name = saved.name;
+            let version = saved.version;
+            let _ = cx.update(|_, app| {
+                editor.update(app, |ed, cx| {
+                    ed.mcp_agent_connected(sid, name, version, cx);
                 });
-                store.touch(session_id, now);
-            } else {
-                return RpcReply::SessionNotFound;
-            }
+            });
         }
     }
 
@@ -405,7 +479,7 @@ async fn handle_jsonrpc(
                 .and_then(Value::as_str)
                 .unwrap_or(PROTOCOL_VERSION);
             let negotiated = match client_version {
-                "2024-11-05" | "2025-03-26" => client_version,
+                "2024-11-05" | "2025-03-26" | "2025-06-18" => client_version,
                 _ => PROTOCOL_VERSION,
             };
             jsonrpc_ok(
@@ -555,7 +629,7 @@ mod tests {
     use super::{HOT_RESTORE_WINDOW_SECS, McpState, SESSION_TTL_SECS, SessionStore};
 
     #[test]
-    fn tracks_agent_connect_dedupe_activity_and_disconnect() {
+    fn tracks_concurrent_same_client_sessions_and_dedupes_display_names() {
         let mut state = McpState::Listening {
             port: 28460,
             endpoint: "http://127.0.0.1:28460/mcp".into(),
@@ -567,26 +641,31 @@ mod tests {
         assert_eq!(state.agents().len(), 1);
         assert_eq!(state.agents()[0].name, "Antigravity");
 
-        // 同名同版本重新握手应替换会话 ID 而非重复堆叠
+        // 同名同版本的新会话应独立共存而不顶掉仍在使用的 s1
         state.record_connected("s2".into(), "Antigravity".into(), Some("2.0".into()));
-        assert_eq!(state.agents().len(), 1);
-        assert_eq!(state.agents()[0].session_id, "s2");
+        assert_eq!(state.agents().len(), 2);
+        assert_eq!(state.distinct_agent_names(), vec!["Antigravity"]);
 
         // 第二个不同 Agent 同时连接
         state.record_connected("s3".into(), "Claude Code".into(), None);
-        assert_eq!(state.agents().len(), 2);
+        assert_eq!(state.agents().len(), 3);
+        assert_eq!(
+            state.distinct_agent_names(),
+            vec!["Antigravity", "Claude Code"]
+        );
 
         state.record_activity("s2", Some("insert_tiles".into()));
-        assert_eq!(state.agents()[0].last_tool.as_deref(), Some("insert_tiles"));
+        assert_eq!(state.latest_tool(), Some("insert_tiles"));
 
         assert!(state.record_disconnected("s2"));
-        assert_eq!(state.agents().len(), 1);
-        assert_eq!(state.agents()[0].name, "Claude Code");
+        assert_eq!(state.agents().len(), 2);
+        assert!(state.has_session("s1"));
+        assert!(!state.has_session("s2"));
         assert!(!state.record_disconnected("missing"));
     }
 
     #[test]
-    fn persists_sessions_for_hot_restore_and_cold_resume() {
+    fn persists_sessions_auto_revives_and_prunes_overflow() {
         let dir = tempdir().unwrap();
         let path = dir.path().join("mcp_sessions.json");
         let t0 = 1_700_000_000u64;
@@ -608,16 +687,33 @@ mod tests {
 
         // 冷重启（超过 120 秒但在 24 小时内）：顶栏不假显示在线，但携带旧 session 可无感续期
         let t_cold = t0 + HOT_RESTORE_WINDOW_SECS + 60;
-        let cold = SessionStore::load(path.clone(), t_cold);
+        let mut cold = SessionStore::load(path.clone(), t_cold);
         assert!(cold.hot_restore_agents(t_cold).is_empty());
         assert_eq!(
             cold.lookup("adrb-100-1", t_cold).unwrap().name,
             "antigravity-client"
         );
 
+        // 未知或被清理的 session_id 通过 ensure_session 自动无感复活
+        let revived = cold.ensure_session("adrb-unknown-9".into(), t_cold);
+        assert_eq!(revived.session_id, "adrb-unknown-9");
+        assert!(cold.lookup("adrb-unknown-9", t_cold).is_some());
+
+        // 超过 MAX_SESSIONS 时按 updated_at 淘汰最旧会话
+        for idx in 0..(super::MAX_SESSIONS + 5) {
+            cold.upsert(
+                format!("bulk-{idx}"),
+                "client".into(),
+                None,
+                t_cold + idx as u64 + 1,
+            );
+        }
+        assert!(cold.lookup("adrb-100-1", t_cold + 70).is_none());
+        assert!(cold.lookup("bulk-68", t_cold + 70).is_some());
+
         // 超过 24 小时自动过期
-        let t_expired = t0 + SESSION_TTL_SECS + 1;
+        let t_expired = t_cold + SESSION_TTL_SECS + 100;
         let expired = SessionStore::load(path, t_expired);
-        assert!(expired.lookup("adrb-100-1", t_expired).is_none());
+        assert!(expired.lookup("bulk-68", t_expired).is_none());
     }
 }
