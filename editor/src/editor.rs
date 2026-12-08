@@ -772,11 +772,17 @@ impl Editor {
         cx.notify();
     }
 
+    fn has_blocking_overlay(&self) -> bool {
+        self.is_reloading() || self.metadata_form.is_some() || self.recent_menu_open
+    }
+
     pub(super) fn open_metadata_modal(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.chart.is_none() || self.job.is_some() || self.is_reloading() {
             return;
         }
         self.pause();
+        self.drag = None;
+        self.wave_hover = None;
         self.show_wheel = false;
         self.recent_menu_open = false;
         self.metadata_form = Some(metadata_modal::MetadataForm::open(
@@ -996,6 +1002,8 @@ impl Editor {
         }
         self.recent_menu_open = !self.recent_menu_open;
         if self.recent_menu_open {
+            self.drag = None;
+            self.wave_hover = None;
             self.recent_charts = state::recent_charts();
             self.recent_titles = self
                 .recent_charts
@@ -1958,7 +1966,16 @@ impl Editor {
         let key = event.keystroke.key.as_str();
         let modifiers = event.keystroke.modifiers;
         if self.metadata_form.is_some() {
-            if !modifiers.modified() {
+            if key == "tab" && !modifiers.control && !modifiers.platform && !modifiers.alt {
+                if let Some(form) = self.metadata_form.as_ref()
+                    && !form.is_composing(cx)
+                {
+                    form.cycle_focus(modifiers.shift, window, cx);
+                    window.prevent_default();
+                    cx.stop_propagation();
+                    cx.notify();
+                }
+            } else if !modifiers.modified() {
                 match key {
                     "escape" => {
                         self.close_metadata_modal(window, cx);
@@ -1972,6 +1989,28 @@ impl Editor {
                     }
                     _ => (),
                 }
+            }
+            return;
+        }
+        if self.recent_menu_open {
+            if (modifiers.control || modifiers.platform) && !modifiers.alt && !modifiers.shift {
+                match key {
+                    "n" if !event.is_held => {
+                        self.file_action(FileAction::New, window, cx);
+                        window.prevent_default();
+                        cx.stop_propagation();
+                    }
+                    "o" if !event.is_held => {
+                        self.file_action(FileAction::Open(None), window, cx);
+                        window.prevent_default();
+                        cx.stop_propagation();
+                    }
+                    _ => (),
+                }
+            } else if !modifiers.modified() && key == "escape" {
+                self.close_recent_menu(cx);
+                window.prevent_default();
+                cx.stop_propagation();
             }
             return;
         }
@@ -2032,10 +2071,6 @@ impl Editor {
                         self.seek_end(cx);
                     }
                 }
-                "escape" if self.recent_menu_open => {
-                    self.recent_menu_open = false;
-                    cx.notify();
-                }
                 "escape" if self.playtest => self.toggle_playtest(window, cx),
                 "escape" if self.show_wheel => {
                     self.show_wheel = false;
@@ -2076,7 +2111,7 @@ impl Editor {
     }
 
     fn key_up(&mut self, event: &KeyUpEvent, _: &mut Window, cx: &mut Context<Self>) {
-        if self.is_reloading() || self.viewport_mode != ViewportMode::Chart {
+        if self.has_blocking_overlay() || self.viewport_mode != ViewportMode::Chart {
             return;
         }
         if self.playtest
@@ -2179,6 +2214,13 @@ impl Editor {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self.has_blocking_overlay() {
+            let cleared = self.drag.take().is_some() | self.wave_hover.take().is_some();
+            if cleared {
+                cx.notify();
+            }
+            return;
+        }
         let resizing = matches!(self.drag, Some(Drag::Resize { .. }));
         let bounds = self.areas[Surface::Waves as usize].get();
         let hover = (!resizing
@@ -2250,6 +2292,12 @@ impl Editor {
     }
 
     fn pointer_up(&mut self, event: &MouseUpEvent, _: &mut Window, cx: &mut Context<Self>) {
+        if self.has_blocking_overlay() {
+            if self.drag.take().is_some() {
+                cx.notify();
+            }
+            return;
+        }
         match self.drag.take() {
             Some(Drag::Pan { moved: false, .. }) if !self.playtest => {
                 let bounds = self.areas[Surface::Board as usize].get();

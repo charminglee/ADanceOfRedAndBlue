@@ -74,6 +74,10 @@ impl TextField {
         &self.value
     }
 
+    pub fn is_composing(&self) -> bool {
+        self.marked_range.is_some()
+    }
+
     fn cursor_offset(&self) -> usize {
         if self.selection_reversed {
             self.selection.start

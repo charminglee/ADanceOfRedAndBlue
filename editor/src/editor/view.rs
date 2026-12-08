@@ -651,6 +651,7 @@ impl Editor {
             .overflow_hidden()
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .on_mouse_down(MouseButton::Right, |_, _, cx| cx.stop_propagation())
+            .on_mouse_down(MouseButton::Middle, |_, _, cx| cx.stop_propagation())
             .child(actions)
             .child(header)
             .child(list);
@@ -660,14 +661,32 @@ impl Editor {
                 .id("recent-menu-backdrop")
                 .absolute()
                 .inset_0()
+                .occlude()
                 .on_mouse_down(
                     MouseButton::Left,
-                    cx.listener(|editor, _, _, cx| editor.close_recent_menu(cx)),
+                    cx.listener(|editor, _, _, cx| {
+                        editor.close_recent_menu(cx);
+                        cx.stop_propagation();
+                    }),
                 )
                 .on_mouse_down(
                     MouseButton::Right,
-                    cx.listener(|editor, _, _, cx| editor.close_recent_menu(cx)),
+                    cx.listener(|editor, _, _, cx| {
+                        editor.close_recent_menu(cx);
+                        cx.stop_propagation();
+                    }),
                 )
+                .on_mouse_down(
+                    MouseButton::Middle,
+                    cx.listener(|editor, _, _, cx| {
+                        editor.close_recent_menu(cx);
+                        cx.stop_propagation();
+                    }),
+                )
+                .on_scroll_wheel(|_, window, cx| {
+                    window.prevent_default();
+                    cx.stop_propagation();
+                })
                 .child(panel),
         )
     }

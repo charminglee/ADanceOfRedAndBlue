@@ -1,5 +1,6 @@
 use gpui::{
-    App, Context, Div, Entity, FontWeight, MouseButton, Stateful, Window, div, prelude::*, px, rgb,
+    App, Context, Div, Entity, FontWeight, KeyDownEvent, MouseButton, Stateful, Window, div,
+    prelude::*, px, rgb,
 };
 
 use super::{
@@ -38,6 +39,37 @@ impl MetadataForm {
             tags,
             description,
         }
+    }
+
+    pub fn is_composing(&self, cx: &App) -> bool {
+        self.fields()
+            .into_iter()
+            .any(|field| field.read(cx).is_composing())
+    }
+
+    pub fn cycle_focus(&self, reverse: bool, window: &mut Window, cx: &App) {
+        let fields = self.fields();
+        let current = fields
+            .iter()
+            .position(|field| field.read(cx).focus_handle().is_focused(window));
+        let next = match (current, reverse) {
+            (Some(index), false) => (index + 1) % fields.len(),
+            (Some(index), true) => (index + fields.len() - 1) % fields.len(),
+            (None, false) => 0,
+            (None, true) => fields.len() - 1,
+        };
+        window.focus(fields[next].read(cx).focus_handle());
+    }
+
+    fn fields(&self) -> [&Entity<TextField>; 6] {
+        [
+            &self.title,
+            &self.artist,
+            &self.charter,
+            &self.difficulty,
+            &self.tags,
+            &self.description,
+        ]
     }
 
     pub fn apply_to(&self, meta: &mut ProjectMetadata, cx: &App) -> bool {
@@ -302,6 +334,11 @@ impl Editor {
             .overflow_hidden()
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .on_mouse_down(MouseButton::Right, |_, _, cx| cx.stop_propagation())
+            .on_mouse_down(MouseButton::Middle, |_, _, cx| cx.stop_propagation())
+            .on_scroll_wheel(|_, window, cx| {
+                window.prevent_default();
+                cx.stop_propagation();
+            })
             .child(header)
             .child(fields)
             .child(footer);
@@ -316,10 +353,35 @@ impl Editor {
                 .items_center()
                 .justify_center()
                 .p(ui(16.0))
+                .occlude()
+                .capture_key_down(cx.listener(|editor, event: &KeyDownEvent, window, cx| {
+                    let modifiers = event.keystroke.modifiers;
+                    if event.keystroke.key == "tab"
+                        && !modifiers.control
+                        && !modifiers.platform
+                        && !modifiers.alt
+                        && let Some(form) = editor.metadata_form.as_ref()
+                        && !form.is_composing(cx)
+                    {
+                        form.cycle_focus(modifiers.shift, window, cx);
+                        window.prevent_default();
+                        cx.stop_propagation();
+                        cx.notify();
+                    }
+                }))
                 .on_mouse_down(
                     MouseButton::Left,
-                    cx.listener(|editor, _, window, cx| editor.close_metadata_modal(window, cx)),
+                    cx.listener(|editor, _, window, cx| {
+                        editor.close_metadata_modal(window, cx);
+                        cx.stop_propagation();
+                    }),
                 )
+                .on_mouse_down(MouseButton::Right, |_, _, cx| cx.stop_propagation())
+                .on_mouse_down(MouseButton::Middle, |_, _, cx| cx.stop_propagation())
+                .on_scroll_wheel(|_, window, cx| {
+                    window.prevent_default();
+                    cx.stop_propagation();
+                })
                 .child(panel),
         )
     }

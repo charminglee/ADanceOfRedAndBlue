@@ -12,8 +12,8 @@ use std::{
 };
 
 use gpui::{
-    Bounds, ClipboardItem, Context, Div, FontWeight, Hsla, PathBuilder, Pixels, Point, ScrollHandle,
-    SharedString, Stateful, Window, canvas, div, point, prelude::*, px, rgb, size,
+    Bounds, ClipboardItem, Context, Div, FontWeight, Hsla, MouseButton, PathBuilder, Pixels, Point,
+    ScrollHandle, SharedString, Stateful, Window, canvas, div, point, prelude::*, px, rgb, size,
 };
 use serde_json::Value;
 
@@ -1072,6 +1072,14 @@ impl Editor {
                 .flex()
                 .flex_col()
                 .overflow_hidden()
+                .occlude()
+                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                .on_mouse_down(MouseButton::Right, |_, _, cx| cx.stop_propagation())
+                .on_mouse_down(MouseButton::Middle, |_, _, cx| cx.stop_propagation())
+                .on_scroll_wheel(|_, window, cx| {
+                    window.prevent_default();
+                    cx.stop_propagation();
+                })
                 .child(div().absolute().inset_0().child(bg_canvas))
                 .child(header)
                 .child(
