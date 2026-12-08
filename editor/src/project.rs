@@ -1,0 +1,687 @@
+use std::{
+    env,
+    fmt::Write as _,
+    fs::{self, File},
+    io::{BufWriter, Read, Seek, SeekFrom, Write},
+    path::{Path, PathBuf},
+    sync::Arc,
+    time::{SystemTime, UNIX_EPOCH},
+};
+
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use sha2::{Digest, Sha256};
+use tempfile::NamedTempFile;
+
+pub const MAGIC: &[u8; 8] = b"ADRBPROJ";
+pub const FORMAT_VERSION: u16 = 1;
+
+const HEADER_SIZE: usize = 24;
+const SECTION_ENTRY_SIZE: usize = 32;
+const MAX_SECTIONS: u32 = 256;
+
+const SECTION_META: [u8; 4] = *b"META";
+const SECTION_CHART: [u8; 4] = *b"CHRT";
+const SECTION_AUDIO: [u8; 4] = *b"AUDI";
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AudioMetadata {
+    pub filename: String,
+    pub format: String,
+    pub size: u64,
+    pub sha256: String,
+}
+
+#[derive(Clone, Debug)]
+pub struct EmbeddedAudio {
+    pub meta: AudioMetadata,
+    pub bytes: Arc<[u8]>,
+}
+
+impl EmbeddedAudio {
+    pub fn from_file(path: &Path) -> Result<Self, String> {
+        let bytes = fs::read(path)
+            .map_err(|error| format!("读取音频文件失败（{}）· {error}", path.display()))?;
+        let filename = path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .filter(|name| !name.trim().is_empty())
+            .unwrap_or("song.ogg")
+            .to_owned();
+        Ok(Self::from_bytes(filename, bytes))
+    }
+
+    pub fn from_bytes(filename: String, bytes: Vec<u8>) -> Self {
+        let format = Path::new(&filename)
+            .extension()
+            .and_then(|ext| ext.to_str())
+            .map(str::to_ascii_lowercase)
+            .unwrap_or_default();
+        let sha256 = sha256_hex(&bytes);
+        let size = bytes.len() as u64;
+        Self {
+            meta: AudioMetadata {
+                filename,
+                format,
+                size,
+                sha256,
+            },
+            bytes: Arc::from(bytes.into_boxed_slice()),
+        }
+    }
+
+    /// 将内嵌原曲音频按内容哈希子目录落盘到本地缓存，保持原文件 stem 以直接复用 Demucs 分轨缓存。
+    pub fn materialize_cached(&self) -> Result<PathBuf, String> {
+        let prefix: String = self.meta.sha256.chars().take(12).collect();
+        let cache_dir = audio_cache_dir().join(prefix);
+        fs::create_dir_all(&cache_dir)
+            .map_err(|error| format!("创建音频缓存目录失败 · {error}"))?;
+        let safe_name = sanitize_filename(&self.meta.filename, &self.meta.format);
+        let target = cache_dir.join(safe_name);
+        if let Ok(meta) = fs::metadata(&target)
+            && meta.is_file()
+            && meta.len() == self.meta.size
+        {
+            return Ok(target);
+        }
+        let mut temp = NamedTempFile::new_in(&cache_dir)
+            .map_err(|error| format!("创建临时音频缓存文件失败 · {error}"))?;
+        temp.as_file_mut()
+            .write_all(&self.bytes)
+            .map_err(|error| format!("写入音频缓存失败 · {error}"))?;
+        temp.as_file()
+            .sync_all()
+            .map_err(|error| format!("同步音频缓存失败 · {error}"))?;
+        temp.persist(&target)
+            .map_err(|error| format!("保存音频缓存失败 · {}", error.error))?;
+        Ok(target)
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ProjectMetadata {
+    pub format_version: u16,
+    #[serde(default)]
+    pub editor_version: String,
+    #[serde(default)]
+    pub created_at: u64,
+    #[serde(default)]
+    pub updated_at: u64,
+    #[serde(default)]
+    pub title: String,
+    #[serde(default)]
+    pub artist: String,
+    #[serde(default)]
+    pub charter: String,
+    #[serde(default)]
+    pub difficulty: String,
+    #[serde(default)]
+    pub description: String,
+    #[serde(default)]
+    pub tags: Vec<String>,
+    #[serde(default)]
+    pub audio: Option<AudioMetadata>,
+}
+
+impl ProjectMetadata {
+    pub fn new_blank() -> Self {
+        let now = unix_timestamp_secs();
+        Self {
+            format_version: FORMAT_VERSION,
+            editor_version: env!("CARGO_PKG_VERSION").to_owned(),
+            created_at: now,
+            updated_at: now,
+            title: String::new(),
+            artist: String::new(),
+            charter: String::new(),
+            difficulty: String::new(),
+            description: String::new(),
+            tags: Vec::new(),
+            audio: None,
+        }
+    }
+
+    pub fn from_imported_source(raw_source: &Value, path: Option<&Path>) -> Self {
+        let mut meta = Self::new_blank();
+        let settings = raw_source.get("settings").and_then(Value::as_object);
+        let fallback_title = path
+            .and_then(Path::file_stem)
+            .and_then(|stem| stem.to_str())
+            .unwrap_or_default();
+
+        meta.title = settings
+            .and_then(|s| s.get("song"))
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|text| !text.is_empty())
+            .unwrap_or(fallback_title)
+            .to_owned();
+        meta.artist = settings
+            .and_then(|s| s.get("artist"))
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .unwrap_or_default()
+            .to_owned();
+        meta.charter = settings
+            .and_then(|s| s.get("author"))
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .unwrap_or_default()
+            .to_owned();
+        meta.difficulty = settings
+            .and_then(|s| s.get("difficulty"))
+            .map(|value| match value {
+                Value::String(text) => text.trim().to_owned(),
+                Value::Number(num) => num.to_string(),
+                _ => String::new(),
+            })
+            .unwrap_or_default();
+        meta.description = settings
+            .and_then(|s| s.get("levelDesc"))
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .unwrap_or_default()
+            .to_owned();
+        if let Some(raw_tags) = settings
+            .and_then(|s| s.get("levelTags"))
+            .and_then(Value::as_str)
+        {
+            meta.tags = parse_tags(raw_tags);
+        }
+        meta
+    }
+
+    pub fn touch(&mut self) {
+        let now = unix_timestamp_secs();
+        if self.created_at == 0 {
+            self.created_at = now;
+        }
+        self.updated_at = now;
+        self.format_version = FORMAT_VERSION;
+        self.editor_version = env!("CARGO_PKG_VERSION").to_owned();
+    }
+
+    pub fn display_title<'a>(&'a self, fallback: &'a str) -> &'a str {
+        let trimmed = self.title.trim();
+        if trimmed.is_empty() {
+            fallback
+        } else {
+            trimmed
+        }
+    }
+
+    pub fn tags_text(&self) -> String {
+        self.tags.join(", ")
+    }
+}
+
+pub fn parse_tags(input: &str) -> Vec<String> {
+    let mut tags = Vec::new();
+    for raw in input.split([',', '，', ';', '；']) {
+        let trimmed = raw.trim();
+        if !trimmed.is_empty() && !tags.iter().any(|existing| existing == trimmed) {
+            tags.push(trimmed.to_owned());
+        }
+    }
+    tags
+}
+
+#[derive(Clone, Debug)]
+pub struct AdrbProject {
+    pub metadata: ProjectMetadata,
+    pub chart: Value,
+    pub audio: Option<EmbeddedAudio>,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct SectionEntry {
+    kind: [u8; 4],
+    flags: u32,
+    offset: u64,
+    length: u64,
+    digest_prefix: u64,
+}
+
+impl AdrbProject {
+    /// 仅读取文件头、分段索引表与 META 分段，跳过谱面与音频载荷。
+    pub fn read_metadata(path: &Path) -> Result<ProjectMetadata, String> {
+        let mut file = File::open(path).map_err(|error| format!("无法打开工程文件 · {error}"))?;
+        let file_len = file
+            .metadata()
+            .map_err(|error| format!("无法读取工程文件长度 · {error}"))?
+            .len();
+        let sections = read_toc(&mut file, file_len)?;
+        let meta_entry = sections
+            .iter()
+            .find(|entry| entry.kind == SECTION_META)
+            .ok_or("工程文件缺少 META 元数据分段")?;
+        let meta_bytes = read_section_payload(&mut file, *meta_entry, file_len)?;
+        serde_json::from_slice(&meta_bytes)
+            .map_err(|error| format!("工程元数据 JSON 解析失败 · {error}"))
+    }
+
+    pub fn read(path: &Path) -> Result<Self, String> {
+        let mut file = File::open(path).map_err(|error| format!("无法打开工程文件 · {error}"))?;
+        let file_len = file
+            .metadata()
+            .map_err(|error| format!("无法读取工程文件长度 · {error}"))?
+            .len();
+        let sections = read_toc(&mut file, file_len)?;
+
+        let meta_entry = sections
+            .iter()
+            .find(|entry| entry.kind == SECTION_META)
+            .ok_or("工程文件缺少 META 元数据分段")?;
+        let chart_entry = sections
+            .iter()
+            .find(|entry| entry.kind == SECTION_CHART)
+            .ok_or("工程文件缺少 CHRT 谱面数据分段")?;
+
+        let meta_bytes = read_section_payload(&mut file, *meta_entry, file_len)?;
+        let metadata: ProjectMetadata = serde_json::from_slice(&meta_bytes)
+            .map_err(|error| format!("工程元数据 JSON 解析失败 · {error}"))?;
+
+        let chart_bytes = read_section_payload(&mut file, *chart_entry, file_len)?;
+        let chart: Value = serde_json::from_slice(&chart_bytes)
+            .map_err(|error| format!("工程谱面数据 JSON 解析失败 · {error}"))?;
+
+        let audio = if let Some(audio_entry) = sections.iter().find(|entry| entry.kind == SECTION_AUDIO) {
+            let bytes = read_section_payload(&mut file, *audio_entry, file_len)?;
+            if bytes.is_empty() {
+                None
+            } else {
+                let actual_sha = sha256_hex(&bytes);
+                let meta = match &metadata.audio {
+                    Some(declared) => {
+                        if declared.size != bytes.len() as u64 {
+                            return Err("工程内嵌音频大小与元数据声明不一致".into());
+                        }
+                        if !declared.sha256.is_empty() && declared.sha256 != actual_sha {
+                            return Err("工程内嵌音频 SHA-256 校验失败，文件可能已损坏".into());
+                        }
+                        AudioMetadata {
+                            filename: declared.filename.clone(),
+                            format: declared.format.clone(),
+                            size: bytes.len() as u64,
+                            sha256: actual_sha,
+                        }
+                    }
+                    None => AudioMetadata {
+                        filename: "song.ogg".into(),
+                        format: "ogg".into(),
+                        size: bytes.len() as u64,
+                        sha256: actual_sha,
+                    },
+                };
+                Some(EmbeddedAudio {
+                    meta,
+                    bytes: Arc::from(bytes.into_boxed_slice()),
+                })
+            }
+        } else {
+            None
+        };
+
+        Ok(Self {
+            metadata,
+            chart,
+            audio,
+        })
+    }
+
+    pub fn write(&self, path: &Path) -> Result<(), String> {
+        let mut metadata = self.metadata.clone();
+        metadata.touch();
+        metadata.audio = self.audio.as_ref().map(|audio| audio.meta.clone());
+
+        let meta_bytes = serde_json::to_vec_pretty(&metadata)
+            .map_err(|error| format!("序列化工程元数据失败 · {error}"))?;
+        let chart_bytes = serde_json::to_vec(&self.chart)
+            .map_err(|error| format!("序列化工程谱面数据失败 · {error}"))?;
+
+        let mut sections: Vec<([u8; 4], &[u8])> = vec![
+            (SECTION_META, &meta_bytes),
+            (SECTION_CHART, &chart_bytes),
+        ];
+        if let Some(audio) = &self.audio
+            && !audio.bytes.is_empty()
+        {
+            sections.push((SECTION_AUDIO, &audio.bytes));
+        }
+
+        let directory = path
+            .parent()
+            .filter(|parent| !parent.as_os_str().is_empty())
+            .unwrap_or_else(|| Path::new("."));
+        fs::create_dir_all(directory)
+            .map_err(|error| format!("创建目标目录失败 · {error}"))?;
+
+        let mut temp = NamedTempFile::new_in(directory)
+            .map_err(|error| format!("创建临时工程文件失败 · {error}"))?;
+        {
+            let mut writer = BufWriter::new(temp.as_file_mut());
+            write_container(&mut writer, &sections)?;
+            writer
+                .flush()
+                .map_err(|error| format!("刷新工程文件缓冲失败 · {error}"))?;
+        }
+        temp.as_file()
+            .sync_all()
+            .map_err(|error| format!("同步工程文件失败 · {error}"))?;
+        temp.persist(path)
+            .map_err(|error| format!("保存工程文件失败 · {}", error.error))?;
+        Ok(())
+    }
+}
+
+fn write_container<W: Write>(writer: &mut W, sections: &[([u8; 4], &[u8])]) -> Result<(), String> {
+    let section_count = u32::try_from(sections.len()).map_err(|_| "分段数量超出上限")?;
+    let toc_offset = HEADER_SIZE as u64;
+    let toc_size = u64::from(section_count) * SECTION_ENTRY_SIZE as u64;
+
+    let mut header = [0u8; HEADER_SIZE];
+    header[0..8].copy_from_slice(MAGIC);
+    header[8..10].copy_from_slice(&FORMAT_VERSION.to_le_bytes());
+    header[10..12].copy_from_slice(&0u16.to_le_bytes());
+    header[12..16].copy_from_slice(&section_count.to_le_bytes());
+    header[16..24].copy_from_slice(&toc_offset.to_le_bytes());
+    writer
+        .write_all(&header)
+        .map_err(|error| format!("写入工程文件头失败 · {error}"))?;
+
+    let mut cursor = toc_offset
+        .checked_add(toc_size)
+        .ok_or("工程文件分段偏移溢出")?;
+    for &(kind, payload) in sections {
+        let length = payload.len() as u64;
+        let digest = sha256_prefix_u64(payload);
+        let mut entry = [0u8; SECTION_ENTRY_SIZE];
+        entry[0..4].copy_from_slice(&kind);
+        entry[4..8].copy_from_slice(&0u32.to_le_bytes());
+        entry[8..16].copy_from_slice(&cursor.to_le_bytes());
+        entry[16..24].copy_from_slice(&length.to_le_bytes());
+        entry[24..32].copy_from_slice(&digest.to_le_bytes());
+        writer
+            .write_all(&entry)
+            .map_err(|error| format!("写入工程分段索引失败 · {error}"))?;
+        cursor = cursor.checked_add(length).ok_or("工程文件大小溢出")?;
+    }
+
+    for &(_, payload) in sections {
+        writer
+            .write_all(payload)
+            .map_err(|error| format!("写入工程分段数据失败 · {error}"))?;
+    }
+    Ok(())
+}
+
+fn read_toc<R: Read + Seek>(reader: &mut R, file_len: u64) -> Result<Vec<SectionEntry>, String> {
+    if file_len < HEADER_SIZE as u64 {
+        return Err("不是有效的 .adrb 工程文件（文件过短）".into());
+    }
+    let mut header = [0u8; HEADER_SIZE];
+    reader
+        .read_exact(&mut header)
+        .map_err(|error| format!("读取工程文件头失败 · {error}"))?;
+    if &header[0..8] != MAGIC {
+        return Err("不是有效的 .adrb 工程文件（魔数不匹配）".into());
+    }
+    let version = u16::from_le_bytes([header[8], header[9]]);
+    if version != FORMAT_VERSION {
+        return Err(format!("不支持的 .adrb 工程版本：v{version}"));
+    }
+    let flags = u16::from_le_bytes([header[10], header[11]]);
+    if flags != 0 {
+        return Err(format!("不支持的 .adrb 文件头标志：0x{flags:04x}"));
+    }
+    let section_count = u32::from_le_bytes([header[12], header[13], header[14], header[15]]);
+    if section_count == 0 || section_count > MAX_SECTIONS {
+        return Err(format!("工程分段数量异常：{section_count}"));
+    }
+    let toc_offset = u64::from_le_bytes([
+        header[16], header[17], header[18], header[19], header[20], header[21], header[22],
+        header[23],
+    ]);
+    let toc_bytes_len = u64::from(section_count)
+        .checked_mul(SECTION_ENTRY_SIZE as u64)
+        .ok_or("工程分段索引表大小溢出")?;
+    let toc_end = toc_offset
+        .checked_add(toc_bytes_len)
+        .ok_or("工程分段索引表偏移溢出")?;
+    if toc_offset < HEADER_SIZE as u64 || toc_end > file_len {
+        return Err("工程分段索引表超出文件范围".into());
+    }
+
+    reader
+        .seek(SeekFrom::Start(toc_offset))
+        .map_err(|error| format!("定位工程分段索引表失败 · {error}"))?;
+    let mut entries = Vec::with_capacity(section_count as usize);
+    for _ in 0..section_count {
+        let mut raw = [0u8; SECTION_ENTRY_SIZE];
+        reader
+            .read_exact(&mut raw)
+            .map_err(|error| format!("读取工程分段索引项失败 · {error}"))?;
+        let kind = [raw[0], raw[1], raw[2], raw[3]];
+        let flags = u32::from_le_bytes([raw[4], raw[5], raw[6], raw[7]]);
+        let offset = u64::from_le_bytes([
+            raw[8], raw[9], raw[10], raw[11], raw[12], raw[13], raw[14], raw[15],
+        ]);
+        let length = u64::from_le_bytes([
+            raw[16], raw[17], raw[18], raw[19], raw[20], raw[21], raw[22], raw[23],
+        ]);
+        let digest_prefix = u64::from_le_bytes([
+            raw[24], raw[25], raw[26], raw[27], raw[28], raw[29], raw[30], raw[31],
+        ]);
+        entries.push(SectionEntry {
+            kind,
+            flags,
+            offset,
+            length,
+            digest_prefix,
+        });
+    }
+    Ok(entries)
+}
+
+fn read_section_payload<R: Read + Seek>(
+    reader: &mut R,
+    entry: SectionEntry,
+    file_len: u64,
+) -> Result<Vec<u8>, String> {
+    if entry.flags != 0 {
+        return Err(format!(
+            "不支持的分段标志（{} · 0x{:08x}）",
+            String::from_utf8_lossy(&entry.kind),
+            entry.flags
+        ));
+    }
+    let end = entry
+        .offset
+        .checked_add(entry.length)
+        .ok_or("工程分段范围溢出")?;
+    if end > file_len {
+        return Err(format!(
+            "工程分段 {} 超出文件末尾",
+            String::from_utf8_lossy(&entry.kind)
+        ));
+    }
+    let length = usize::try_from(entry.length).map_err(|_| "工程分段过大无法载入内存")?;
+    reader
+        .seek(SeekFrom::Start(entry.offset))
+        .map_err(|error| format!("定位工程分段失败 · {error}"))?;
+    let mut payload = vec![0u8; length];
+    reader
+        .read_exact(&mut payload)
+        .map_err(|error| format!("读取工程分段数据失败 · {error}"))?;
+    let actual_prefix = sha256_prefix_u64(&payload);
+    if actual_prefix != entry.digest_prefix {
+        return Err(format!(
+            "工程分段 {} 校验失败，文件可能已损坏",
+            String::from_utf8_lossy(&entry.kind)
+        ));
+    }
+    Ok(payload)
+}
+
+fn sha256_prefix_u64(bytes: &[u8]) -> u64 {
+    let digest = Sha256::digest(bytes);
+    u64::from_le_bytes([
+        digest[0], digest[1], digest[2], digest[3], digest[4], digest[5], digest[6], digest[7],
+    ])
+}
+
+fn sha256_hex(bytes: &[u8]) -> String {
+    let digest = Sha256::digest(bytes);
+    let mut out = String::with_capacity(64);
+    for byte in digest {
+        let _ = write!(&mut out, "{byte:02x}");
+    }
+    out
+}
+
+fn unix_timestamp_secs() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |duration| duration.as_secs())
+}
+
+fn audio_cache_dir() -> PathBuf {
+    if let Ok(executable) = env::current_exe()
+        && let Some(directory) = executable.parent()
+    {
+        return directory.join("cache/audio");
+    }
+    env::temp_dir().join("adrb-audio")
+}
+
+fn sanitize_filename(filename: &str, format: &str) -> String {
+    let stem = Path::new(filename)
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or("song");
+    let clean_stem: String = stem
+        .chars()
+        .map(|ch| {
+            if ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_') {
+                ch
+            } else {
+                '_'
+            }
+        })
+        .take(48)
+        .collect();
+    let clean_stem = clean_stem.trim_matches('_');
+    let clean_stem = if clean_stem.is_empty() {
+        "song"
+    } else {
+        clean_stem
+    };
+    let clean_ext: String = format
+        .chars()
+        .filter(|ch| ch.is_ascii_alphanumeric())
+        .take(8)
+        .collect();
+    if clean_ext.is_empty() {
+        clean_stem.to_owned()
+    } else {
+        format!("{clean_stem}.{clean_ext}")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+
+    use serde_json::json;
+    use tempfile::tempdir;
+
+    use super::{AdrbProject, EmbeddedAudio, ProjectMetadata, parse_tags};
+
+    #[test]
+    fn roundtrips_project_with_metadata_chart_and_audio() {
+        let dir = tempdir().unwrap();
+        let file = dir.path().join("demo.adrb");
+        let audio_bytes = b"OggS-fake-full-song-payload-0123456789".to_vec();
+        let audio = EmbeddedAudio::from_bytes("demo_song.ogg".into(), audio_bytes.clone());
+
+        let mut metadata = ProjectMetadata::new_blank();
+        metadata.title = "红与蓝测试曲".into();
+        metadata.artist = "Composer".into();
+        metadata.charter = "Nuoyan".into();
+        metadata.difficulty = "Lv.9".into();
+        metadata.description = "用于测试 .adrb 工程文件读写".into();
+        metadata.tags = parse_tags("电子, 高速，测试, 电子");
+        metadata.audio = Some(audio.meta.clone());
+
+        let chart = json!({
+            "angle_data": [0.0, 90.0, 180.0],
+            "settings": { "bpm": 150.0, "song_filename": "demo_song.ogg", "tile_shape": "Long" },
+            "actions": [{ "floor": 1, "event_type": "Twirl" }]
+        });
+
+        let project = AdrbProject {
+            metadata: metadata.clone(),
+            chart: chart.clone(),
+            audio: Some(audio),
+        };
+        project.write(&file).unwrap();
+
+        let fast_meta = AdrbProject::read_metadata(&file).unwrap();
+        assert_eq!(fast_meta.title, "红与蓝测试曲");
+        assert_eq!(fast_meta.artist, "Composer");
+        assert_eq!(fast_meta.charter, "Nuoyan");
+        assert_eq!(fast_meta.difficulty, "Lv.9");
+        assert_eq!(fast_meta.tags, vec!["电子", "高速", "测试"]);
+        assert_eq!(
+            fast_meta.audio.as_ref().map(|a| a.filename.as_str()),
+            Some("demo_song.ogg")
+        );
+
+        let loaded = AdrbProject::read(&file).unwrap();
+        assert_eq!(loaded.metadata.title, fast_meta.title);
+        assert_eq!(loaded.chart, chart);
+        let loaded_audio = loaded.audio.expect("audio section should exist");
+        assert_eq!(loaded_audio.bytes.as_ref(), audio_bytes.as_slice());
+        assert_eq!(loaded_audio.meta.format, "ogg");
+    }
+
+    #[test]
+    fn detects_corrupted_audio_payload() {
+        let dir = tempdir().unwrap();
+        let file = dir.path().join("corrupt.adrb");
+        let audio = EmbeddedAudio::from_bytes("track.mp3".into(), b"abcdef1234567890".to_vec());
+        let project = AdrbProject {
+            metadata: ProjectMetadata::new_blank(),
+            chart: json!({ "angle_data": [0.0], "settings": { "bpm": 120.0, "song_filename": "" }, "actions": [] }),
+            audio: Some(audio),
+        };
+        project.write(&file).unwrap();
+
+        let mut raw = fs::read(&file).unwrap();
+        let last = raw.len() - 1;
+        raw[last] ^= 0xFF;
+        fs::write(&file, raw).unwrap();
+
+        // 元数据分段未受损仍可快速读取
+        assert!(AdrbProject::read_metadata(&file).is_ok());
+        // 完整读取会检测到 AUDI 分段校验失败
+        let err = AdrbProject::read(&file).unwrap_err();
+        assert!(err.contains("AUDI") || err.contains("校验"));
+    }
+
+    #[test]
+    fn roundtrips_project_without_audio() {
+        let dir = tempdir().unwrap();
+        let file = dir.path().join("no_audio.adrb");
+        let project = AdrbProject {
+            metadata: ProjectMetadata::new_blank(),
+            chart: json!({ "angle_data": [0.0], "settings": { "bpm": 120.0, "song_filename": "" }, "actions": [] }),
+            audio: None,
+        };
+        project.write(&file).unwrap();
+
+        let loaded = AdrbProject::read(&file).unwrap();
+        assert!(loaded.audio.is_none());
+        assert!(loaded.metadata.audio.is_none());
+    }
+}
