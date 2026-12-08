@@ -11,7 +11,13 @@ pub const LIMITS: [&str; 4] = [
     "TRACK_EFFECT_TWEENS",
 ];
 pub const OFFSETS: [&str; 2] = ["TRACK_EFFECT_INDEX", "MENU_MAP_OFFSET"];
+pub const CUSTOM_BG_TIME_UNIFORM: &str = "ADRB_CUSTOM_BG_TIME";
 const PREAMBLE: &str = "#version 330 core\n#define highp\n#define mediump\n#define lowp\n";
+const EMPTY_BACKGROUND: &str = "\
+vec3 drawSongBackground(vec3 color, float chart, highp float tick, vec2 uv, highp vec2 world) {
+    return color;
+}
+";
 
 // Desktop bindings for the engine headers included by the untouched mod shaders.
 const ENTITY_VERTEX: &str = "
@@ -52,7 +58,227 @@ void main() {
 }
 ";
 
-fn expand(directory: &Path, filename: &str, stack: &mut Vec<String>) -> Result<String, String> {
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum BackgroundEntry {
+    DrawBackground(String),
+    DrawSongBackground,
+}
+
+impl BackgroundEntry {
+    pub fn display_name(&self) -> &str {
+        match self {
+            Self::DrawBackground(name) => name,
+            Self::DrawSongBackground => "drawSongBackground",
+        }
+    }
+}
+
+pub fn find_background_entry(source: &str) -> Option<BackgroundEntry> {
+    let cleaned = strip_glsl_comments(source);
+    let tokens = tokenize_signatures(&cleaned);
+    let mut last_draw_bg: Option<String> = None;
+    let mut has_song_bg = false;
+
+    let mut i = 0;
+    while i < tokens.len() {
+        let mut idx = i;
+        if matches!(tokens[idx].as_str(), "highp" | "mediump" | "lowp") {
+            idx += 1;
+        }
+        if idx + 2 < tokens.len()
+            && tokens[idx] == "vec3"
+            && is_identifier(&tokens[idx + 1])
+            && tokens[idx + 2] == "("
+        {
+            let name = &tokens[idx + 1];
+            let is_draw_bg = name == "drawBackground" || name.starts_with("drawBackground_");
+            let is_song_bg = name == "drawSongBackground";
+            if is_draw_bg || is_song_bg {
+                let mut depth = 0i32;
+                let mut j = idx + 2;
+                while j < tokens.len() {
+                    if tokens[j] == "(" {
+                        depth += 1;
+                    } else if tokens[j] == ")" {
+                        depth -= 1;
+                        if depth == 0 {
+                            break;
+                        }
+                    }
+                    j += 1;
+                }
+                if j + 1 < tokens.len() && tokens[j + 1] == "{" {
+                    if is_draw_bg {
+                        last_draw_bg = Some(name.clone());
+                    } else {
+                        has_song_bg = true;
+                    }
+                    i = j + 2;
+                    continue;
+                }
+            }
+        }
+        i += 1;
+    }
+
+    last_draw_bg
+        .map(BackgroundEntry::DrawBackground)
+        .or_else(|| has_song_bg.then_some(BackgroundEntry::DrawSongBackground))
+}
+
+pub fn extract_error_line(error: &str, max_line: usize) -> Option<usize> {
+    if max_line == 0 {
+        return None;
+    }
+    let bytes = error.as_bytes();
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i].is_ascii_digit() {
+            let start_first = i;
+            while i < bytes.len() && bytes[i].is_ascii_digit() {
+                i += 1;
+            }
+            if i < bytes.len() && (bytes[i] == b':' || bytes[i] == b'(') {
+                let sep = bytes[i];
+                let num_start = i + 1;
+                let mut num_end = num_start;
+                while num_end < bytes.len() && bytes[num_end].is_ascii_digit() {
+                    num_end += 1;
+                }
+                if num_end > num_start {
+                    let valid_suffix = if sep == b'(' {
+                        num_end < bytes.len() && bytes[num_end] == b')'
+                    } else {
+                        true
+                    };
+                    let valid_prefix = start_first == 0 || !bytes[start_first - 1].is_ascii_alphanumeric();
+                    if valid_suffix
+                        && valid_prefix
+                        && let Ok(line) = error[num_start..num_end].parse::<usize>()
+                        && (1..=max_line).contains(&line)
+                    {
+                        return Some(line);
+                    }
+                }
+            }
+        } else {
+            i += 1;
+        }
+    }
+    None
+}
+
+fn strip_glsl_comments(source: &str) -> String {
+    let mut out = String::with_capacity(source.len());
+    let mut chars = source.chars().peekable();
+    while let Some(ch) = chars.next() {
+        if ch == '/' {
+            match chars.peek().copied() {
+                Some('/') => {
+                    chars.next();
+                    while let Some(c) = chars.next() {
+                        if c == '\n' {
+                            out.push('\n');
+                            break;
+                        }
+                    }
+                }
+                Some('*') => {
+                    chars.next();
+                    while let Some(c) = chars.next() {
+                        if c == '\n' {
+                            out.push('\n');
+                        } else if c == '*' && chars.peek() == Some(&'/') {
+                            chars.next();
+                            out.push(' ');
+                            break;
+                        }
+                    }
+                }
+                _ => out.push(ch),
+            }
+        } else {
+            out.push(ch);
+        }
+    }
+    out
+}
+
+fn tokenize_signatures(source: &str) -> Vec<String> {
+    let mut tokens = Vec::new();
+    let mut chars = source.chars().peekable();
+    while let Some(&ch) = chars.peek() {
+        if ch.is_whitespace() {
+            chars.next();
+        } else if ch.is_ascii_alphabetic() || ch == '_' {
+            let mut ident = String::new();
+            while let Some(&c) = chars.peek() {
+                if c.is_ascii_alphanumeric() || c == '_' {
+                    ident.push(c);
+                    chars.next();
+                } else {
+                    break;
+                }
+            }
+            tokens.push(ident);
+        } else if matches!(ch, '(' | ')' | '{' | '}' | ';') {
+            tokens.push(ch.to_string());
+            chars.next();
+        } else {
+            chars.next();
+        }
+    }
+    tokens
+}
+
+fn is_identifier(token: &str) -> bool {
+    let mut chars = token.chars();
+    let Some(first) = chars.next() else {
+        return false;
+    };
+    (first.is_ascii_alphabetic() || first == '_')
+        && chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
+}
+
+fn build_custom_background(
+    directory: &Path,
+    custom_source: &str,
+    stack: &mut Vec<String>,
+) -> Result<(String, String), String> {
+    let normalized = custom_source.replace("\r\n", "\n").replace('\r', "\n");
+    let entry = find_background_entry(&normalized).ok_or_else(|| {
+        "未找到背景入口函数：请定义 vec3 drawBackground_<名称>(vec2 uv, highp vec2 world, highp float songTime)".to_owned()
+    })?;
+    let mut expanded = String::with_capacity(normalized.len() + 256);
+    expanded.push_str(&format!("uniform highp float {CUSTOM_BG_TIME_UNIFORM};\n#line 1\n"));
+    for (index, line) in normalized.lines().enumerate() {
+        if let Some(include) = line.trim_start().strip_prefix("#include ") {
+            let include = include.trim().trim_matches('"');
+            expanded.push_str(&expand(directory, include, stack, None)?);
+            expanded.push_str(&format!("#line {}\n", index + 2));
+        } else {
+            expanded.push_str(line);
+            expanded.push('\n');
+        }
+    }
+    expanded.push_str("#line 100000\n");
+    match &entry {
+        BackgroundEntry::DrawBackground(name) => {
+            expanded.push_str(&format!(
+                "vec3 drawSongBackground(vec3 color, float chart, highp float tick, vec2 uv, highp vec2 world) {{\n    return {name}(uv, world, {CUSTOM_BG_TIME_UNIFORM});\n}}\n"
+            ));
+        }
+        BackgroundEntry::DrawSongBackground => {}
+    }
+    Ok((expanded, entry.display_name().to_owned()))
+}
+
+fn expand(
+    directory: &Path,
+    filename: &str,
+    stack: &mut Vec<String>,
+    custom_background: Option<&str>,
+) -> Result<String, String> {
     if stack.iter().any(|entry| entry == filename) {
         return Err(format!("着色器重复包含 {filename}"));
     }
@@ -71,7 +297,10 @@ fn expand(directory: &Path, filename: &str, stack: &mut Vec<String>) -> Result<S
                     source.push_str(ENTITY_FRAGMENT);
                 }
                 "fragmentVersionCentroidUV.h" => source.push_str(FRAGMENT_BINDINGS),
-                _ => source.push_str(&expand(directory, include, stack)?),
+                "adrb_backgrounds.h" if custom_background.is_some() => {
+                    source.push_str(custom_background.unwrap());
+                }
+                _ => source.push_str(&expand(directory, include, stack, custom_background)?),
             }
         } else if filename == "adrb_track_layout.h"
             && let Some((declaration, _)) = line
@@ -100,17 +329,63 @@ pub fn program(
     directory: &Path,
     cache: &Path,
 ) -> Result<NativeProgram, String> {
+    program_with_background(gl, directory, cache, None).map(|(program, _)| program)
+}
+
+pub fn program_with_background(
+    gl: &glow::Context,
+    directory: &Path,
+    cache: &Path,
+    custom_background: Option<&str>,
+) -> Result<(NativeProgram, Option<String>), String> {
+    let custom = custom_background.filter(|source| !source.trim().is_empty());
+    let (injected, entry_name) = match custom {
+        Some(source) => {
+            let (expanded, entry) = build_custom_background(directory, source, &mut Vec::new())?;
+            (expanded, Some(entry))
+        }
+        None => (EMPTY_BACKGROUND.to_owned(), None),
+    };
     let vertex = format!(
         "{PREAMBLE}#define varying out\n{}",
-        expand(directory, "adrb_screen.vertex", &mut Vec::new())?
+        expand(directory, "adrb_screen.vertex", &mut Vec::new(), None)?
     );
     let fragment = format!(
         "{PREAMBLE}#define varying in\n{}",
-        expand(directory, "adrb_screen.fragment", &mut Vec::new())?
+        expand(
+            directory,
+            "adrb_screen.fragment",
+            &mut Vec::new(),
+            Some(&injected),
+        )?
+    );
+    let cache_dir = custom.is_none().then_some(cache);
+    let program = link(
+        gl,
+        cache_dir,
+        ("adrb_screen.vertex", &vertex),
+        ("adrb_screen.fragment", &fragment),
+    )?;
+    Ok((program, entry_name))
+}
+
+#[cfg(test)]
+pub fn builtin_mod_program(
+    gl: &glow::Context,
+    directory: &Path,
+    cache: &Path,
+) -> Result<NativeProgram, String> {
+    let vertex = format!(
+        "{PREAMBLE}#define varying out\n{}",
+        expand(directory, "adrb_screen.vertex", &mut Vec::new(), None)?
+    );
+    let fragment = format!(
+        "{PREAMBLE}#define varying in\n{}",
+        expand(directory, "adrb_screen.fragment", &mut Vec::new(), None)?
     );
     link(
         gl,
-        cache,
+        Some(cache),
         ("adrb_screen.vertex", &vertex),
         ("adrb_screen.fragment", &fragment),
     )
@@ -124,24 +399,28 @@ pub fn post_program(
     define: &str,
 ) -> Result<NativeProgram, String> {
     let vertex = format!("{PREAMBLE}{FULLSCREEN_VERTEX}");
-    let fragment = format!("{PREAMBLE}{define}{}", expand(directory, filename, &mut Vec::new())?);
-    link(gl, cache, ("全屏三角形", &vertex), (filename, &fragment))
+    let fragment = format!(
+        "{PREAMBLE}{define}{}",
+        expand(directory, filename, &mut Vec::new(), None)?
+    );
+    link(gl, Some(cache), ("全屏三角形", &vertex), (filename, &fragment))
 }
 
 fn link(
     gl: &glow::Context,
-    cache: &Path,
+    cache: Option<&Path>,
     (vertex_name, vertex): (&str, &str),
     (fragment_name, fragment): (&str, &str),
 ) -> Result<NativeProgram, String> {
     unsafe {
         let version = gl.version();
-        let binary_supported = ((version.major, version.minor) >= (4, 1)
-            || gl
-                .supported_extensions()
-                .contains("GL_ARB_get_program_binary"))
+        let binary_supported = cache.is_some()
+            && ((version.major, version.minor) >= (4, 1)
+                || gl
+                    .supported_extensions()
+                    .contains("GL_ARB_get_program_binary"))
             && gl.get_parameter_i32(glow::NUM_PROGRAM_BINARY_FORMATS) > 0;
-        let cache_file = if binary_supported {
+        let cache_file = if let (true, Some(cache)) = (binary_supported, cache) {
             let mut hash = Sha256::new();
             for parameter in [
                 glow::VENDOR,
@@ -195,7 +474,7 @@ fn link(
                 }
                 gl.delete_shader(shader);
                 if let Some(error) = error {
-                    return Err(format!("{name} · {error}"));
+                    return Err(format!("{name} · {}", error.trim()));
                 }
             }
             if binary_supported {
@@ -203,7 +482,7 @@ fn link(
             }
             gl.link_program(program);
             if !gl.get_program_link_status(program) {
-                return Err(gl.get_program_info_log(program));
+                return Err(gl.get_program_info_log(program).trim().to_owned());
             }
             Ok(())
         })();
@@ -211,7 +490,7 @@ fn link(
             gl.delete_program(program);
             return Err(error);
         }
-        if let Some(path) = cache_file
+        if let (Some(cache), Some(path)) = (cache, cache_file)
             && let Some(binary) = gl.get_program_binary(program)
         {
             let written = (|| -> Result<(), Box<dyn std::error::Error>> {
@@ -227,5 +506,63 @@ fn link(
             }
         }
         Ok(program)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::Path;
+
+    use super::{BackgroundEntry, extract_error_line, find_background_entry};
+
+    #[test]
+    fn finds_artificial_chariot_background_entry() {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../src/rp/shaders/glsl/adrb_bg_artificial_chariot.h");
+        let source = std::fs::read_to_string(path).unwrap();
+        assert_eq!(
+            find_background_entry(&source),
+            Some(BackgroundEntry::DrawBackground(
+                "drawBackground_artificial_chariot".into()
+            ))
+        );
+    }
+
+    #[test]
+    fn parses_multiline_and_commented_background_signatures() {
+        let source = r#"
+            // vec3 drawBackground_ignored(vec2 uv, highp vec2 world, highp float songTime) { return vec3(0.0); }
+            /* vec3 drawBackground_block(vec2 uv, highp vec2 world, highp float songTime) { return vec3(0.0); } */
+            vec3 drawBackground_forward(vec2 uv, highp vec2 world, highp float songTime);
+            highp vec3 drawBackground_custom(
+                vec2 uv,
+                highp vec2 world,
+                highp float songTime
+            ) {
+                return vec3(uv, fract(songTime));
+            }
+        "#;
+        assert_eq!(
+            find_background_entry(source),
+            Some(BackgroundEntry::DrawBackground(
+                "drawBackground_custom".into()
+            ))
+        );
+    }
+
+    #[test]
+    fn extracts_line_numbers_from_vendor_glsl_errors() {
+        assert_eq!(
+            extract_error_line("adrb_screen.fragment · 0(42) : error C0000: syntax error", 200),
+            Some(42)
+        );
+        assert_eq!(
+            extract_error_line("ERROR: 0:17: 'foo' : undeclared identifier", 200),
+            Some(17)
+        );
+        assert_eq!(
+            extract_error_line("adrb_screen.fragment · 0(100002) : error", 200),
+            None
+        );
     }
 }

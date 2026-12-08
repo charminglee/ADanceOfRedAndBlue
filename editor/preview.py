@@ -354,8 +354,12 @@ class Preview(object):
         self.last_time = at
         self.view.edit_camera = camera
         self.view.draw(at, 0.0, None)
+        position = max(0.0, song_position(self.view.state, at, self.view.start, self.view.origin))
         return {
-            'uniforms': self.view.uniforms, 'camera': self.view.view_camera, 'effects': self._post_process(at, size),
+            'uniforms': self.view.uniforms,
+            'camera': self.view.view_camera,
+            'effects': self._post_process(at, size),
+            'song_time': position,
         }
 
 

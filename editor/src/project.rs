@@ -23,6 +23,7 @@ const MAX_SECTIONS: u32 = 256;
 const SECTION_META: [u8; 4] = *b"META";
 const SECTION_CHART: [u8; 4] = *b"CHRT";
 const SECTION_AUDIO: [u8; 4] = *b"AUDI";
+const SECTION_SHADER: [u8; 4] = *b"SHDR";
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AudioMetadata {
@@ -231,6 +232,7 @@ pub struct AdrbProject {
     pub metadata: ProjectMetadata,
     pub chart: Value,
     pub audio: Option<EmbeddedAudio>,
+    pub shader: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -322,10 +324,27 @@ impl AdrbProject {
             None
         };
 
+        let shader = if let Some(shader_entry) = sections
+            .iter()
+            .find(|entry| entry.kind == SECTION_SHADER)
+        {
+            let bytes = read_section_payload(&mut file, *shader_entry, file_len)?;
+            if bytes.is_empty() {
+                None
+            } else {
+                let text = String::from_utf8(bytes)
+                    .map_err(|error| format!("工程着色器分段 UTF-8 解码失败 · {error}"))?;
+                (!text.trim().is_empty()).then_some(text)
+            }
+        } else {
+            None
+        };
+
         Ok(Self {
             metadata,
             chart,
             audio,
+            shader,
         })
     }
 
@@ -347,6 +366,11 @@ impl AdrbProject {
             && !audio.bytes.is_empty()
         {
             sections.push((SECTION_AUDIO, &audio.bytes));
+        }
+        if let Some(shader) = &self.shader
+            && !shader.trim().is_empty()
+        {
+            sections.push((SECTION_SHADER, shader.as_bytes()));
         }
 
         let directory = path
@@ -619,10 +643,12 @@ mod tests {
             "actions": [{ "floor": 1, "event_type": "Twirl" }]
         });
 
+        let shader_code = "vec3 drawBackground_demo(vec2 uv, highp vec2 world, highp float songTime) {\n    return vec3(uv, fract(songTime));\n}\n".to_owned();
         let project = AdrbProject {
             metadata: metadata.clone(),
             chart: chart.clone(),
             audio: Some(audio),
+            shader: Some(shader_code.clone()),
         };
         project.write(&file).unwrap();
 
@@ -643,6 +669,7 @@ mod tests {
         let loaded_audio = loaded.audio.expect("audio section should exist");
         assert_eq!(loaded_audio.bytes.as_ref(), audio_bytes.as_slice());
         assert_eq!(loaded_audio.meta.format, "ogg");
+        assert_eq!(loaded.shader.as_deref(), Some(shader_code.as_str()));
     }
 
     #[test]
@@ -654,6 +681,7 @@ mod tests {
             metadata: ProjectMetadata::new_blank(),
             chart: json!({ "angle_data": [0.0], "settings": { "bpm": 120.0, "song_filename": "" }, "actions": [] }),
             audio: Some(audio),
+            shader: None,
         };
         project.write(&file).unwrap();
 
@@ -677,11 +705,13 @@ mod tests {
             metadata: ProjectMetadata::new_blank(),
             chart: json!({ "angle_data": [0.0], "settings": { "bpm": 120.0, "song_filename": "" }, "actions": [] }),
             audio: None,
+            shader: None,
         };
         project.write(&file).unwrap();
 
         let loaded = AdrbProject::read(&file).unwrap();
         assert!(loaded.audio.is_none());
         assert!(loaded.metadata.audio.is_none());
+        assert!(loaded.shader.is_none());
     }
 }

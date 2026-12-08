@@ -7,8 +7,9 @@ use std::{
 };
 
 use gpui::{
-    Bounds, Context, FocusHandle, KeyDownEvent, KeyUpEvent, MouseMoveEvent, MouseUpEvent,
-    PathPromptOptions, Pixels, Point, PromptButton, PromptLevel, SharedString, Size, Window, px,
+    AppContext, Bounds, Context, Entity, FocusHandle, KeyDownEvent, KeyUpEvent, MouseMoveEvent,
+    MouseUpEvent, PathPromptOptions, Pixels, Point, PromptButton, PromptLevel, SharedString, Size,
+    Subscription, Window, px,
 };
 use serde_json::Value;
 
@@ -25,6 +26,7 @@ mod board_preview;
 mod history;
 mod metadata_modal;
 mod reload;
+mod shader_editor;
 pub(crate) mod state;
 mod text_field;
 #[cfg(target_os = "windows")]
@@ -33,6 +35,7 @@ mod view;
 
 use board_preview::BoardPreview;
 use history::History;
+use shader_editor::{ShaderEditor, ShaderEditorEvent};
 
 const TOP_HEIGHT: f32 = crate::theme::scaled(38.0);
 const SLIDER_THUMB: f32 = crate::theme::scaled(11.0);
@@ -56,6 +59,19 @@ enum Split {
 enum InspectorTab {
     Tile,
     Project,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum ViewportMode {
+    Chart,
+    Shader,
+}
+
+pub(super) enum ShaderCompileStatus {
+    Default,
+    Compiling,
+    Applied(String),
+    Error(SharedString),
 }
 
 #[derive(Clone, Copy)]
@@ -156,12 +172,15 @@ enum Job {
     Edit,
     Save,
     Audio,
+    Shader,
 }
 
 struct LoadedProject {
     chart: Chart,
     metadata: ProjectMetadata,
     audio: Option<EmbeddedAudio>,
+    shader: Option<String>,
+    shader_result: Result<Option<String>, String>,
     tracks: Vec<Track>,
     auto_separate: Option<PathBuf>,
     warning: Option<String>,
@@ -193,6 +212,11 @@ pub struct Editor {
     drag: Option<Drag>,
     panels: PanelSizes,
     inspector_tab: InspectorTab,
+    viewport_mode: ViewportMode,
+    shader_editor: Entity<ShaderEditor>,
+    shader_status: ShaderCompileStatus,
+    shader_compile_seq: u64,
+    _shader_subscription: Subscription,
     wave_hover: Option<f32>,
     wave_view: TimelineView,
     camera: Camera,
@@ -258,6 +282,24 @@ impl Editor {
         };
         #[cfg(not(target_os = "windows"))]
         let message = None;
+        let shader_editor = cx.new(ShaderEditor::new);
+        let shader_subscription =
+            cx.subscribe(&shader_editor, |editor, _, event: &ShaderEditorEvent, cx| {
+                match event {
+                    ShaderEditorEvent::Changed => {
+                        if editor.chart.is_some() {
+                            editor.project_dirty = true;
+                            editor.sync_dirty();
+                            editor.saved = None;
+                        }
+                        editor.schedule_shader_compile(cx);
+                        cx.notify();
+                    }
+                    ShaderEditorEvent::CompileNow => {
+                        editor.compile_shader_now(cx);
+                    }
+                }
+            });
         Self {
             focus,
             board_focus: cx.focus_handle().tab_stop(true),
@@ -267,6 +309,11 @@ impl Editor {
             drag: None,
             panels: PanelSizes::default(),
             inspector_tab: InspectorTab::Tile,
+            viewport_mode: ViewportMode::Chart,
+            shader_editor,
+            shader_status: ShaderCompileStatus::Default,
+            shader_compile_seq: 0,
+            _shader_subscription: shader_subscription,
             wave_hover: None,
             wave_view: TimelineView::default(),
             camera: Camera {
@@ -331,6 +378,163 @@ impl Editor {
         }
     }
 
+    pub(super) fn set_viewport_mode(
+        &mut self,
+        mode: ViewportMode,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.viewport_mode == mode {
+            return;
+        }
+        self.viewport_mode = mode;
+        self.show_wheel = false;
+        match mode {
+            ViewportMode::Chart => {
+                window.focus(&self.board_focus);
+            }
+            ViewportMode::Shader => {
+                if self.playtest {
+                    self.playtest = false;
+                    self.preview.restart();
+                }
+                let focus = self.shader_editor.read(cx).focus_handle().clone();
+                window.focus(&focus);
+            }
+        }
+        cx.notify();
+    }
+
+    fn is_shader_editor_focused(&self, window: &Window, cx: &Context<Self>) -> bool {
+        self.viewport_mode == ViewportMode::Shader
+            && self.shader_editor.read(cx).focus_handle().is_focused(window)
+    }
+
+    fn schedule_shader_compile(&mut self, cx: &mut Context<Self>) {
+        self.shader_compile_seq += 1;
+        let seq = self.shader_compile_seq;
+        let timer = cx.background_executor().timer(Duration::from_millis(280));
+        cx.spawn(async move |editor, cx| {
+            timer.await;
+            let _ = editor.update(cx, |editor, cx| {
+                if editor.shader_compile_seq == seq {
+                    editor.compile_shader_now(cx);
+                }
+            });
+        })
+        .detach();
+    }
+
+    pub(super) fn compile_shader_now(&mut self, cx: &mut Context<Self>) {
+        let source = self.shader_editor.read(cx).text().to_owned();
+        let line_count = self.shader_editor.read(cx).line_count();
+        self.shader_compile_seq += 1;
+        let seq = self.shader_compile_seq;
+
+        let is_empty = source.trim().is_empty();
+        if !matches!(self.preview.startup, Some(Ok(()))) {
+            if is_empty {
+                self.shader_status = ShaderCompileStatus::Default;
+                self.shader_editor
+                    .update(cx, |se, cx| se.set_error_line(None, cx));
+            }
+            cx.notify();
+            return;
+        }
+
+        self.shader_status = ShaderCompileStatus::Compiling;
+        let renderer = self.preview.renderer.clone();
+        let payload = (!is_empty).then_some(source);
+        cx.spawn(async move |editor, cx| {
+            let result = renderer.set_background_shader(payload).await;
+            let _ = editor.update(cx, |editor, cx| {
+                if editor.shader_compile_seq != seq {
+                    return;
+                }
+                match result {
+                    Ok(Some(entry)) => {
+                        editor.shader_status = ShaderCompileStatus::Applied(entry);
+                        editor
+                            .shader_editor
+                            .update(cx, |se, cx| se.set_error_line(None, cx));
+                        editor.preview.bump_shader_revision();
+                    }
+                    Ok(None) => {
+                        editor.shader_status = ShaderCompileStatus::Default;
+                        editor
+                            .shader_editor
+                            .update(cx, |se, cx| se.set_error_line(None, cx));
+                        editor.preview.bump_shader_revision();
+                    }
+                    Err(error) => {
+                        let line = crate::preview::extract_error_line(&error, line_count);
+                        editor
+                            .shader_editor
+                            .update(cx, |se, cx| se.set_error_line(line, cx));
+                        editor.shader_status = ShaderCompileStatus::Error(error.into());
+                    }
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+        cx.notify();
+    }
+
+    pub(super) fn import_shader_dialog(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.job.is_some() || self.is_reloading() {
+            return;
+        }
+        self.job = Some(Job::Shader);
+        let picker = cx.prompt_for_paths(picker_options("导入背景着色器代码（.h、.glsl、.frag）"));
+        let background = cx.background_executor().clone();
+        let editor = cx.weak_entity();
+        window
+            .spawn(cx, async move |cx| {
+                let picked = picked_paths(picker.await.ok())
+                    .map(|paths| paths.and_then(|items| items.into_iter().next()));
+                let loaded = match picked {
+                    Ok(Some(path)) => background
+                        .spawn(async move {
+                            std::fs::read_to_string(&path)
+                                .map_err(|error| format!("读取着色器文件失败（{}）· {error}", path.display()))
+                        })
+                        .await
+                        .map(Some),
+                    Ok(None) => Ok(None),
+                    Err(error) => Err(format!("选择着色器文件失败 · {error}")),
+                };
+                let _ = cx.update(|window, app| {
+                    let _ = editor.update(app, |editor, cx| {
+                        editor.job = None;
+                        match loaded {
+                            Ok(Some(content)) => {
+                                editor.shader_editor.update(cx, |se, cx| se.replace_all(&content, cx));
+                                editor.compile_shader_now(cx);
+                                let focus = editor.shader_editor.read(cx).focus_handle().clone();
+                                window.focus(&focus);
+                            }
+                            Ok(None) => (),
+                            Err(error) => editor.set_error(error),
+                        }
+                        cx.notify();
+                    });
+                });
+            })
+            .detach();
+        cx.notify();
+    }
+
+    pub(super) fn insert_shader_template(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.shader_editor.update(cx, |se, cx| {
+            se.replace_all(shader_editor::DEFAULT_BACKGROUND_TEMPLATE, cx);
+        });
+        self.compile_shader_now(cx);
+        let focus = self.shader_editor.read(cx).focus_handle().clone();
+        window.focus(&focus);
+        cx.notify();
+    }
+
     pub(super) fn open_metadata_modal(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.chart.is_none() || self.job.is_some() || self.is_reloading() {
             return;
@@ -346,9 +550,19 @@ impl Editor {
         cx.notify();
     }
 
+    fn focus_active_viewport(&self, window: &mut Window, cx: &Context<Self>) {
+        match self.viewport_mode {
+            ViewportMode::Chart => window.focus(&self.board_focus),
+            ViewportMode::Shader => {
+                let focus = self.shader_editor.read(cx).focus_handle().clone();
+                window.focus(&focus);
+            }
+        }
+    }
+
     pub(super) fn close_metadata_modal(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.metadata_form.take().is_some() {
-            window.focus(&self.board_focus);
+            self.focus_active_viewport(window, cx);
             cx.notify();
         }
     }
@@ -383,7 +597,7 @@ impl Editor {
             self.saved = None;
             window.set_window_title(&self.window_title());
         }
-        window.focus(&self.board_focus);
+        self.focus_active_viewport(window, cx);
         cx.notify();
     }
 
@@ -675,6 +889,31 @@ impl Editor {
         self.chart = Some(loaded.chart);
         window.set_window_title(&self.window_title());
         self.replace_preview_chart(Some(window), cx);
+        self.shader_compile_seq += 1;
+        let shader_text = loaded.shader.unwrap_or_default();
+        self.shader_editor.update(cx, |se, cx| {
+            se.reset_text(shader_text, cx);
+        });
+        let line_count = self.shader_editor.read(cx).line_count();
+        match loaded.shader_result {
+            Ok(Some(entry)) => {
+                self.shader_status = ShaderCompileStatus::Applied(entry);
+                self.shader_editor
+                    .update(cx, |se, cx| se.set_error_line(None, cx));
+            }
+            Ok(None) => {
+                self.shader_status = ShaderCompileStatus::Default;
+                self.shader_editor
+                    .update(cx, |se, cx| se.set_error_line(None, cx));
+            }
+            Err(error) => {
+                let line = crate::preview::extract_error_line(&error, line_count);
+                self.shader_editor
+                    .update(cx, |se, cx| se.set_error_line(line, cx));
+                self.shader_status = ShaderCompileStatus::Error(error.into());
+            }
+        }
+        self.preview.bump_shader_revision();
         self.tracks = loaded.tracks.into();
         self.muted_tracks = vec![false; self.tracks.len()];
         let duration = self.duration();
@@ -697,6 +936,7 @@ impl Editor {
         self.job = Some(Job::Open);
         self.show_wheel = false;
         self.metadata_form = None;
+        self.shader_compile_seq += 1;
         self.pause();
         let picker = (!new && path.is_none()).then(|| {
             cx.prompt_for_paths(picker_options(
@@ -729,11 +969,19 @@ impl Editor {
                             let converted =
                                 convert::convert_imported_chart(&project.chart, stem.as_deref())?;
                             let steps = renderer.compile(&converted.data, Some(&path)).await?;
+                            let _ = renderer.set_background_shader(None).await;
+                            let shader_result = match project.shader.clone() {
+                                Some(code) if !code.trim().is_empty() => {
+                                    renderer.set_background_shader(Some(code)).await
+                                }
+                                _ => Ok(None),
+                            };
                             let mut chart =
                                 Chart::from_source(converted.data, Some(path.clone()), steps);
                             chart.title = project.metadata.display_title(&chart.title).to_owned();
                             let metadata = project.metadata;
                             let audio = project.audio;
+                            let shader = project.shader;
                             let loaded = background
                                 .spawn(async move {
                                     let (tracks, warning, auto_separate) = match &audio {
@@ -751,6 +999,8 @@ impl Editor {
                                         chart,
                                         metadata,
                                         audio,
+                                        shader,
+                                        shader_result,
                                         tracks,
                                         auto_separate,
                                         warning,
@@ -769,6 +1019,7 @@ impl Editor {
                             let converted =
                                 convert::convert_imported_chart(&raw_source, stem.as_deref())?;
                             let steps = renderer.compile(&converted.data, Some(&path)).await?;
+                            let shader_result = renderer.set_background_shader(None).await;
                             let mut metadata =
                                 ProjectMetadata::from_imported_source(&raw_source, Some(&path));
                             let mut chart =
@@ -783,6 +1034,8 @@ impl Editor {
                                         chart,
                                         metadata,
                                         audio,
+                                        shader: None,
+                                        shader_result,
                                         tracks,
                                         auto_separate,
                                         warning,
@@ -807,6 +1060,7 @@ impl Editor {
                         let converted =
                             convert::convert_imported_chart(&raw_source, stem.as_deref())?;
                         let steps = renderer.compile(&converted.data, Some(&path)).await?;
+                        let shader_result = renderer.set_background_shader(None).await;
                         let was_converted = converted.converted;
                         let chart_path = (!was_converted).then(|| path.clone());
                         let mut chart = Chart::from_source(converted.data, chart_path, steps);
@@ -819,6 +1073,8 @@ impl Editor {
                                     chart,
                                     metadata,
                                     audio,
+                                    shader: None,
+                                    shader_result,
                                     tracks,
                                     auto_separate,
                                     warning,
@@ -835,11 +1091,14 @@ impl Editor {
                     if new {
                         let source = chart::blank_source();
                         let steps = renderer.compile(&source, None).await?;
+                        let shader_result = renderer.set_background_shader(None).await;
                         let chart = Chart::from_source(source, None, steps);
                         return Ok(Some(LoadedProject {
                             chart,
                             metadata: ProjectMetadata::new_blank(),
                             audio: None,
+                            shader: None,
+                            shader_result,
                             tracks: Vec::new(),
                             auto_separate: None,
                             warning: None,
@@ -860,7 +1119,7 @@ impl Editor {
                             Ok(Some(loaded)) => {
                                 let auto_separate = loaded.auto_separate.clone();
                                 editor.use_project(loaded, window, cx);
-                                window.focus(&editor.board_focus);
+                                editor.focus_active_viewport(window, cx);
                                 if let Some(song) = auto_separate {
                                     editor.start_auto_separate(song, cx);
                                 }
@@ -986,6 +1245,8 @@ impl Editor {
         let source = chart.source.clone();
         let metadata = self.project_meta.clone();
         let audio = self.project_audio.clone();
+        let shader_text = self.shader_editor.read(cx).text().to_owned();
+        let shader = (!shader_text.trim().is_empty()).then_some(shader_text);
         let renderer = self.preview.renderer.clone();
         let background = cx.background_executor().clone();
         self.job = Some(Job::Save);
@@ -1010,6 +1271,7 @@ impl Editor {
                                 metadata,
                                 chart: source,
                                 audio,
+                                shader,
                             };
                             background
                                 .spawn(async move {
@@ -1476,6 +1738,24 @@ impl Editor {
             }
             return;
         }
+        if self.is_shader_editor_focused(window, cx) {
+            if (modifiers.control || modifiers.platform) && !modifiers.alt {
+                match key {
+                    "n" if !event.is_held && !modifiers.shift => {
+                        self.file_action(FileAction::New, window, cx)
+                    }
+                    "o" if !event.is_held && !modifiers.shift => {
+                        self.file_action(FileAction::Open(None), window, cx)
+                    }
+                    "s" if !event.is_held && modifiers.shift => self.save_as(window, cx),
+                    "s" if !event.is_held => self.save(window, cx),
+                    _ => return,
+                }
+                window.prevent_default();
+                cx.stop_propagation();
+            }
+            return;
+        }
         if (modifiers.control || modifiers.platform) && !modifiers.alt {
             match key {
                 "n" if !event.is_held && !modifiers.shift => {
@@ -1559,7 +1839,7 @@ impl Editor {
     }
 
     fn key_up(&mut self, event: &KeyUpEvent, _: &mut Window, cx: &mut Context<Self>) {
-        if self.is_reloading() {
+        if self.is_reloading() || self.viewport_mode == ViewportMode::Shader {
             return;
         }
         if self.playtest

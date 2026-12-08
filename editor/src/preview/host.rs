@@ -15,6 +15,8 @@ pub struct FramePayload {
     pub camera: ViewCamera,
     #[serde(default)]
     pub effects: FrameEffects,
+    #[serde(default)]
+    pub song_time: f32,
 }
 
 #[derive(Deserialize)]

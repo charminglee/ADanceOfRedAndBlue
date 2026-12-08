@@ -10,8 +10,8 @@ use gpui::WindowControlArea;
 use {gpui::ExternalPaths, std::path::PathBuf};
 
 use super::{
-    Drag, Editor, FileAction, InspectorTab, Job, SLIDER_THUMB, Split, Surface, TOP_HEIGHT,
-    board_preview::fit_screen, metadata_modal::format_bytes, state,
+    Drag, Editor, FileAction, InspectorTab, Job, SLIDER_THUMB, ShaderCompileStatus, Split, Surface,
+    TOP_HEIGHT, ViewportMode, board_preview::fit_screen, metadata_modal::format_bytes, state,
 };
 use crate::{
     board::{self, DIRECTIONS},
@@ -563,316 +563,519 @@ impl Editor {
             .border_1()
             .border_color(rgb(theme::BORDER))
             .overflow_hidden();
-        if let Some(chart) = &self.chart {
-            let image = self.preview.image.clone();
-            let steps = chart.steps.clone();
-            let camera = self.camera;
-            let preview_view = self.preview_camera.then_some(self.preview.camera).flatten();
-            let selected = self.selected;
-            let show_tile_numbers = !self.playtest && self.show_tile_numbers;
-            let selection = (!self.playtest
-                && !self.preview_camera
-                && !self.playing
-                && self.show_wheel
-                && image.is_some())
-            .then_some(self.selected);
-            let region = self.areas[Surface::Board as usize].clone();
-            let mut interaction = div()
-                .id("board")
-                .track_focus(&self.board_focus)
-                .tab_index(0)
-                .relative()
-                .size_full()
-                .cursor(
-                    if matches!(self.drag, Some(Drag::Pan { moved: true, .. })) {
-                        CursorStyle::ClosedHand
-                    } else {
-                        CursorStyle::OpenHand
-                    },
-                )
-                .on_mouse_down(
-                    MouseButton::Left,
-                    cx.listener(|editor, event: &MouseDownEvent, window, _| {
-                        window.focus(&editor.board_focus);
-                        editor.drag = Some(Drag::Pan {
-                            origin: event.position,
-                            last: event.position,
-                            moved: false,
-                        });
-                    }),
-                )
-                .on_scroll_wheel(cx.listener(
-                    |editor, event: &gpui::ScrollWheelEvent, window, cx| {
-                        let delta = event.delta.pixel_delta(px(18.0)).y;
-                        if delta != px(0.0) {
-                            editor.zoom(delta > px(0.0), cx);
-                        }
-                        window.prevent_default();
-                        cx.stop_propagation();
-                    },
-                ))
-                .child(
-                    canvas(
-                        move |bounds, window, _| {
-                            let fitted = fit_screen(bounds);
-                            if region.replace(fitted) != fitted {
-                                window.request_animation_frame();
-                            }
-                            fitted
-                        },
-                        move |_, fitted, window, cx| {
-                            if let Some(image) = image {
-                                let _ =
-                                    window.paint_image(fitted, Default::default(), image, 0, false);
-                                if show_tile_numbers {
-                                    board::paint_tile_numbers(
-                                        window,
-                                        cx,
-                                        fitted,
-                                        &steps,
-                                        camera,
-                                        preview_view,
-                                        selected,
-                                    );
+        match self.viewport_mode {
+            ViewportMode::Chart => {
+                if let Some(chart) = &self.chart {
+                    let image = self.preview.image.clone();
+                    let steps = chart.steps.clone();
+                    let camera = self.camera;
+                    let preview_view = self.preview_camera.then_some(self.preview.camera).flatten();
+                    let selected = self.selected;
+                    let show_tile_numbers = !self.playtest && self.show_tile_numbers;
+                    let selection = (!self.playtest
+                        && !self.preview_camera
+                        && !self.playing
+                        && self.show_wheel
+                        && image.is_some())
+                    .then_some(self.selected);
+                    let region = self.areas[Surface::Board as usize].clone();
+                    let mut interaction = div()
+                        .id("board")
+                        .track_focus(&self.board_focus)
+                        .tab_index(0)
+                        .relative()
+                        .size_full()
+                        .cursor(
+                            if matches!(self.drag, Some(Drag::Pan { moved: true, .. })) {
+                                CursorStyle::ClosedHand
+                            } else {
+                                CursorStyle::OpenHand
+                            },
+                        )
+                        .on_mouse_down(
+                            MouseButton::Left,
+                            cx.listener(|editor, event: &MouseDownEvent, window, _| {
+                                window.focus(&editor.board_focus);
+                                editor.drag = Some(Drag::Pan {
+                                    origin: event.position,
+                                    last: event.position,
+                                    moved: false,
+                                });
+                            }),
+                        )
+                        .on_scroll_wheel(cx.listener(
+                            |editor, event: &gpui::ScrollWheelEvent, window, cx| {
+                                let delta = event.delta.pixel_delta(px(18.0)).y;
+                                if delta != px(0.0) {
+                                    editor.zoom(delta > px(0.0), cx);
                                 }
-                            }
-                        },
-                    )
-                    .size_full(),
-                );
+                                window.prevent_default();
+                                cx.stop_propagation();
+                            },
+                        ))
+                        .child(
+                            canvas(
+                                move |bounds, window, _| {
+                                    let fitted = fit_screen(bounds);
+                                    if region.replace(fitted) != fitted {
+                                        window.request_animation_frame();
+                                    }
+                                    fitted
+                                },
+                                move |_, fitted, window, cx| {
+                                    if let Some(image) = image {
+                                        let _ = window.paint_image(
+                                            fitted,
+                                            Default::default(),
+                                            image,
+                                            0,
+                                            false,
+                                        );
+                                        if show_tile_numbers {
+                                            board::paint_tile_numbers(
+                                                window,
+                                                cx,
+                                                fitted,
+                                                &steps,
+                                                camera,
+                                                preview_view,
+                                                selected,
+                                            );
+                                        }
+                                    }
+                                },
+                            )
+                            .size_full(),
+                        );
 
-            if let Some(floor) = selection {
-                let step = &chart.steps[floor];
-                let offset = self.camera.offset(step.center);
-                let view = self.areas[Surface::Board as usize].get().size;
-                let half_width = view.width / 2.0;
-                let half_height = view.height / 2.0;
-                if offset.x.abs() < half_width - ui(44.0) && offset.y.abs() < half_height - ui(44.0)
-                {
-                    let wheel_radius = scaled(62.0);
-                    let half_button = scaled(27.0);
-                    for (letter, angle) in DIRECTIONS {
-                        let (sin, cos) = f32::from(angle).to_radians().sin_cos();
-                        let reverse = floor > 0 && (step.heading - f64::from(angle)).abs() < 1e-6;
-                        let left = offset.x + px((cos * wheel_radius).round() - half_button);
-                        let top = offset.y + px((-sin * wheel_radius).round() - half_button);
-                        let direction = div()
-                            .id(("direction", usize::from(angle)))
-                            .tab_index(0)
+                    if let Some(floor) = selection {
+                        let step = &chart.steps[floor];
+                        let offset = self.camera.offset(step.center);
+                        let view = self.areas[Surface::Board as usize].get().size;
+                        let half_width = view.width / 2.0;
+                        let half_height = view.height / 2.0;
+                        if offset.x.abs() < half_width - ui(44.0)
+                            && offset.y.abs() < half_height - ui(44.0)
+                        {
+                            let wheel_radius = scaled(62.0);
+                            let half_button = scaled(27.0);
+                            for (letter, angle) in DIRECTIONS {
+                                let (sin, cos) = f32::from(angle).to_radians().sin_cos();
+                                let reverse =
+                                    floor > 0 && (step.heading - f64::from(angle)).abs() < 1e-6;
+                                let left =
+                                    offset.x + px((cos * wheel_radius).round() - half_button);
+                                let top =
+                                    offset.y + px((-sin * wheel_radius).round() - half_button);
+                                let direction = div()
+                                    .id(("direction", usize::from(angle)))
+                                    .tab_index(0)
+                                    .absolute()
+                                    .left(relative(0.5))
+                                    .top(relative(0.5))
+                                    .ml(left)
+                                    .mt(top)
+                                    .size(ui(54.0))
+                                    .flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .cursor_pointer()
+                                    .occlude()
+                                    .on_mouse_down(MouseButton::Left, |_, _, cx| {
+                                        cx.stop_propagation()
+                                    })
+                                    .on_click(cx.listener(move |editor, _, _, cx| {
+                                        editor.edit_direction(angle, cx);
+                                        cx.stop_propagation();
+                                    }))
+                                    .child(
+                                        canvas(
+                                            |_, _, _| (),
+                                            move |bounds, (), window, _| {
+                                                board::paint_direction(
+                                                    window, bounds, angle, reverse,
+                                                );
+                                            },
+                                        )
+                                        .absolute()
+                                        .inset_0(),
+                                    )
+                                    .child(
+                                        div()
+                                            .relative()
+                                            .mb(ui(4.0))
+                                            .ml(ui(if reverse { 11.0 } else { 0.0 }))
+                                            .text_size(ui(16.0))
+                                            .font_weight(FontWeight::EXTRA_BOLD)
+                                            .text_color(rgb(if reverse {
+                                                theme::WHITE
+                                            } else {
+                                                theme::WINDOW
+                                            }))
+                                            .child(letter.to_string()),
+                                    );
+                                #[cfg(not(target_os = "windows"))]
+                                let direction = self.chart_drop(direction, cx);
+                                interaction = interaction.child(direction);
+                            }
+                        }
+                    }
+                    stage = stage.child(interaction);
+                }
+                let status = match &self.preview.startup {
+                    None => Some("正在编译模组着色器"),
+                    Some(Ok(())) if self.chart.is_none() => {
+                        Some("打开工程、新建或拖入谱面（.adrb / .adofai / .py）")
+                    }
+                    Some(Ok(())) if self.preview.image.is_none() && self.preview.error.is_none() => {
+                        Some("正在生成谱面预览")
+                    }
+                    _ => None,
+                };
+                if let Some(status) = status {
+                    stage = stage.child(
+                        div()
                             .absolute()
-                            .left(relative(0.5))
-                            .top(relative(0.5))
-                            .ml(left)
-                            .mt(top)
-                            .size(ui(54.0))
+                            .inset_0()
+                            .size_full()
                             .flex()
                             .items_center()
                             .justify_center()
-                            .cursor_pointer()
-                            .occlude()
-                            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                            .on_click(cx.listener(move |editor, _, _, cx| {
-                                editor.edit_direction(angle, cx);
-                                cx.stop_propagation();
-                            }))
-                            .child(
-                                canvas(
-                                    |_, _, _| (),
-                                    move |bounds, (), window, _| {
-                                        board::paint_direction(window, bounds, angle, reverse);
-                                    },
-                                )
-                                .absolute()
-                                .inset_0(),
-                            )
+                            .text_size(ui(14.0))
+                            .text_color(rgb(theme::MUTED))
+                            .child(status),
+                    );
+                }
+
+                if self.playtest && (!self.playing || self.speed == 0) {
+                    stage = stage.child(
+                        div()
+                            .absolute()
+                            .w_full()
+                            .top(ui(14.0))
+                            .flex()
+                            .justify_center()
                             .child(
                                 div()
-                                    .relative()
-                                    .mb(ui(4.0))
-                                    .ml(ui(if reverse { 11.0 } else { 0.0 }))
-                                    .text_size(ui(16.0))
-                                    .font_weight(FontWeight::EXTRA_BOLD)
-                                    .text_color(rgb(if reverse {
-                                        theme::WHITE
-                                    } else {
-                                        theme::WINDOW
-                                    }))
-                                    .child(letter.to_string()),
-                            );
-                        #[cfg(not(target_os = "windows"))]
-                        let direction = self.chart_drop(direction, cx);
-                        interaction = interaction.child(direction);
-                    }
+                                    .px(ui(20.0))
+                                    .py(ui(6.0))
+                                    .rounded(px(theme::RADIUS))
+                                    .bg(tone(theme::CARD, 0.9))
+                                    .border_1()
+                                    .border_color(rgb(theme::DIVIDER))
+                                    .shadow_md()
+                                    .text_size(ui(18.0))
+                                    .line_height(ui(26.0))
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .text_color(rgb(theme::BRIGHT))
+                                    .child("按空格开始试玩"),
+                            ),
+                    );
                 }
+                let startup_error = self
+                    .preview
+                    .startup
+                    .as_ref()
+                    .and_then(|status| status.as_ref().err());
+                if let Some(message) = self
+                    .message
+                    .as_ref()
+                    .or(self.preview.error.as_ref())
+                    .or(startup_error)
+                {
+                    stage = stage.child(
+                        div()
+                            .absolute()
+                            .left(ui(12.0))
+                            .right(ui(12.0))
+                            .bottom(ui(12.0))
+                            .flex()
+                            .child(
+                                div()
+                                    .px(ui(12.0))
+                                    .py(ui(6.0))
+                                    .rounded(px(theme::RADIUS))
+                                    .border_1()
+                                    .border_color(rgb(theme::DIVIDER))
+                                    .bg(rgb(theme::CARD))
+                                    .text_color(rgb(theme::ERROR))
+                                    .child(message.clone()),
+                            ),
+                    );
+                }
+                let ready = self.chart.is_some() && self.job.is_none();
+                stage = stage.child(
+                    div()
+                        .id("viewport-controls")
+                        .absolute()
+                        .right_0()
+                        .bottom_0()
+                        .flex()
+                        .items_center()
+                        .gap(ui(4.0))
+                        .p(ui(4.0))
+                        .rounded_tl(px(theme::RADIUS))
+                        .bg(tone(theme::CARD, 0.88))
+                        .border_t_1()
+                        .border_l_1()
+                        .border_color(rgb(theme::DIVIDER))
+                        .occlude()
+                        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                        .child(
+                            button(
+                                "tile-numbers",
+                                None,
+                                Some("hash"),
+                                if self.show_tile_numbers {
+                                    ButtonStyle::Selected
+                                } else {
+                                    ButtonStyle::Outline
+                                },
+                                self.chart.is_some() && !self.playtest,
+                                cx.listener(|editor, _, _, cx| editor.toggle_tile_numbers(cx)),
+                            )
+                            .tooltip(tooltip(
+                                if self.show_tile_numbers {
+                                    "隐藏砖号"
+                                } else {
+                                    "显示砖号"
+                                },
+                                None,
+                            )),
+                        )
+                        .child(
+                            button(
+                                "preview-camera",
+                                None,
+                                Some("camera"),
+                                if self.preview_camera {
+                                    ButtonStyle::Selected
+                                } else {
+                                    ButtonStyle::Outline
+                                },
+                                self.chart.is_some() && !self.playtest,
+                                cx.listener(|editor, _, _, cx| editor.toggle_preview_camera(cx)),
+                            )
+                            .tooltip(tooltip(
+                                if self.preview_camera {
+                                    "退出镜头预览"
+                                } else {
+                                    "镜头预览"
+                                },
+                                None,
+                            )),
+                        )
+                        .child(
+                            button(
+                                "playtest",
+                                None,
+                                Some("gamepad"),
+                                if self.playtest {
+                                    ButtonStyle::Selected
+                                } else {
+                                    ButtonStyle::Outline
+                                },
+                                ready,
+                                cx.listener(|editor, _, window, cx| {
+                                    editor.toggle_playtest(window, cx)
+                                }),
+                            )
+                            .tooltip(tooltip(
+                                if self.playtest { "退出试玩" } else { "试玩" },
+                                self.playtest.then_some("Esc"),
+                            )),
+                        ),
+                );
             }
-            stage = stage.child(interaction);
-        }
-        let status = match &self.preview.startup {
-            None => Some("正在编译模组着色器"),
-            Some(Ok(())) if self.chart.is_none() => Some("打开工程、新建或拖入谱面（.adrb / .adofai / .py）"),
-            Some(Ok(())) if self.preview.image.is_none() && self.preview.error.is_none() => {
-                Some("正在生成谱面预览")
+            ViewportMode::Shader => {
+                stage = stage.child(self.shader_panel(cx));
             }
-            _ => None,
-        };
-        if let Some(status) = status {
-            stage = stage.child(
-                div()
-                    .absolute()
-                    .inset_0()
-                    .size_full()
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .text_size(ui(14.0))
-                    .text_color(rgb(theme::MUTED))
-                    .child(status),
-            );
         }
 
-        if self.playtest && (!self.playing || self.speed == 0) {
-            stage = stage.child(
-                div()
-                    .absolute()
-                    .w_full()
-                    .top(ui(14.0))
-                    .flex()
-                    .justify_center()
-                    .child(
-                        div()
-                            .px(ui(20.0))
-                            .py(ui(6.0))
-                            .rounded(px(theme::RADIUS))
-                            .bg(tone(theme::CARD, 0.9))
-                            .border_1()
-                            .border_color(rgb(theme::DIVIDER))
-                            .shadow_md()
-                            .text_size(ui(18.0))
-                            .line_height(ui(26.0))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(rgb(theme::BRIGHT))
-                            .child("按空格开始试玩"),
-                    ),
-            );
-        }
-        let startup_error = self
-            .preview
-            .startup
-            .as_ref()
-            .and_then(|status| status.as_ref().err());
-        if let Some(message) = self
-            .message
-            .as_ref()
-            .or(self.preview.error.as_ref())
-            .or(startup_error)
-        {
-            stage = stage.child(
-                div()
-                    .absolute()
-                    .left(ui(12.0))
-                    .right(ui(12.0))
-                    .bottom(ui(12.0))
-                    .flex()
-                    .child(
-                        div()
-                            .px(ui(12.0))
-                            .py(ui(6.0))
-                            .rounded(px(theme::RADIUS))
-                            .border_1()
-                            .border_color(rgb(theme::DIVIDER))
-                            .bg(rgb(theme::CARD))
-                            .text_color(rgb(theme::ERROR))
-                            .child(message.clone()),
-                    ),
-            );
-        }
-        let ready = self.chart.is_some() && self.job.is_none();
         stage = stage.child(
             div()
-                .id("viewport-controls")
+                .id("viewport-mode-controls")
                 .absolute()
                 .right_0()
-                .bottom_0()
+                .top_0()
                 .flex()
                 .items_center()
                 .gap(ui(4.0))
                 .p(ui(4.0))
-                .rounded_tl(px(theme::RADIUS))
+                .rounded_bl(px(theme::RADIUS))
                 .bg(tone(theme::CARD, 0.88))
-                .border_t_1()
+                .border_b_1()
                 .border_l_1()
                 .border_color(rgb(theme::DIVIDER))
                 .occlude()
                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                 .child(
                     button(
-                        "tile-numbers",
+                        "viewport-mode-chart",
                         None,
-                        Some("hash"),
-                        if self.show_tile_numbers {
+                        Some("chart-tiles"),
+                        if self.viewport_mode == ViewportMode::Chart {
                             ButtonStyle::Selected
                         } else {
                             ButtonStyle::Outline
                         },
-                        self.chart.is_some() && !self.playtest,
-                        cx.listener(|editor, _, _, cx| editor.toggle_tile_numbers(cx)),
+                        true,
+                        cx.listener(|editor, _, window, cx| {
+                            editor.set_viewport_mode(ViewportMode::Chart, window, cx)
+                        }),
                     )
-                    .tooltip(tooltip(
-                        if self.show_tile_numbers {
-                            "隐藏砖号"
-                        } else {
-                            "显示砖号"
-                        },
-                        None,
-                    )),
+                    .tooltip(tooltip("谱面", None)),
                 )
                 .child(
                     button(
-                        "preview-camera",
+                        "viewport-mode-shader",
                         None,
-                        Some("camera"),
-                        if self.preview_camera {
+                        Some("shader-code"),
+                        if self.viewport_mode == ViewportMode::Shader {
                             ButtonStyle::Selected
                         } else {
                             ButtonStyle::Outline
                         },
-                        self.chart.is_some() && !self.playtest,
-                        cx.listener(|editor, _, _, cx| editor.toggle_preview_camera(cx)),
+                        true,
+                        cx.listener(|editor, _, window, cx| {
+                            editor.set_viewport_mode(ViewportMode::Shader, window, cx)
+                        }),
                     )
-                    .tooltip(tooltip(
-                        if self.preview_camera {
-                            "退出镜头预览"
-                        } else {
-                            "镜头预览"
-                        },
-                        None,
-                    )),
-                )
-                .child(
-                    button(
-                        "playtest",
-                        None,
-                        Some("gamepad"),
-                        if self.playtest {
-                            ButtonStyle::Selected
-                        } else {
-                            ButtonStyle::Outline
-                        },
-                        ready,
-                        cx.listener(|editor, _, window, cx| editor.toggle_playtest(window, cx)),
-                    )
-                    .tooltip(tooltip(
-                        if self.playtest { "退出试玩" } else { "试玩" },
-                        self.playtest.then_some("Esc"),
-                    )),
+                    .tooltip(tooltip("着色器代码", None)),
                 ),
         );
+
         div()
             .flex_1()
             .min_w_0()
             .min_h_0()
             .p(px(BOARD_PADDING))
             .child(stage)
+    }
+
+    fn shader_panel(&self, cx: &mut Context<Self>) -> Div {
+        let can_action = self.job.is_none() && !self.is_reloading();
+        let (dot_color, status_text, status_color, error_detail): (
+            u32,
+            SharedString,
+            u32,
+            Option<SharedString>,
+        ) = match &self.shader_status {
+            ShaderCompileStatus::Default => (theme::MUTED, "默认背景".into(), theme::MUTED, None),
+            ShaderCompileStatus::Compiling => {
+                (theme::BLUE_TRACK, "正在编译着色器…".into(), theme::BLUE_TEXT, None)
+            }
+            ShaderCompileStatus::Applied(entry) => (
+                theme::GREEN,
+                format!("已应用 · {entry}").into(),
+                theme::GREEN,
+                None,
+            ),
+            ShaderCompileStatus::Error(error) => {
+                (theme::ERROR, "编译失败".into(), theme::ERROR, Some(error.clone()))
+            }
+        };
+
+        let toolbar = div()
+            .flex()
+            .flex_shrink_0()
+            .h(ui(34.0))
+            .items_center()
+            .justify_between()
+            .gap(ui(8.0))
+            .pl(ui(10.0))
+            .pr(ui(80.0))
+            .bg(rgb(theme::CARD))
+            .border_b_1()
+            .border_color(rgb(theme::BORDER))
+            .child(
+                div()
+                    .flex()
+                    .min_w_0()
+                    .flex_1()
+                    .items_center()
+                    .gap(ui(7.0))
+                    .child(
+                        div()
+                            .size(ui(6.5))
+                            .flex_shrink_0()
+                            .rounded_full()
+                            .bg(rgb(dot_color)),
+                    )
+                    .child(
+                        div()
+                            .truncate()
+                            .text_size(ui(11.5))
+                            .font_family(theme::MONO)
+                            .text_color(rgb(status_color))
+                            .child(status_text),
+                    ),
+            )
+            .child(
+                div()
+                    .flex()
+                    .flex_shrink_0()
+                    .items_center()
+                    .gap(ui(4.0))
+                    .child(
+                        button(
+                            "shader-import",
+                            Some("导入"),
+                            Some("folder-open"),
+                            ButtonStyle::Outline,
+                            can_action,
+                            cx.listener(|editor, _, window, cx| {
+                                editor.import_shader_dialog(window, cx)
+                            }),
+                        )
+                        .h(ui(24.0))
+                        .px(ui(8.0))
+                        .tooltip(tooltip("导入着色器文件", None)),
+                    )
+                    .child(
+                        button(
+                            "shader-template",
+                            Some("模板"),
+                            Some("file-plus"),
+                            ButtonStyle::Outline,
+                            can_action,
+                            cx.listener(|editor, _, window, cx| {
+                                editor.insert_shader_template(window, cx)
+                            }),
+                        )
+                        .h(ui(24.0))
+                        .px(ui(8.0))
+                        .tooltip(tooltip("填入背景着色器模板", None)),
+                    ),
+            );
+
+        div()
+            .flex()
+            .flex_col()
+            .size_full()
+            .min_w_0()
+            .min_h_0()
+            .child(toolbar)
+            .child(self.shader_editor.clone())
+            .when_some(error_detail, |panel, error| {
+                panel.child(
+                    div()
+                        .id("shader-error-panel")
+                        .flex_shrink_0()
+                        .max_h(ui(112.0))
+                        .overflow_y_scroll()
+                        .px(ui(10.0))
+                        .py(ui(6.0))
+                        .bg(rgb(theme::CARD))
+                        .border_t_1()
+                        .border_color(tone(theme::ERROR, 0.35))
+                        .font_family(theme::MONO)
+                        .text_size(ui(11.0))
+                        .line_height(ui(16.0))
+                        .text_color(rgb(theme::ERROR))
+                        .child(error),
+                )
+            })
     }
 
     fn inspector(&self, cx: &mut Context<Self>, width: f32) -> Div {

@@ -15,6 +15,7 @@ pub(super) struct BoardPreview {
     last_view: Option<FrameView>,
     generation: u64,
     run: u64,
+    shader_revision: u64,
     inputs: Vec<(f64, &'static str, &'static str)>,
 }
 
@@ -27,8 +28,12 @@ impl BoardPreview {
                 .await
                 .unwrap_or_else(|_| Err("模组预览已退出".into()));
             let _ = editor.update(cx, |editor, cx| {
+                let ok = result.is_ok();
                 editor.preview.startup =
                     Some(result.map_err(|error| format!("模组着色器载入失败 · {error}").into()));
+                if ok && !editor.shader_editor.read(cx).text().trim().is_empty() {
+                    editor.compile_shader_now(cx);
+                }
                 cx.notify();
             });
         })
@@ -43,8 +48,14 @@ impl BoardPreview {
             last_view: None,
             generation: 0,
             run: 0,
+            shader_revision: 0,
             inputs: Vec::new(),
         }
+    }
+
+    pub fn bump_shader_revision(&mut self) {
+        self.shader_revision += 1;
+        self.last_view = None;
     }
 
     pub fn restart(&mut self) {
@@ -79,6 +90,7 @@ impl Editor {
         }
         self.preview.camera = None;
         self.preview.error = None;
+        self.preview.last_view = None;
         self.preview.generation += 1;
         self.preview.restart();
     }
@@ -109,6 +121,7 @@ impl Editor {
             camera,
             run: self.preview.run,
             playtest: self.playtest,
+            shader_revision: self.preview.shader_revision,
         };
         if self.preview.last_view == Some(view) && self.preview.inputs.is_empty() {
             return;

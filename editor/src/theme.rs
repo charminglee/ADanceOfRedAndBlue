@@ -133,6 +133,14 @@ impl AssetSource for Icons {
                 true,
                 r#"<rect x="2" y="4.2" width="8.6" height="7.6" rx="1.4"/><path d="m10.6 7 3.4-2v6l-3.4-2Z"/>"#,
             ),
+            "chart-tiles" => (
+                true,
+                r#"<path d="M3 3h5v5h5v5H3Z"/><path d="M3 8h5v5"/>"#,
+            ),
+            "shader-code" => (
+                true,
+                r#"<path d="M4.5 4.4 1.7 8l2.8 3.6M11.5 4.4 14.3 8l-2.8 3.6"/><path d="M8 5.2C8.2 7 9 7.8 10.8 8 9 8.2 8.2 9 8 10.8 7.8 9 7 8.2 5.2 8 7 7.8 7.8 7 8 5.2Z" fill="white" stroke="none"/>"#,
+            ),
             "volume" => (
                 true,
                 r#"<path d="M2.5 6.2h2.4l3.3-2.9v9.4L4.9 9.8H2.5a.7.7 0 0 1-.7-.7V6.9a.7.7 0 0 1 .7-.7Z"/><path d="M10.7 5.8a3.2 3.2 0 0 1 0 4.4M12.6 4a5.7 5.7 0 0 1 0 8"/>"#,

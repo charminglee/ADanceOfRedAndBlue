@@ -2,7 +2,9 @@ mod context;
 mod gpu;
 mod host;
 mod post_process;
-mod shader;
+pub mod shader;
+
+pub use shader::extract_error_line;
 
 use std::{
     path::{Path, PathBuf},
@@ -49,6 +51,7 @@ pub struct FrameView {
     pub camera: Option<([f32; 2], f32, f32)>,
     pub run: u64,
     pub playtest: bool,
+    pub shader_revision: u64,
 }
 
 pub struct FrameRequest {
@@ -60,6 +63,7 @@ enum Command {
     ReadPy(PathBuf, Sender<Result<Value, String>>),
     FormatPy(Value, Sender<Result<String, String>>),
     Compile(Value, String, Sender<Result<Vec<Step>, String>>),
+    SetBackgroundShader(Option<String>, Sender<Result<Option<String>, String>>),
     Frame(FrameRequest, Sender<Result<FrameOutput, String>>),
 }
 
@@ -135,6 +139,13 @@ impl Preview {
                             });
                         let _ = reply.send_blocking(result);
                     }
+                    Command::SetBackgroundShader(source, reply) => {
+                        let result = gpu
+                            .as_mut()
+                            .map_err(|error| error.clone())
+                            .and_then(|gpu| gpu.set_background_shader(source.as_deref()));
+                        let _ = reply.send_blocking(result);
+                    }
                     Command::Frame(request, reply) => {
                         let result = (|| {
                             if let Some(error) = &upload_error {
@@ -147,8 +158,13 @@ impl Preview {
                                 .as_mut()
                                 .map_err(|error| error.clone())?
                                 .frame(request, size)?;
-                            let image =
-                                output.render(size, view.time, payload.uniforms, &payload.effects)?;
+                            let image = output.render(
+                                size,
+                                view.time,
+                                payload.song_time,
+                                payload.uniforms,
+                                &payload.effects,
+                            )?;
                             Ok(FrameOutput {
                                 image,
                                 camera: payload.camera,
@@ -188,6 +204,18 @@ impl Preview {
         let (reply, response) = async_channel::bounded(1);
         self.0
             .send(Command::Compile(source.clone(), stem.to_owned(), reply))
+            .await
+            .map_err(|_| "模组预览已退出")?;
+        response.recv().await.map_err(|_| "模组预览已退出")?
+    }
+
+    pub async fn set_background_shader(
+        &self,
+        source: Option<String>,
+    ) -> Result<Option<String>, String> {
+        let (reply, response) = async_channel::bounded(1);
+        self.0
+            .send(Command::SetBackgroundShader(source, reply))
             .await
             .map_err(|_| "模组预览已退出")?;
         response.recv().await.map_err(|_| "模组预览已退出")?
