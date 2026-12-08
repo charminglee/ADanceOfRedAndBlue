@@ -4,10 +4,19 @@ use std::{
     process::{Child, ChildStdin, ChildStdout, Command, Stdio},
 };
 
-use serde::{Deserialize, de::DeserializeOwned};
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::{Value, json};
 
 use super::{Atlas, FrameRequest, ViewCamera, post_process::FrameEffects};
+
+#[derive(Default, Clone, Debug, Deserialize, Serialize)]
+pub struct FrameState {
+    pub step: usize,
+    pub finished: bool,
+    pub bpm: f64,
+    pub anchor: [f32; 2],
+    pub orbit: [f32; 2],
+}
 
 #[derive(Deserialize)]
 pub struct FramePayload {
@@ -17,6 +26,8 @@ pub struct FramePayload {
     pub effects: FrameEffects,
     #[serde(default)]
     pub song_time: f32,
+    #[serde(default)]
+    pub state: FrameState,
 }
 
 #[derive(Deserialize)]
@@ -87,6 +98,10 @@ impl ChartHost {
             .to_str()
             .ok_or_else(|| "谱面路径包含无效字符".to_owned())?;
         self.request(json!({ "action": "read_py", "path": path }))
+    }
+
+    pub fn format_py(&mut self, source: Value) -> Result<String, String> {
+        self.request(json!({ "action": "format_py", "source": source }))
     }
 
     pub fn compile(&mut self, source: Value, stem: String) -> Result<(Atlas, Vec<u8>), String> {

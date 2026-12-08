@@ -275,6 +275,35 @@ impl Gpu {
         words: [[f32; 4]; 4],
         effects: &FrameEffects,
     ) -> Result<Arc<RenderImage>, String> {
+        let [width, height] = size;
+        let pixels = self.render_pixels(size, time, song_time, words, effects, glow::BGRA)?;
+        let frame = Frame::new(RgbaImage::from_raw(width, height, pixels).unwrap());
+        Ok(Arc::new(RenderImage::new([frame])))
+    }
+
+    pub fn render_rgba(
+        &mut self,
+        size: [u32; 2],
+        time: f64,
+        song_time: f32,
+        words: [[f32; 4]; 4],
+        effects: &FrameEffects,
+    ) -> Result<RgbaImage, String> {
+        let [width, height] = size;
+        let pixels = self.render_pixels(size, time, song_time, words, effects, glow::RGBA)?;
+        RgbaImage::from_raw(width, height, pixels)
+            .ok_or_else(|| "组装预览图像缓冲失败".to_owned())
+    }
+
+    fn render_pixels(
+        &mut self,
+        size: [u32; 2],
+        time: f64,
+        song_time: f32,
+        words: [[f32; 4]; 4],
+        effects: &FrameEffects,
+        pixel_format: u32,
+    ) -> Result<Vec<u8>, String> {
         let gl = &self.gl;
         let [width, height] = size;
         let mut pixels = vec![0; width as usize * height as usize * 4];
@@ -310,7 +339,7 @@ impl Gpu {
                 0,
                 width as i32,
                 height as i32,
-                glow::BGRA,
+                pixel_format,
                 glow::UNSIGNED_BYTE,
                 PixelPackData::Slice(Some(&mut pixels)),
             );
@@ -319,8 +348,7 @@ impl Gpu {
                 return Err(format!("绘制谱面失败 · OpenGL {error:#x}"));
             }
         }
-        let frame = Frame::new(RgbaImage::from_raw(width, height, pixels).unwrap());
-        Ok(Arc::new(RenderImage::new([frame])))
+        Ok(pixels)
     }
 }
 

@@ -1,12 +1,12 @@
 use std::path::Path;
 
 use glow::{HasContext, NativeProgram, NativeTexture, NativeUniformLocation, PixelUnpackData};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use super::shader;
 
-#[derive(Default, Deserialize)]
-pub(super) struct FrameEffects {
+#[derive(Default, Deserialize, Serialize)]
+pub struct FrameEffects {
     #[serde(rename = "adrb_chart_bloom")]
     bloom: Option<[[f32; 4]; 2]>,
     #[serde(rename = "adrb_chart_distortion")]

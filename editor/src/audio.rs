@@ -55,6 +55,10 @@ impl Track {
         }
     }
 
+    pub fn peaks(&self) -> &[f32] {
+        &self.peaks
+    }
+
     pub fn peak(&self, time: f64, span: f64) -> Option<f32> {
         let first = (time * PEAKS_PER_SECOND as f64) as usize;
         let end = (((time + span) * PEAKS_PER_SECOND as f64).ceil() as usize).min(self.peaks.len());

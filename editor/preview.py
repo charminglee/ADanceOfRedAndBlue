@@ -15,6 +15,7 @@
 
 import ast
 import json
+import math
 import re
 import sys
 import traceback
@@ -355,11 +356,25 @@ class Preview(object):
         self.view.edit_camera = camera
         self.view.draw(at, 0.0, None)
         position = max(0.0, song_position(self.view.state, at, self.view.start, self.view.origin))
+        step = self.run.step
+        clamped_step = min(step, len(self.chart.arcs) - 1)
+        arc = self.chart.arcs[clamped_step]
+        bpm = (60.0 / arc.beat) if arc.beat > 0.0 else 0.0
+        tile_x, tile_y = self.board.tiles[clamped_step]
+        orbit_deg, _ = arc.phase(position)
+        orbit_rad = math.radians(orbit_deg)
         return {
             'uniforms': self.view.uniforms,
             'camera': self.view.view_camera,
             'effects': self._post_process(at, size),
             'song_time': position,
+            'state': {
+                'step': step,
+                'finished': bool(self.run.finished),
+                'bpm': float(bpm),
+                'anchor': (float(tile_x), float(-tile_y)),
+                'orbit': (float(math.cos(orbit_rad)), float(math.sin(orbit_rad))),
+            },
         }
 
 
