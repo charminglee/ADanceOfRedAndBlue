@@ -199,7 +199,7 @@ impl Editor {
                     .on_click(cx.listener(|editor, _, _, cx| editor.toggle_recent_menu(cx)))
             })
             .when(!self.recent_menu_open && can_rebuild, |menu| {
-                menu.tooltip(tooltip("最近打开", None))
+                menu.tooltip(tooltip("工程菜单", None))
             })
             .child(
                 div()
@@ -248,46 +248,6 @@ impl Editor {
             .child(logo)
             .child(title_menu)
             .child(drag_area)
-            .child(
-                div()
-                    .flex()
-                    .flex_shrink_0()
-                    .items_center()
-                    .gap(ui(4.0))
-                    .child(
-                        button(
-                            "new-chart",
-                            None,
-                            Some("file-plus"),
-                            ButtonStyle::Outline,
-                            self.job.is_none(),
-                            cx.listener(|editor, _, window, cx| {
-                                editor.file_action(FileAction::New, window, cx)
-                            }),
-                        )
-                        .tooltip(tooltip("新建", Some("Ctrl+N"))),
-                    )
-                    .child(
-                        button(
-                            "open-chart",
-                            None,
-                            Some("folder-open"),
-                            ButtonStyle::Outline,
-                            self.job.is_none(),
-                            cx.listener(|editor, _, window, cx| {
-                                editor.file_action(FileAction::Open(None), window, cx)
-                            }),
-                        )
-                        .tooltip(tooltip("打开 / 导入", Some("Ctrl+O"))),
-                    ),
-            )
-            .child(
-                div()
-                    .w(px(1.0))
-                    .h(ui(16.0))
-                    .flex_shrink_0()
-                    .bg(rgb(theme::DIVIDER)),
-            )
             .child(
                 div()
                     .flex()
@@ -401,14 +361,42 @@ impl Editor {
         );
         let current_path = self.chart.as_ref().and_then(|chart| chart.path.as_deref());
 
+        let can_open = self.job.is_none();
+        let actions = div()
+            .flex()
+            .flex_col()
+            .p(ui(4.0))
+            .gap(ui(2.0))
+            .border_b_1()
+            .border_color(rgb(theme::BORDER))
+            .child(menu_action_item(
+                "menu-new-chart",
+                "file-plus",
+                "新建工程",
+                "Ctrl+N",
+                can_open,
+                cx.listener(|editor, _, window, cx| {
+                    editor.file_action(FileAction::New, window, cx)
+                }),
+            ))
+            .child(menu_action_item(
+                "menu-open-chart",
+                "folder-open",
+                "打开 / 导入…",
+                "Ctrl+O",
+                can_open,
+                cx.listener(|editor, _, window, cx| {
+                    editor.file_action(FileAction::Open(None), window, cx)
+                }),
+            ));
+
         let header = div()
             .flex()
             .items_center()
             .justify_between()
-            .px(ui(10.0))
-            .py(ui(6.0))
-            .border_b_1()
-            .border_color(rgb(theme::BORDER))
+            .px(ui(12.0))
+            .pt(ui(8.0))
+            .pb(ui(2.0))
             .text_size(ui(11.0))
             .child(
                 div()
@@ -544,6 +532,7 @@ impl Editor {
             .overflow_hidden()
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .on_mouse_down(MouseButton::Right, |_, _, cx| cx.stop_propagation())
+            .child(actions)
             .child(header)
             .child(list);
 
@@ -1710,6 +1699,52 @@ fn dropped_chart(files: &ExternalPaths) -> Option<&PathBuf> {
         .paths()
         .iter()
         .find(|path| crate::chart::accepts_drop(path))
+}
+
+fn menu_action_item(
+    id: &'static str,
+    symbol: &'static str,
+    label: &'static str,
+    shortcut: &'static str,
+    enabled: bool,
+    click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+) -> Stateful<Div> {
+    div()
+        .id(id)
+        .flex()
+        .items_center()
+        .justify_between()
+        .gap(ui(8.0))
+        .h(ui(28.0))
+        .px(ui(8.0))
+        .rounded(ui(4.0))
+        .when(enabled, |item| {
+            item.cursor_pointer()
+                .hover(|style| style.bg(rgb(theme::HOVER)))
+                .active(|style| style.bg(rgb(theme::PRESSED)))
+                .on_click(click)
+        })
+        .when(!enabled, |item| item.opacity(0.45))
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap(ui(8.0))
+                .child(icon(symbol, 13.5, theme::MUTED))
+                .child(
+                    div()
+                        .text_size(ui(12.0))
+                        .text_color(rgb(theme::BRIGHT))
+                        .child(label),
+                ),
+        )
+        .child(
+            div()
+                .font_family(theme::MONO)
+                .text_size(ui(10.5))
+                .text_color(rgb(theme::MUTED))
+                .child(shortcut),
+        )
 }
 
 fn inspector_tab_button(
