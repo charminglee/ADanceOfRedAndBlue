@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use gpui::{
     App, Bounds, FontWeight, PathBuilder, Pixels, Point, SharedString, TextRun, Window, font,
     point, px, rgb, size,
@@ -189,6 +191,7 @@ pub fn paint_tile_numbers(
         .map(|view| f32::from(bounds.size.height) * view.grid_scale[1].abs() / view.zoom)
         .unwrap_or(camera.scale);
     let mut groups: Vec<(Point<Pixels>, Vec<usize>)> = Vec::new();
+    let mut cells: HashMap<(i32, i32), Vec<usize>> = HashMap::new();
     for (floor, step) in steps.iter().enumerate() {
         let pos = match active_view {
             Some(view) => project_view(view, step.center, bounds),
@@ -197,14 +200,32 @@ pub fn paint_tile_numbers(
         if pos.x < left || pos.x > right || pos.y < top || pos.y > bottom {
             continue;
         }
-        if let Some((_, floors)) = groups.iter_mut().find(|(anchor, _)| {
-            let dx = f32::from(anchor.x - pos.x);
-            let dy = f32::from(anchor.y - pos.y);
-            dx * dx + dy * dy < 100.0
-        }) {
-            floors.push(floor);
+        let px_x = f32::from(pos.x);
+        let px_y = f32::from(pos.y);
+        let cell_x = (px_x / 10.0).floor() as i32;
+        let cell_y = (px_y / 10.0).floor() as i32;
+        let mut matched_group = None;
+        'search: for dy in -1..=1 {
+            for dx in -1..=1 {
+                if let Some(indices) = cells.get(&(cell_x + dx, cell_y + dy)) {
+                    for &group_idx in indices {
+                        let anchor = groups[group_idx].0;
+                        let dx = f32::from(anchor.x) - px_x;
+                        let dy = f32::from(anchor.y) - px_y;
+                        if dx * dx + dy * dy < 100.0 {
+                            matched_group = Some(group_idx);
+                            break 'search;
+                        }
+                    }
+                }
+            }
+        }
+        if let Some(group_idx) = matched_group {
+            groups[group_idx].1.push(floor);
         } else {
+            let group_idx = groups.len();
             groups.push((pos, vec![floor]));
+            cells.entry((cell_x, cell_y)).or_default().push(group_idx);
         }
     }
 
