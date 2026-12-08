@@ -2,7 +2,7 @@
 
 视觉演出的最高境界是**“视听一体且零读谱干扰”**——让玩家沉浸在曲风、叙事与情绪起伏之中，同时红蓝双球与前方 4 块待击地砖永远像夜空里的灯塔一样清晰。
 
-在《红与蓝之舞》中，转换器会自动剔除原版 `.adofai` 的背景、滤镜、闪光、Bloom 与全部装饰事件，统一收口到**逐曲无状态 GLSL 背景着色器**（`src/rp/shaders/glsl/adrb_bg_<song_id>.h`），由 `drawSongBackground()` 在轨道与双球之前绘制。本手册将原版特效的装饰、视差、轴心、滤镜核心原理系统转译为本项目可落地的 GLSL 视觉设计方法论。
+在《红与蓝之舞》中，**节拍级屏幕后处理**（`Flash`、21 种原生 `SetFilter`、`Bloom`）已由引擎与 `adrb-editor` 原生支持并编译到原曲时间轴；而原版 `.adofai` 中的自定义背景图片/颜色、全部装饰事件（`AddDecoration`/`MoveDecorations`/`AddText` 等）以及非原生滤镜（如 `HallOfMirrors`、`ScreenTile`、`ScreenScroll`、`SetFrameRate`、`SetFilterAdvanced`）则统一收口到**逐曲无状态 GLSL 背景着色器**（`src/rp/shaders/glsl/adrb_bg_<song_id>.h`），由 `drawSongBackground()` 在轨道与双球之前绘制。本手册说明原生后处理与 GLSL 背景的协同分工，并将装饰、视差、轴心与经典滤镜美学系统落地到本作管线。
 
 ---
 
@@ -83,18 +83,23 @@
 
 ---
 
-## 三、原版经典视效配方与滤镜美学（及隐藏坑点避雷）
+## 三、原生后处理（`Flash`/`SetFilter`/`Bloom`）与 GLSL 经典配方美学
 
-无论是在原版编辑器预研还是将其视觉质感转译进 GLSL 背景着色器，都必须遵循“**少即是多、服务段落、绝不遮轨**”：
+无论是通过 `adrb-editor` MCP 直接编排原生 `Flash` / 21 种 `SetFilter` / `Bloom` 事件，还是将高级装饰与滤镜质感转译进 GLSL 背景着色器，都必须遵循“**少即是多、服务段落、绝不遮轨**”。
 
-### 3.1 高级审美四大经典视效配方（均可优雅转译进 GLSL）
+> **原生 21 种 `SetFilter` 清单**（也可实时查询 `adrb://schema/enums`）：
+> - **畸变（6）**：`Fisheye`、`Waves`、`LightWater`、`Aberration`、`Glitch`、`MotionBlur`
+> - **色彩（7）**：`Grayscale`、`Sepia`、`Invert`、`Contrast`、`Posterize`、`Drawing`、`OilPaint`
+> - **氛围（8）**：`VHS`、`Static`、`Grain`、`Compression`、`EightiesTV`、`Rain`、`Blizzard`、`PixelSnow`
 
-| 视觉配方 | 原版实现与节奏逻辑 | 《红与蓝之舞》GLSL 背景转译写法 |
+### 3.1 高级审美四大经典视效配方（原生后处理 × GLSL 协同）
+
+| 视觉配方 | 节奏与美学逻辑 | 《红与蓝之舞》落地写法（原生事件 / GLSL 背景） |
 | --- | --- | --- |
-| **1. 非对称黑场呼吸转场** | 切段砖叠两条黑闪光：前一条 `angleOffset = -360`（提前 2 拍）`0%→100%` `InQuad` 加速压暗，踩砖瞬间换景，后一条 `angleOffset = 0` `100%→0%` `OutQuad` 缓出睁眼。 | 以乐段切换秒数 `T_DROP` 为锚，前 2 拍用二次缓入压低背景照度系数至 `0.15`，越过 `T_DROP` 瞬间切换新主题色板并用二次缓出在 2 拍内平滑抬亮，且全程不遮挡前景轨道！ |
-| **2. 电影宽屏遮幅（Letterbox）** | 高级滤镜 `电视 宽屏水平/垂直`，上下或左右压出平滑黑边，迅速拉升剧场与叙事质感且不占中央读谱区。 | 在 `uv.y` 上下边缘（如 `0.0–0.11` 与 `0.89–1.0`）按段落用 `smoothstep` 平滑推入柔和深黑遮幅（伴随微弱细亮边线），间奏或高潮段极为出彩。 |
-| **3. 暗底 + 低阈值主题色霓虹辉光** | 纯黑背景 + `阈值 0%` 主题色 `Bloom`（浅灰底开低阈值 Bloom 会发灰发脏，暗底才能溢出干净霓虹感）。 | 压低底色至深黑/深暗色（`< 0.08`），在背景几何边缘叠加宽衰减指数辉光 `exp(-d * k) * themeColor` 并加柔和上限，既有霓虹质感又绝不糊轨。 |
-| **4. 纵深空间隧道 / 重拍波环** | `镜厅 + 60% 透明黑背景闪光 + 轻度内凹鱼眼（40%–45%）`，每帧微缩叠印出无限退去的 3D 隧道透视。 | 在 GLSL 中无需帧缓冲反馈，直接用 3–5 层按 `fract(beat * 0.25 + layerIdx / N)` 径向缩放的透明几何框（远小淡、近大消），或用重拍扩张波环，零爆白风险且任意检查点状态一致！ |
+| **1. 非对称黑场呼吸转场** | 切段砖前 2 拍 `InQuad` 加速压暗，踩砖瞬间换景，后 2 拍 `OutQuad` 缓出睁眼。 | **优先 GLSL 背景**：以乐段切换秒数 `T_DROP` 为锚平滑压暗背景照度再切换色板抬亮，全程零遮挡前景轨道；需要更强屏面呼吸时可配低不透明度 `Flash(plane="Background")` 辅助。 |
+| **2. 电影宽屏遮幅（Letterbox）** | 上下或左右压出平滑黑边，迅速拉升剧场与叙事质感且不占中央读谱区。 | **GLSL 背景实现**：在 `uv.y` 上下边缘（如 `0.0–0.11` 与 `0.89–1.0`）按段落用 `smoothstep` 平滑推入柔和深黑遮幅（伴随微弱细亮边线），间奏或高潮段极为出彩。 |
+| **3. 暗底 + 低阈值主题色霓虹辉光** | 纯暗背景配克制主题色辉光（浅灰底开低阈值 Bloom 会发灰发脏，暗底才能溢出干净霓虹感）。 | **协同实现**：GLSL 背景压低底色（`< 0.08`）并在几何边缘加可控指数辉光 `exp(-d * k) * themeColor`；高潮段可叠加克制的原生 `Bloom` 事件（配合 `render_preview_frames` 直检不糊轨、不爆白）。 |
+| **4. 纵深空间隧道 / 重拍波环** | 无限退去的 3D 隧道透视（原版依赖不支持的 `HallOfMirrors` 帧缓冲反馈）。 | **GLSL 背景实现**：无需帧缓冲反馈，直接用 3–5 层按 `fract(beat * 0.25 + layerIdx / N)` 径向缩放的透明几何框（远小淡、近大消）或重拍扩张波环，零爆白风险且任意检查点状态一致！ |
 
 ### 3.2 滤镜使用红线与原版隐藏参数坑点速查
 
@@ -109,23 +114,29 @@
 
 ---
 
-## 四、《红与蓝之舞》GLSL 逐曲背景开发标准规范
+## 四、基于 `adrb-editor` MCP 的 GLSL 逐曲背景开发闭环
 
-现有逐曲背景实现见 `src/rp/shaders/glsl/adrb_bg_artificial_chariot.h`。
+现有逐曲背景实现见 `src/rp/shaders/glsl/adrb_bg_artificial_chariot.h`。全程通过 `adrb-editor` MCP 编写、编译与实时查看：
 
-1. **文件命名与函数签名**：
-   - 文件路径：`src/rp/shaders/glsl/adrb_bg_<曲名>.h`（`<曲名>` 匹配 `[a-z][a-z0-9_]*`）。
+1. **获取模板与函数签名**：
+   - 先调用 `get_shader_template` 获取标准模板与内置变量说明（若工程已有着色器则用 `get_background_shader` 读取）。
+   - 导出文件命名：`src/rp/shaders/glsl/adrb_bg_<曲名>.h`（`<曲名>` 匹配 `[a-z][a-z0-9_]*`）。
    - 入口签名：
      ```glsl
      vec3 drawBackground_<曲名>(vec2 uv, highp vec2 world, highp float songTime)
      ```
    - `songTime` 由 14 位无符号时钟线性还原，精度 `原曲总秒数 / 16383`。
 2. **音乐时间轴锚定**：
-   - 在文件顶部用 `const highp float` 定义 `OFFSET` 和检查点、乐段切换的绝对秒数（如 `T_INTRO`、`T_DROP1`、`T_BREAK`、`T_CLIMAX`），并定义分段 Tempo Map 换算函数。重拍脉冲与转场按音乐拍点求值。
+   - 结合 `manage_sections(op="list")` 与 `query_tiles` 取得的精确秒数，在着色器顶部用 `const highp float` 定义 `OFFSET` 与各乐段/检查点切换秒数（如 `T_INTRO`、`T_DROP1`、`T_BREAK`、`T_CLIMAX`），并定义分段 Tempo Map 换算函数，使重拍脉冲与转场精准踩在音乐拍点上。
 3. **贴图复用与性能克制**：
    - 曲目专属精灵贴图统一放入 `TEXTURE_1` 并用 `graphicsSample()` 采样，绘制前先做包围盒早退（`if (!inside(...)) return color;`）；
    - 纯过程化背景控制循环次数与分支复杂度，确保中低端设备与联机稳定满帧。
-4. **登记与构建**：
+4. **实时 OpenGL 3.3 编译与 MCP 截帧验证**：
+   - 调用 **`set_background_shader(source=...)`** 将 GLSL 写入当前 `.adrb` 工程，编辑器会立即经真实 OpenGL 3.3 管线编译校验——失败直接返回报错行号与日志，成功立即同步到编辑器画面。
+   - 调用 `render_preview_frames` 截取各乐段与检查点画面（可 `grid: true` 拼多宫格），直接核查暗底明度、双球对比度、3×2 比例防畸变与高潮帧可读性；
+   - 调用 `control_editor_view(viewport="chart", preview_camera=true, playing=true)`（或 `viewport="shader"`）让用户在 ADRB Editor 实时查看动态效果与源码。
+5. **用户过审后导出、登记与构建**：
+   - 先 `save_project` 保存 `.adrb` 工程，再调用 `export_project(format="shader_h", output_path="src/rp/shaders/glsl/adrb_bg_<曲名>.h")` 导出独立头文件；
    - 在 `src/bp/adrb_scripts/modules/renderer/background/config.py` 的 `SONG_BACKGROUNDS` 注册：
      ```python
      'adrb_scripts.lib.charts.<song_id>': ("<曲名>", <原曲总采样数> / <采样率>.0),

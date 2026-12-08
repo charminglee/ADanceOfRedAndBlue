@@ -25,17 +25,17 @@
    - *现象*：只想微调 X 偏移，画面突然猛扯回 Y=0 或旧补间瞬移跳终点。
    - *修法*：微调单轴不重复写不同的 `relative_to`；切换参照系显式填全 `(x, y)`；避免在旧补间未完前覆盖同一轴。
 
-5. **用方块模式（`Floor`）做周期运镜、漏开起始触发或间隔短于动画总时长**
-   - *现象*：遇到折角或短拍时呼吸镜头节奏全乱、互相打断瞬跳；或起始砖漏放一次。
-   - *修法*：周期运镜一律用 `Beat` 节拍模式，且 `interval >= 子动画总拍数`；若用 `Floor` 模式须开 `execute_on_current_floor: True`。
+5. **按固定砖数机械批铺周期运镜，或间隔短于单轮动画总时长**
+   - *现象*：遇到折角、短拍或变速时，按砖数等距复制的呼吸镜头节奏全乱、互相打断瞬跳。
+   - *修法*：周期运镜一律先用 `query_tiles` 核算音乐节拍时间，按真实拍距批量生成事件并确保拍距 $\ge$ 子动画总拍数。
 
-6. **暴力复制粘贴满地冗余事件，或在编辑器覆盖粘贴误删同砖其他通道**
-   - *现象*：改一个脉冲幅度要手工改 60 块砖；或贴新滤镜时用 `Ctrl+V`/`Ctrl+Alt+V` 把原砖运镜全清空。
-   - *修法*：周期特效一律用 `RepeatEvents` + `event_tag` 封装复用；叠加多层事件务必采用非破坏性追加思维（编辑器混用 `Ctrl+Shift+V`）。
+6. **批量写入视觉事件不打 `event_tag`，或误删同砖其他通道**
+   - *现象*：改一个脉冲幅度或清理一段特效时无法精准定位，手工批量删除把同砖镜头/变速一并清空。
+   - *修法*：每组批量特效通过 `add_actions` 赋予清晰 `event_tag`，维护时始终先 `query_actions`，局部改用 `update_actions`，整组删用 `remove_actions(event_tag=...)`，误操作立即 `undo_redo`。
 
-7. **使用 `SetInputEvent` 忘记 `ignore_input: True`，或混入装饰碰撞标签**
-   - *现象*：按互动键触发踩砖误判；或依赖 `hitbox="Event"` 触发的镜头被 `convert_chart.py` 整组剔除。
-   - *修法*：额外按键监听开启 `ignore_input: True`；严禁使用装饰碰撞标签触发核心运镜。
+7. **强行写入已被过滤的触发器事件或装饰碰撞标签**
+   - *现象*：尝试写入 `RepeatEvents`、`SetConditionalEvents`、`SetInputEvent` 或依赖 `hitbox="Event"` 触发的镜头，被 MCP 校验拒绝或导入转换时整组剔除。
+   - *修法*：动笔前查 `adrb://schema/events` 确认 16 种合法事件；周期动效改按节拍批量生成，检查点复位显式放回正 `MoveCamera`。
 
 ---
 
@@ -73,9 +73,9 @@
     - *现象*：把原版色差/鱼眼渐变终点设为 `0%` 引发极端畸变色散；把 `Pixelate` 渐隐到 `0%` 或 `ScreenTile` 填 `0` 导致画面瞬间灰屏消失；在游玩段乱用 `ScreenScroll` / 负值倒置 / `0 fps` 冻帧盲打。
     - *修法*：牢记色差与鱼眼中性值为 `50%`、像素下限 `1%`、平铺绝不填 `0`；转译至本作 GLSL 时用连续安全的数学映射替代所有破坏读谱的空间撕裂与冻帧效果。
 
-15. **把原版 `.adofai` 不支持的特效/装饰当成核心演出或玩法提示**
-    - *现象*：在原版编辑器摆了几百张贴图和前景 `Flash`/`SetFilter`，跑 `convert_chart.py` 全部被剔除，进游戏空空如也。
-    - *修法*：开局先核对 `SKILL.md` 引擎边界；所有背景、滤镜与氛围演出统一在 `adrb_bg_<song_id>.h` 实现。
+15. **把本项目不支持的原版装饰或非原生滤镜当成核心演出或玩法提示**
+    - *现象*：在原版 `.adofai` 里摆了大量图片装饰、`HallOfMirrors`、`ScreenTile` 或未支持滤镜，导入后全部被剔除导致画面空洞。
+    - *修法*：开局先查 `adrb://schema/events` 与 `adrb://schema/enums`；节拍闪光/21 种原生滤镜/Bloom 走原生事件，所有背景图景、视差、遮罩与非原生滤镜意象统一在 `adrb_bg_<song_id>.h` 实现。
 
 16. **GLSL 背景未做宽高比归一化或随意混用 `uv` 与 `world` 参照系**
     - *现象*：背景里的圆形和正六边形在 3×2 街机屏上全被压扁成椭圆；或本该稳定的天幕/宽屏遮幅随镜头歪斜倒转让人眩晕。
@@ -93,9 +93,9 @@
     - *现象*：中后段背景重拍脉冲越跑越偏；或新增着色器进游戏不显示。
     - *修法*：时长严格按 `原曲总采样数 / 采样率` 登记，改完必跑 `py -3 -B tools/build_charts.py --tracks-only` 重新生成 `adrb_backgrounds.h`。
 
-19. **大范围暴力 `MoveTrack` 撑爆图集空间格或检查点变体超 7 个**
-    - *现象*：构建报错 `too many MoveTrack checkpoint variants` 或 `超过 512×4096`，或进游戏片元着色器严重掉帧。
-    - *修法*：控制单次 `MoveTrack` 位移/缩放包络面积；带 `on_checkpoint_tag` 恢复分支的曲目严守非初始检查点 ≤7 个；背景着色器用包围盒早退与 O(1) 散点控帧。
+19. **大范围暴力 `MoveTrack` 撑爆图集空间格或检查点超 7 个**
+    - *现象*：构建报错 `超过 512×4096` 或 `validate_chart` 报 `TRACK_CELL_TILES` 过高，进游戏片元着色器严重掉帧。
+    - *修法*：控制单次 `MoveTrack` 位移/缩放包络面积，每次大改后跑 `validate_chart` 检查图集与 `TRACK_CELL_TILES`；严守非初始检查点 ≤7 个；背景着色器用包围盒早退与 O(1) 散点控帧。
 
 20. **绕过统一渲染协议私自拼接 uniform 或重画小球**
     - *现象*：页面/转场自行提交额外 uniform 或自画拖尾小球，破坏 `EXTRA_ACTOR_UNIFORM1..4` 编码协议。
@@ -103,21 +103,22 @@
 
 ---
 
-## 二、视觉交付门禁与四轮专业验收协议
+## 二、视觉交付门禁与四轮专业验收协议（全程 `adrb-editor` MCP）
 
-> **强制交付门禁**：在将运镜/轨道特效写入游戏谱面、创建或修改 `adrb_bg_<song_id>.h` / `SONG_BACKGROUNDS` 以及执行构建前，**必须先交付独立 HTML 视觉预览（`.tmp/<song_id>_visual_preview.html`）给用户查看实时渲染效果，待用户明确审核通过后方可实装**。建议先在 HTML 预览中完成第 1、3 轮预检并交付确认，过审实装后再于游戏内完成全四轮终检。
+> **强制交付门禁**：在导出写入游戏谱面、生成 `adrb_bg_<song_id>.h` / 修改 `SONG_BACKGROUNDS` 以及执行构建前，**必须先在 ADRB Editor 中通过 `adrb-editor` MCP 完成实时 OpenGL 渲染检查（`validate_chart` + `inspect_frame_state` + `render_preview_frames` + `control_editor_view`），让用户直接查看效果并明确审核通过后方可导出实装**。
 
 视觉、运镜与背景演出实装上线前，必须完整通过以下四轮验收：
 
-1. **第 1 轮：对比度、读谱安全与光敏终检**
-   - 开启完整运镜、轨道动效与 GLSL 背景从头打到尾（建议隐藏多余 UI 专注检视画面）；
+1. **第 1 轮：MCP 离屏截帧与实时画面对比度、读谱安全、光敏终检**
+   - 调用 `render_preview_frames`（支持 `grid: true` 多宫格）渲染各乐段、高潮重拍、滤镜/Bloom 峰值与切景关键帧，并用 `control_editor_view(viewport="chart", preview_camera=true, playing=true)` 完整播放检视；
    - 验证：任意时刻前方 3–4 砖轮廓、红蓝双球与所有砖面图标清晰锐利；入场动画均在落砖前 ≥2 拍完成静止；无旧砖盖新砖；无高饱和纯红/纯蓝吞球；无假轨道误导；无 3–60 Hz 强闪或过曝爆白。
-2. **第 2 轮：双镜头与 MC 第一人称 3D 防晕疲劳度实测**
-   - 戴耳机在 MC 第一人称实机连打 2 遍，重点核查所有高潮旋转、重拍震屏、FOV 推拉与定镜段：是否出现前庭眩晕、边缘轨道被裁出 80% 安全区或 `playerRoll`/`playerStrength` 过猛；
-   - 核查所有 `MoveCamera` 切换参照系时无坐标突跳、无半途截断补间。
+2. **第 2 轮：双镜头与 MC 第一人称 3D 防晕疲劳度核查**
+   - 先用 `validate_chart` 与 `inspect_frame_state` 核对所有 `MoveCamera` / `ShakeScreen` 的 `player_roll`、`player_fov_offset`、`player_strength` 及切镜参照系，确认无坐标突跳、无半途截断补间、无超限眩晕参数；
+   - 过审实装后在 MC 第一人称实机连打 2 遍，复核高潮旋转、重拍震屏、FOV 推拉与 80% 中心安全区。
 3. **第 3 轮：五态无状态一致性与全检查点回归**
-   - 依次核查 **准备页（起播时刻画面）**、**游玩推进（重拍精准踩死）**、**每个检查点续玩（镜头回正 + `MoveTrack` 恢复姿态 + 背景精确跳转原曲时刻）**、**中途失败（画面精准冻结）**、**通关尾奏（背景播完尾奏停在最后一帧，镜头平滑回正）**。
-4. **第 4 轮：用户 HTML 过审后的实装构建与性能红线终检**
-   - 确认用户已对 `.tmp/<song_id>_visual_preview.html` 效果明确放行后，正式写入谱面视觉事件、着色器与 `SONG_BACKGROUNDS`；
-   - 运行 `py -3 -B tools/convert_chart.py ... --audio-segments`（如有源 `.adofai`）确认“已跳过动作”清单中无预期外丢失的镜头/轨道事件；
-   - 运行 `py -3 -B tools/build_charts.py` 全量构建零报错，验证 `TEXTURE_2` 未超限、`adrb_backgrounds.h` 已更新且实机帧率稳定。
+   - 用 `inspect_frame_state` + `render_preview_frames` 抽检 **开局起播时刻**、**游玩重拍时刻**、**每个检查点续玩时刻** 与 **曲终尾奏时刻**，确认 GLSL 背景严格随 `songTime` 确定性求值、每个检查点镜头回正无跑偏；
+   - 实装后在游戏内完整核查准备页、游玩推进、检查点续玩、中途失败定格与通关尾奏五态一致。
+4. **第 4 轮：用户过审后的 MCP 导出与构建性能红线终检**
+   - 确认用户已在 ADRB Editor 实时查看效果并明确放行，先调用 `save_project` 保存最终 `.adrb` 工程；
+   - 调用 `export_project(format="py", output_path="src/bp/adrb_scripts/lib/charts/<song_id>.py", audio_segments=True, song_id="<song_id>")` 与 `export_project(format="shader_h", output_path="src/rp/shaders/glsl/adrb_bg_<song_id>.h")`，并在 `SONG_BACKGROUNDS` 登记精确采样时长；
+   - 运行 `py -3 -B tools/build_charts.py` 全量构建零报错，结合 `validate_chart` 确认 `TEXTURE_2` 未超限、`adrb_backgrounds.h` 已更新且实机帧率稳定。

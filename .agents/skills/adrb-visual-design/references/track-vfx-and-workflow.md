@@ -12,7 +12,7 @@
 | --- | --- | --- | --- |
 | **静态基调层** | `ColorTrack` | 预处理着色，从本砖向后沿用（`just_this_tile: True` 限单砖）。本作仅支持单色 `Single`（`RRGGBB`/`RRGGBBAA`/`null` 复位），砖面实际显色为 **`tint * 0.54`**。 | **段落色板定调**与单砖重音点缀（注：原版 `RecolorTrack` 与 `trackStyle` 本作不导入，分段变色由 `ColorTrack` 承接）。 |
 | | `PositionTrack` | 预处理静态预摆（`position_offset`、`relative_to`、`rotation`、`scale`、`opacity`、`stick_to_floors`、`just_this_tile`、`editor_only`）。默认向后沿用拖移整段后续轨。 | 轨道静态错层、断口空隙、预散落/预倾斜初始姿态（配合 `MoveTrack` 归位）。 |
-| **动态演出层** | `MoveTrack` | **轨道动态演出的绝对主力**。按 `floor` 进砖时刻 + `angle_offset` 定时调度（或配 `on_checkpoint_tag` 检查点恢复），独立驱动 6 通道（X/Y 位移、旋转、双轴缩放、透明度），支持全套 DOTween 缓动与 `gap_length`。 | 自定义曲线入/退场、暂停砖滑轨接驳、重拍弹跳、高潮散开与聚拢。 |
+| **动态演出层** | `MoveTrack` | **轨道动态演出的绝对主力**。按 `floor` 进砖时刻 + `angle_offset` 定时调度，独立驱动 6 通道（X/Y 位移、旋转、双轴缩放、透明度），支持全套 DOTween 缓动与 `gap_length`。 | 自定义曲线入/退场、暂停砖滑轨接驳、重拍弹跳、高潮散开与聚拢。 |
 | | `AnimateTrack` / `ChangeTrack` | 按砖切入/退场动画规则。本作仅支持入场 `None`/`Fade`/`Extend`、退场 `None`/`Fade`/`Retract`，单次过渡时长 `min(半拍, 0.5 秒)`。 | **优先用于轻量淡入/伸展与快速退场防叠砖**；切忌依赖原版那种满屏乱飞的“聚合/分散”僵硬预设。 |
 | | `LightBridge` | 本作原生支持。目标区间砖块 5 步闪烁显现（`turn_off: False`）或闪烁隐去（`turn_off: True`），可配 `brightness`（0–1）与闪光 `color`。 | 科技/电音风“断桥点亮”、间奏分段显现与旧轨清理。 |
 | | `CollectTrack` | 本作原生支持。已通过轨道按 `InCubic` 吸入目标坐标或目标砖并旋转缩小隐藏。 | 极具冲击力的尾段收束与同步清理旧轨防遮挡。 |
@@ -56,7 +56,7 @@
 
 ### 2.4 区间索引与隔砖波浪技巧
 - **局部固定段演出**：切 `Start` 基准（如 `(7, "Start")` ~ `(16, "Start")`），打开砖号编号核对绝对索引，避免前方改砖连累区间；
-- **通用模板复用**：保持 `ThisTile` 相对索引（`(0, "ThisTile")` ~ `(0, "ThisTile")`），配合 `RepeatEvents` 或安全追加复用；
+- **通用模板复用**：保持 `ThisTile` 相对索引（`(0, "ThisTile")` ~ `(0, "ThisTile")`），按目标砖列表通过 `adrb-editor` MCP 的 `add_actions` 批量写入并赋予统一 `event_tag` 便于整组调优；
 - **隔砖波浪**：用 `gap_length: 1`（隔一砖作用一砖）搭配错开的 `angle_offset`，做出交错起伏的韵律波浪；
 - **旧砖盖新砖必清原则**：凡折返、发卡弯、循环圈、风车段，必须主动把 `beats_behind` 压至 **`0.5–1.5` 拍**，或配 `MoveTrack(opacity=0)` / `CollectTrack` / `LightBridge(turn_off=True)` 确保新砖压过前旧砖已完全透明。
 
@@ -73,21 +73,23 @@
    - 编辑器中可用 `editor_only: True` 临时拉开重叠轨道方便选砖绑事件，游戏渲染会忽略它；凡需要实机生效的断层或错层，必须确认 `editor_only: False`。
 4. **严守图集包络性能边界（`TRACK_CELL_TILES`）**：
    - 本作烘焙时，每个受 `MoveTrack` 影响的砖会在空间哈希中登记其**整个动画运动包络覆盖的全部网格**（含 `OutBack`/`Elastic` 越界余量）。
-   - 避免让上百块砖同时平移几十砖距或缩放 5 倍，防止片元着色器单格循环数暴涨拖垮帧率；同时注意带 `on_checkpoint_tag` 恢复的 `MoveTrack` 曲目非初始检查点总数上限为 **7 个**，未转为定时的命中标签须用 `convert_chart.py --time-move-track-tag <tag>` 显式转换。
+   - 避免让上百块砖同时平移几十砖距或缩放 5 倍，防止片元着色器单格循环数暴涨拖垮帧率；每次大范围增改 `MoveTrack` 后立即调用 `validate_chart` 核查图集尺寸（`≤512×4096`）与 `TRACK_CELL_TILES` 预警，同时严守非初始检查点总数上限 **7 个**。
 
 ---
 
-## 四、多通道特效工程与编辑器高效操作纪律
+## 四、多通道特效工程与 `adrb-editor` MCP 高效操作纪律
 
-当使用原版 ADOFAI 编辑器草拟轨道/运镜事件再导入本作，或在 Python 谱面脚本中组织大量视觉事件时，务必遵守以下四条工程纪律：
+通过 `adrb-editor` MCP 组织大量视觉事件时，务必遵守以下四条工程纪律：
 
 1. **先稳轨道主走向，再数字化精确锚定**
-   - 视觉演出必须建立在走向规整的轨道之上；动手排事件前先开启砖号编号（编辑器 `Ctrl + F`）并用 `EditorComment`（紫色高亮）或代码注释标出乐段锚点（`Intro` / `Drop 1` / `Break` 等），所有跨砖持续时间与索引区间均以精确砖号和拍数核算，严禁肉眼盲估。
+   - 视觉演出必须建立在走向规整的轨道之上；动手排事件前先调用 `manage_sections(op="list")` 与 `query_tiles` 获取精确乐段锚点与每砖时刻/坐标，并可用 `control_editor_view(show_tile_numbers=true)` 在编辑器画面直观对照砖号，所有跨砖持续时间与索引区间均以精确数值核算，严禁肉眼盲估。
 2. **非破坏性分层叠加（绝不误覆同砖其他通道）**
-   - 一块砖常同时挂着镜头、轨道位移、染色、条件/重复事件。在编辑器里：**`Ctrl + V`（全量贴）与 `Ctrl + Alt + V`（同类贴）都会清空覆盖目标砖原有全部事件！** 只要目标砖已有不想丢失的事件，粘贴一律改用 **`Ctrl + Shift + V`**（无损追加，可与 `Ctrl + C` / `Ctrl + Alt + C` 自由混用）。
-   - 在 Python 谱面中编写时，按乐段/通道分类分组书写，检查同一 `floor` 上是否出现互相覆盖的同通道补间。
-3. **声明式复用优先于暴力铺贴（DRY）**
-   - 周期性效果优先用 `RepeatEvents`（节拍模式）打包驱动；不要大面积框选复制粘贴（既难维护参数，还极易在原版编辑器里把挂在砖上的装饰意外克隆出一堆叠图垃圾）。
-4. **重叠轨道精准校验与短闭环调试**
-   - 重叠轨选砖不要盲点鼠标：用方向键 `←`/`→` 顺序步进或原地连续点击穿透选下层，并结合砖号二次确认；
-   - 预览调试善用 `Shift + Esc` 在问题帧原地中断定位、`Ctrl + 滚轮` 变速细查曲线过渡、`Shift + F2` 隐藏 UI 检查纯净画面。
+   - 一块砖常同时挂着镜头、轨道位移、染色与屏幕后处理事件。通过 `adrb-editor` MCP 编辑时，必须遵循“**先查再增/改**”原则：
+     - 用 `query_actions(start_floor=..., end_floor=...)` 先确认该区间已有事件；
+     - 用 `add_actions` 增量追加新通道（天然不覆盖同砖已有事件）；
+     - 修改既有事件只用 `update_actions(updates=[{id, patch}])` 做局部字段更新，避免整段误删；
+     - 同一 `floor` 上核查是否存在互相覆盖的同通道补间。
+3. **语义化 `event_tag` 分组与批量管理**
+   - 给同一套轨道动效、波浪入场或乐段变色批量写入统一 `event_tag`（如 `"intro_reveal"`、`"drop1_wave"`）；调优或返工时直接 `query_actions(event_tag=...)` 检视、`update_actions` 批改或 `remove_actions(event_tag=...)` 精准清除，误操作随时调用 `undo_redo` 回退。
+4. **短闭环实时预览与截帧校验**
+   - 每编排完一个乐段，立即调用 `validate_chart` 查红线、调用 `render_preview_frames` 截关键帧确认入退场提前量与旧砖清理效果，并调用 `control_editor_view(viewport="chart", preview_camera=true, floor=..., speed=50/100, playing=true)` 在 ADRB Editor 中实时慢放与原速核查曲线过渡。

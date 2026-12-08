@@ -72,7 +72,7 @@
 1. **Intro（前奏建景）**：开局稍远（`zoom: 130–160`），前 4–8 拍用 `InOutSine` 缓推至标准游玩视野（`100–115`），建立舞台纵深。
 2. **Verse（主歌稳跟）**：以 `Player` 跟随 + 贴合主走向的前瞻偏移为主，少旋、少震，保持视觉舒适。
 3. **Build-up（副歌前蓄力）**：用 4–8 拍 `InQuad` / `InSine` 缓拉近（`120 → 95`）或微倾 `3°–6°`，拉满弓弦。
-4. **Drop（高潮爆发）**：Drop 第 1 拍瞬间用 `OutExpo` 弹开景别（如 `95 → 125`）+ 短促点震，同时释放张力并打开高速段读谱视野；副歌内可用 `RepeatEvents` 驱动每拍或每 4 拍的微幅 `OutCirc/InCirc` 呼吸脉冲。
+4. **Drop（高潮爆发）**：Drop 第 1 拍瞬间用 `OutExpo` 弹开景别（如 `95 → 125`）+ 短促点震，同时释放张力并打开高速段读谱视野；副歌内按音乐节拍精确计算落点，通过 `adrb-editor` MCP 的 `add_actions` 批量写入每拍或每 4 拍的微幅 `OutCirc/InCirc` 呼吸脉冲并统一打上语义化 `event_tag` 方便整组调整。
 5. **Break（间奏留白）**：切 `Tile` 定机位或拉远至 `140–170`，配合 `strength: 5, intensity: 10` 手持微晃展示几何与背景演出，让眼睛回血。
 6. **Outro（尾奏收束）**：最后 4–8 拍用 `InOutSine` 缓慢拉远并归正倾角（`rotation: 0`），让通关结算画面舒展定格。
 
@@ -110,24 +110,22 @@
 
 ---
 
-## 四、事件复用与触发架构（`RepeatEvents` / `SetConditionalEvents` / `SetInputEvent`）
+## 四、基于 `adrb-editor` MCP 的节拍批量编排与检查点复位
 
-三个“调整类”事件共享统一路由架构：**触发器（周期/判定/按键规则）→ `event_tag` 路由标识 → 一组通过 `angle_offset` 错峰编排的动作事件**。
+> **重要协议说明**：`RepeatEvents`、`SetConditionalEvents` 与 `SetInputEvent` 已被转换器与 `adrb-editor` 过滤，不予支持（详见 `adrb://schema/events`）。在本项目中，周期性运镜脉冲、分组维护与检查点恢复全部改为**基于 `adrb-editor` MCP 的节拍计算与声明式标签管理**。
 
-### 4.1 `RepeatEvents`（重复事件）——声明式 DRY 核心
-- **把复合动效封装成“标签宏”**：例如把 `0.5 拍 OutCirc` + `0.5 拍 InCirc（angle_offset=90）` 两条 `MoveCamera` 都打上 `event_tag: "pulse_1b"`，再在同一砖挂 1 条 `RepeatEvents`（`repeat_type: "Beat"`、`repetitions: 30`、`interval: 1`、`tag: "pulse_1b"`），仅用 **3 条事件替代 60 条复制粘贴**，且改幅度和缓动只需改源头一处！
-- **核心规范与避坑**：
-  1. **周期运镜一律用 `Beat`（节拍模式），禁用 `Floor`（方块模式）**：方块模式只在纯直线 1 砖 = 1 拍的极端特例下同步；遇折角、短拍或变速必导致动画周期畸变打架。
-  2. **若确需 `Floor` 模式**：必须显式开启 `execute_on_current_floor: True`，否则起始砖漏执行。
-  3. **间隔守恒红线**：`interval` 必须 **$\ge$ 被重复事件组的总周期时长**，否则下一轮会提前斩断上一轮补间触发瞬跳。
+### 4.1 周期运镜的 MCP 节拍批量生成与 `event_tag` 分组维护
+- **先查轨道节拍，再批量写入**：调用 `query_tiles` 获取目标乐段内每块砖的精确进砖时刻与瞬时 BPM，按目标音乐节拍周期（如每 1 拍、每 2 拍或每 4 拍）计算出对应的 `(floor, angle_offset)` 列表，再通过 `add_actions` 一次性批量写入成对的对称呼吸事件（如 `0.5 拍 OutCirc` + `0.5 拍 InCirc`）。
+- **用 `event_tag` 充当分组句柄**：同一周期律动或同一乐段的运镜批次统一赋予语义化 `event_tag`（如 `"drop1_pulse"`、`"break_handheld"`）：
+  - 需要排查时：`query_actions(event_tag="drop1_pulse")` 一键查出该组全部事件 ID 与触发时刻；
+  - 需要微调幅度或缓动时：`update_actions` 按 ID 批量局部修补；
+  - 需要整体重做或删除时：`remove_actions(event_tag="drop1_pulse")` 无损清理该组，绝不误伤同砖其他通道。
+- **周期安全红线**：
+  1. **严禁按固定砖数机械间隔**：折角、短拍与变速段每砖拍长不同，必须依据 `query_tiles` 返回的拍长/时间锚定真实音乐节拍；
+  2. **间隔守恒红线**：相邻两轮脉冲的拍距必须 **$\ge$ 单轮子动画总拍数**，否则下一轮会提前斩断上一轮补间触发瞬跳。
 
-### 4.2 `SetConditionalEvents`（条件事件）与 `SetInputEvent`（输入事件）
-- **`SetConditionalEvents`**：
-  - 支持按判定等级分发标签，且可将对称判定归并到同一标签（如 `early_tag` 和 `late_tag` 共指同一轻量反馈标签减少冗余）；
-  - **本作最关键用途：`on_checkpoint_tag`**——在切过 `Tile` / `Global` 定机位或做过大幅 `MoveTrack` 变形的段落后，于检查点配置 `on_checkpoint_tag` 复位镜头与轨道姿态，彻底杜绝续关视角跑偏。
-- **`SetInputEvent`**：
-  - 按 `target`（`Any`/`Action1`/`Action2`/`Confirm`/四方向）和 `state`（`Down`/`Up`）触发同砖标签；
-  - 做额外按键交互时**必须开启 `ignore_input: True`**，消耗掉该次按键输入，防止被引擎同时计入打砖误判导致断连。
+### 4.2 检查点镜头复位与边界约束
+- **检查点显式复位**：在切过 `Tile` / `Global` 定机位、大角度旋转或极端缩放的段落之后，必须在对应检查点砖（或恢复起手砖）用 `add_actions` 显式补齐一条归正 `MoveCamera`（如 `relative_to: "Player"`, `rotation: 0`, `zoom: 110`, `player_roll: 0`, `player_fov_offset: 0`），并用 `inspect_frame_state(floor=checkpoint_floor)` 核对续关视角准确无跑偏。
 - **两大硬边界**：
-  1. 严禁混入原版装饰碰撞（`hitbox="Event"`）标签——`convert_chart.py` 会连带其专属重复、条件和输入绑定一并剔除；
-  2. **严禁试图用条件/输入事件触发 GLSL 背景动画**——本作背景严格只依赖原曲 `songTime`，保证准备页、续关、失败与通关四态完全一致。
+  1. 严禁混入 `RepeatEvents`、`SetConditionalEvents`、`SetInputEvent` 或原版装饰碰撞（`hitbox="Event"`）标签——转换器与 MCP 校验会直接过滤或拒绝；
+  2. **严禁试图用运镜/事件触发 GLSL 背景动画**——本作背景严格只依赖原曲 `songTime`，保证准备页、游玩、检查点续关、失败与通关五态完全一致。

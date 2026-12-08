@@ -2,7 +2,7 @@
 
 本目录从 `assets/adofai-research-20261123` 完整主关中精选了 **8 份最具视觉编排代表性的参考谱面**（已剔除本项目不支持的外部图片 `decorations` 与 `MoveDecorations` 坐标噪音，保留完整轨道、`settings` 以及全部镜头、轨道动效、重复/条件事件与原版滤镜/闪光/Bloom 节拍演出数据）。
 
-> **使用原则**：参考原版主关的运镜节奏、轨道动效区间（`MoveTrack` / `PositionTrack` / `ColorTrack` / `AnimateTrack`）和 `RepeatEvents` 组织方式；在接入《红与蓝之舞》时，严格对照本项目能力边界——镜头与轨道事件直接转译（注意 MC 第一人称 3D 防晕路由），原版 `Flash` / `Bloom` / `SetFilter` / `CustomBackground` 则转译为 `src/rp/shaders/glsl/adrb_bg_<song_id>.h` 无状态背景着色器演出。
+> **使用原则**：参考原版主关的运镜节奏、轨道动效区间（`MoveTrack` / `PositionTrack` / `ColorTrack` / `AnimateTrack`）和周期律动组织方式；通过 `adrb-editor` MCP 制作本项目视觉演出时，严格对照 `adrb://schema/events` 与 `adrb://schema/enums` 能力边界——镜头、轨道事件与原生屏幕后处理（`Flash` / 21 种 `SetFilter` / `Bloom`）直接编排（注意 MC 第一人称 3D 防晕路由），原版 `RepeatEvents` 按音乐节拍展开为批量定时事件并打 `event_tag` 管理，而 `CustomBackground`、装饰物与非原生滤镜意象则转译为 `src/rp/shaders/glsl/adrb_bg_<song_id>.h` 无状态背景着色器演出。
 
 ## 一、8 份主关视效参考谱面总表（`main/`）
 
