@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-12-06
+#   Date  : 2026-12-08
 #  ⠀
 # =================================================
 
@@ -106,22 +106,12 @@ ACTION_FIELDS = {
     'CollectTrack': TRACK_RANGE_FIELDS + (
         ('targetPosition', 'target_position'), ('targetTile', 'target_tile'), ('rotation', 'rotation'),
     ),
-    'RepeatEvents': (
-        ('repeatType', 'repeat_type'), ('repetitions', 'repetitions'), ('floorCount', 'floor_count'),
-        ('interval', 'interval'), ('gapLength', 'gap_length'), ('executeOnCurrentFloor', 'execute_on_current_floor'),
-        ('tag', 'tag'),
-    ),
-    'SetConditionalEvents': (
-        ('perfectTag', 'perfect_tag'), ('hitTag', 'hit_tag'), ('earlyPerfectTag', 'early_perfect_tag'),
-        ('latePerfectTag', 'late_perfect_tag'), ('barelyTag', 'barely_tag'), ('veryEarlyTag', 'very_early_tag'),
-        ('veryLateTag', 'very_late_tag'), ('missTag', 'miss_tag'), ('tooEarlyTag', 'too_early_tag'),
-        ('tooLateTag', 'too_late_tag'), ('lossTag', 'loss_tag'), ('onCheckpointTag', 'on_checkpoint_tag'),
-    ),
-    'SetInputEvent': (
-        ('target', 'target'), ('state', 'state'), ('targetEventTag', 'target_event_tag'),
-        ('ignoreInput', 'ignore_input'), ('angleOffset', 'angle_offset'),
-    ),
 }
+CONDITIONAL_EVENT_KEYS = (
+    'perfectTag', 'hitTag', 'earlyPerfectTag', 'latePerfectTag', 'barelyTag',
+    'veryEarlyTag', 'veryLateTag', 'missTag', 'tooEarlyTag', 'tooLateTag',
+    'lossTag', 'onCheckpointTag',
+)
 SPEED_FIELDS = {
     'bpm': ('beatsPerMinute', 'beats_per_minute'),
     'multiplier': ('bpmMultiplier', 'bpm_multiplier'),
@@ -131,10 +121,9 @@ BOOL_FIELDS = (
     'follow_speed_changes',
     'player_rotation_and_shake',
     'pulse_on_floor', 'player_pulse_on_floor', 'start_cam_low_vfx', 'dont_disable', 'min_vfx_only', 'fade_out',
-    'execute_on_current_floor', 'ignore_input', 'just_this_tile', 'editor_only', 'stick_to_floors', 'max_vfx_only',
+    'just_this_tile', 'editor_only', 'stick_to_floors', 'max_vfx_only',
     'turn_off', 'enabled', 'disable_others',
 )
-DEPENDENCIES = ("RepeatEvents", "SetConditionalEvents", "SetInputEvent")
 SCENE_TRACK_APPEAR = {0: "None", 3: "Extend", 6: "Fade"}
 SCENE_TRACK_DISAPPEAR = {0: "None", 3: "Retract", 6: "Fade"}
 
@@ -145,47 +134,6 @@ from adrb_scripts.lib.chart import Chart, SCREEN_EFFECT_TYPES
 from adrb_scripts.modules.renderer.camera.cues import CameraTrack
 from adrb_scripts.modules.renderer.board.track import TrackLayout
 from adrb_scripts.modules.renderer.screen_effects import FILTERS
-
-
-def _camera_dependencies(source_actions):
-    """
-    找出镜头和屏幕效果用到的重复、判定和输入动作。
-    """
-    actions = [action for action in source_actions if action.get('active') is not False]
-    effects = [action for action in actions if action['eventType'] in ("MoveCamera", "ShakeScreen")]
-    raw_tags = {(action['floor'], action['eventTag']) for action in effects if action.get('eventTag')}
-    tags = {tag for _, raw_tag in raw_tags for tag in raw_tag.split()}
-    referenced = {(floor, tag) for floor, raw_tag in raw_tags for tag in raw_tag.split()}
-    referenced.update(
-        (action['floor'], tag) for action in actions if action['eventType'] in SCREEN_EFFECT_TYPES
-        for tag in action.get('eventTag', "").split()
-    )
-    selected = set()
-    condition_keys = [key for key, _ in ACTION_FIELDS['SetConditionalEvents']]
-    conditions = [action for action in actions if action['eventType'] == "SetConditionalEvents"]
-    # 条件到下一处条件砖为止，连同仅用于结束上一段的定义一起保留。
-    track_checkpoint_tags = {
-        (a['floor'], a['eventTag']) for a in actions if a['eventType'] == "MoveTrack" and a.get('eventTag')
-    }
-    if any(
-        (a['floor'], a.get('onCheckpointTag')) in track_checkpoint_tags
-        or any((a['floor'], a.get(key)) in raw_tags for key in condition_keys)
-        for a in conditions
-    ):
-        selected.update(id(action) for action in conditions)
-    input_bindings = {
-        (action['target'], action['state']) for action in actions
-        if action['eventType'] == "SetInputEvent" and action.get('targetEventTag') in tags
-    }
-    for action in actions:
-        kind = action['eventType']
-        if kind == "SetInputEvent" and (action['target'], action['state']) in input_bindings:
-            selected.add(id(action))
-        elif kind == "RepeatEvents" and any(
-            (action['floor'], tag) in referenced for tag in action.get('tag', "").split()
-        ):
-            selected.add(id(action))
-    return selected
 
 
 def _scene_track_actions(source):
@@ -310,7 +258,7 @@ def convert_chart(source, timed_move_track_tag=None):
         for action in source_actions if action['eventType'] in ("SetInputEvent", "SetConditionalEvents")
         for original in (
             ('targetEventTag',) if action['eventType'] == "SetInputEvent"
-            else tuple(key for key, _ in ACTION_FIELDS['SetConditionalEvents'])
+            else CONDITIONAL_EVENT_KEYS
         ) if action.get(original)
     }
     kept = []
@@ -327,12 +275,10 @@ def convert_chart(source, timed_move_track_tag=None):
             kept.append(action)
 
     # 保留其余事件的原始砖号、声明顺序和缺省属性。
-    source_actions = kept
-    dependencies = _camera_dependencies(source_actions)
     actions = []
-    for source_action in source_actions:
+    for source_action in kept:
         event_type = source_action['eventType']
-        if event_type not in ACTION_FIELDS or (event_type in DEPENDENCIES and id(source_action) not in dependencies):
+        if event_type not in ACTION_FIELDS:
             skipped[event_type] += 1
             continue
         action = {'floor': source_action['floor'], 'event_type': event_type}

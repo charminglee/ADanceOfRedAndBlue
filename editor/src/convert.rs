@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 use serde_json::{Map, Value, json};
 
-const SETTING_FIELDS: &[(&str, &str)] = &[
+pub const SETTING_FIELDS: &[(&str, &str)] = &[
     ("artist", "artist"),
     ("offset", "offset"),
     ("countdownTicks", "countdown_ticks"),
@@ -25,19 +25,19 @@ const SETTING_FIELDS: &[(&str, &str)] = &[
     ("stickToFloors", "stick_to_floors"),
 ];
 
-const CONDITIONAL_EVENT_FIELDS: &[(&str, &str)] = &[
-    ("perfectTag", "perfect_tag"),
-    ("hitTag", "hit_tag"),
-    ("earlyPerfectTag", "early_perfect_tag"),
-    ("latePerfectTag", "late_perfect_tag"),
-    ("barelyTag", "barely_tag"),
-    ("veryEarlyTag", "very_early_tag"),
-    ("veryLateTag", "very_late_tag"),
-    ("missTag", "miss_tag"),
-    ("tooEarlyTag", "too_early_tag"),
-    ("tooLateTag", "too_late_tag"),
-    ("lossTag", "loss_tag"),
-    ("onCheckpointTag", "on_checkpoint_tag"),
+const CONDITIONAL_EVENT_KEYS: &[&str] = &[
+    "perfectTag",
+    "hitTag",
+    "earlyPerfectTag",
+    "latePerfectTag",
+    "barelyTag",
+    "veryEarlyTag",
+    "veryLateTag",
+    "missTag",
+    "tooEarlyTag",
+    "tooLateTag",
+    "lossTag",
+    "onCheckpointTag",
 ];
 
 const BOOL_FIELDS: &[&str] = &[
@@ -50,8 +50,6 @@ const BOOL_FIELDS: &[&str] = &[
     "dont_disable",
     "min_vfx_only",
     "fade_out",
-    "execute_on_current_floor",
-    "ignore_input",
     "just_this_tile",
     "editor_only",
     "stick_to_floors",
@@ -63,7 +61,7 @@ const BOOL_FIELDS: &[&str] = &[
 
 const SCREEN_EFFECT_TYPES: &[&str] = &["Flash", "SetFilter", "Bloom"];
 
-const FILTERS: &[&str] = &[
+pub const SUPPORTED_FILTERS: &[&str] = &[
     // 畸变滤镜
     "Fisheye",
     "Waves",
@@ -90,7 +88,30 @@ const FILTERS: &[&str] = &[
     "PixelSnow",
 ];
 
-const DEPENDENCIES: &[&str] = &["RepeatEvents", "SetConditionalEvents", "SetInputEvent"];
+pub const SUPPORTED_EVENT_TYPES: &[&str] = &[
+    "SetSpeed",
+    "Twirl",
+    "Checkpoint",
+    "Pause",
+    "MoveCamera",
+    "ShakeScreen",
+    "Flash",
+    "SetFilter",
+    "Bloom",
+    "PositionTrack",
+    "MoveTrack",
+    "ColorTrack",
+    "AnimateTrack",
+    "ChangeTrack",
+    "LightBridge",
+    "CollectTrack",
+];
+
+const FILTERED_TRIGGER_EVENTS: &[&str] = &[
+    "RepeatEvents",
+    "SetConditionalEvents",
+    "SetInputEvent",
+];
 
 #[derive(Clone, Debug)]
 pub struct ConvertedChart {
@@ -125,15 +146,26 @@ pub fn convert_imported_chart(
         settings.entry("tile_shape").or_insert_with(|| json!("Long"));
         normalize_bool_fields(&mut settings);
 
-        let mut actions = object
+        let raw_actions = object
             .get("actions")
             .and_then(Value::as_array)
             .cloned()
             .unwrap_or_default();
-        for action in &mut actions {
+        let mut actions = Vec::with_capacity(raw_actions.len());
+        let mut skipped = BTreeMap::new();
+        for mut action in raw_actions {
             if let Some(map) = action.as_object_mut() {
+                if let Some(kind) = map
+                    .get("event_type")
+                    .and_then(Value::as_str)
+                    .filter(|kind| FILTERED_TRIGGER_EVENTS.contains(kind))
+                {
+                    *skipped.entry(kind.to_owned()).or_insert(0) += 1;
+                    continue;
+                }
                 normalize_bool_fields(map);
             }
+            actions.push(action);
         }
 
         let mut normalized = Map::new();
@@ -148,7 +180,7 @@ pub fn convert_imported_chart(
         }
         return Ok(ConvertedChart {
             data: Value::Object(normalized),
-            skipped: BTreeMap::new(),
+            skipped,
             converted: false,
         });
     }
@@ -281,7 +313,7 @@ pub fn convert_chart(
                 bindings.insert((floor, tag.to_owned()));
             }
         } else {
-            for &(original, _) in CONDITIONAL_EVENT_FIELDS {
+            for &original in CONDITIONAL_EVENT_KEYS {
                 if let Some(tag) = non_empty_str(action.get(original)) {
                     bindings.insert((floor, tag.to_owned()));
                 }
@@ -302,7 +334,7 @@ pub fn convert_chart(
                 .get("filter")
                 .and_then(Value::as_str)
                 .unwrap_or("Grayscale");
-            if !FILTERS.contains(&filter_name) {
+            if !SUPPORTED_FILTERS.contains(&filter_name) {
                 let raw_display = action
                     .get("filter")
                     .and_then(Value::as_str)
@@ -317,18 +349,13 @@ pub fn convert_chart(
         }
     }
 
-    let dependencies = camera_dependencies(&kept)?;
     let mut actions = Vec::<Map<String, Value>>::new();
-    for (index, source_action) in kept.iter().enumerate() {
+    for source_action in kept {
         let event_type = action_event_type(source_action)?;
         let Some(field_map) = action_fields(event_type) else {
             *skipped.entry(event_type.to_owned()).or_insert(0) += 1;
             continue;
         };
-        if DEPENDENCIES.contains(&event_type) && !dependencies.contains(&index) {
-            *skipped.entry(event_type.to_owned()).or_insert(0) += 1;
-            continue;
-        }
         let mut action = Map::new();
         action.insert(
             "floor".into(),
@@ -481,92 +508,6 @@ pub fn convert_chart(
         skipped,
         converted: true,
     })
-}
-
-fn camera_dependencies(source_actions: &[&Map<String, Value>]) -> Result<HashSet<usize>, String> {
-    let mut raw_tags = HashSet::<(i64, String)>::new();
-    let mut tags = HashSet::<String>::new();
-    let mut referenced = HashSet::<(i64, String)>::new();
-    let mut track_checkpoint_tags = HashSet::<(i64, String)>::new();
-    let mut condition_indices = Vec::<usize>::new();
-
-    for (index, action) in source_actions.iter().enumerate() {
-        let kind = action_event_type(action)?;
-        let floor = action_floor(action)?;
-        if matches!(kind, "MoveCamera" | "ShakeScreen") {
-            if let Some(raw_tag) = non_empty_str(action.get("eventTag")) {
-                raw_tags.insert((floor, raw_tag.to_owned()));
-                for token in raw_tag.split_whitespace() {
-                    tags.insert(token.to_owned());
-                    referenced.insert((floor, token.to_owned()));
-                }
-            }
-        } else if SCREEN_EFFECT_TYPES.contains(&kind) {
-            if let Some(raw_tag) = non_empty_str(action.get("eventTag")) {
-                for token in raw_tag.split_whitespace() {
-                    referenced.insert((floor, token.to_owned()));
-                }
-            }
-        } else if kind == "MoveTrack" {
-            if let Some(raw_tag) = non_empty_str(action.get("eventTag")) {
-                track_checkpoint_tags.insert((floor, raw_tag.to_owned()));
-            }
-        } else if kind == "SetConditionalEvents" {
-            condition_indices.push(index);
-        }
-    }
-
-    let mut selected = HashSet::<usize>::new();
-    let keep_conditions = condition_indices.iter().any(|&index| {
-        let action = source_actions[index];
-        let Ok(floor) = action_floor(action) else {
-            return false;
-        };
-        let has_checkpoint_track = non_empty_str(action.get("onCheckpointTag"))
-            .is_some_and(|tag| track_checkpoint_tags.contains(&(floor, tag.to_owned())));
-        let has_raw_tag = CONDITIONAL_EVENT_FIELDS.iter().any(|&(key, _)| {
-            non_empty_str(action.get(key))
-                .is_some_and(|tag| raw_tags.contains(&(floor, tag.to_owned())))
-        });
-        has_checkpoint_track || has_raw_tag
-    });
-    if keep_conditions {
-        selected.extend(condition_indices);
-    }
-
-    let mut input_bindings = HashSet::<(String, String)>::new();
-    for action in source_actions {
-        let kind = action_event_type(action)?;
-        if kind == "SetInputEvent"
-            && let Some(target_tag) = non_empty_str(action.get("targetEventTag"))
-            && tags.contains(target_tag)
-        {
-            let target = value_key(action.get("target").ok_or("SetInputEvent 缺少 target 字段")?);
-            let state = value_key(action.get("state").ok_or("SetInputEvent 缺少 state 字段")?);
-            input_bindings.insert((target, state));
-        }
-    }
-
-    for (index, action) in source_actions.iter().enumerate() {
-        let kind = action_event_type(action)?;
-        if kind == "SetInputEvent" {
-            let target = value_key(action.get("target").ok_or("SetInputEvent 缺少 target 字段")?);
-            let state = value_key(action.get("state").ok_or("SetInputEvent 缺少 state 字段")?);
-            if input_bindings.contains(&(target, state)) {
-                selected.insert(index);
-            }
-        } else if kind == "RepeatEvents" {
-            let floor = action_floor(action)?;
-            if let Some(tag_str) = non_empty_str(action.get("tag"))
-                && tag_str
-                    .split_whitespace()
-                    .any(|token| referenced.contains(&(floor, token.to_owned())))
-            {
-                selected.insert(index);
-            }
-        }
-    }
-    Ok(selected)
 }
 
 fn scene_track_actions(
@@ -823,7 +764,7 @@ fn scene_track_actions(
     Ok(tracks)
 }
 
-fn action_fields(event_type: &str) -> Option<&'static [(&'static str, &'static str)]> {
+pub fn action_fields(event_type: &str) -> Option<&'static [(&'static str, &'static str)]> {
     Some(match event_type {
         "SetSpeed" => &[("angleOffset", "angle_offset")],
         "Twirl" => &[],
@@ -949,23 +890,6 @@ fn action_fields(event_type: &str) -> Option<&'static [(&'static str, &'static s
             ("targetTile", "target_tile"),
             ("rotation", "rotation"),
         ],
-        "RepeatEvents" => &[
-            ("repeatType", "repeat_type"),
-            ("repetitions", "repetitions"),
-            ("floorCount", "floor_count"),
-            ("interval", "interval"),
-            ("gapLength", "gap_length"),
-            ("executeOnCurrentFloor", "execute_on_current_floor"),
-            ("tag", "tag"),
-        ],
-        "SetConditionalEvents" => CONDITIONAL_EVENT_FIELDS,
-        "SetInputEvent" => &[
-            ("target", "target"),
-            ("state", "state"),
-            ("targetEventTag", "target_event_tag"),
-            ("ignoreInput", "ignore_input"),
-            ("angleOffset", "angle_offset"),
-        ],
         _ => return None,
     })
 }
@@ -1018,13 +942,6 @@ fn truthy(value: Option<&Value>) -> bool {
         Some(Value::Object(map)) => !map.is_empty(),
         _ => false,
     }
-}
-
-fn value_key(value: &Value) -> String {
-    value
-        .as_str()
-        .map(str::to_owned)
-        .unwrap_or_else(|| value.to_string())
 }
 
 fn value_to_id_string(value: &Value) -> String {
@@ -1097,9 +1014,7 @@ mod tests {
             vec![
                 "SetSpeed",
                 "MoveCamera",
-                "RepeatEvents",
                 "Flash",
-                "RepeatEvents",
                 "SetFilter",
                 "Bloom",
             ]
@@ -1107,13 +1022,12 @@ mod tests {
         assert_eq!(actions[0]["speed_type"], json!("bpm"));
         assert_eq!(actions[0]["beats_per_minute"], json!(160.0));
         assert_eq!(actions[1]["player_roll"], json!(15));
-        assert_eq!(actions[2]["execute_on_current_floor"], json!(true));
-        assert_eq!(actions[5]["enabled"], json!(true));
-        assert_eq!(actions[5]["disable_others"], json!(false));
-        assert_eq!(actions[6]["enabled"], json!(true));
+        assert_eq!(actions[3]["enabled"], json!(true));
+        assert_eq!(actions[3]["disable_others"], json!(false));
+        assert_eq!(actions[4]["enabled"], json!(true));
 
         assert_eq!(result.skipped.get("MoveCamera"), Some(&1));
-        assert_eq!(result.skipped.get("RepeatEvents"), Some(&1));
+        assert_eq!(result.skipped.get("RepeatEvents"), Some(&3));
         assert_eq!(result.skipped.get("SetInputEvent"), Some(&1));
         assert_eq!(result.skipped.get("CustomBackground"), Some(&1));
         assert_eq!(
@@ -1182,7 +1096,8 @@ mod tests {
             .iter()
             .map(|a| a["event_type"].as_str().unwrap())
             .collect();
-        assert!(kinds.contains(&"SetConditionalEvents"));
+        assert!(!kinds.contains(&"SetConditionalEvents"));
+        assert_eq!(result.skipped.get("SetConditionalEvents"), Some(&1));
         assert!(kinds.contains(&"RotateCamera"));
         assert!(kinds.contains(&"JerkCamera"));
         assert!(kinds.contains(&"RestoreCamera"));
@@ -1210,7 +1125,14 @@ mod tests {
         let mut files: Vec<PathBuf> = fs::read_dir(&charts_dir)
             .unwrap()
             .filter_map(|entry| entry.ok().map(|e| e.path()))
-            .filter(|path| path.is_file())
+            .filter(|path| {
+                path.is_file()
+                    && path.extension().and_then(|ext| ext.to_str()).is_some_and(|ext| {
+                        ext.eq_ignore_ascii_case("txt")
+                            || ext.eq_ignore_ascii_case("adofai")
+                            || ext.eq_ignore_ascii_case("json")
+                    })
+            })
             .collect();
         files.sort();
         assert!(!files.is_empty());
