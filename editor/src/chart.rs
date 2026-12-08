@@ -135,31 +135,6 @@ impl Chart {
             })
     }
 
-    pub fn song_file(&self) -> Option<PathBuf> {
-        let path = self.path.as_deref()?;
-        let directory = path.parent()?;
-        if let Some(filename) = self.source["settings"]["songFilename"]
-            .as_str()
-            .or_else(|| self.source["settings"]["song_filename"].as_str())
-            .filter(|name| !name.is_empty())
-        {
-            let filename = Path::new(filename);
-            if filename.file_name() == Some(filename.as_os_str()) {
-                if let Some(found) = find_song_in_dirs(directory, filename) {
-                    return Some(found);
-                }
-            }
-        }
-        let stem = path.file_stem()?.to_str()?;
-        for ext in ["ogg", "wav", "mp3", "flac"] {
-            let candidate = PathBuf::from(format!("{stem}.{ext}"));
-            if let Some(found) = find_song_in_dirs(directory, &candidate) {
-                return Some(found);
-            }
-        }
-        None
-    }
-
     pub fn floor_at(&self, time: f64) -> usize {
         self.steps
             .partition_point(|step| step.end <= time)
@@ -229,12 +204,35 @@ fn find_song_in_dirs(directory: &Path, filename: &Path) -> Option<PathBuf> {
     None
 }
 
+pub fn song_file_from_source(source: &Value, chart_path: &Path) -> Option<PathBuf> {
+    let directory = chart_path.parent()?;
+    if let Some(filename) = source["settings"]["songFilename"]
+        .as_str()
+        .or_else(|| source["settings"]["song_filename"].as_str())
+        .filter(|name| !name.is_empty())
+    {
+        let filename = Path::new(filename);
+        if filename.file_name() == Some(filename.as_os_str())
+            && let Some(found) = find_song_in_dirs(directory, filename)
+        {
+            return Some(found);
+        }
+    }
+    let stem = chart_path.file_stem()?.to_str()?;
+    for ext in ["ogg", "wav", "mp3", "flac"] {
+        let candidate = PathBuf::from(format!("{stem}.{ext}"));
+        if let Some(found) = find_song_in_dirs(directory, &candidate) {
+            return Some(found);
+        }
+    }
+    None
+}
+
 pub fn blank_source() -> Value {
     json!({
-        "angleData": [0.0],
-        "settings": { "version": 14, "song": "", "songFilename": "", "bpm": 120.0, "pitch": 100, "offset": 0 },
+        "angle_data": [0.0],
+        "settings": { "bpm": 120.0, "song_filename": "", "tile_shape": "Long" },
         "actions": [],
-        "decorations": [],
     })
 }
 
@@ -244,19 +242,36 @@ pub fn read_document(path: &Path) -> Result<Value, String> {
         .map_err(|error| format!("JSON 解析失败（{error}）"))
 }
 
+pub fn is_adrb_project(path: &Path) -> bool {
+    path.extension()
+        .and_then(|ext| ext.to_str())
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("adrb"))
+}
+
 pub fn is_py_chart(path: &Path) -> bool {
     path.extension()
         .and_then(|ext| ext.to_str())
         .is_some_and(|ext| ext.eq_ignore_ascii_case("py"))
 }
 
-pub fn accepts_drop(path: &Path) -> bool {
+pub fn is_audio_file(path: &Path) -> bool {
     path.extension().and_then(|ext| ext.to_str()).is_some_and(|ext| {
-        ext.eq_ignore_ascii_case("adofai")
-            || ext.eq_ignore_ascii_case("json")
-            || ext.eq_ignore_ascii_case("txt")
-            || ext.eq_ignore_ascii_case("py")
+        ext.eq_ignore_ascii_case("ogg")
+            || ext.eq_ignore_ascii_case("wav")
+            || ext.eq_ignore_ascii_case("mp3")
+            || ext.eq_ignore_ascii_case("flac")
     })
+}
+
+pub fn accepts_drop(path: &Path) -> bool {
+    is_adrb_project(path)
+        || is_audio_file(path)
+        || path.extension().and_then(|ext| ext.to_str()).is_some_and(|ext| {
+            ext.eq_ignore_ascii_case("adofai")
+                || ext.eq_ignore_ascii_case("json")
+                || ext.eq_ignore_ascii_case("txt")
+                || ext.eq_ignore_ascii_case("py")
+        })
 }
 
 pub fn write_text(path: &Path, content: &str) -> Result<(), String> {
@@ -357,9 +372,9 @@ mod tests {
         fs::write(&chart_path, b"CHART = {}").unwrap();
         fs::write(&song_path, b"ogg").unwrap();
 
-        let chart = Chart::from_source(source, Some(chart_path), sample_steps());
+        let chart = Chart::from_source(source.clone(), Some(chart_path.clone()), sample_steps());
         assert_eq!(chart.title, "demo");
-        assert_eq!(chart.song_file(), Some(song_path));
+        assert_eq!(super::song_file_from_source(&source, &chart_path), Some(song_path));
         assert!(
             chart
                 .sections
