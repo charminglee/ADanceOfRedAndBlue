@@ -265,39 +265,28 @@ impl Editor {
         let footer = div()
             .flex()
             .items_center()
-            .justify_between()
+            .justify_end()
+            .gap(ui(8.0))
             .px(ui(16.0))
             .py(ui(11.0))
             .border_t_1()
             .border_color(rgb(theme::BORDER))
-            .child(
-                div()
-                    .text_size(ui(11.0))
-                    .text_color(rgb(theme::MUTED))
-                    .child("Enter 应用 · Esc 取消"),
-            )
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(ui(8.0))
-                    .child(button(
-                        "metadata-cancel",
-                        Some("取消"),
-                        None,
-                        ButtonStyle::Outline,
-                        true,
-                        cx.listener(|editor, _, window, cx| editor.close_metadata_modal(window, cx)),
-                    ))
-                    .child(button(
-                        "metadata-apply",
-                        Some("应用"),
-                        Some("check"),
-                        ButtonStyle::Primary,
-                        true,
-                        cx.listener(|editor, _, window, cx| editor.commit_metadata_modal(window, cx)),
-                    )),
-            );
+            .child(button(
+                "metadata-cancel",
+                Some("取消"),
+                None,
+                ButtonStyle::Outline,
+                true,
+                cx.listener(|editor, _, window, cx| editor.close_metadata_modal(window, cx)),
+            ))
+            .child(button(
+                "metadata-apply",
+                Some("应用"),
+                Some("check"),
+                ButtonStyle::Primary,
+                true,
+                cx.listener(|editor, _, window, cx| editor.commit_metadata_modal(window, cx)),
+            ));
 
         let panel = div()
             .id("metadata-modal-panel")
