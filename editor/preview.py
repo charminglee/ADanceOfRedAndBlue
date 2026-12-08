@@ -35,12 +35,14 @@ from preview_atlas import compile_track_atlas
 from adrb_scripts.common.constant import BeatGrade, ScreenMode
 from adrb_scripts.lib.chart import Chart, EVENT_TYPES
 from adrb_scripts.modules.arcade.rhythm import RhythmRun
+from adrb_scripts.modules.renderer.background.background import song_position
 from adrb_scripts.modules.renderer.background.config import SONG_BACKGROUNDS
 from adrb_scripts.modules.renderer.board.board import BoardChart
 from adrb_scripts.modules.renderer.board.track import TRACK_CHART_BASE, TRACK_NUMBERS
 from adrb_scripts.modules.renderer.camera.cues import CameraTrack
 from adrb_scripts.modules.renderer.client import RendererClient
 from adrb_scripts.modules.renderer.packing import pack_camera_word
+from adrb_scripts.modules.renderer.screen_effects import camera_motion, post_process_parameters
 from adrb_scripts.modules.renderer.view import ScreenView
 
 
@@ -227,6 +229,7 @@ class Preview(object):
         self.run_id = None
         self.last_time = float("-inf")
         self.run = self.view = None
+        self.previous_camera = ()
 
         # 编辑器检查器读取同一次编译的地砖位置和时刻。
         kinds = defaultdict(set)
@@ -260,6 +263,7 @@ class Preview(object):
         self.view = PreviewScreen(state, screen, self.board, origin, self.camera_track)
         self.renderer = SimpleNamespace(screens={0: self.view})
         self.run_id = run_id
+        self.previous_camera = ()
         self._autoplay(at, inclusive=not playtest)
         self.run.auto_play = not playtest
 
@@ -292,9 +296,38 @@ class Preview(object):
         RendererClient.AdrbJudgment(self.renderer, event)
         return True
 
-    def frame(self, at, run_id, playtest, camera, inputs):
+    def _post_process(self, at, size):
         """
-        返回模组提交的 uniform 与本帧生效的镜头参数，编辑视角可提供独立的自由镜头。
+        按当前预览时钟和镜头生成着色器所需的向量。
+        """
+        effects = self.board.layout.screen_effects
+        if not effects or not (effects.filters or effects.bloom):
+            return {}
+        view = self.view
+        position = song_position(view.state, at, view.start, view.origin)
+        if view.background:
+            position = min(position, view.background[1])
+        filters, bloom = effects.post_process_at(position)
+        if not filters and not bloom:
+            self.previous_camera = ()
+            return {}
+
+        motion = (0.0, 0.0)
+        if effects.motion_blur:
+            camera = tuple(view.view_camera[key] for key in ('focus', 'rotation', 'zoom'))
+            sample = self.run_id, position, camera
+            motion = camera_motion(self.previous_camera, sample)
+            self.previous_camera = sample
+        pixel = tuple(1.0 / max(1, axis) for axis in size)
+        return {
+            name: [value + (0.0,) * (4 - len(value)) for _, value in parameters]
+            for name, parameters in post_process_parameters(filters, bloom, position, motion, pixel)
+            if parameters
+        }
+
+    def frame(self, at, run_id, playtest, camera, inputs, size=(1, 1)):
+        """
+        返回本帧的棋盘、镜头和后处理参数。
         """
         if (
             run_id != self.run_id
@@ -321,7 +354,9 @@ class Preview(object):
         self.last_time = at
         self.view.edit_camera = camera
         self.view.draw(at, 0.0, None)
-        return {'uniforms': self.view.uniforms, 'camera': self.view.view_camera}
+        return {
+            'uniforms': self.view.uniforms, 'camera': self.view.view_camera, 'effects': self._post_process(at, size),
+        }
 
 
 def main():
@@ -346,7 +381,10 @@ def main():
             elif request['action'] == "format_py":
                 data = _format_py_chart(request['source'])
             elif request['action'] == "frame" and active:
-                data = active.frame(request['time'], request['run'], request['playtest'], request['camera'], request['inputs'])
+                data = active.frame(
+                    request['time'], request['run'], request['playtest'], request['camera'], request['inputs'],
+                    request.get('size', (1, 1)),
+                )
             else:
                 raise ValueError("预览尚未载入谱面")
             response = json.dumps({'data': data}, allow_nan=False, ensure_ascii=False).encode("utf-8")

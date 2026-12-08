@@ -7,12 +7,14 @@ use std::{
 use serde::{Deserialize, de::DeserializeOwned};
 use serde_json::{Value, json};
 
-use super::{Atlas, FrameRequest, ViewCamera};
+use super::{Atlas, FrameRequest, ViewCamera, post_process::FrameEffects};
 
 #[derive(Deserialize)]
 pub struct FramePayload {
     pub uniforms: [[f32; 4]; 4],
     pub camera: ViewCamera,
+    #[serde(default)]
+    pub effects: FrameEffects,
 }
 
 #[derive(Deserialize)]
@@ -103,10 +105,10 @@ impl ChartHost {
         Ok((atlas, rgb))
     }
 
-    pub fn frame(&mut self, frame: FrameRequest) -> Result<FramePayload, String> {
+    pub fn frame(&mut self, frame: FrameRequest, size: [u32; 2]) -> Result<FramePayload, String> {
         self.request(json!({
             "action": "frame", "time": frame.view.time, "run": frame.view.run, "playtest": frame.view.playtest,
-            "camera": frame.view.camera, "inputs": frame.inputs,
+            "camera": frame.view.camera, "inputs": frame.inputs, "size": size,
         }))
     }
 }

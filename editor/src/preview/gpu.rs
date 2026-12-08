@@ -1,10 +1,17 @@
-use std::{path::Path, sync::Arc};
+use std::{
+    path::{Path, PathBuf},
+    sync::Arc,
+};
 
 use glow::{HasContext, NativeTexture, NativeUniformLocation, PixelPackData, PixelUnpackData};
 use gpui::RenderImage;
 use image::{Frame, ImageReader, RgbaImage};
 
-use super::{Atlas, context, shader};
+use super::{
+    Atlas, context,
+    post_process::{FrameEffects, PostProcess, TargetTexture},
+    shader,
+};
 
 pub struct Gpu {
     gl: glow::Context,
@@ -14,9 +21,11 @@ pub struct Gpu {
     clock: Option<NativeUniformLocation>,
     framebuffer: glow::NativeFramebuffer,
     vertex_array: glow::NativeVertexArray,
-    color: NativeTexture,
+    color: TargetTexture,
     textures: [NativeTexture; 3],
-    size: [u32; 2],
+    shader_directory: PathBuf,
+    shader_cache: PathBuf,
+    post_process: Option<PostProcess>,
     max_size: u32,
 }
 
@@ -24,7 +33,8 @@ impl Gpu {
     pub fn new(root: &Path, cache: &Path) -> Result<Self, String> {
         let (context, gl) =
             context::create().map_err(|error| format!("初始化 OpenGL 失败 · {error}"))?;
-        let program = shader::program(&gl, &root.join("src/rp/shaders/glsl"), cache)?;
+        let shader_directory = root.join("src/rp/shaders/glsl");
+        let program = shader::program(&gl, &shader_directory, cache)?;
         let textures_path = root.join("src/rp/textures/entity/adrb");
         let read_texture = |filename| -> Result<RgbaImage, String> {
             let path = textures_path.join(filename);
@@ -86,7 +96,7 @@ impl Gpu {
             let clock = gl.get_uniform_location(program, "TIME");
             let vertex_array = gl.create_vertex_array()?;
             gl.bind_vertex_array(Some(vertex_array));
-            let color = gl.create_texture()?;
+            let color = TargetTexture::new(&gl)?;
             let framebuffer = gl.create_framebuffer()?;
             let max_size = gl.get_parameter_i32(glow::MAX_TEXTURE_SIZE) as u32;
             gl.bind_framebuffer(glow::FRAMEBUFFER, Some(framebuffer));
@@ -100,7 +110,9 @@ impl Gpu {
                 vertex_array,
                 color,
                 textures: textures.try_into().unwrap(),
-                size: [0, 0],
+                shader_directory,
+                shader_cache: cache.to_path_buf(),
+                post_process: None,
                 max_size,
             })
         }
@@ -110,6 +122,7 @@ impl Gpu {
         let gl = &self.gl;
         let [width, height] = atlas.size;
         unsafe {
+            gl.use_program(Some(self.program));
             gl.active_texture(glow::TEXTURE2);
             gl.bind_texture(glow::TEXTURE_2D, Some(self.textures[2]));
             gl.tex_image_2d(
@@ -143,52 +156,49 @@ impl Gpu {
         Ok(())
     }
 
-    pub fn render(
-        &mut self,
-        requested: [u32; 2],
-        time: f64,
-        words: [[f32; 4]; 4],
-    ) -> Result<Arc<RenderImage>, String> {
-        let gl = &self.gl;
+    pub fn frame_size(&self, requested: [u32; 2]) -> [u32; 2] {
         let scale = self.max_size / 3;
-        let [width, height] = [
+        [
             requested[0].clamp(1, scale * 3),
             requested[1].clamp(1, scale * 2),
-        ];
+        ]
+    }
+
+    pub fn render(
+        &mut self,
+        size: [u32; 2],
+        time: f64,
+        words: [[f32; 4]; 4],
+        effects: &FrameEffects,
+    ) -> Result<Arc<RenderImage>, String> {
+        let gl = &self.gl;
+        let [width, height] = size;
         let mut pixels = vec![0; width as usize * height as usize * 4];
+        if !effects.is_empty() && self.post_process.is_none() {
+            self.post_process = Some(PostProcess::new(
+                gl,
+                &self.shader_directory,
+                &self.shader_cache,
+            )?);
+        }
+        self.color.attach(gl, size)?;
         unsafe {
-            if self.size != [width, height] {
-                gl.active_texture(glow::TEXTURE3);
-                gl.bind_texture(glow::TEXTURE_2D, Some(self.color));
-                gl.tex_image_2d(
-                    glow::TEXTURE_2D,
-                    0,
-                    glow::RGBA8 as i32,
-                    width as i32,
-                    height as i32,
-                    0,
-                    glow::RGBA,
-                    glow::UNSIGNED_BYTE,
-                    PixelUnpackData::Slice(None),
-                );
-                gl.framebuffer_texture_2d(
-                    glow::FRAMEBUFFER,
-                    glow::COLOR_ATTACHMENT0,
-                    glow::TEXTURE_2D,
-                    Some(self.color),
-                    0,
-                );
-                if gl.check_framebuffer_status(glow::FRAMEBUFFER) != glow::FRAMEBUFFER_COMPLETE {
-                    return Err("无法创建谱面预览帧缓冲".into());
-                }
-                self.size = [width, height];
+            // 后处理使用同一组纹理槽，回到棋盘前重新绑定它的图集。
+            gl.use_program(Some(self.program));
+            for (slot, texture) in self.textures.into_iter().enumerate() {
+                gl.active_texture(glow::TEXTURE0 + slot as u32);
+                gl.bind_texture(glow::TEXTURE_2D, Some(texture));
             }
-            gl.viewport(0, 0, width as i32, height as i32);
             gl.uniform_1_f32(self.clock.as_ref(), time.rem_euclid(210.0) as f32);
             for (location, word) in self.uniforms.iter().zip(words) {
                 gl.uniform_4_f32_slice(location.as_ref(), &word);
             }
             gl.draw_arrays(glow::TRIANGLES, 0, 3);
+        }
+        if !effects.is_empty() && let Some(post_process) = &mut self.post_process {
+            post_process.render(gl, &mut self.color, size, effects)?;
+        }
+        unsafe {
             gl.read_pixels(
                 0,
                 0,
@@ -210,8 +220,12 @@ impl Gpu {
 
 impl Drop for Gpu {
     fn drop(&mut self) {
+        if let Some(post_process) = &self.post_process {
+            post_process.delete(&self.gl);
+        }
+        self.color.delete(&self.gl);
         unsafe {
-            for texture in self.textures.into_iter().chain([self.color]) {
+            for texture in self.textures {
                 self.gl.delete_texture(texture);
             }
             self.gl.delete_framebuffer(self.framebuffer);

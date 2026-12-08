@@ -1,6 +1,7 @@
 mod context;
 mod gpu;
 mod host;
+mod post_process;
 mod shader;
 
 use std::{
@@ -141,11 +142,13 @@ impl Preview {
                             }
                             let output = gpu.as_mut().map_err(|error| error.clone())?;
                             let view = request.view;
+                            let size = output.frame_size(view.size);
                             let payload = host
                                 .as_mut()
                                 .map_err(|error| error.clone())?
-                                .frame(request)?;
-                            let image = output.render(view.size, view.time, payload.uniforms)?;
+                                .frame(request, size)?;
+                            let image =
+                                output.render(size, view.time, payload.uniforms, &payload.effects)?;
                             Ok(FrameOutput {
                                 image,
                                 camera: payload.camera,

@@ -13,19 +13,15 @@
 """
 
 
-from math import cos, radians, sin
-
 from ...common.constant import ScreenMode
 from ...nuoyanlib.client import LvComp
 from ..renderer.background.background import song_position
 from ..renderer.background.config import SONG_BACKGROUNDS
-from ..renderer.screen_effects import ATMOSPHERE_FILTERS, COLOR_FILTERS, DISTORTION_FILTERS, ScreenEffects
+from ..renderer.screen_effects import (
+    ATMOSPHERE, BLOOM, COLOR, DISTORTION, ScreenEffects, camera_motion, post_process_parameters,
+)
 
 
-DISTORTION = "adrb_chart_distortion"
-COLOR = "adrb_chart_color"
-ATMOSPHERE = "adrb_chart_atmosphere"
-BLOOM = "adrb_chart_bloom"
 BOARD_MODES = (ScreenMode.READY, ScreenMode.PLAY, ScreenMode.FAIL, ScreenMode.CLEAR)
 
 
@@ -60,14 +56,6 @@ DEFINITIONS = (
         _pass("adrb_bloom_vertical", 0.5), _pass("adrb_bloom_combine"),
     ]),
 )
-
-
-def _filter_parameters(filters, names):
-    """
-    分开编码强度和开关，保留强度为零或负数的已启用滤镜。
-    """
-    active = sum(1 << index for index, name in enumerate(names) if name in filters)
-    return tuple(filters.get(name, 0.0) for name in names), float(active)
 
 
 class ArcadePostProcess(object):
@@ -141,25 +129,6 @@ class ArcadePostProcess(object):
                 return
             cache[key] = value
 
-    def _motion(self, run, at, camera):
-        """
-        将相邻帧街机镜头的平移换成当前画面上的运动模糊方向。
-        """
-        previous = self.previous_camera
-        self.previous_camera = (run, at, camera) if camera else ()
-        if not camera or not previous or run != previous[0] or not 0.0 < at - previous[1] <= 0.15:
-            return 0.0, 0.0
-        focus, rotation, zoom = camera
-        if zoom <= 0.0:
-            return 0.0, 0.0
-        offset_x, offset_y = (a - b for a, b in zip(focus, previous[2][0]))
-        angle = radians(rotation)
-        c, s = cos(angle), sin(angle)
-        scale = 0.112 / (1.5 * zoom * 60.0 * (at - previous[1]))
-        dx = (c * offset_x + s * offset_y) * scale / 1.5
-        dy = (s * offset_x - c * offset_y) * scale
-        return max(-0.04, min(0.04, dx)), max(-0.04, min(0.04, dy))
-
     def update(self, view, now, camera):
         """
         依据当前本地对局取样，切曲、续关和暂停都由同一个原曲时间决定。
@@ -179,7 +148,11 @@ class ArcadePostProcess(object):
         if self.chart.path in SONG_BACKGROUNDS:
             at = min(at, SONG_BACKGROUNDS[self.chart.path][1])
         filters, bloom = self.effects.post_process_at(at)
-        dx, dy = self._motion(view.state['run'], at, camera) if self.effects.motion_blur else (0.0, 0.0)
+        motion = (0.0, 0.0)
+        if self.effects.motion_blur:
+            sample = (view.state['run'], at, camera) if camera else ()
+            motion = camera_motion(self.previous_camera, sample)
+            self.previous_camera = sample
         if not filters and not bloom:
             self.clear()
             return
@@ -192,20 +165,5 @@ class ArcadePostProcess(object):
         width, height = LvComp.Game.GetScreenSize()
         width, height = max(1, width), max(1, height)
         pixel = (1.0 / width, 1.0 / height)
-        # 几何变换先于颜色和噪声。每组滤镜共享一次全屏处理。
-        weights, mask = _filter_parameters(filters, DISTORTION_FILTERS)
-        self._apply(post, DISTORTION, (
-            ('low', weights[:4]), ('high', weights[4:] + (at, mask)), ('view', (dx, dy) + pixel),
-        ) if mask else ())
-        weights, mask = _filter_parameters(filters, COLOR_FILTERS)
-        self._apply(post, COLOR, (
-            ('low', weights[:4]), ('high', weights[4:] + (mask,)), ('pixel', pixel),
-        ) if mask else ())
-        weights, mask = _filter_parameters(filters, ATMOSPHERE_FILTERS)
-        self._apply(post, ATMOSPHERE, (
-            ('low', weights[:4]), ('high', weights[4:]), ('time', (at, mask)),
-        ) if mask else ())
-        self._apply(post, BLOOM, (
-            ('settings', (max(0.0, bloom[0]), max(0.0, bloom[1])) + pixel),
-            ('tint', tuple(max(0.0, min(1.0, channel)) for channel in bloom[2:])),
-        ) if bloom else ())
+        for name, parameters in post_process_parameters(filters, bloom, at, motion, pixel):
+            self._apply(post, name, parameters)

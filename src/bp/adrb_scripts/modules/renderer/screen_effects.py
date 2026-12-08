@@ -15,6 +15,7 @@
 
 from bisect import bisect_right
 from collections import defaultdict
+from math import cos, radians, sin
 
 from ...lib.chart import _number
 from .background.config import SONG_BACKGROUNDS
@@ -28,6 +29,10 @@ DISTORTION_FILTERS = ("Fisheye", "Waves", "LightWater", "Aberration", "Glitch", 
 COLOR_FILTERS = ("Grayscale", "Sepia", "Invert", "Contrast", "Posterize", "Drawing", "OilPaint")
 ATMOSPHERE_FILTERS = ("VHS", "Static", "Grain", "Compression", "EightiesTV", "Rain", "Blizzard", "PixelSnow")
 FILTERS = DISTORTION_FILTERS + COLOR_FILTERS + ATMOSPHERE_FILTERS
+DISTORTION = "adrb_chart_distortion"
+COLOR = "adrb_chart_color"
+ATMOSPHERE = "adrb_chart_atmosphere"
+BLOOM = "adrb_chart_bloom"
 
 
 def _sample(tween, at):
@@ -38,6 +43,56 @@ def _sample(tween, at):
         return tween.target
     amount = ease_value(tween.ease, (at - tween.at) / (tween.end - tween.at))
     return tuple(start + (end - start) * amount for start, end in zip(tween.initial, tween.target))
+
+
+def _filter_parameters(filters, names):
+    """
+    分开编码强度和开关，保留强度为零或负数的已启用滤镜。
+    """
+    active = sum(1 << index for index, name in enumerate(names) if name in filters)
+    return tuple(filters.get(name, 0.0) for name in names), float(active)
+
+
+def post_process_parameters(filters, bloom, at, motion, pixel):
+    """
+    按共享 GLSL 的 EXTRA_VECTOR 顺序生成游戏和编辑器使用的后处理参数。
+    """
+    distortion, distortion_mask = _filter_parameters(filters, DISTORTION_FILTERS)
+    color, color_mask = _filter_parameters(filters, COLOR_FILTERS)
+    atmosphere, atmosphere_mask = _filter_parameters(filters, ATMOSPHERE_FILTERS)
+    return (
+        (DISTORTION, (
+            ('low', distortion[:4]), ('high', distortion[4:] + (at, distortion_mask)), ('view', motion + pixel),
+        ) if distortion_mask else ()),
+        (COLOR, (
+            ('low', color[:4]), ('high', color[4:] + (color_mask,)), ('pixel', pixel),
+        ) if color_mask else ()),
+        (ATMOSPHERE, (
+            ('low', atmosphere[:4]), ('high', atmosphere[4:]), ('time', (at, atmosphere_mask)),
+        ) if atmosphere_mask else ()),
+        (BLOOM, (
+            ('settings', (max(0.0, bloom[0]), max(0.0, bloom[1])) + pixel),
+            ('tint', tuple(max(0.0, min(1.0, channel)) for channel in bloom[2:])),
+        ) if bloom else ()),
+    )
+
+
+def camera_motion(previous, current):
+    """
+    从同一对局相邻时刻的街机镜头样本计算单帧运动模糊方向。
+    """
+    if not previous or not current or current[0] != previous[0] or not 0.0 < current[1] - previous[1] <= 0.15:
+        return 0.0, 0.0
+    focus, rotation, zoom = current[2]
+    if zoom <= 0.0:
+        return 0.0, 0.0
+    offset_x, offset_y = (a - b for a, b in zip(focus, previous[2][0]))
+    angle = radians(rotation)
+    c, s = cos(angle), sin(angle)
+    scale = 0.112 / (1.5 * zoom * 60.0 * (current[1] - previous[1]))
+    dx = (c * offset_x + s * offset_y) * scale / 1.5
+    dy = (s * offset_x - c * offset_y) * scale
+    return max(-0.04, min(0.04, dx)), max(-0.04, min(0.04, dy))
 
 
 class ScreenEffects(object):

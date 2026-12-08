@@ -11,6 +11,7 @@ pub const LIMITS: [&str; 4] = [
     "TRACK_EFFECT_TWEENS",
 ];
 pub const OFFSETS: [&str; 2] = ["TRACK_EFFECT_INDEX", "MENU_MAP_OFFSET"];
+const PREAMBLE: &str = "#version 330 core\n#define highp\n#define mediump\n#define lowp\n";
 
 // Desktop bindings for the engine headers included by the untouched mod shaders.
 const ENTITY_VERTEX: &str = "
@@ -32,14 +33,23 @@ void applyUVAnim(inout vec2 uv) {}
 void calculateSpecificProcess(inout vec4 position, inout vec4 normal) {}
 vec4 getFogColor(vec4 position) { return vec4(0.0); }
 ";
-const ENTITY_FRAGMENT: &str = "
+const FRAGMENT_BINDINGS: &str = "
 #define LAYOUT_BINDING(index)
 #define texture2D texture
 #define gl_FragColor adrbColor
 in vec2 uv;
 out vec4 adrbColor;
+";
+const ENTITY_FRAGMENT: &str = "\
 uniform float TIME;
 void applyFog(inout vec4 color, vec4 fog) {}
+";
+const FULLSCREEN_VERTEX: &str = "
+out vec2 uv;
+void main() {
+    uv = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2);
+    gl_Position = vec4(uv * 2.0 - 1.0, 0.0, 1.0);
+}
 ";
 
 fn expand(directory: &Path, filename: &str, stack: &mut Vec<String>) -> Result<String, String> {
@@ -56,7 +66,11 @@ fn expand(directory: &Path, filename: &str, stack: &mut Vec<String>) -> Result<S
             let include = include.trim().trim_matches('"');
             match include {
                 "entityVertexUtil.h" => source.push_str(ENTITY_VERTEX),
-                "entityFragmentUtil.h" => source.push_str(ENTITY_FRAGMENT),
+                "entityFragmentUtil.h" => {
+                    source.push_str(FRAGMENT_BINDINGS);
+                    source.push_str(ENTITY_FRAGMENT);
+                }
+                "fragmentVersionCentroidUV.h" => source.push_str(FRAGMENT_BINDINGS),
                 _ => source.push_str(&expand(directory, include, stack)?),
             }
         } else if filename == "adrb_track_layout.h"
@@ -86,16 +100,40 @@ pub fn program(
     directory: &Path,
     cache: &Path,
 ) -> Result<NativeProgram, String> {
-    let preamble = "#version 330 core\n#define highp\n#define mediump\n#define lowp\n";
     let vertex = format!(
-        "{preamble}#define varying out\n{}",
+        "{PREAMBLE}#define varying out\n{}",
         expand(directory, "adrb_screen.vertex", &mut Vec::new())?
     );
     let fragment = format!(
-        "{preamble}#define varying in\n{}",
+        "{PREAMBLE}#define varying in\n{}",
         expand(directory, "adrb_screen.fragment", &mut Vec::new())?
     );
+    link(
+        gl,
+        cache,
+        ("adrb_screen.vertex", &vertex),
+        ("adrb_screen.fragment", &fragment),
+    )
+}
 
+pub fn post_program(
+    gl: &glow::Context,
+    directory: &Path,
+    cache: &Path,
+    filename: &str,
+    define: &str,
+) -> Result<NativeProgram, String> {
+    let vertex = format!("{PREAMBLE}{FULLSCREEN_VERTEX}");
+    let fragment = format!("{PREAMBLE}{define}{}", expand(directory, filename, &mut Vec::new())?);
+    link(gl, cache, ("全屏三角形", &vertex), (filename, &fragment))
+}
+
+fn link(
+    gl: &glow::Context,
+    cache: &Path,
+    (vertex_name, vertex): (&str, &str),
+    (fragment_name, fragment): (&str, &str),
+) -> Result<NativeProgram, String> {
     unsafe {
         let version = gl.version();
         let binary_supported = ((version.major, version.minor) >= (4, 1)
@@ -117,7 +155,8 @@ pub fn program(
             hash.update(vertex.as_bytes());
             hash.update([0]);
             hash.update(fragment.as_bytes());
-            Some(cache.join(format!("adrb_screen-{:x}.bin", hash.finalize())))
+            let label = fragment_name.trim_end_matches(".fragment");
+            Some(cache.join(format!("{label}-{:x}.bin", hash.finalize())))
         } else {
             None
         };
@@ -143,8 +182,8 @@ pub fn program(
 
         let linked = (|| {
             for (name, kind, source) in [
-                ("adrb_screen.vertex", glow::VERTEX_SHADER, &vertex),
-                ("adrb_screen.fragment", glow::FRAGMENT_SHADER, &fragment),
+                (vertex_name, glow::VERTEX_SHADER, vertex),
+                (fragment_name, glow::FRAGMENT_SHADER, fragment),
             ] {
                 let shader = gl.create_shader(kind)?;
                 gl.shader_source(shader, source);
