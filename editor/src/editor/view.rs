@@ -1157,22 +1157,31 @@ impl Editor {
                     .flex_shrink_0()
                     .items_center()
                     .gap(ui(6.0))
-                    .child(button(
-                        "rewind",
-                        None,
-                        Some("restart"),
-                        ButtonStyle::Outline,
-                        enabled,
-                        cx.listener(|editor, _, _, cx| editor.rewind(cx)),
-                    ))
-                    .child(button(
-                        "transport",
-                        None,
-                        Some(if self.playing { "pause" } else { "play" }),
-                        ButtonStyle::Primary,
-                        enabled,
-                        cx.listener(|editor, _, _, cx| editor.toggle_play(cx)),
-                    ))
+                    .child(
+                        button(
+                            "rewind",
+                            None,
+                            Some("restart"),
+                            ButtonStyle::Outline,
+                            enabled,
+                            cx.listener(|editor, _, _, cx| editor.rewind(cx)),
+                        )
+                        .tooltip(tooltip("跳到开头", Some("Home"))),
+                    )
+                    .child(
+                        button(
+                            "transport",
+                            None,
+                            Some(if self.playing { "pause" } else { "play" }),
+                            ButtonStyle::Primary,
+                            enabled,
+                            cx.listener(|editor, _, _, cx| editor.toggle_play(cx)),
+                        )
+                        .tooltip(tooltip(
+                            if self.playing { "暂停" } else { "播放" },
+                            Some("Space"),
+                        )),
+                    )
                     .child(
                         button(
                             "seek-end",
