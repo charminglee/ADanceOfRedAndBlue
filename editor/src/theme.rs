@@ -142,8 +142,8 @@ impl AssetSource for Icons {
                 r#"<path d="M6.2 2.8c-1.1 0-1.6.6-1.6 1.6v2.1c0 .8-.5 1.5-1.4 1.5.9 0 1.4.7 1.4 1.5v2.1c0 1 .5 1.6 1.6 1.6M9.8 2.8c1.1 0 1.6.6 1.6 1.6v2.1c0 .8.5 1.5 1.4 1.5-.9 0-1.4.7-1.4 1.5v2.1c0 1-.5 1.6-1.6 1.6"/>"#,
             ),
             "shader-code" => (
-                true,
-                r#"<path d="M4.5 4.4 1.7 8l2.8 3.6M11.5 4.4 14.3 8l-2.8 3.6"/><path d="M8 5.2C8.2 7 9 7.8 10.8 8 9 8.2 8.2 9 8 10.8 7.8 9 7 8.2 5.2 8 7 7.8 7.8 7 8 5.2Z" fill="white" stroke="none"/>"#,
+                false,
+                r#"<polygon points="1.8,1.8 5.4,1.8 5.0,5.2 1.8,5.2" fill-opacity="0.78"/><polygon points="6.4,1.8 9.6,1.8 9.2,5.2 6.0,5.2" fill-opacity="0.50"/><polygon points="10.6,1.8 14.2,1.8 14.2,5.2 10.2,5.2" fill-opacity="0.92"/><polygon points="1.8,6.3 4.8,6.3 5.2,9.7 1.8,9.7" fill-opacity="1.0"/><polygon points="5.8,6.3 9.4,6.3 9.9,9.7 6.2,9.7" fill-opacity="0.68"/><polygon points="10.4,6.3 14.2,6.3 14.2,9.7 10.9,9.7" fill-opacity="0.52"/><polygon points="1.8,10.8 5.4,10.8 5.6,14.2 1.8,14.2" fill-opacity="0.82"/><polygon points="6.4,10.8 9.8,10.8 9.4,14.2 6.6,14.2" fill-opacity="0.96"/><polygon points="10.8,10.8 14.2,10.8 14.2,14.2 10.4,14.2" fill-opacity="0.64"/>"#,
             ),
             "volume" => (
                 true,

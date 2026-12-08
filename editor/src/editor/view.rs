@@ -896,6 +896,7 @@ impl Editor {
             }
         }
 
+        let floating_mode_controls = self.viewport_mode == ViewportMode::Chart;
         stage = stage.child(
             div()
                 .id("viewport-mode-controls")
@@ -906,8 +907,11 @@ impl Editor {
                 .items_center()
                 .gap(ui(4.0))
                 .p(ui(4.0))
-                .rounded_bl(px(theme::RADIUS))
-                .bg(tone(theme::CARD, 0.88))
+                .when(floating_mode_controls, |bar| {
+                    bar.rounded_bl(px(theme::RADIUS))
+                        .bg(tone(theme::CARD, 0.88))
+                })
+                .when(!floating_mode_controls, |bar| bar.bg(rgb(theme::CARD)))
                 .border_b_1()
                 .border_l_1()
                 .border_color(rgb(theme::DIVIDER))
@@ -928,7 +932,7 @@ impl Editor {
                             editor.set_viewport_mode(ViewportMode::Chart, window, cx)
                         }),
                     )
-                    .tooltip(tooltip("谱面", None)),
+                    .tooltip(tooltip("谱面预览", None)),
                 )
                 .child(
                     button(
@@ -1013,18 +1017,19 @@ impl Editor {
         let toolbar = div()
             .flex()
             .flex_shrink_0()
-            .h(ui(34.0))
             .items_center()
             .justify_between()
             .gap(ui(8.0))
+            .py(ui(4.0))
             .pl(ui(10.0))
             .pr(ui(114.0))
             .bg(rgb(theme::CARD))
             .border_b_1()
-            .border_color(rgb(theme::BORDER))
+            .border_color(rgb(theme::DIVIDER))
             .child(
                 div()
                     .flex()
+                    .h(ui(26.0))
                     .min_w_0()
                     .flex_1()
                     .items_center()
@@ -1062,7 +1067,6 @@ impl Editor {
                                 editor.format_chart_data(window, cx)
                             }),
                         )
-                        .h(ui(24.0))
                         .px(ui(8.0))
                         .tooltip(tooltip("格式化 JSON", None)),
                     ),
@@ -1143,18 +1147,19 @@ impl Editor {
         let toolbar = div()
             .flex()
             .flex_shrink_0()
-            .h(ui(34.0))
             .items_center()
             .justify_between()
             .gap(ui(8.0))
+            .py(ui(4.0))
             .pl(ui(10.0))
             .pr(ui(114.0))
             .bg(rgb(theme::CARD))
             .border_b_1()
-            .border_color(rgb(theme::BORDER))
+            .border_color(rgb(theme::DIVIDER))
             .child(
                 div()
                     .flex()
+                    .h(ui(26.0))
                     .min_w_0()
                     .flex_1()
                     .items_center()
@@ -1192,7 +1197,6 @@ impl Editor {
                                 editor.import_shader_dialog(window, cx)
                             }),
                         )
-                        .h(ui(24.0))
                         .px(ui(8.0))
                         .tooltip(tooltip("导入着色器文件", None)),
                     )
@@ -1207,7 +1211,6 @@ impl Editor {
                                 editor.insert_shader_template(window, cx)
                             }),
                         )
-                        .h(ui(24.0))
                         .px(ui(8.0))
                         .tooltip(tooltip("填入背景着色器模板", None)),
                     ),
