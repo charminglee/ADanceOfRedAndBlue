@@ -129,6 +129,10 @@ impl AssetSource for Icons {
                 true,
                 r#"<path d="M6.4 2.5 4.8 13.5M11.2 2.5 9.6 13.5M2.6 6h10.8M2.2 10H13"/>"#,
             ),
+            "gauge" => (
+                true,
+                r#"<path d="M3 12.1a5.8 5.8 0 1 1 10 0"/><path d="M8 10.2 10.8 6.8"/><circle cx="8" cy="10.4" r="1" fill="white" stroke="none"/>"#,
+            ),
             "camera" => (
                 true,
                 r#"<rect x="2" y="4.2" width="8.6" height="7.6" rx="1.4"/><path d="m10.6 7 3.4-2v6l-3.4-2Z"/>"#,

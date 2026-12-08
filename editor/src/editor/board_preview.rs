@@ -1,9 +1,137 @@
-use std::sync::Arc;
+use std::{
+    collections::VecDeque,
+    sync::Arc,
+    time::{Duration, Instant},
+};
 
 use gpui::{Bounds, Context, Pixels, RenderImage, SharedString, Window, point, px, size};
 
 use super::{Editor, Job, Surface};
 use crate::preview::{FrameRequest, FrameView, Preview, ViewCamera};
+
+const PERF_WINDOW: Duration = Duration::from_secs(1);
+const PERF_IDLE_TIMEOUT: Duration = Duration::from_millis(700);
+const PERF_REFRESH_INTERVAL: Duration = Duration::from_millis(120);
+const PERF_MIN_SPAN: Duration = Duration::from_millis(16);
+
+#[derive(Clone, Copy)]
+struct FrameSample {
+    at: Instant,
+    render_ms: f32,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(super) struct PerfSnapshot {
+    pub fps: Option<f32>,
+    pub frame_ms: Option<f32>,
+    pub render_ms: Option<f32>,
+}
+
+#[derive(Default)]
+pub(super) struct PerfStats {
+    samples: VecDeque<FrameSample>,
+    last_render_ms: Option<f32>,
+    last_refresh_at: Option<Instant>,
+    cached: PerfSnapshot,
+}
+
+impl PerfStats {
+    pub fn reset(&mut self) {
+        self.samples.clear();
+        self.last_render_ms = None;
+        self.last_refresh_at = None;
+        self.cached = PerfSnapshot::default();
+    }
+
+    pub fn record(&mut self, now: Instant, render_time: Duration) {
+        let render_ms = render_time.as_secs_f32() * 1000.0;
+        self.last_render_ms = Some(render_ms);
+        if self
+            .samples
+            .back()
+            .is_some_and(|prev| now.saturating_duration_since(prev.at) > PERF_IDLE_TIMEOUT)
+        {
+            self.samples.clear();
+            self.last_refresh_at = None;
+        }
+        self.samples.push_back(FrameSample { at: now, render_ms });
+        while self
+            .samples
+            .front()
+            .is_some_and(|oldest| now.saturating_duration_since(oldest.at) > PERF_WINDOW)
+        {
+            self.samples.pop_front();
+        }
+        let should_refresh = self.cached.fps.is_none()
+            || self
+                .last_refresh_at
+                .is_none_or(|last| now.saturating_duration_since(last) >= PERF_REFRESH_INTERVAL);
+        if should_refresh {
+            self.refresh(now);
+        }
+    }
+
+    fn refresh(&mut self, now: Instant) {
+        if self.samples.len() >= 2
+            && let (Some(oldest), Some(newest)) = (self.samples.front(), self.samples.back())
+        {
+            let span = newest.at.saturating_duration_since(oldest.at);
+            if span >= PERF_MIN_SPAN {
+                let fps = ((self.samples.len() - 1) as f64 / span.as_secs_f64()) as f32;
+                let frame_ms = 1000.0 / fps;
+                let avg_render_ms = self.samples.iter().map(|sample| sample.render_ms).sum::<f32>()
+                    / self.samples.len() as f32;
+                self.cached = PerfSnapshot {
+                    fps: Some(fps),
+                    frame_ms: Some(frame_ms),
+                    render_ms: Some(avg_render_ms),
+                };
+                self.last_refresh_at = Some(now);
+                return;
+            }
+        }
+        self.cached.render_ms = self.last_render_ms;
+    }
+
+    pub fn expire_if_idle(&mut self, now: Instant, pending: bool) -> bool {
+        if pending {
+            return false;
+        }
+        let stale = self
+            .samples
+            .back()
+            .is_some_and(|last| now.saturating_duration_since(last.at) >= PERF_IDLE_TIMEOUT);
+        if !stale {
+            return false;
+        }
+        self.samples.clear();
+        self.last_refresh_at = None;
+        let changed = self.cached.fps.is_some() || self.cached.frame_ms.is_some();
+        self.cached = PerfSnapshot {
+            fps: None,
+            frame_ms: None,
+            render_ms: self.last_render_ms,
+        };
+        changed
+    }
+
+    pub fn idle_wait(&self, now: Instant) -> Option<Duration> {
+        if self.cached.fps.is_none() && self.samples.len() < 2 {
+            return None;
+        }
+        let last = self.samples.back()?;
+        let elapsed = now.saturating_duration_since(last.at);
+        Some(
+            PERF_IDLE_TIMEOUT
+                .saturating_sub(elapsed)
+                .max(Duration::from_millis(50)),
+        )
+    }
+
+    pub fn snapshot(&self) -> PerfSnapshot {
+        self.cached
+    }
+}
 
 pub(super) struct BoardPreview {
     pub renderer: Preview,
@@ -11,7 +139,8 @@ pub(super) struct BoardPreview {
     pub image: Option<Arc<RenderImage>>,
     pub camera: Option<ViewCamera>,
     pub error: Option<SharedString>,
-    pending: bool,
+    pub perf: PerfStats,
+    pub(super) pending: bool,
     last_view: Option<FrameView>,
     generation: u64,
     run: u64,
@@ -44,6 +173,7 @@ impl BoardPreview {
             image: None,
             camera: None,
             error: None,
+            perf: PerfStats::default(),
             pending: false,
             last_view: None,
             generation: 0,
@@ -90,6 +220,7 @@ impl Editor {
         }
         self.preview.camera = None;
         self.preview.error = None;
+        self.preview.perf.reset();
         self.preview.last_view = None;
         self.preview.generation += 1;
         self.preview.restart();
@@ -150,6 +281,8 @@ impl Editor {
                                     }
                                     preview.camera = Some(output.camera);
                                     preview.error = None;
+                                    preview.perf.record(Instant::now(), output.render_time);
+                                    editor.schedule_perf_idle_refresh(cx);
                                 }
                                 Err(error) => {
                                     preview.error = Some(format!("谱面预览失败 · {error}").into())
@@ -171,4 +304,53 @@ pub(super) fn fit_screen(bounds: Bounds<Pixels>) -> Bounds<Pixels> {
         bounds.center() - point(size.width / 2.0, size.height / 2.0),
         size,
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::{Duration, Instant};
+
+    use super::{PERF_IDLE_TIMEOUT, PerfStats};
+
+    #[test]
+    fn computes_fps_frame_time_and_render_time_over_active_stream() {
+        let mut perf = PerfStats::default();
+        let start = Instant::now();
+        for index in 0..=15 {
+            let at = start + Duration::from_micros(index * 16_667);
+            perf.record(at, Duration::from_micros(4_200));
+        }
+        let snapshot = perf.snapshot();
+        let fps = snapshot.fps.expect("active stream should report fps");
+        let frame_ms = snapshot.frame_ms.expect("active stream should report frame_ms");
+        let render_ms = snapshot.render_ms.expect("active stream should report render_ms");
+        assert!((fps - 60.0).abs() < 1.0, "unexpected fps: {fps}");
+        assert!((frame_ms - 16.67).abs() < 0.3, "unexpected frame_ms: {frame_ms}");
+        assert!((render_ms - 4.2).abs() < 0.05, "unexpected render_ms: {render_ms}");
+    }
+
+    #[test]
+    fn expires_to_idle_while_preserving_last_render_time_and_resets_after_gap() {
+        let mut perf = PerfStats::default();
+        let start = Instant::now();
+        perf.record(start, Duration::from_millis(5));
+        perf.record(start + Duration::from_millis(20), Duration::from_millis(7));
+        assert!(perf.snapshot().fps.is_some());
+
+        let after_timeout = start + Duration::from_millis(20) + PERF_IDLE_TIMEOUT;
+        assert!(!perf.expire_if_idle(after_timeout, true));
+        assert!(perf.expire_if_idle(after_timeout, false));
+
+        let idle = perf.snapshot();
+        assert_eq!(idle.fps, None);
+        assert_eq!(idle.frame_ms, None);
+        assert!((idle.render_ms.unwrap() - 7.0).abs() < 0.01);
+
+        // 恢复渲染时不应被静默间隔拉低帧率
+        let resumed = after_timeout + Duration::from_secs(2);
+        perf.record(resumed, Duration::from_millis(3));
+        perf.record(resumed + Duration::from_millis(25), Duration::from_millis(3));
+        let fps = perf.snapshot().fps.expect("resumed stream should report fps");
+        assert!((fps - 40.0).abs() < 0.5, "unexpected resumed fps: {fps}");
+    }
 }

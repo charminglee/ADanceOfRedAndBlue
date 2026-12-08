@@ -10,6 +10,7 @@ use std::{
     path::{Path, PathBuf},
     sync::Arc,
     thread,
+    time::{Duration, Instant},
 };
 
 use async_channel::{Receiver, Sender};
@@ -66,6 +67,7 @@ pub struct ViewCamera {
 pub struct FrameOutput {
     pub image: Arc<RenderImage>,
     pub camera: ViewCamera,
+    pub render_time: Duration,
 }
 
 #[derive(Serialize)]
@@ -174,6 +176,7 @@ impl Preview {
                         let _ = reply.send_blocking(result);
                     }
                     Command::Frame(request, reply) => {
+                        let started = Instant::now();
                         let result = (|| {
                             if let Some(error) = &upload_error {
                                 return Err(error.clone());
@@ -195,6 +198,7 @@ impl Preview {
                             Ok(FrameOutput {
                                 image,
                                 camera: payload.camera,
+                                render_time: started.elapsed(),
                             })
                         })();
                         let _ = reply.send_blocking(result);

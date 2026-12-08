@@ -246,6 +246,8 @@ pub struct Editor {
     selected: usize,
     show_wheel: bool,
     show_tile_numbers: bool,
+    show_perf: bool,
+    perf_idle_scheduled: bool,
     preview_camera: bool,
     history: History,
     tracks: Arc<[Track]>,
@@ -389,6 +391,8 @@ impl Editor {
             selected: 0,
             show_wheel: false,
             show_tile_numbers: false,
+            show_perf: false,
+            perf_idle_scheduled: false,
             preview_camera: true,
             history: History::new(),
             tracks: Arc::from([]),
@@ -1714,6 +1718,47 @@ impl Editor {
         }
         self.show_tile_numbers = !self.show_tile_numbers;
         cx.notify();
+    }
+
+    fn toggle_perf(&mut self, cx: &mut Context<Self>) {
+        self.show_perf = !self.show_perf;
+        if self.show_perf {
+            self.preview
+                .perf
+                .expire_if_idle(Instant::now(), self.preview.pending);
+            self.schedule_perf_idle_refresh(cx);
+        }
+        cx.notify();
+    }
+
+    pub(super) fn schedule_perf_idle_refresh(&mut self, cx: &mut Context<Self>) {
+        if !self.show_perf || self.perf_idle_scheduled || self.preview.pending {
+            return;
+        }
+        let Some(wait) = self.preview.perf.idle_wait(Instant::now()) else {
+            return;
+        };
+        self.perf_idle_scheduled = true;
+        let timer = cx.background_executor().timer(wait);
+        cx.spawn(async move |editor, cx| {
+            timer.await;
+            let _ = editor.update(cx, |editor, cx| {
+                editor.perf_idle_scheduled = false;
+                if !editor.show_perf || editor.preview.pending {
+                    return;
+                }
+                if editor
+                    .preview
+                    .perf
+                    .expire_if_idle(Instant::now(), editor.preview.pending)
+                {
+                    cx.notify();
+                } else {
+                    editor.schedule_perf_idle_refresh(cx);
+                }
+            });
+        })
+        .detach();
     }
 
     fn toggle_preview_camera(&mut self, cx: &mut Context<Self>) {

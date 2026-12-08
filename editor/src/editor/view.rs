@@ -942,6 +942,39 @@ impl Editor {
                             ),
                     );
                 }
+                if self.show_perf {
+                    let snapshot = self.preview.perf.snapshot();
+                    let text = match (snapshot.fps, snapshot.frame_ms, snapshot.render_ms) {
+                        (Some(fps), Some(frame_ms), Some(render_ms)) => {
+                            format!("{fps:.0} FPS / {frame_ms:.1} ms · 渲染 {render_ms:.1} ms")
+                        }
+                        (Some(fps), Some(frame_ms), None) => {
+                            format!("{fps:.0} FPS / {frame_ms:.1} ms")
+                        }
+                        (_, _, Some(render_ms)) => {
+                            format!("-- FPS / -- ms · 渲染 {render_ms:.1} ms")
+                        }
+                        _ => "-- FPS / -- ms".to_owned(),
+                    };
+                    stage = stage.child(
+                        div()
+                            .id("perf-overlay")
+                            .absolute()
+                            .left(ui(8.0))
+                            .top(ui(8.0))
+                            .px(ui(6.0))
+                            .py(ui(2.0))
+                            .rounded(px(scaled(4.0)))
+                            .bg(tone(theme::WINDOW, 0.72))
+                            .border_1()
+                            .border_color(tone(theme::DIVIDER, 0.5))
+                            .font_family(theme::MONO)
+                            .text_size(ui(10.5))
+                            .line_height(ui(14.0))
+                            .text_color(rgb(theme::TEXT))
+                            .child(text),
+                    );
+                }
                 let ready = self.chart.is_some() && self.job.is_none();
                 stage = stage.child(
                     div()
@@ -960,6 +993,28 @@ impl Editor {
                         .border_color(rgb(theme::DIVIDER))
                         .occlude()
                         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                        .child(
+                            button(
+                                "perf-toggle",
+                                None,
+                                Some("gauge"),
+                                if self.show_perf {
+                                    ButtonStyle::Selected
+                                } else {
+                                    ButtonStyle::Outline
+                                },
+                                true,
+                                cx.listener(|editor, _, _, cx| editor.toggle_perf(cx)),
+                            )
+                            .tooltip(tooltip(
+                                if self.show_perf {
+                                    "隐藏性能数据"
+                                } else {
+                                    "显示性能数据"
+                                },
+                                None,
+                            )),
+                        )
                         .child(
                             button(
                                 "tile-numbers",
