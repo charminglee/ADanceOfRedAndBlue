@@ -7,7 +7,7 @@ use std::{
 use gpui::{Bounds, Context, Pixels, RenderImage, SharedString, Window, point, px, size};
 
 use super::{Editor, Job, Surface, ViewportMode};
-use crate::preview::{FrameView, Preview, StreamFrameRequest, ViewCamera};
+use crate::preview::{FrameView, Preview, StreamFrameRequest, StreamPlayback, ViewCamera};
 
 const MAX_PREVIEW_HALF_HEIGHT: u32 = 540;
 const PERF_WINDOW: Duration = Duration::from_secs(1);
@@ -170,15 +170,22 @@ impl BoardPreview {
         let weak_editor = cx.weak_entity();
         window
             .spawn(cx, async move |cx| {
-                while let Ok(mut latest) = stream_rx.recv().await {
-                    while let Ok(newer) = stream_rx.try_recv() {
-                        latest = newer;
-                    }
+                while let Some(batch) = stream_rx.recv_batch().await {
                     let update_ok = cx.update(|window, app| {
                         weak_editor
                             .update(app, |editor, cx| {
                                 let preview = &mut editor.preview;
-                                if preview.generation == latest.generation {
+                                let mut updated = false;
+                                for (sample_gen, sample) in batch.samples {
+                                    if preview.generation == sample_gen {
+                                        preview.perf.record(sample.completed_at, sample.render_time);
+                                        updated = true;
+                                    }
+                                }
+                                if let Some(latest) = batch.latest
+                                    && preview.generation == latest.generation
+                                {
+                                    updated = true;
                                     match latest.result {
                                         Ok(output) => {
                                             if let Some(old) = preview.image.replace(output.image) {
@@ -186,8 +193,6 @@ impl BoardPreview {
                                             }
                                             preview.camera = Some(output.camera);
                                             preview.error = None;
-                                            preview.perf.record(Instant::now(), output.render_time);
-                                            editor.schedule_perf_idle_refresh(cx);
                                         }
                                         Err(error) => {
                                             preview.error =
@@ -195,7 +200,10 @@ impl BoardPreview {
                                         }
                                     }
                                 }
-                                cx.notify();
+                                if updated {
+                                    editor.schedule_perf_idle_refresh(cx);
+                                    cx.notify();
+                                }
                             })
                             .is_ok()
                     });
@@ -264,6 +272,7 @@ impl Editor {
         self.preview.perf.reset();
         self.preview.last_view = None;
         self.preview.generation += 1;
+        self.preview.renderer.set_playback(None);
         self.preview.renderer.cancel_stream(self.preview.generation);
         self.preview.restart();
     }
@@ -274,10 +283,12 @@ impl Editor {
             || !matches!(self.preview.startup, Some(Ok(())))
             || matches!(self.job, Some(Job::Open | Job::Edit))
         {
+            self.preview.renderer.set_playback(None);
             return;
         }
         let height = f32::from(self.areas[Surface::Board as usize].get().size.height);
         if height < 1.0 {
+            self.preview.renderer.set_playback(None);
             return;
         }
         let half_height = ((height * window.scale_factor() * 0.5).round().max(1.0) as u32)
@@ -297,6 +308,32 @@ impl Editor {
             playtest: self.playtest,
             shader_revision: self.preview.shader_revision,
         };
+        let duration = self.duration();
+        let free_running = self.playing
+            && self.speed > 0
+            && !matches!(self.drag, Some(super::Drag::Scrub(_)))
+            && !self.is_reloading()
+            && self.time < duration;
+        if free_running {
+            self.preview.renderer.set_playback(Some(StreamPlayback {
+                generation: self.preview.generation,
+                base_view: view,
+                anchor: Instant::now(),
+                rate: f64::from(self.speed) / 100.0,
+                duration,
+            }));
+            if !self.preview.inputs.is_empty() {
+                self.preview.renderer.submit_stream(StreamFrameRequest {
+                    generation: self.preview.generation,
+                    view,
+                    inputs: std::mem::take(&mut self.preview.inputs),
+                });
+            }
+            self.preview.last_view = Some(view);
+            return;
+        }
+
+        self.preview.renderer.set_playback(None);
         if self.preview.last_view == Some(view) && self.preview.inputs.is_empty() {
             return;
         }

@@ -110,11 +110,106 @@ pub struct StreamFrameEvent {
     pub result: Result<FrameOutput, String>,
 }
 
+#[derive(Clone, Copy)]
+pub struct StreamPlayback {
+    pub generation: u64,
+    pub base_view: FrameView,
+    pub anchor: Instant,
+    pub rate: f64,
+    pub duration: f64,
+}
+
+#[derive(Clone, Copy)]
+pub struct StreamPerfSample {
+    pub completed_at: Instant,
+    pub render_time: Duration,
+}
+
+#[derive(Default)]
+pub struct StreamBatch {
+    pub latest: Option<StreamFrameEvent>,
+    pub samples: Vec<(u64, StreamPerfSample)>,
+}
+
 const STREAM_FLUSH_DELAY: Duration = Duration::from_millis(2);
+const MAX_STREAM_PERF_SAMPLES: usize = 2048;
+
+#[derive(Default)]
+struct StreamOutputState {
+    latest: Option<StreamFrameEvent>,
+    samples: Vec<(u64, StreamPerfSample)>,
+}
+
+struct StreamOutput {
+    state: Mutex<StreamOutputState>,
+    notify: Sender<()>,
+}
+
+impl StreamOutput {
+    fn new(notify: Sender<()>) -> Self {
+        Self {
+            state: Mutex::new(StreamOutputState::default()),
+            notify,
+        }
+    }
+
+    fn push_frame(&self, generation: u64, output: FrameOutput, completed_at: Instant) {
+        let render_time = output.render_time;
+        let mut state = self.state.lock().unwrap();
+        if state.samples.len() >= MAX_STREAM_PERF_SAMPLES {
+            let drop_count = state.samples.len() - MAX_STREAM_PERF_SAMPLES + 1;
+            state.samples.drain(..drop_count);
+        }
+        state.samples.push((
+            generation,
+            StreamPerfSample {
+                completed_at,
+                render_time,
+            },
+        ));
+        state.latest = Some(StreamFrameEvent {
+            generation,
+            result: Ok(output),
+        });
+        drop(state);
+        let _ = self.notify.try_send(());
+    }
+
+    fn push_error(&self, generation: u64, error: String) {
+        let mut state = self.state.lock().unwrap();
+        state.latest = Some(StreamFrameEvent {
+            generation,
+            result: Err(error),
+        });
+        drop(state);
+        let _ = self.notify.try_send(());
+    }
+
+    fn take_batch(&self) -> StreamBatch {
+        let mut state = self.state.lock().unwrap();
+        StreamBatch {
+            latest: state.latest.take(),
+            samples: std::mem::take(&mut state.samples),
+        }
+    }
+}
+
+pub struct StreamReceiver {
+    output: Arc<StreamOutput>,
+    notify: Receiver<()>,
+}
+
+impl StreamReceiver {
+    pub async fn recv_batch(&self) -> Option<StreamBatch> {
+        self.notify.recv().await.ok()?;
+        Some(self.output.take_batch())
+    }
+}
 
 #[derive(Default)]
 struct StreamState {
     pending: Option<StreamFrameRequest>,
+    playback: Option<StreamPlayback>,
     min_generation: u64,
     control_pending: usize,
     in_flight: bool,
@@ -145,6 +240,19 @@ impl StreamMailbox {
         self.wake.notify_one();
     }
 
+    fn set_playback(&self, playback: Option<StreamPlayback>) {
+        let mut state = self.state.lock().unwrap();
+        if let Some(pb) = playback
+            && pb.generation < state.min_generation
+        {
+            return;
+        }
+        state.playback = playback;
+        if playback.is_some() {
+            self.wake.notify_one();
+        }
+    }
+
     fn cancel(&self, min_generation: u64) {
         let mut state = self.state.lock().unwrap();
         state.min_generation = state.min_generation.max(min_generation);
@@ -154,6 +262,12 @@ impl StreamMailbox {
             .is_some_and(|request| request.generation < state.min_generation)
         {
             state.pending = None;
+        }
+        if state
+            .playback
+            .is_some_and(|playback| playback.generation < state.min_generation)
+        {
+            state.playback = None;
         }
         self.wake.notify_one();
     }
@@ -181,7 +295,7 @@ impl StreamMailbox {
 
     fn is_busy(&self) -> bool {
         let state = self.state.lock().unwrap();
-        state.pending.is_some() || state.in_flight
+        state.pending.is_some() || state.playback.is_some() || state.in_flight
     }
 }
 
@@ -213,10 +327,12 @@ impl Drop for PreviewInner {
 pub struct Preview(Arc<PreviewInner>);
 
 impl Preview {
-    pub fn start() -> (Self, Receiver<Result<(), String>>, Receiver<StreamFrameEvent>) {
+    pub fn start() -> (Self, Receiver<Result<(), String>>, StreamReceiver) {
         let (commands, inbox) = async_channel::unbounded();
         let (ready, status) = async_channel::bounded(1);
-        let (stream_tx, stream_rx) = async_channel::unbounded();
+        let (notify_tx, notify_rx) = async_channel::bounded(1);
+        let stream_output = Arc::new(StreamOutput::new(notify_tx));
+        let worker_output = Arc::clone(&stream_output);
         let mailbox = Arc::new(StreamMailbox::default());
         let worker_mailbox = Arc::clone(&mailbox);
         thread::spawn(move || {
@@ -236,6 +352,7 @@ impl Preview {
             let _ = ready.send_blocking(ready_result);
             let mut upload_error = None;
             let mut last_atlas_stats: Option<AtlasStats> = None;
+            let mut last_playback_pos: Option<(u64, u64, f64)> = None;
 
             loop {
                 let mut channel_closed = false;
@@ -245,6 +362,9 @@ impl Preview {
                             {
                                 let mut state = worker_mailbox.state.lock().unwrap();
                                 state.control_pending = state.control_pending.saturating_sub(1);
+                            }
+                            if matches!(command, Command::Compile(..)) {
+                                last_playback_pos = None;
                             }
                             Self::handle_command(
                                 command,
@@ -274,19 +394,45 @@ impl Preview {
                         continue;
                     }
                     let min_generation = state.min_generation;
-                    match state.pending.take() {
-                        Some(request) if request.generation >= min_generation => {
-                            state.in_flight = true;
-                            Some(request)
-                        }
-                        _ => None,
+                    let candidate = match state.pending.take() {
+                        Some(request) if request.generation >= min_generation => Some(request),
+                        _ => state
+                            .playback
+                            .filter(|pb| pb.generation >= min_generation)
+                            .map(|pb| {
+                                let mut time = (pb.base_view.time
+                                    + pb.anchor.elapsed().as_secs_f64() * pb.rate)
+                                    .min(pb.duration);
+                                // 防止主线程 VSync 锚点轻微抖动导致时间倒退并触发 preview.py 重建状态
+                                if let Some((prev_gen, prev_run, prev_time)) = last_playback_pos
+                                    && prev_gen == pb.generation
+                                    && prev_run == pb.base_view.run
+                                    && time < prev_time
+                                    && prev_time - time < 0.05
+                                {
+                                    time = prev_time;
+                                }
+                                StreamFrameRequest {
+                                    generation: pb.generation,
+                                    view: FrameView {
+                                        time,
+                                        ..pb.base_view
+                                    },
+                                    inputs: Vec::new(),
+                                }
+                            }),
+                    };
+                    if candidate.is_some() {
+                        state.in_flight = true;
                     }
+                    candidate
                 };
 
                 if let Some(request) = next_stream {
                     let started = Instant::now();
                     let generation = request.generation;
                     let view = request.view;
+                    last_playback_pos = Some((generation, view.run, view.time));
                     let outcome = (|| {
                         if let Some(error) = &upload_error {
                             return Err(error.clone());
@@ -317,10 +463,7 @@ impl Preview {
                     match outcome {
                         Ok(Some((frame_gen, output))) => {
                             if frame_gen >= worker_mailbox.min_generation() {
-                                let _ = stream_tx.try_send(StreamFrameEvent {
-                                    generation: frame_gen,
-                                    result: Ok(output),
-                                });
+                                worker_output.push_frame(frame_gen, output, Instant::now());
                             }
                         }
                         Ok(None) => {}
@@ -329,10 +472,7 @@ impl Preview {
                                 output.discard_stream_pending();
                             }
                             if generation >= worker_mailbox.min_generation() {
-                                let _ = stream_tx.try_send(StreamFrameEvent {
-                                    generation,
-                                    result: Err(error),
-                                });
+                                worker_output.push_error(generation, error);
                             }
                         }
                     }
@@ -344,7 +484,10 @@ impl Preview {
                     let should_flush = {
                         let mut state = worker_mailbox.state.lock().unwrap();
                         let mut remaining = STREAM_FLUSH_DELAY;
-                        while state.pending.is_none() && state.control_pending == 0 && !state.closed
+                        while state.pending.is_none()
+                            && state.playback.is_none()
+                            && state.control_pending == 0
+                            && !state.closed
                         {
                             let (next_state, wait_result) =
                                 worker_mailbox.wake.wait_timeout(state, remaining).unwrap();
@@ -354,7 +497,10 @@ impl Preview {
                             }
                             remaining = Duration::ZERO;
                         }
-                        state.pending.is_none() && state.control_pending == 0 && !state.closed
+                        state.pending.is_none()
+                            && state.playback.is_none()
+                            && state.control_pending == 0
+                            && !state.closed
                     };
                     if should_flush {
                         let flushed = match &mut gpu {
@@ -364,10 +510,7 @@ impl Preview {
                         match flushed {
                             Ok(Some((frame_gen, output))) => {
                                 if frame_gen >= worker_mailbox.min_generation() {
-                                    let _ = stream_tx.try_send(StreamFrameEvent {
-                                        generation: frame_gen,
-                                        result: Ok(output),
-                                    });
+                                    worker_output.push_frame(frame_gen, output, Instant::now());
                                 }
                             }
                             Ok(None) => {}
@@ -375,10 +518,8 @@ impl Preview {
                                 if let Ok(output) = &mut gpu {
                                     output.discard_stream_pending();
                                 }
-                                let _ = stream_tx.try_send(StreamFrameEvent {
-                                    generation: worker_mailbox.min_generation(),
-                                    result: Err(error),
-                                });
+                                worker_output
+                                    .push_error(worker_mailbox.min_generation(), error);
                             }
                         }
                         worker_mailbox.set_in_flight(false);
@@ -388,7 +529,11 @@ impl Preview {
 
                 let mut state = worker_mailbox.state.lock().unwrap();
                 state.in_flight = false;
-                while state.pending.is_none() && state.control_pending == 0 && !state.closed {
+                while state.pending.is_none()
+                    && state.playback.is_none()
+                    && state.control_pending == 0
+                    && !state.closed
+                {
                     state = worker_mailbox.wake.wait(state).unwrap();
                 }
                 if state.closed {
@@ -399,7 +544,10 @@ impl Preview {
         (
             Self(Arc::new(PreviewInner { commands, mailbox })),
             status,
-            stream_rx,
+            StreamReceiver {
+                output: stream_output,
+                notify: notify_rx,
+            },
         )
     }
 
@@ -543,6 +691,10 @@ impl Preview {
         self.0.mailbox.submit(request);
     }
 
+    pub fn set_playback(&self, playback: Option<StreamPlayback>) {
+        self.0.mailbox.set_playback(playback);
+    }
+
     pub fn cancel_stream(&self, min_generation: u64) {
         self.0.mailbox.cancel(min_generation);
     }
@@ -605,7 +757,18 @@ impl Preview {
 
 #[cfg(test)]
 mod tests {
-    use super::{FrameView, StreamFrameRequest, StreamMailbox};
+    use std::{
+        sync::Arc,
+        time::{Duration, Instant},
+    };
+
+    use gpui::RenderImage;
+    use image::{Frame, RgbaImage};
+
+    use super::{
+        FrameOutput, FrameView, StreamFrameRequest, StreamMailbox, StreamOutput, StreamPlayback,
+        ViewCamera,
+    };
 
     fn dummy_view(time: f64) -> FrameView {
         FrameView {
@@ -615,6 +778,21 @@ mod tests {
             run: 1,
             playtest: false,
             shader_revision: 0,
+        }
+    }
+
+    fn dummy_frame_output(tag: u8, render_ms: u64) -> FrameOutput {
+        let image = RgbaImage::from_raw(1, 1, vec![tag, tag, tag, 255]).unwrap();
+        FrameOutput {
+            image: Arc::new(RenderImage::new([Frame::new(image)])),
+            camera: ViewCamera {
+                focus: [0.0, 0.0],
+                rotation: 0.0,
+                zoom: 1.0,
+                origin: [0.5, 0.5],
+                grid_scale: [0.1, -0.1],
+            },
+            render_time: Duration::from_millis(render_ms),
         }
     }
 
@@ -663,5 +841,65 @@ mod tests {
         let latest = mailbox.take_pending().expect("new generation request");
         assert_eq!(latest.generation, 2);
         assert_eq!(latest.view.time, 0.5);
+    }
+
+    #[test]
+    fn stream_output_retains_latest_image_and_all_perf_samples() {
+        let (tx, rx) = async_channel::bounded(1);
+        let output = StreamOutput::new(tx);
+        let t0 = Instant::now();
+        for i in 1..=5u8 {
+            output.push_frame(
+                1,
+                dummy_frame_output(i, u64::from(i)),
+                t0 + Duration::from_millis(u64::from(i)),
+            );
+        }
+        assert!(rx.try_recv().is_ok());
+        assert!(rx.try_recv().is_err());
+
+        let batch = output.take_batch();
+        assert_eq!(batch.samples.len(), 5);
+        assert_eq!(
+            batch
+                .samples
+                .iter()
+                .map(|(generation, s)| (*generation, s.render_time.as_millis()))
+                .collect::<Vec<_>>(),
+            vec![(1, 1), (1, 2), (1, 3), (1, 4), (1, 5)]
+        );
+        let latest = batch.latest.expect("latest image").result.unwrap();
+        assert_eq!(latest.image.as_bytes(0).unwrap(), &[5, 5, 5, 255]);
+    }
+
+    #[test]
+    fn mailbox_playback_respects_generation_and_cancel() {
+        let mailbox = StreamMailbox::default();
+        let pb1 = StreamPlayback {
+            generation: 1,
+            base_view: dummy_view(3.0),
+            anchor: Instant::now(),
+            rate: 1.0,
+            duration: 60.0,
+        };
+        mailbox.set_playback(Some(pb1));
+        assert!(mailbox.is_busy());
+
+        mailbox.cancel(2);
+        assert!(!mailbox.is_busy());
+
+        // 过期代写入应被直接忽略
+        mailbox.set_playback(Some(pb1));
+        assert!(!mailbox.is_busy());
+
+        let pb2 = StreamPlayback {
+            generation: 2,
+            ..pb1
+        };
+        mailbox.set_playback(Some(pb2));
+        assert!(mailbox.is_busy());
+
+        mailbox.set_playback(None);
+        assert!(!mailbox.is_busy());
     }
 }

@@ -482,6 +482,9 @@ impl Editor {
             self.compile_shader_now(cx);
         }
         self.viewport_mode = mode;
+        if mode != ViewportMode::Chart {
+            self.preview.renderer.set_playback(None);
+        }
         self.show_wheel = false;
         match mode {
             ViewportMode::Chart => {
@@ -1671,6 +1674,7 @@ impl Editor {
 
     fn pause(&mut self) {
         self.playing = false;
+        self.preview.renderer.set_playback(None);
         self.sync_audio();
     }
 
