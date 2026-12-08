@@ -10,8 +10,8 @@ use gpui::WindowControlArea;
 use {gpui::ExternalPaths, std::path::PathBuf};
 
 use super::{
-    Drag, Editor, FileAction, Job, SLIDER_THUMB, Split, Surface, TOP_HEIGHT,
-    board_preview::fit_screen, state,
+    Drag, Editor, FileAction, InspectorTab, Job, SLIDER_THUMB, Split, Surface, TOP_HEIGHT,
+    board_preview::fit_screen, metadata_modal::format_bytes, state,
 };
 use crate::{
     board::{self, DIRECTIONS},
@@ -79,6 +79,9 @@ impl Render for Editor {
             .child(self.time_panel(cx, time_height, legend_width))
             .when_some(self.recent_menu_overlay(window, cx), |body, menu| {
                 body.child(menu)
+            })
+            .when_some(self.metadata_modal_overlay(cx), |body, modal| {
+                body.child(modal)
             })
             .when_some(self.reload_overlay(cx), |body, overlay| body.child(overlay));
         #[cfg(not(target_os = "windows"))]
@@ -275,7 +278,7 @@ impl Editor {
                                 editor.file_action(FileAction::Open(None), window, cx)
                             }),
                         )
-                        .tooltip(tooltip("打开", Some("Ctrl+O"))),
+                        .tooltip(tooltip("打开 / 导入", Some("Ctrl+O"))),
                     ),
             )
             .child(
@@ -446,10 +449,25 @@ impl Editor {
                     .file_name()
                     .map(|name| name.to_string_lossy().into_owned())
                     .unwrap_or_else(|| path.to_string_lossy().into_owned());
+                let primary_label = self
+                    .recent_titles
+                    .get(index)
+                    .and_then(|title| title.as_deref())
+                    .map(str::to_owned)
+                    .unwrap_or_else(|| file_name.clone());
                 let parent_dir = path
                     .parent()
                     .map(|dir| dir.to_string_lossy().into_owned())
                     .unwrap_or_default();
+                let secondary_label = if primary_label != file_name {
+                    if parent_dir.is_empty() {
+                        file_name
+                    } else {
+                        format!("{file_name} · {parent_dir}")
+                    }
+                } else {
+                    parent_dir
+                };
                 let target = path.clone();
                 let item = div()
                     .id(("recent-chart-item", index))
@@ -490,16 +508,16 @@ impl Editor {
                                     } else {
                                         theme::TEXT
                                     }))
-                                    .child(file_name),
+                                    .child(primary_label),
                             )
-                            .when(!parent_dir.is_empty(), |col| {
+                            .when(!secondary_label.is_empty(), |col| {
                                 col.child(
                                     div()
                                         .truncate()
                                         .text_size(ui(10.5))
                                         .line_height(ui(14.0))
                                         .text_color(rgb(theme::MUTED))
-                                        .child(parent_dir),
+                                        .child(secondary_label),
                                 )
                             }),
                     )
@@ -702,7 +720,7 @@ impl Editor {
         }
         let status = match &self.preview.startup {
             None => Some("正在编译模组着色器"),
-            Some(Ok(())) if self.chart.is_none() => Some("打开、新建或拖入谱面"),
+            Some(Ok(())) if self.chart.is_none() => Some("打开工程、新建或拖入谱面（.adrb / .adofai / .py）"),
             Some(Ok(())) if self.preview.image.is_none() && self.preview.error.is_none() => {
                 Some("正在生成谱面预览")
             }
@@ -869,16 +887,172 @@ impl Editor {
     }
 
     fn inspector(&self, cx: &mut Context<Self>, width: f32) -> Div {
-        let mut card = div()
+        let can_edit = self.chart.is_some() && self.job.is_none() && !self.is_reloading();
+        let append = self.chart.is_some() && !self.playtest && self.job.is_none();
+
+        let tabs = div()
             .flex()
-            .flex_col()
-            .gap(ui(7.0))
-            .px(ui(11.0))
-            .py(ui(8.0))
-            .rounded(px(theme::RADIUS))
-            .border_1()
+            .items_center()
+            .gap(ui(14.0))
+            .border_b_1()
             .border_color(rgb(theme::BORDER))
-            .bg(rgb(theme::CARD));
+            .child(inspector_tab_button(
+                "tab-tile",
+                "地砖信息",
+                self.inspector_tab == InspectorTab::Tile,
+                cx.listener(|editor, _, _, cx| editor.set_inspector_tab(InspectorTab::Tile, cx)),
+            ))
+            .child(inspector_tab_button(
+                "tab-project",
+                "工程信息",
+                self.inspector_tab == InspectorTab::Project,
+                cx.listener(|editor, _, _, cx| editor.set_inspector_tab(InspectorTab::Project, cx)),
+            ));
+
+        let active_panel = match self.inspector_tab {
+            InspectorTab::Tile => {
+                let mut card = div()
+                    .flex()
+                    .flex_col()
+                    .gap(ui(7.0))
+                    .px(ui(11.0))
+                    .py(ui(8.0))
+                    .rounded(px(theme::RADIUS))
+                    .border_1()
+                    .border_color(rgb(theme::BORDER))
+                    .bg(rgb(theme::CARD));
+                if let Some(chart) = &self.chart {
+                    let (note, instrument) = chart.details(self.selected);
+                    card = card
+                        .child(meta(
+                            "地砖种类",
+                            chart.steps[self.selected].kind.clone(),
+                            false,
+                        ))
+                        .child(meta("砖号", self.selected.to_string(), true))
+                        .child(meta("采音", note.to_owned(), false))
+                        .child(meta("乐器", instrument.to_owned(), false));
+                } else {
+                    card = card
+                        .child(meta("地砖种类", "—", false))
+                        .child(meta("砖号", "—", true))
+                        .child(meta("采音", "—", false))
+                        .child(meta("乐器", "—", false));
+                }
+                if self.chart.is_some() {
+                    card = card.child(
+                        div()
+                            .mt(ui(2.0))
+                            .pt(ui(7.0))
+                            .border_t_1()
+                            .border_color(rgb(theme::BORDER))
+                            .flex()
+                            .justify_end()
+                            .child(
+                                button(
+                                    "append-tile",
+                                    Some("添加地砖"),
+                                    None,
+                                    ButtonStyle::Outline,
+                                    append,
+                                    cx.listener(|editor, _, _, cx| editor.append_tile(cx)),
+                                )
+                                .h(ui(24.0))
+                                .px(ui(8.0)),
+                            ),
+                    );
+                }
+                card
+            }
+            InspectorTab::Project => {
+                let mut project_card = div()
+                    .flex()
+                    .flex_col()
+                    .gap(ui(6.0))
+                    .px(ui(11.0))
+                    .py(ui(8.0))
+                    .rounded(px(theme::RADIUS))
+                    .border_1()
+                    .border_color(rgb(theme::BORDER))
+                    .bg(rgb(theme::CARD));
+                if let Some(chart) = &self.chart {
+                    let song_title = self.project_meta.display_title(&chart.title).to_owned();
+                    let artist = non_empty_or_dash(&self.project_meta.artist);
+                    let charter = non_empty_or_dash(&self.project_meta.charter);
+                    let difficulty = non_empty_or_dash(&self.project_meta.difficulty);
+                    let (audio_name, audio_size, has_audio) = match &self.project_meta.audio {
+                        Some(audio) => {
+                            let fmt = if audio.format.is_empty() {
+                                String::new()
+                            } else {
+                                format!(" · {}", audio.format.to_ascii_uppercase())
+                            };
+                            (
+                                audio.filename.clone(),
+                                format!("{}{fmt}", format_bytes(audio.size)),
+                                true,
+                            )
+                        }
+                        None => ("未嵌入".to_owned(), "—".to_owned(), false),
+                    };
+                    project_card = project_card
+                        .child(meta("曲名", song_title, false))
+                        .child(meta("曲师", artist.to_owned(), false))
+                        .child(meta("谱师", charter.to_owned(), false))
+                        .child(meta("难度", difficulty.to_owned(), false))
+                        .child(meta("原曲", audio_name, has_audio))
+                        .child(meta("音频大小", audio_size, has_audio))
+                        .child(
+                            div()
+                                .mt(ui(2.0))
+                                .pt(ui(7.0))
+                                .border_t_1()
+                                .border_color(rgb(theme::BORDER))
+                                .flex()
+                                .items_center()
+                                .justify_end()
+                                .gap(ui(6.0))
+                                .child(
+                                    button(
+                                        "inspector-import-audio",
+                                        Some(if has_audio { "更换音频" } else { "导入音频" }),
+                                        Some("music"),
+                                        ButtonStyle::Outline,
+                                        can_edit,
+                                        cx.listener(|editor, _, window, cx| {
+                                            editor.import_audio_dialog(window, cx)
+                                        }),
+                                    )
+                                    .h(ui(24.0))
+                                    .px(ui(8.0)),
+                                )
+                                .child(
+                                    button(
+                                        "inspector-edit-meta",
+                                        Some("编辑"),
+                                        Some("edit"),
+                                        ButtonStyle::Outline,
+                                        can_edit,
+                                        cx.listener(|editor, _, window, cx| {
+                                            editor.open_metadata_modal(window, cx)
+                                        }),
+                                    )
+                                    .h(ui(24.0))
+                                    .px(ui(8.0)),
+                                ),
+                        );
+                } else {
+                    project_card = project_card
+                        .child(meta("曲名", "—", false))
+                        .child(meta("曲师", "—", false))
+                        .child(meta("谱师", "—", false))
+                        .child(meta("难度", "—", false))
+                        .child(meta("原曲", "—", false));
+                }
+                project_card
+            }
+        };
+
         let mut sections = div()
             .id("sections")
             .flex()
@@ -888,16 +1062,6 @@ impl Editor {
             .gap(ui(2.0))
             .overflow_y_scroll();
         if let Some(chart) = &self.chart {
-            let (note, instrument) = chart.details(self.selected);
-            card = card
-                .child(meta(
-                    "地砖种类",
-                    chart.steps[self.selected].kind.clone(),
-                    false,
-                ))
-                .child(meta("砖号", self.selected.to_string(), true))
-                .child(meta("采音", note.to_owned(), false))
-                .child(meta("乐器", instrument.to_owned(), false));
             let current = chart.floor_at(self.time);
             let active = chart
                 .sections
@@ -931,11 +1095,6 @@ impl Editor {
                 );
             }
         } else {
-            card = card
-                .child(meta("地砖种类", "—", false))
-                .child(meta("砖号", "—", true))
-                .child(meta("采音", "—", false))
-                .child(meta("乐器", "—", false));
             sections = sections.child(
                 div()
                     .px(ui(4.0))
@@ -943,14 +1102,14 @@ impl Editor {
                     .child("尚无乐段"),
             );
         }
-        let append = self.chart.is_some() && !self.playtest && self.job.is_none();
+
         div()
             .flex()
             .flex_col()
             .flex_shrink_0()
             .min_h_0()
             .w(px(width))
-            .gap(ui(16.0))
+            .gap(ui(14.0))
             .px(ui(12.0))
             .pt(ui(12.0))
             .pb(ui(10.0))
@@ -959,29 +1118,8 @@ impl Editor {
                     .flex()
                     .flex_col()
                     .gap(ui(8.0))
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .justify_between()
-                            .h(ui(17.0))
-                            .child(eyebrow("地砖信息"))
-                            .when(self.chart.is_some(), |row| {
-                                row.child(
-                                    button(
-                                        "append-tile",
-                                        Some("添加地砖"),
-                                        None,
-                                        ButtonStyle::Flat,
-                                        append,
-                                        cx.listener(|editor, _, _, cx| editor.append_tile(cx)),
-                                    )
-                                    .h(ui(24.0))
-                                    .px(ui(6.0)),
-                                )
-                            }),
-                    )
-                    .child(card),
+                    .child(tabs)
+                    .child(active_panel),
             )
             .child(
                 div()
@@ -1565,6 +1703,47 @@ fn dropped_chart(files: &ExternalPaths) -> Option<&PathBuf> {
         .find(|path| crate::chart::accepts_drop(path))
 }
 
+fn inspector_tab_button(
+    id: &'static str,
+    label: &'static str,
+    active: bool,
+    click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+) -> Stateful<Div> {
+    div()
+        .id(id)
+        .relative()
+        .flex()
+        .items_center()
+        .justify_center()
+        .px(ui(4.0))
+        .pb(ui(7.0))
+        .pt(ui(2.0))
+        .mb(px(-1.0))
+        .border_b_2()
+        .border_color(if active {
+            rgb(theme::BLUE_TRACK).into()
+        } else {
+            tone(theme::WHITE, 0.0)
+        })
+        .cursor_pointer()
+        .text_size(ui(12.0))
+        .when(active, |tab| {
+            tab.text_color(rgb(theme::BRIGHT))
+                .font_weight(FontWeight::MEDIUM)
+        })
+        .when(!active, |tab| {
+            tab.text_color(rgb(theme::MUTED))
+                .hover(|style| style.text_color(rgb(theme::TEXT)))
+        })
+        .on_click(click)
+        .child(label)
+}
+
+fn non_empty_or_dash(text: &str) -> &str {
+    let trimmed = text.trim();
+    if trimmed.is_empty() { "—" } else { trimmed }
+}
+
 fn eyebrow(label: &'static str) -> Div {
     div()
         .px(ui(4.0))
@@ -1591,6 +1770,7 @@ fn meta(label: &'static str, value: impl Into<SharedString>, numeric: bool) -> D
             div()
                 .min_w_0()
                 .flex_1()
+                .truncate()
                 .text_color(rgb(if numeric {
                     theme::BLUE_TEXT
                 } else {
@@ -1605,7 +1785,7 @@ fn meta(label: &'static str, value: impl Into<SharedString>, numeric: bool) -> D
         )
 }
 
-enum ButtonStyle {
+pub(super) enum ButtonStyle {
     Outline,
     Primary,
     Selected,
@@ -1613,7 +1793,7 @@ enum ButtonStyle {
     Flat,
 }
 
-fn button(
+pub(super) fn button(
     id: &'static str,
     label: Option<&'static str>,
     symbol: Option<&'static str>,

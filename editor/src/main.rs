@@ -3,8 +3,10 @@
 mod audio;
 mod board;
 mod chart;
+mod convert;
 mod editor;
 mod preview;
+mod project;
 mod stems;
 mod theme;
 mod timeline;

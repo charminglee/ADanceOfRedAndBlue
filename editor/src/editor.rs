@@ -16,13 +16,17 @@ use crate::{
     audio::{Playback, Track},
     board::{self, Camera, DIRECTIONS},
     chart::{self, Chart},
+    convert,
+    project::{AdrbProject, EmbeddedAudio, ProjectMetadata},
     timeline::TimelineView,
 };
 
 mod board_preview;
 mod history;
+mod metadata_modal;
 mod reload;
 pub(crate) mod state;
+mod text_field;
 #[cfg(target_os = "windows")]
 mod titlebar;
 mod view;
@@ -46,6 +50,12 @@ enum Split {
     Inspector,
     Timeline,
     Legend,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum InspectorTab {
+    Tile,
+    Project,
 }
 
 #[derive(Clone, Copy)]
@@ -145,6 +155,20 @@ enum Job {
     Open,
     Edit,
     Save,
+    Audio,
+}
+
+struct LoadedProject {
+    chart: Chart,
+    metadata: ProjectMetadata,
+    audio: Option<EmbeddedAudio>,
+    tracks: Vec<Track>,
+    auto_separate: Option<PathBuf>,
+    warning: Option<String>,
+    saved: bool,
+    suggested_dir: Option<PathBuf>,
+    suggested_stem: Option<String>,
+    recent_path: Option<PathBuf>,
 }
 
 #[derive(Clone, Copy)]
@@ -168,10 +192,17 @@ pub struct Editor {
     titlebar: titlebar::NativeTitlebar,
     drag: Option<Drag>,
     panels: PanelSizes,
+    inspector_tab: InspectorTab,
     wave_hover: Option<f32>,
     wave_view: TimelineView,
     camera: Camera,
     chart: Option<Chart>,
+    project_meta: ProjectMetadata,
+    project_audio: Option<EmbeddedAudio>,
+    project_dirty: bool,
+    suggested_save_dir: Option<PathBuf>,
+    suggested_save_stem: Option<String>,
+    metadata_form: Option<metadata_modal::MetadataForm>,
     preview: BoardPreview,
     selected: usize,
     show_wheel: bool,
@@ -193,6 +224,7 @@ pub struct Editor {
     job: Option<Job>,
     saved: Option<(bool, Instant)>,
     recent_charts: Vec<PathBuf>,
+    recent_titles: Vec<Option<String>>,
     recent_menu_open: bool,
     recent_anchor: Rc<Cell<Bounds<Pixels>>>,
     logo_hovered: bool,
@@ -234,6 +266,7 @@ impl Editor {
             titlebar: titlebar::NativeTitlebar::new(window),
             drag: None,
             panels: PanelSizes::default(),
+            inspector_tab: InspectorTab::Tile,
             wave_hover: None,
             wave_view: TimelineView::default(),
             camera: Camera {
@@ -241,6 +274,12 @@ impl Editor {
                 scale: 66.0,
             },
             chart: None,
+            project_meta: ProjectMetadata::new_blank(),
+            project_audio: None,
+            project_dirty: false,
+            suggested_save_dir: None,
+            suggested_save_stem: None,
+            metadata_form: None,
             preview: BoardPreview::new(cx),
             selected: 0,
             show_wheel: false,
@@ -262,6 +301,7 @@ impl Editor {
             job: None,
             saved: None,
             recent_charts: state::recent_charts(),
+            recent_titles: Vec::new(),
             recent_menu_open: false,
             recent_anchor: Rc::new(Cell::new(Bounds::default())),
             logo_hovered: false,
@@ -270,6 +310,202 @@ impl Editor {
             reload: None,
             message,
         }
+    }
+
+    fn set_error(&mut self, text: impl Into<SharedString>) {
+        self.message = Some(text.into());
+    }
+
+    fn clear_message(&mut self) {
+        self.message = None;
+    }
+
+    fn sync_dirty(&mut self) {
+        self.dirty = self.history.is_dirty() || self.project_dirty;
+    }
+
+    fn set_inspector_tab(&mut self, tab: InspectorTab, cx: &mut Context<Self>) {
+        if self.inspector_tab != tab {
+            self.inspector_tab = tab;
+            cx.notify();
+        }
+    }
+
+    pub(super) fn open_metadata_modal(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.chart.is_none() || self.job.is_some() || self.is_reloading() {
+            return;
+        }
+        self.pause();
+        self.show_wheel = false;
+        self.recent_menu_open = false;
+        self.metadata_form = Some(metadata_modal::MetadataForm::open(
+            &self.project_meta,
+            window,
+            cx,
+        ));
+        cx.notify();
+    }
+
+    pub(super) fn close_metadata_modal(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.metadata_form.take().is_some() {
+            window.focus(&self.board_focus);
+            cx.notify();
+        }
+    }
+
+    pub(super) fn commit_metadata_modal(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(form) = self.metadata_form.take() else {
+            return;
+        };
+        let changed = form.apply_to(&mut self.project_meta, cx);
+        if changed {
+            if let Some(chart) = &mut self.chart {
+                if let Some(settings) = chart.source.get_mut("settings").and_then(Value::as_object_mut) {
+                    if self.project_meta.artist.is_empty() {
+                        settings.remove("artist");
+                    } else {
+                        settings.insert(
+                            "artist".into(),
+                            Value::String(self.project_meta.artist.clone()),
+                        );
+                    }
+                }
+                let fallback = chart
+                    .path
+                    .as_deref()
+                    .and_then(Path::file_stem)
+                    .and_then(|s| s.to_str())
+                    .unwrap_or("未命名谱面");
+                chart.title = self.project_meta.display_title(fallback).to_owned();
+            }
+            self.project_dirty = true;
+            self.sync_dirty();
+            self.saved = None;
+            window.set_window_title(&self.window_title());
+        }
+        window.focus(&self.board_focus);
+        cx.notify();
+    }
+
+    pub(super) fn import_audio_dialog(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.chart.is_none() || self.job.is_some() || self.is_reloading() {
+            return;
+        }
+        self.job = Some(Job::Audio);
+        let picker = cx.prompt_for_paths(picker_options("选择原曲音频（.ogg、.wav、.mp3、.flac）"));
+        let editor = cx.weak_entity();
+        window
+            .spawn(cx, async move |cx| {
+                let picked = picked_paths(picker.await.ok())
+                    .map(|paths| paths.and_then(|items| items.into_iter().next()));
+                let _ = cx.update(|_, app| {
+                    let _ = editor.update(app, |editor, cx| {
+                        editor.job = None;
+                        match picked {
+                            Ok(Some(path)) => editor.import_audio_path(path, cx),
+                            Ok(None) => (),
+                            Err(error) => editor.set_error(format!("选择音频失败 · {error}")),
+                        }
+                        cx.notify();
+                    });
+                });
+            })
+            .detach();
+        cx.notify();
+    }
+
+    pub(super) fn import_audio_path(&mut self, path: PathBuf, cx: &mut Context<Self>) {
+        if self.chart.is_none() || self.job.is_some() || self.is_reloading() {
+            return;
+        }
+        self.pause();
+        self.job = Some(Job::Audio);
+        let background = cx.background_executor().clone();
+        let editor = cx.weak_entity();
+        cx.spawn(async move |_, cx| {
+            let result = background
+                .spawn(async move {
+                    let embedded = EmbeddedAudio::from_file(&path)?;
+                    let cached_path = embedded.materialize_cached()?;
+                    let (tracks, auto_separate) = if let Some(stems) =
+                        crate::stems::load_cached(&cached_path)
+                    {
+                        (stems, None)
+                    } else {
+                        let track = Track::read(cached_path.clone())?;
+                        (vec![track], Some(cached_path))
+                    };
+                    Ok::<_, String>((embedded, tracks, auto_separate))
+                })
+                .await;
+            let _ = editor.update(cx, |editor, cx| {
+                editor.job = None;
+                match result {
+                    Ok((embedded, tracks, auto_separate)) => {
+                        let filename = embedded.meta.filename.clone();
+                        editor.project_meta.audio = Some(embedded.meta.clone());
+                        editor.project_meta.touch();
+                        editor.project_audio = Some(embedded);
+                        if let Some(chart) = &mut editor.chart
+                            && let Some(settings) =
+                                chart.source.get_mut("settings").and_then(Value::as_object_mut)
+                        {
+                            settings.insert("song_filename".into(), Value::String(filename.clone()));
+                        }
+                        editor.tracks = tracks.into();
+                        editor.muted_tracks = vec![false; editor.tracks.len()];
+                        editor.track_generation += 1;
+                        editor.separating_generation = None;
+                        editor.audio_progress = None;
+                        let duration = editor.duration();
+                        editor.time = editor.time.min(duration);
+                        editor.wave_view.reset(duration);
+                        editor.project_dirty = true;
+                        editor.sync_dirty();
+                        editor.saved = None;
+                        editor.clear_message();
+                        if let Some(song) = auto_separate {
+                            editor.start_auto_separate(song, cx);
+                        }
+                    }
+                    Err(error) => editor.set_error(format!("导入音频失败 · {error}")),
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+        cx.notify();
+    }
+
+    pub(super) fn remove_audio(&mut self, cx: &mut Context<Self>) {
+        if self.chart.is_none() || self.job.is_some() || self.is_reloading() {
+            return;
+        }
+        if self.project_audio.is_none() && self.tracks.is_empty() {
+            return;
+        }
+        self.pause();
+        self.project_audio = None;
+        self.project_meta.audio = None;
+        self.project_meta.touch();
+        if let Some(chart) = &mut self.chart
+            && let Some(settings) = chart.source.get_mut("settings").and_then(Value::as_object_mut)
+        {
+            settings.insert("song_filename".into(), Value::String(String::new()));
+        }
+        self.tracks = Arc::from([]);
+        self.muted_tracks.clear();
+        self.track_generation += 1;
+        self.separating_generation = None;
+        self.audio_progress = None;
+        let duration = self.duration();
+        self.time = self.time.min(duration);
+        self.wave_view.reset(duration);
+        self.project_dirty = true;
+        self.sync_dirty();
+        self.saved = None;
+        self.clear_message();
+        cx.notify();
     }
 
     pub fn confirm_close(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
@@ -284,6 +520,15 @@ impl Editor {
     }
 
     pub fn open_path(&mut self, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
+        if chart::is_audio_file(&path) {
+            if self.chart.is_some() {
+                self.import_audio_path(path, cx);
+            } else {
+                self.set_error("请先新建或打开谱面，再拖入音频文件");
+                cx.notify();
+            }
+            return;
+        }
         self.file_action(FileAction::Open(Some(path)), window, cx);
     }
 
@@ -294,6 +539,17 @@ impl Editor {
         self.recent_menu_open = !self.recent_menu_open;
         if self.recent_menu_open {
             self.recent_charts = state::recent_charts();
+            self.recent_titles = self
+                .recent_charts
+                .iter()
+                .map(|path| {
+                    chart::is_adrb_project(path)
+                        .then(|| AdrbProject::read_metadata(path).ok())
+                        .flatten()
+                        .map(|meta| meta.title.trim().to_owned())
+                        .filter(|title| !title.is_empty())
+                })
+                .collect();
             self.show_wheel = false;
         }
         cx.notify();
@@ -379,16 +635,17 @@ impl Editor {
 
     pub(super) fn window_title(&self) -> String {
         match &self.chart {
-            Some(chart) => format!("ADRB Editor - {}", chart.title),
+            Some(chart) => format!(
+                "ADRB Editor - {}",
+                self.project_meta.display_title(&chart.title)
+            ),
             None => "ADRB Editor".to_owned(),
         }
     }
 
-    fn use_chart(
+    fn use_project(
         &mut self,
-        chart: Chart,
-        tracks: Vec<Track>,
-        saved: bool,
+        loaded: LoadedProject,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -399,29 +656,35 @@ impl Editor {
         self.last_frame = None;
         self.playtest = false;
         self.selected = 0;
-        self.show_wheel = !saved;
-        self.preview_camera = saved;
-        self.history.reset(saved);
+        self.show_wheel = !loaded.saved && loaded.chart.steps.len() <= 1;
+        self.preview_camera = loaded.saved || loaded.chart.steps.len() > 1;
+        self.metadata_form = None;
+        self.history.reset(loaded.saved);
+        self.project_dirty = !loaded.saved;
+        self.project_meta = loaded.metadata;
+        self.project_audio = loaded.audio;
+        self.suggested_save_dir = loaded.suggested_dir;
+        self.suggested_save_stem = loaded.suggested_stem;
         self.camera = Camera {
-            center: chart.steps[0].center,
+            center: loaded.chart.steps[0].center,
             scale: 66.0,
         };
-        if let Some(path) = chart.path.as_deref() {
+        if let Some(path) = loaded.recent_path.as_deref() {
             self.recent_charts = state::save_last_chart(path);
         }
-        self.chart = Some(chart);
+        self.chart = Some(loaded.chart);
         window.set_window_title(&self.window_title());
         self.replace_preview_chart(Some(window), cx);
-        self.tracks = tracks.into();
+        self.tracks = loaded.tracks.into();
         self.muted_tracks = vec![false; self.tracks.len()];
         let duration = self.duration();
         self.wave_view.reset(duration);
         self.track_generation += 1;
         self.separating_generation = None;
         self.audio_progress = None;
-        self.dirty = self.history.is_dirty();
+        self.sync_dirty();
         self.saved = None;
-        self.message = None;
+        self.message = loaded.warning.map(Into::into);
     }
 
     fn open(
@@ -433,9 +696,13 @@ impl Editor {
     ) {
         self.job = Some(Job::Open);
         self.show_wheel = false;
+        self.metadata_form = None;
         self.pause();
-        let picker = (!new && path.is_none())
-            .then(|| cx.prompt_for_paths(picker_options("打开谱面（.adofai、.json、.txt、.py）")));
+        let picker = (!new && path.is_none()).then(|| {
+            cx.prompt_for_paths(picker_options(
+                "打开工程或导入谱面（.adrb、.adofai、.json、.txt、.py）",
+            ))
+        });
         let background = cx.background_executor().clone();
         let renderer = self.preview.renderer.clone();
         let editor = cx.weak_entity();
@@ -447,62 +714,159 @@ impl Editor {
                             .and_then(|paths| paths.into_iter().next()),
                         None => path,
                     };
-                    let source = if let Some(path) = path.clone() {
-                        if chart::is_py_chart(&path) {
-                            renderer.read_py(&path).await?
-                        } else {
-                            background
-                                .spawn(async move { chart::read_document(&path) })
-                                .await?
-                        }
-                    } else if new {
-                        chart::blank_source()
-                    } else {
-                        return Ok(None);
-                    };
-                    let steps = renderer.compile(&source, path.as_deref()).await?;
-                    let chart = Chart::from_source(source, path, steps);
-                    let result = background
-                        .spawn(async move {
-                            let (tracks, warning, auto_separate) = match chart.song_file() {
-                                Some(song) => {
-                                    if let Some(stems) = crate::stems::load_cached(&song) {
-                                        (stems, None, None)
-                                    } else {
-                                        match Track::read(song.clone()) {
-                                            Ok(track) => (vec![track], None, Some(song)),
+
+                    if let Some(path) = path {
+                        let stem = path
+                            .file_stem()
+                            .and_then(|stem| stem.to_str())
+                            .map(str::to_owned);
+
+                        if chart::is_adrb_project(&path) {
+                            let path_for_read = path.clone();
+                            let project = background
+                                .spawn(async move { AdrbProject::read(&path_for_read) })
+                                .await?;
+                            let converted =
+                                convert::convert_imported_chart(&project.chart, stem.as_deref())?;
+                            let steps = renderer.compile(&converted.data, Some(&path)).await?;
+                            let mut chart =
+                                Chart::from_source(converted.data, Some(path.clone()), steps);
+                            chart.title = project.metadata.display_title(&chart.title).to_owned();
+                            let metadata = project.metadata;
+                            let audio = project.audio;
+                            let loaded = background
+                                .spawn(async move {
+                                    let (tracks, warning, auto_separate) = match &audio {
+                                        Some(embedded) => match embedded.materialize_cached() {
+                                            Ok(cached) => load_tracks_for_audio(cached),
                                             Err(error) => (
                                                 Vec::new(),
-                                                Some(format!("音频载入失败 · {error}")),
+                                                Some(format!("音频缓存失败 · {error}")),
                                                 None,
                                             ),
-                                        }
+                                        },
+                                        None => (Vec::new(), None, None),
+                                    };
+                                    LoadedProject {
+                                        chart,
+                                        metadata,
+                                        audio,
+                                        tracks,
+                                        auto_separate,
+                                        warning,
+                                        saved: true,
+                                        suggested_dir: path.parent().map(Path::to_path_buf),
+                                        suggested_stem: stem,
+                                        recent_path: Some(path),
                                     }
+                                })
+                                .await;
+                            return Ok::<_, String>(Some(loaded));
+                        }
+
+                        if chart::is_py_chart(&path) {
+                            let raw_source = renderer.read_py(&path).await?;
+                            let converted =
+                                convert::convert_imported_chart(&raw_source, stem.as_deref())?;
+                            let steps = renderer.compile(&converted.data, Some(&path)).await?;
+                            let mut metadata =
+                                ProjectMetadata::from_imported_source(&raw_source, Some(&path));
+                            let mut chart =
+                                Chart::from_source(converted.data, Some(path.clone()), steps);
+                            chart.title = metadata.display_title(&chart.title).to_owned();
+                            let song_candidate = chart::song_file_from_source(&raw_source, &path);
+                            let loaded = background
+                                .spawn(async move {
+                                    let (audio, tracks, warning, auto_separate) =
+                                        load_external_song(song_candidate, &mut metadata);
+                                    LoadedProject {
+                                        chart,
+                                        metadata,
+                                        audio,
+                                        tracks,
+                                        auto_separate,
+                                        warning,
+                                        saved: true,
+                                        suggested_dir: path.parent().map(Path::to_path_buf),
+                                        suggested_stem: stem,
+                                        recent_path: Some(path),
+                                    }
+                                })
+                                .await;
+                            return Ok::<_, String>(Some(loaded));
+                        }
+
+                        // 导入 .adofai / .json / .txt：在导入时即用 Rust 完成 ADRB 谱面转换。
+                        let path_for_read = path.clone();
+                        let raw_source = background
+                            .spawn(async move { chart::read_document(&path_for_read) })
+                            .await?;
+                        let mut metadata =
+                            ProjectMetadata::from_imported_source(&raw_source, Some(&path));
+                        let song_candidate = chart::song_file_from_source(&raw_source, &path);
+                        let converted =
+                            convert::convert_imported_chart(&raw_source, stem.as_deref())?;
+                        let steps = renderer.compile(&converted.data, Some(&path)).await?;
+                        let was_converted = converted.converted;
+                        let chart_path = (!was_converted).then(|| path.clone());
+                        let mut chart = Chart::from_source(converted.data, chart_path, steps);
+                        chart.title = metadata.display_title(&chart.title).to_owned();
+                        let loaded = background
+                            .spawn(async move {
+                                let (audio, tracks, warning, auto_separate) =
+                                    load_external_song(song_candidate, &mut metadata);
+                                LoadedProject {
+                                    chart,
+                                    metadata,
+                                    audio,
+                                    tracks,
+                                    auto_separate,
+                                    warning,
+                                    saved: !was_converted,
+                                    suggested_dir: path.parent().map(Path::to_path_buf),
+                                    suggested_stem: stem,
+                                    recent_path: (!was_converted).then_some(path),
                                 }
-                                None => (Vec::new(), None, None),
-                            };
-                            (chart, tracks, warning, auto_separate)
-                        })
-                        .await;
-                    Ok::<_, String>(Some(result))
+                            })
+                            .await;
+                        return Ok::<_, String>(Some(loaded));
+                    }
+
+                    if new {
+                        let source = chart::blank_source();
+                        let steps = renderer.compile(&source, None).await?;
+                        let chart = Chart::from_source(source, None, steps);
+                        return Ok(Some(LoadedProject {
+                            chart,
+                            metadata: ProjectMetadata::new_blank(),
+                            audio: None,
+                            tracks: Vec::new(),
+                            auto_separate: None,
+                            warning: None,
+                            saved: false,
+                            suggested_dir: None,
+                            suggested_stem: None,
+                            recent_path: None,
+                        }));
+                    }
+
+                    Ok(None)
                 }
                 .await;
                 let _ = cx.update(|window, app| {
                     let _ = editor.update(app, |editor, cx| {
                         editor.job = None;
                         match result {
-                            Ok(Some((chart, tracks, warning, auto_separate))) => {
-                                editor.use_chart(chart, tracks, !new, window, cx);
-                                editor.message = warning.map(Into::into);
+                            Ok(Some(loaded)) => {
+                                let auto_separate = loaded.auto_separate.clone();
+                                editor.use_project(loaded, window, cx);
                                 window.focus(&editor.board_focus);
                                 if let Some(song) = auto_separate {
                                     editor.start_auto_separate(song, cx);
                                 }
                             }
                             Ok(None) => (),
-                            Err(error) => {
-                                editor.message = Some(format!("打开谱面失败 · {error}").into())
-                            }
+                            Err(error) => editor.set_error(format!("打开谱面失败 · {error}")),
                         }
                         cx.notify();
                     });
@@ -574,7 +938,7 @@ impl Editor {
                     }
                     Err(error) => {
                         if editor.message.is_none() {
-                            editor.message = Some(format!("自动分离音轨失败 · {error}").into());
+                            editor.set_error(format!("自动分离音轨失败 · {error}"));
                         }
                     }
                 }
@@ -607,19 +971,21 @@ impl Editor {
                 .as_deref()
                 .and_then(Path::parent)
                 .map(Path::to_path_buf)
+                .or_else(|| self.suggested_save_dir.clone())
                 .or_else(|| std::env::current_dir().ok())
                 .unwrap_or_else(|| PathBuf::from("."));
-            let filename = chart
-                .path
-                .as_deref()
-                .and_then(Path::file_name)
-                .and_then(|name| name.to_str())
-                .unwrap_or("chart_edited.json");
-            Some(cx.prompt_for_new_path(&directory, Some(filename)))
+            let default_name = default_save_filename(
+                chart.path.as_deref(),
+                self.suggested_save_stem.as_deref(),
+                &self.project_meta.title,
+            );
+            Some(cx.prompt_for_new_path(&directory, Some(&default_name)))
         } else {
             None
         };
         let source = chart.source.clone();
+        let metadata = self.project_meta.clone();
+        let audio = self.project_audio.clone();
         let renderer = self.preview.renderer.clone();
         let background = cx.background_executor().clone();
         self.job = Some(Job::Save);
@@ -632,14 +998,26 @@ impl Editor {
                     Ok(Some(path))
                 } else {
                     match picker.expect("save picker").await {
-                        Ok(Ok(path)) => Ok(path),
+                        Ok(Ok(path)) => Ok(path.map(ensure_save_extension)),
                         Ok(Err(error)) => Err(error.to_string()),
                         Err(_) => Err("无法打开保存对话框".into()),
                     }
                 };
                 let result = match target {
                     Ok(Some(path)) => {
-                        if chart::is_py_chart(&path) {
+                        if chart::is_adrb_project(&path) {
+                            let project = AdrbProject {
+                                metadata,
+                                chart: source,
+                                audio,
+                            };
+                            background
+                                .spawn(async move {
+                                    project.write(&path)?;
+                                    Ok(Some(path))
+                                })
+                                .await
+                        } else if chart::is_py_chart(&path) {
                             match renderer.format_py(&source).await {
                                 Ok(content) => {
                                     background
@@ -668,21 +1046,28 @@ impl Editor {
                         editor.job = None;
                         match result {
                             Ok(Some(path)) => {
+                                editor.project_meta.touch();
                                 if let Some(chart) = &mut editor.chart {
-                                    if chart.source["settings"]["song"]
-                                        .as_str()
-                                        .is_none_or(|title| title.trim().is_empty())
-                                        && let Some(title) = path.file_stem()
-                                    {
-                                        chart.title = title.to_string_lossy().into_owned();
-                                    }
+                                    let fallback = path
+                                        .file_stem()
+                                        .and_then(|s| s.to_str())
+                                        .unwrap_or("未命名谱面");
+                                    chart.title =
+                                        editor.project_meta.display_title(fallback).to_owned();
                                     editor.recent_charts = state::save_last_chart(&path);
+                                    editor.suggested_save_dir =
+                                        path.parent().map(Path::to_path_buf);
+                                    editor.suggested_save_stem = path
+                                        .file_stem()
+                                        .and_then(|s| s.to_str())
+                                        .map(str::to_owned);
                                     chart.path = Some(path);
                                 }
                                 window.set_window_title(&editor.window_title());
                                 editor.history.mark_saved();
-                                editor.dirty = editor.history.is_dirty();
-                                editor.message = None;
+                                editor.project_dirty = false;
+                                editor.sync_dirty();
+                                editor.clear_message();
                                 let saved = (save_as, Instant::now());
                                 editor.saved = Some(saved);
                                 let timer =
@@ -699,9 +1084,7 @@ impl Editor {
                                 .detach();
                             }
                             Ok(None) => (),
-                            Err(error) => {
-                                editor.message = Some(format!("保存谱面失败 · {error}").into())
-                            }
+                            Err(error) => editor.set_error(format!("保存工程失败 · {error}")),
                         }
                         cx.notify();
                     });
@@ -1009,7 +1392,8 @@ impl Editor {
                 editor.job = None;
                 match result {
                     Ok(steps) => {
-                        let chart = Chart::from_source(source, path, steps);
+                        let mut chart = Chart::from_source(source, path, steps);
+                        chart.title = editor.project_meta.display_title(&chart.title).to_owned();
                         let restored = if let Some(previous) = &editor.chart {
                             match transition {
                                 EditTransition::Edit { .. } => {
@@ -1029,9 +1413,9 @@ impl Editor {
                         editor.chart = Some(chart);
                         let duration = editor.duration();
                         editor.wave_view.clamp(duration);
-                        editor.dirty = editor.history.is_dirty();
+                        editor.sync_dirty();
                         editor.saved = None;
-                        editor.message = None;
+                        editor.clear_message();
                         editor.replace_preview_chart(None, cx);
                         match transition {
                             EditTransition::Edit { jump: Some(floor) } => {
@@ -1059,7 +1443,7 @@ impl Editor {
                             }
                         }
                     }
-                    Err(error) => editor.message = Some(error.into()),
+                    Err(error) => editor.set_error(error),
                 }
                 cx.notify();
             });
@@ -1074,6 +1458,24 @@ impl Editor {
         }
         let key = event.keystroke.key.as_str();
         let modifiers = event.keystroke.modifiers;
+        if self.metadata_form.is_some() {
+            if !modifiers.modified() {
+                match key {
+                    "escape" => {
+                        self.close_metadata_modal(window, cx);
+                        window.prevent_default();
+                        cx.stop_propagation();
+                    }
+                    "enter" => {
+                        self.commit_metadata_modal(window, cx);
+                        window.prevent_default();
+                        cx.stop_propagation();
+                    }
+                    _ => (),
+                }
+            }
+            return;
+        }
         if (modifiers.control || modifiers.platform) && !modifiers.alt {
             match key {
                 "n" if !event.is_held && !modifiers.shift => {
@@ -1365,6 +1767,94 @@ impl Editor {
             _ => (),
         }
         cx.notify();
+    }
+}
+
+fn load_tracks_for_audio(song: PathBuf) -> (Vec<Track>, Option<String>, Option<PathBuf>) {
+    if let Some(stems) = crate::stems::load_cached(&song) {
+        (stems, None, None)
+    } else {
+        match Track::read(song.clone()) {
+            Ok(track) => (vec![track], None, Some(song)),
+            Err(error) => (Vec::new(), Some(format!("音频载入失败 · {error}")), None),
+        }
+    }
+}
+
+fn load_external_song(
+    song_candidate: Option<PathBuf>,
+    metadata: &mut ProjectMetadata,
+) -> (
+    Option<EmbeddedAudio>,
+    Vec<Track>,
+    Option<String>,
+    Option<PathBuf>,
+) {
+    let Some(song_path) = song_candidate else {
+        return (None, Vec::new(), None, None);
+    };
+    let embedded = match EmbeddedAudio::from_file(&song_path) {
+        Ok(audio) => {
+            metadata.audio = Some(audio.meta.clone());
+            Some(audio)
+        }
+        Err(error) => {
+            return (
+                None,
+                Vec::new(),
+                Some(format!("读取原曲音频失败 · {error}")),
+                None,
+            );
+        }
+    };
+    let (tracks, warning, auto_separate) = load_tracks_for_audio(song_path);
+    (embedded, tracks, warning, auto_separate)
+}
+
+fn default_save_filename(
+    current_path: Option<&Path>,
+    suggested_stem: Option<&str>,
+    meta_title: &str,
+) -> String {
+    if let Some(path) = current_path
+        && chart::is_adrb_project(path)
+        && let Some(name) = path.file_name().and_then(|name| name.to_str())
+    {
+        return name.to_owned();
+    }
+    let stem = suggested_stem
+        .filter(|stem| !stem.trim().is_empty())
+        .or_else(|| {
+            current_path
+                .and_then(Path::file_stem)
+                .and_then(|stem| stem.to_str())
+                .filter(|stem| !stem.trim().is_empty())
+        })
+        .or_else(|| {
+            let trimmed = meta_title.trim();
+            (!trimmed.is_empty()).then_some(trimmed)
+        })
+        .unwrap_or("untitled");
+    let clean: String = stem
+        .chars()
+        .map(|ch| {
+            if matches!(ch, '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*') {
+                '_'
+            } else {
+                ch
+            }
+        })
+        .collect();
+    let clean = clean.trim().trim_end_matches('.');
+    let clean = if clean.is_empty() { "untitled" } else { clean };
+    format!("{clean}.adrb")
+}
+
+fn ensure_save_extension(path: PathBuf) -> PathBuf {
+    if path.extension().is_none() {
+        path.with_extension("adrb")
+    } else {
+        path
     }
 }
 

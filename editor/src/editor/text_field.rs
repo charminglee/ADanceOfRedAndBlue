@@ -1,0 +1,605 @@
+use std::{
+    cell::RefCell,
+    ops::Range,
+    rc::Rc,
+};
+
+use gpui::{
+    Bounds, ClipboardItem, Context, CursorStyle, ElementInputHandler, EntityInputHandler,
+    FocusHandle, KeyDownEvent, MouseButton, MouseDownEvent, Pixels, Point, ShapedLine,
+    SharedString, TextRun, UTF16Selection, UnderlineStyle, Window, canvas, div, font, point,
+    prelude::*, px, rgb, size,
+};
+
+use crate::theme::{self, rect, tone, ui};
+
+struct LayoutCache {
+    bounds: Bounds<Pixels>,
+    line: Option<ShapedLine>,
+    scroll_x: f32,
+}
+
+impl Default for LayoutCache {
+    fn default() -> Self {
+        Self {
+            bounds: Bounds::default(),
+            line: None,
+            scroll_x: 0.0,
+        }
+    }
+}
+
+pub(super) struct TextField {
+    focus: FocusHandle,
+    placeholder: SharedString,
+    value: String,
+    selection: Range<usize>,
+    selection_reversed: bool,
+    marked_range: Option<Range<usize>>,
+    layout: Rc<RefCell<LayoutCache>>,
+}
+
+impl TextField {
+    pub fn new(
+        initial: impl Into<String>,
+        placeholder: impl Into<SharedString>,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let value = initial.into();
+        let len = value.len();
+        Self {
+            focus: cx.focus_handle().tab_stop(true),
+            placeholder: placeholder.into(),
+            value,
+            selection: len..len,
+            selection_reversed: false,
+            marked_range: None,
+            layout: Rc::new(RefCell::new(LayoutCache::default())),
+        }
+    }
+
+    pub fn focus_handle(&self) -> &FocusHandle {
+        &self.focus
+    }
+
+    pub fn text(&self) -> &str {
+        &self.value
+    }
+
+    fn cursor_offset(&self) -> usize {
+        if self.selection_reversed {
+            self.selection.start
+        } else {
+            self.selection.end
+        }
+    }
+
+    fn move_to(&mut self, offset: usize, keep_anchor: bool) {
+        let offset = clamp_char_boundary(&self.value, offset);
+        if keep_anchor {
+            let anchor = if self.selection_reversed {
+                self.selection.end
+            } else {
+                self.selection.start
+            };
+            if offset < anchor {
+                self.selection = offset..anchor;
+                self.selection_reversed = true;
+            } else {
+                self.selection = anchor..offset;
+                self.selection_reversed = false;
+            }
+        } else {
+            self.selection = offset..offset;
+            self.selection_reversed = false;
+        }
+        self.marked_range = None;
+    }
+
+    fn delete_selection_or(&mut self, forward: bool) {
+        if self.selection.start != self.selection.end {
+            let range = self.selection.clone();
+            self.value.replace_range(range.clone(), "");
+            self.selection = range.start..range.start;
+            self.selection_reversed = false;
+            self.marked_range = None;
+            return;
+        }
+        let cursor = self.selection.start;
+        if forward {
+            if let Some(next) = next_char_boundary(&self.value, cursor) {
+                self.value.replace_range(cursor..next, "");
+            }
+        } else if let Some(prev) = prev_char_boundary(&self.value, cursor) {
+            self.value.replace_range(prev..cursor, "");
+            self.selection = prev..prev;
+        }
+        self.selection_reversed = false;
+        self.marked_range = None;
+    }
+
+    fn replace_utf8(&mut self, range: Range<usize>, text: &str) {
+        let start = clamp_char_boundary(&self.value, range.start);
+        let end = clamp_char_boundary(&self.value, range.end.max(start));
+        let clean = text.replace(['\r', '\n'], " ");
+        self.value.replace_range(start..end, &clean);
+        let next = start + clean.len();
+        self.selection = next..next;
+        self.selection_reversed = false;
+        self.marked_range = None;
+    }
+
+    fn handle_key_down(
+        &mut self,
+        event: &KeyDownEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let key = event.keystroke.key.as_str();
+        let modifiers = event.keystroke.modifiers;
+        let ctrl = (modifiers.control || modifiers.platform) && !modifiers.alt;
+
+        if ctrl {
+            match key {
+                "a" => {
+                    self.selection = 0..self.value.len();
+                    self.selection_reversed = false;
+                    self.marked_range = None;
+                }
+                "c" => {
+                    if self.selection.start != self.selection.end {
+                        cx.write_to_clipboard(ClipboardItem::new_string(
+                            self.value[self.selection.clone()].to_owned(),
+                        ));
+                    }
+                }
+                "x" => {
+                    if self.selection.start != self.selection.end {
+                        let copied = self.value[self.selection.clone()].to_owned();
+                        cx.write_to_clipboard(ClipboardItem::new_string(copied));
+                        self.delete_selection_or(false);
+                    }
+                }
+                "v" => {
+                    if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) {
+                        let range = self.marked_range.clone().unwrap_or(self.selection.clone());
+                        self.replace_utf8(range, &text);
+                    }
+                }
+                _ => return,
+            }
+            window.prevent_default();
+            cx.stop_propagation();
+            cx.notify();
+            return;
+        }
+
+        if modifiers.alt {
+            return;
+        }
+
+        match key {
+            "backspace" => {
+                self.delete_selection_or(false);
+            }
+            "delete" => {
+                self.delete_selection_or(true);
+            }
+            "left" => {
+                if !modifiers.shift && self.selection.start != self.selection.end {
+                    self.move_to(self.selection.start, false);
+                } else {
+                    let target = prev_char_boundary(&self.value, self.cursor_offset())
+                        .unwrap_or(self.cursor_offset());
+                    self.move_to(target, modifiers.shift);
+                }
+            }
+            "right" => {
+                if !modifiers.shift && self.selection.start != self.selection.end {
+                    self.move_to(self.selection.end, false);
+                } else {
+                    let target = next_char_boundary(&self.value, self.cursor_offset())
+                        .unwrap_or(self.cursor_offset());
+                    self.move_to(target, modifiers.shift);
+                }
+            }
+            "home" => self.move_to(0, modifiers.shift),
+            "end" => self.move_to(self.value.len(), modifiers.shift),
+            "tab" => {
+                if modifiers.shift {
+                    window.focus_prev();
+                } else {
+                    window.focus_next();
+                }
+            }
+            // Esc / Enter 仅在非 IME 组合态时冒泡给外层弹窗。
+            "escape" | "enter" => {
+                if self.marked_range.is_some() {
+                    window.prevent_default();
+                    cx.stop_propagation();
+                }
+                return;
+            }
+            _ => {
+                // 常规字符输入交由 GPUI EntityInputHandler（支持 IME）。
+                return;
+            }
+        }
+        window.prevent_default();
+        cx.stop_propagation();
+        cx.notify();
+    }
+
+    fn handle_mouse_down(
+        &mut self,
+        event: &MouseDownEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        window.focus(&self.focus);
+        if event.click_count >= 2 {
+            self.selection = 0..self.value.len();
+            self.selection_reversed = false;
+            self.marked_range = None;
+        } else {
+            let offset = self.index_for_mouse_position(event.position);
+            self.move_to(offset, event.modifiers.shift);
+        }
+        cx.stop_propagation();
+        cx.notify();
+    }
+
+    fn index_for_mouse_position(&self, position: Point<Pixels>) -> usize {
+        let cache = self.layout.borrow();
+        let Some(line) = &cache.line else {
+            return self.value.len();
+        };
+        let local_x = f32::from(position.x - cache.bounds.origin.x) + cache.scroll_x;
+        clamp_char_boundary(&self.value, line.closest_index_for_x(px(local_x.max(0.0))))
+    }
+
+    fn offset_to_utf16(&self, offset: usize) -> usize {
+        let offset = clamp_char_boundary(&self.value, offset);
+        self.value[..offset].encode_utf16().count()
+    }
+
+    fn offset_from_utf16(&self, utf16_offset: usize) -> usize {
+        let mut units = 0usize;
+        for (byte_index, ch) in self.value.char_indices() {
+            if units >= utf16_offset {
+                return byte_index;
+            }
+            units += ch.len_utf16();
+        }
+        self.value.len()
+    }
+
+    fn range_to_utf16(&self, range: &Range<usize>) -> Range<usize> {
+        self.offset_to_utf16(range.start)..self.offset_to_utf16(range.end)
+    }
+
+    fn range_from_utf16(&self, range: &Range<usize>) -> Range<usize> {
+        self.offset_from_utf16(range.start)..self.offset_from_utf16(range.end)
+    }
+}
+
+impl EntityInputHandler for TextField {
+    fn text_for_range(
+        &mut self,
+        range_utf16: Range<usize>,
+        adjusted_range: &mut Option<Range<usize>>,
+        _: &mut Window,
+        _: &mut Context<Self>,
+    ) -> Option<String> {
+        let range = self.range_from_utf16(&range_utf16);
+        adjusted_range.replace(self.range_to_utf16(&range));
+        Some(self.value[range].to_owned())
+    }
+
+    fn selected_text_range(
+        &mut self,
+        _: bool,
+        _: &mut Window,
+        _: &mut Context<Self>,
+    ) -> Option<UTF16Selection> {
+        Some(UTF16Selection {
+            range: self.range_to_utf16(&self.selection),
+            reversed: self.selection_reversed,
+        })
+    }
+
+    fn marked_text_range(&self, _: &mut Window, _: &mut Context<Self>) -> Option<Range<usize>> {
+        self.marked_range
+            .as_ref()
+            .map(|range| self.range_to_utf16(range))
+    }
+
+    fn unmark_text(&mut self, _: &mut Window, cx: &mut Context<Self>) {
+        self.marked_range = None;
+        cx.notify();
+    }
+
+    fn replace_text_in_range(
+        &mut self,
+        range_utf16: Option<Range<usize>>,
+        text: &str,
+        _: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let range = range_utf16
+            .as_ref()
+            .map(|r| self.range_from_utf16(r))
+            .or_else(|| self.marked_range.clone())
+            .unwrap_or_else(|| self.selection.clone());
+        self.replace_utf8(range, text);
+        cx.notify();
+    }
+
+    fn replace_and_mark_text_in_range(
+        &mut self,
+        range_utf16: Option<Range<usize>>,
+        new_text: &str,
+        new_selected_range_utf16: Option<Range<usize>>,
+        _: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let range = range_utf16
+            .as_ref()
+            .map(|r| self.range_from_utf16(r))
+            .or_else(|| self.marked_range.clone())
+            .unwrap_or_else(|| self.selection.clone());
+        let start = clamp_char_boundary(&self.value, range.start);
+        let end = clamp_char_boundary(&self.value, range.end.max(start));
+        let clean = new_text.replace(['\r', '\n'], " ");
+        self.value.replace_range(start..end, &clean);
+        if clean.is_empty() {
+            self.marked_range = None;
+            self.selection = start..start;
+        } else {
+            let marked_end = start + clean.len();
+            self.marked_range = Some(start..marked_end);
+            if let Some(rel) = new_selected_range_utf16 {
+                let base_utf16 = self.offset_to_utf16(start);
+                self.selection =
+                    self.range_from_utf16(&((base_utf16 + rel.start)..(base_utf16 + rel.end)));
+            } else {
+                self.selection = marked_end..marked_end;
+            }
+        }
+        self.selection_reversed = false;
+        cx.notify();
+    }
+
+    fn bounds_for_range(
+        &mut self,
+        range_utf16: Range<usize>,
+        element_bounds: Bounds<Pixels>,
+        _: &mut Window,
+        _: &mut Context<Self>,
+    ) -> Option<Bounds<Pixels>> {
+        let cache = self.layout.borrow();
+        let range = self.range_from_utf16(&range_utf16);
+        let (start_x, end_x) = if let Some(line) = &cache.line {
+            let s = f32::from(line.x_for_index(range.start)) - cache.scroll_x;
+            let e = f32::from(line.x_for_index(range.end)) - cache.scroll_x;
+            (s.max(0.0), e.max(s + 1.0))
+        } else {
+            (0.0, 2.0)
+        };
+        Some(Bounds::new(
+            point(
+                cache.bounds.origin.x + px(start_x),
+                element_bounds.origin.y,
+            ),
+            size(px((end_x - start_x).max(2.0)), element_bounds.size.height),
+        ))
+    }
+
+    fn character_index_for_point(
+        &mut self,
+        point: Point<Pixels>,
+        _: &mut Window,
+        _: &mut Context<Self>,
+    ) -> Option<usize> {
+        let offset = self.index_for_mouse_position(point);
+        Some(self.offset_to_utf16(offset))
+    }
+}
+
+impl Render for TextField {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let focused = self.focus.is_focused(window);
+        let focus = self.focus.clone();
+        let entity = cx.entity().clone();
+        let layout = self.layout.clone();
+        let value = self.value.clone();
+        let placeholder = self.placeholder.clone();
+        let selection = self.selection.clone();
+        let cursor = self.cursor_offset();
+        let marked = self.marked_range.clone();
+
+        div()
+            .id("text-field")
+            .track_focus(&self.focus)
+            .h(ui(30.0))
+            .w_full()
+            .px(ui(9.0))
+            .flex()
+            .items_center()
+            .rounded(px(theme::RADIUS))
+            .border_1()
+            .border_color(rgb(if focused {
+                theme::BLUE_TRACK
+            } else {
+                theme::DIVIDER
+            }))
+            .bg(rgb(theme::CANVAS))
+            .cursor(CursorStyle::IBeam)
+            .overflow_hidden()
+            .on_mouse_down(MouseButton::Left, cx.listener(Self::handle_mouse_down))
+            .on_key_down(cx.listener(Self::handle_key_down))
+            .child(
+                canvas(
+                    |bounds, _, _| bounds,
+                    move |bounds, _, window, cx| {
+                        window.handle_input(
+                            &focus,
+                            ElementInputHandler::new(bounds, entity.clone()),
+                            cx,
+                        );
+
+                        let font_size = ui(12.5);
+                        let line_height = bounds.size.height;
+                        let is_empty = value.is_empty();
+                        let display: SharedString = if is_empty {
+                            placeholder.clone()
+                        } else {
+                            value.clone().into()
+                        };
+
+                        let runs = if is_empty {
+                            vec![TextRun {
+                                len: display.len(),
+                                font: font(theme::FONT),
+                                color: tone(theme::MUTED, 0.72),
+                                background_color: None,
+                                underline: None,
+                                strikethrough: None,
+                            }]
+                        } else if let Some(marked) = &marked
+                            && marked.start < marked.end
+                            && marked.end <= value.len()
+                        {
+                            let mut runs = Vec::new();
+                            if marked.start > 0 {
+                                runs.push(TextRun {
+                                    len: marked.start,
+                                    font: font(theme::FONT),
+                                    color: rgb(theme::BRIGHT).into(),
+                                    background_color: None,
+                                    underline: None,
+                                    strikethrough: None,
+                                });
+                            }
+                            runs.push(TextRun {
+                                len: marked.end - marked.start,
+                                font: font(theme::FONT),
+                                color: rgb(theme::BRIGHT).into(),
+                                background_color: None,
+                                underline: Some(UnderlineStyle {
+                                    thickness: px(1.0),
+                                    color: Some(rgb(theme::BLUE_TEXT).into()),
+                                    wavy: false,
+                                }),
+                                strikethrough: None,
+                            });
+                            if marked.end < value.len() {
+                                runs.push(TextRun {
+                                    len: value.len() - marked.end,
+                                    font: font(theme::FONT),
+                                    color: rgb(theme::BRIGHT).into(),
+                                    background_color: None,
+                                    underline: None,
+                                    strikethrough: None,
+                                });
+                            }
+                            runs
+                        } else {
+                            vec![TextRun {
+                                len: display.len(),
+                                font: font(theme::FONT),
+                                color: rgb(theme::BRIGHT).into(),
+                                background_color: None,
+                                underline: None,
+                                strikethrough: None,
+                            }]
+                        };
+
+                        let shaped = window
+                            .text_system()
+                            .shape_line(display, font_size, &runs, None);
+
+                        let view_width = f32::from(bounds.size.width).max(1.0);
+                        let cursor_x = if is_empty {
+                            0.0
+                        } else {
+                            f32::from(shaped.x_for_index(cursor))
+                        };
+                        let mut cache = layout.borrow_mut();
+                        if cursor_x - cache.scroll_x > view_width - 4.0 {
+                            cache.scroll_x = (cursor_x - view_width + 12.0).max(0.0);
+                        } else if cursor_x < cache.scroll_x {
+                            cache.scroll_x = (cursor_x - 8.0).max(0.0);
+                        }
+                        if f32::from(shaped.width) <= view_width {
+                            cache.scroll_x = 0.0;
+                        }
+                        let scroll_x = cache.scroll_x;
+                        cache.bounds = bounds;
+                        cache.line = if is_empty { None } else { Some(shaped.clone()) };
+                        drop(cache);
+
+                        if focused && !is_empty && selection.start != selection.end {
+                            let start_x = f32::from(shaped.x_for_index(selection.start)) - scroll_x;
+                            let end_x = f32::from(shaped.x_for_index(selection.end)) - scroll_x;
+                            let left = start_x.clamp(0.0, view_width);
+                            let right = end_x.clamp(0.0, view_width);
+                            if right > left {
+                                let sel_bounds = Bounds::new(
+                                    point(
+                                        bounds.origin.x + px(left),
+                                        bounds.origin.y + ui(4.0),
+                                    ),
+                                    size(px(right - left), bounds.size.height - ui(8.0)),
+                                );
+                                rect(window, sel_bounds, 2.0, tone(theme::BLUE, 0.42));
+                            }
+                        }
+
+                        let text_origin = point(bounds.origin.x - px(scroll_x), bounds.origin.y);
+                        let _ = shaped.paint(text_origin, line_height, window, cx);
+
+                        if focused && selection.start == selection.end {
+                            let caret_x = (cursor_x - scroll_x).clamp(0.0, view_width - 1.5);
+                            let caret_bounds = Bounds::new(
+                                point(
+                                    bounds.origin.x + px(caret_x),
+                                    bounds.origin.y + ui(5.0),
+                                ),
+                                size(px(1.5), bounds.size.height - ui(10.0)),
+                            );
+                            rect(window, caret_bounds, 0.5, rgb(theme::BRIGHT).into());
+                        }
+                    },
+                )
+                .size_full(),
+            )
+    }
+}
+
+fn clamp_char_boundary(text: &str, offset: usize) -> usize {
+    let mut index = offset.min(text.len());
+    while index > 0 && !text.is_char_boundary(index) {
+        index -= 1;
+    }
+    index
+}
+
+fn prev_char_boundary(text: &str, offset: usize) -> Option<usize> {
+    let offset = clamp_char_boundary(text, offset);
+    if offset == 0 {
+        return None;
+    }
+    text[..offset].char_indices().next_back().map(|(i, _)| i)
+}
+
+fn next_char_boundary(text: &str, offset: usize) -> Option<usize> {
+    let offset = clamp_char_boundary(text, offset);
+    if offset >= text.len() {
+        return None;
+    }
+    text[offset..]
+        .chars()
+        .next()
+        .map(|ch| offset + ch.len_utf8())
+}

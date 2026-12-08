@@ -95,24 +95,9 @@ const DEPENDENCIES: &[&str] = &["RepeatEvents", "SetConditionalEvents", "SetInpu
 #[derive(Clone, Debug)]
 pub struct ConvertedChart {
     pub data: Value,
+    #[cfg_attr(not(test), allow(dead_code))]
     pub skipped: BTreeMap<String, usize>,
     pub converted: bool,
-}
-
-impl ConvertedChart {
-    pub fn skipped_summary(&self) -> Option<String> {
-        let total: usize = self.skipped.values().sum();
-        if total == 0 {
-            return None;
-        }
-        let details = self
-            .skipped
-            .iter()
-            .map(|(kind, count)| format!("{kind} ×{count}"))
-            .collect::<Vec<_>>()
-            .join("、");
-        Some(format!("已跳过 {total} 条模组不支持的动作（{details}）"))
-    }
 }
 
 pub fn is_converted_chart(source: &Value) -> bool {
