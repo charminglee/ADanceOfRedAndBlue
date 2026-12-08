@@ -5,10 +5,10 @@ use std::{
 };
 
 use gpui::{
-    Bounds, ClipboardItem, Context, CursorStyle, ElementInputHandler, EntityInputHandler,
-    FocusHandle, KeyDownEvent, MouseButton, MouseDownEvent, Pixels, Point, ShapedLine,
-    SharedString, TextRun, UTF16Selection, UnderlineStyle, Window, canvas, div, font, point,
-    prelude::*, px, rgb, size,
+    Bounds, ClipboardItem, ContentMask, Context, CursorStyle, DispatchPhase, ElementInputHandler,
+    EntityInputHandler, FocusHandle, KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent,
+    MouseUpEvent, Pixels, Point, ShapedLine, SharedString, TextRun, UTF16Selection, UnderlineStyle,
+    Window, canvas, div, font, point, prelude::*, px, rgb, size,
 };
 
 use crate::theme::{self, rect, tone, ui};
@@ -29,6 +29,12 @@ impl Default for LayoutCache {
     }
 }
 
+#[derive(Clone)]
+enum SelectMode {
+    Char,
+    Word { anchor: Range<usize> },
+}
+
 pub(super) struct TextField {
     focus: FocusHandle,
     placeholder: SharedString,
@@ -36,6 +42,7 @@ pub(super) struct TextField {
     selection: Range<usize>,
     selection_reversed: bool,
     marked_range: Option<Range<usize>>,
+    select_mode: Option<SelectMode>,
     layout: Rc<RefCell<LayoutCache>>,
 }
 
@@ -54,6 +61,7 @@ impl TextField {
             selection: len..len,
             selection_reversed: false,
             marked_range: None,
+            select_mode: None,
             layout: Rc::new(RefCell::new(LayoutCache::default())),
         }
     }
@@ -96,7 +104,8 @@ impl TextField {
         self.marked_range = None;
     }
 
-    fn delete_selection_or(&mut self, forward: bool) {
+    fn delete_selection_or(&mut self, forward: bool, word: bool) {
+        self.select_mode = None;
         if self.selection.start != self.selection.end {
             let range = self.selection.clone();
             self.value.replace_range(range.clone(), "");
@@ -106,13 +115,21 @@ impl TextField {
             return;
         }
         let cursor = self.selection.start;
-        if forward {
-            if let Some(next) = next_char_boundary(&self.value, cursor) {
-                self.value.replace_range(cursor..next, "");
+        let target = if forward {
+            if word {
+                next_word_boundary(&self.value, cursor)
+            } else {
+                next_char_boundary(&self.value, cursor).unwrap_or(cursor)
             }
-        } else if let Some(prev) = prev_char_boundary(&self.value, cursor) {
-            self.value.replace_range(prev..cursor, "");
-            self.selection = prev..prev;
+        } else if word {
+            prev_word_boundary(&self.value, cursor)
+        } else {
+            prev_char_boundary(&self.value, cursor).unwrap_or(cursor)
+        };
+        if target != cursor {
+            let range = cursor.min(target)..cursor.max(target);
+            self.value.replace_range(range.clone(), "");
+            self.selection = range.start..range.start;
         }
         self.selection_reversed = false;
         self.marked_range = None;
@@ -127,6 +144,7 @@ impl TextField {
         self.selection = next..next;
         self.selection_reversed = false;
         self.marked_range = None;
+        self.select_mode = None;
     }
 
     fn handle_key_down(
@@ -140,33 +158,52 @@ impl TextField {
         let ctrl = (modifiers.control || modifiers.platform) && !modifiers.alt;
 
         if ctrl {
-            match key {
-                "a" => {
-                    self.selection = 0..self.value.len();
-                    self.selection_reversed = false;
-                    self.marked_range = None;
+            if key.eq_ignore_ascii_case("a") {
+                self.selection = 0..self.value.len();
+                self.selection_reversed = false;
+                self.marked_range = None;
+                self.select_mode = None;
+            } else if key.eq_ignore_ascii_case("c") {
+                if self.selection.start != self.selection.end {
+                    cx.write_to_clipboard(ClipboardItem::new_string(
+                        self.value[self.selection.clone()].to_owned(),
+                    ));
                 }
-                "c" => {
-                    if self.selection.start != self.selection.end {
-                        cx.write_to_clipboard(ClipboardItem::new_string(
-                            self.value[self.selection.clone()].to_owned(),
-                        ));
+            } else if key.eq_ignore_ascii_case("x") {
+                if self.selection.start != self.selection.end {
+                    let copied = self.value[self.selection.clone()].to_owned();
+                    cx.write_to_clipboard(ClipboardItem::new_string(copied));
+                    self.delete_selection_or(false, false);
+                }
+            } else if key.eq_ignore_ascii_case("v") {
+                if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) {
+                    let range = self.marked_range.clone().unwrap_or(self.selection.clone());
+                    self.replace_utf8(range, &text);
+                }
+            } else {
+                match key {
+                    "backspace" => self.delete_selection_or(false, true),
+                    "delete" => self.delete_selection_or(true, true),
+                    "left" => {
+                        let target = prev_word_boundary(&self.value, self.cursor_offset());
+                        self.move_to(target, modifiers.shift);
+                        self.select_mode = None;
                     }
-                }
-                "x" => {
-                    if self.selection.start != self.selection.end {
-                        let copied = self.value[self.selection.clone()].to_owned();
-                        cx.write_to_clipboard(ClipboardItem::new_string(copied));
-                        self.delete_selection_or(false);
+                    "right" => {
+                        let target = next_word_boundary(&self.value, self.cursor_offset());
+                        self.move_to(target, modifiers.shift);
+                        self.select_mode = None;
                     }
-                }
-                "v" => {
-                    if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) {
-                        let range = self.marked_range.clone().unwrap_or(self.selection.clone());
-                        self.replace_utf8(range, &text);
+                    "home" => {
+                        self.move_to(0, modifiers.shift);
+                        self.select_mode = None;
                     }
+                    "end" => {
+                        self.move_to(self.value.len(), modifiers.shift);
+                        self.select_mode = None;
+                    }
+                    _ => return,
                 }
-                _ => return,
             }
             window.prevent_default();
             cx.stop_propagation();
@@ -180,10 +217,10 @@ impl TextField {
 
         match key {
             "backspace" => {
-                self.delete_selection_or(false);
+                self.delete_selection_or(false, false);
             }
             "delete" => {
-                self.delete_selection_or(true);
+                self.delete_selection_or(true, false);
             }
             "left" => {
                 if !modifiers.shift && self.selection.start != self.selection.end {
@@ -193,6 +230,7 @@ impl TextField {
                         .unwrap_or(self.cursor_offset());
                     self.move_to(target, modifiers.shift);
                 }
+                self.select_mode = None;
             }
             "right" => {
                 if !modifiers.shift && self.selection.start != self.selection.end {
@@ -202,10 +240,18 @@ impl TextField {
                         .unwrap_or(self.cursor_offset());
                     self.move_to(target, modifiers.shift);
                 }
+                self.select_mode = None;
             }
-            "home" => self.move_to(0, modifiers.shift),
-            "end" => self.move_to(self.value.len(), modifiers.shift),
+            "home" => {
+                self.move_to(0, modifiers.shift);
+                self.select_mode = None;
+            }
+            "end" => {
+                self.move_to(self.value.len(), modifiers.shift);
+                self.select_mode = None;
+            }
             "tab" => {
+                self.select_mode = None;
                 if modifiers.shift {
                     window.focus_prev();
                 } else {
@@ -237,16 +283,61 @@ impl TextField {
         cx: &mut Context<Self>,
     ) {
         window.focus(&self.focus);
-        if event.click_count >= 2 {
+        let offset = self.index_for_mouse_position(event.position);
+        if event.click_count >= 3 {
             self.selection = 0..self.value.len();
             self.selection_reversed = false;
             self.marked_range = None;
+            self.select_mode = None;
+        } else if event.click_count == 2 {
+            let range = word_range_at(&self.value, offset);
+            self.selection = range.clone();
+            self.selection_reversed = false;
+            self.marked_range = None;
+            self.select_mode = Some(SelectMode::Word { anchor: range });
         } else {
-            let offset = self.index_for_mouse_position(event.position);
             self.move_to(offset, event.modifiers.shift);
+            self.select_mode = Some(SelectMode::Char);
         }
         cx.stop_propagation();
         cx.notify();
+    }
+
+    fn handle_mouse_move(
+        &mut self,
+        event: &MouseMoveEvent,
+        _: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(mode) = self.select_mode.clone() else {
+            return;
+        };
+        if !event.dragging() {
+            self.select_mode = None;
+            return;
+        }
+        let offset = self.index_for_mouse_position(event.position);
+        match mode {
+            SelectMode::Char => {
+                self.move_to(offset, true);
+            }
+            SelectMode::Word { anchor } => {
+                let current = word_range_at(&self.value, offset);
+                if current.start < anchor.start {
+                    self.selection = current.start..anchor.end;
+                    self.selection_reversed = true;
+                } else {
+                    self.selection = anchor.start..current.end.max(anchor.end);
+                    self.selection_reversed = false;
+                }
+                self.marked_range = None;
+            }
+        }
+        cx.notify();
+    }
+
+    fn handle_mouse_up(&mut self, _: &MouseUpEvent, _: &mut Window, _: &mut Context<Self>) {
+        self.select_mode = None;
     }
 
     fn index_for_mouse_position(&self, position: Point<Pixels>) -> usize {
@@ -448,6 +539,27 @@ impl Render for TextField {
                             cx,
                         );
 
+                        // 窗口级追踪拖拽选中，光标拖出输入框或弹窗边界时依然保持流畅选区。
+                        let move_entity = entity.clone();
+                        window.on_mouse_event(move |event: &MouseMoveEvent, phase, window, cx| {
+                            if phase == DispatchPhase::Bubble
+                                && move_entity.read(cx).select_mode.is_some()
+                            {
+                                move_entity
+                                    .update(cx, |field, cx| field.handle_mouse_move(event, window, cx));
+                            }
+                        });
+                        let up_entity = entity.clone();
+                        window.on_mouse_event(move |event: &MouseUpEvent, phase, window, cx| {
+                            if phase == DispatchPhase::Bubble
+                                && event.button == MouseButton::Left
+                                && up_entity.read(cx).select_mode.is_some()
+                            {
+                                up_entity
+                                    .update(cx, |field, cx| field.handle_mouse_up(event, window, cx));
+                            }
+                        });
+
                         let font_size = ui(12.5);
                         let line_height = bounds.size.height;
                         let is_empty = value.is_empty();
@@ -539,37 +651,40 @@ impl Render for TextField {
                         cache.line = if is_empty { None } else { Some(shaped.clone()) };
                         drop(cache);
 
-                        if focused && !is_empty && selection.start != selection.end {
-                            let start_x = f32::from(shaped.x_for_index(selection.start)) - scroll_x;
-                            let end_x = f32::from(shaped.x_for_index(selection.end)) - scroll_x;
-                            let left = start_x.clamp(0.0, view_width);
-                            let right = end_x.clamp(0.0, view_width);
-                            if right > left {
-                                let sel_bounds = Bounds::new(
-                                    point(
-                                        bounds.origin.x + px(left),
-                                        bounds.origin.y + ui(4.0),
-                                    ),
-                                    size(px(right - left), bounds.size.height - ui(8.0)),
-                                );
-                                rect(window, sel_bounds, 2.0, tone(theme::BLUE, 0.42));
+                        window.with_content_mask(Some(ContentMask { bounds }), |window| {
+                            if focused && !is_empty && selection.start != selection.end {
+                                let start_x =
+                                    f32::from(shaped.x_for_index(selection.start)) - scroll_x;
+                                let end_x = f32::from(shaped.x_for_index(selection.end)) - scroll_x;
+                                let left = start_x.clamp(0.0, view_width);
+                                let right = end_x.clamp(0.0, view_width);
+                                if right > left {
+                                    let sel_bounds = Bounds::new(
+                                        point(
+                                            bounds.origin.x + px(left),
+                                            bounds.origin.y + ui(4.0),
+                                        ),
+                                        size(px(right - left), bounds.size.height - ui(8.0)),
+                                    );
+                                    rect(window, sel_bounds, 2.0, tone(theme::BLUE, 0.42));
+                                }
                             }
-                        }
 
-                        let text_origin = point(bounds.origin.x - px(scroll_x), bounds.origin.y);
-                        let _ = shaped.paint(text_origin, line_height, window, cx);
+                            let text_origin = point(bounds.origin.x - px(scroll_x), bounds.origin.y);
+                            let _ = shaped.paint(text_origin, line_height, window, cx);
 
-                        if focused && selection.start == selection.end {
-                            let caret_x = (cursor_x - scroll_x).clamp(0.0, view_width - 1.5);
-                            let caret_bounds = Bounds::new(
-                                point(
-                                    bounds.origin.x + px(caret_x),
-                                    bounds.origin.y + ui(5.0),
-                                ),
-                                size(px(1.5), bounds.size.height - ui(10.0)),
-                            );
-                            rect(window, caret_bounds, 0.5, rgb(theme::BRIGHT).into());
-                        }
+                            if focused && selection.start == selection.end {
+                                let caret_x = (cursor_x - scroll_x).clamp(0.0, view_width - 1.5);
+                                let caret_bounds = Bounds::new(
+                                    point(
+                                        bounds.origin.x + px(caret_x),
+                                        bounds.origin.y + ui(5.0),
+                                    ),
+                                    size(px(1.5), bounds.size.height - ui(10.0)),
+                                );
+                                rect(window, caret_bounds, 0.5, rgb(theme::BRIGHT).into());
+                            }
+                        });
                     },
                 )
                 .size_full(),
@@ -602,4 +717,118 @@ fn next_char_boundary(text: &str, offset: usize) -> Option<usize> {
         .chars()
         .next()
         .map(|ch| offset + ch.len_utf8())
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum CharClass {
+    Whitespace,
+    Word,
+    Punct,
+}
+
+fn char_class(ch: char) -> CharClass {
+    if ch.is_whitespace() {
+        CharClass::Whitespace
+    } else if ch.is_alphanumeric() || ch == '_' {
+        CharClass::Word
+    } else {
+        CharClass::Punct
+    }
+}
+
+fn prev_word_boundary(text: &str, offset: usize) -> usize {
+    let mut index = clamp_char_boundary(text, offset);
+    while let Some(prev) = prev_char_boundary(text, index) {
+        if let Some(ch) = text[prev..index].chars().next()
+            && char_class(ch) == CharClass::Whitespace
+        {
+            index = prev;
+        } else {
+            break;
+        }
+    }
+    let Some(prev) = prev_char_boundary(text, index) else {
+        return index;
+    };
+    let Some(ch) = text[prev..index].chars().next() else {
+        return index;
+    };
+    let target_class = char_class(ch);
+    index = prev;
+    while let Some(prev) = prev_char_boundary(text, index) {
+        if let Some(ch) = text[prev..index].chars().next()
+            && char_class(ch) == target_class
+        {
+            index = prev;
+        } else {
+            break;
+        }
+    }
+    index
+}
+
+fn next_word_boundary(text: &str, offset: usize) -> usize {
+    let mut index = clamp_char_boundary(text, offset);
+    while let Some(next) = next_char_boundary(text, index) {
+        if let Some(ch) = text[index..next].chars().next()
+            && char_class(ch) == CharClass::Whitespace
+        {
+            index = next;
+        } else {
+            break;
+        }
+    }
+    let Some(next) = next_char_boundary(text, index) else {
+        return index;
+    };
+    let Some(ch) = text[index..next].chars().next() else {
+        return index;
+    };
+    let target_class = char_class(ch);
+    index = next;
+    while let Some(next) = next_char_boundary(text, index) {
+        if let Some(ch) = text[index..next].chars().next()
+            && char_class(ch) == target_class
+        {
+            index = next;
+        } else {
+            break;
+        }
+    }
+    index
+}
+
+fn word_range_at(text: &str, offset: usize) -> Range<usize> {
+    if text.is_empty() {
+        return 0..0;
+    }
+    let mut index = clamp_char_boundary(text, offset);
+    if index == text.len() {
+        index = prev_char_boundary(text, index).unwrap_or(0);
+    }
+    let Some(ch) = text[index..].chars().next() else {
+        return index..index;
+    };
+    let target_class = char_class(ch);
+    let mut start = index;
+    while let Some(prev) = prev_char_boundary(text, start) {
+        if let Some(c) = text[prev..start].chars().next()
+            && char_class(c) == target_class
+        {
+            start = prev;
+        } else {
+            break;
+        }
+    }
+    let mut end = index + ch.len_utf8();
+    while let Some(next) = next_char_boundary(text, end) {
+        if let Some(c) = text[end..next].chars().next()
+            && char_class(c) == target_class
+        {
+            end = next;
+        } else {
+            break;
+        }
+    }
+    start..end
 }
