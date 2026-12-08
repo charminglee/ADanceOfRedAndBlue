@@ -1507,21 +1507,6 @@ impl Editor {
                                 .flex()
                                 .items_center()
                                 .justify_end()
-                                .gap(ui(6.0))
-                                .child(
-                                    button(
-                                        "inspector-import-audio",
-                                        Some(if has_audio { "更换音频" } else { "导入音频" }),
-                                        Some("music"),
-                                        ButtonStyle::Outline,
-                                        can_edit,
-                                        cx.listener(|editor, _, window, cx| {
-                                            editor.import_audio_dialog(window, cx)
-                                        }),
-                                    )
-                                    .h(ui(24.0))
-                                    .px(ui(8.0)),
-                                )
                                 .child(
                                     button(
                                         "inspector-edit-meta",
