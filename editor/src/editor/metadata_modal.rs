@@ -639,141 +639,10 @@ impl Editor {
             .child(fields)
             .child(footer);
 
-        let add_world_dialog_overlay = form.add_world_dialog.as_ref().map(|dialog| {
-            let dialog_header = div()
-                .flex()
-                .items_center()
-                .justify_between()
-                .px(ui(16.0))
-                .py(ui(12.0))
-                .border_b_1()
-                .border_color(rgb(theme::BORDER))
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap(ui(8.0))
-                        .child(icon("plus", 14.0, theme::BLUE_TEXT))
-                        .child(
-                            div()
-                                .text_size(ui(14.0))
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .text_color(rgb(theme::BRIGHT))
-                                .child("添加世界"),
-                        ),
-                )
-                .child(button(
-                    "add-world-close",
-                    None,
-                    Some("close"),
-                    ButtonStyle::Flat,
-                    true,
-                    cx.listener(|editor, _, window, cx| editor.close_add_world_dialog(window, cx)),
-                ));
-
-            let dialog_body = div()
-                .flex()
-                .flex_col()
-                .gap(ui(11.0))
-                .px(ui(16.0))
-                .py(ui(14.0))
-                .child(field_block("世界名称", dialog.name.clone()))
-                .child(field_block("世界 ID", dialog.id.clone()))
-                .child(
-                    div()
-                        .text_size(ui(11.0))
-                        .text_color(rgb(theme::MUTED))
-                        .child("将自动写入 src/bp/adrb_scripts/common/worlds.py"),
-                )
-                .when_some(dialog.error.clone(), |body, err| {
-                    body.child(
-                        div()
-                            .px(ui(10.0))
-                            .py(ui(7.0))
-                            .rounded(px(theme::RADIUS))
-                            .border_1()
-                            .border_color(tone(theme::ERROR, 0.4))
-                            .bg(tone(theme::ERROR, 0.10))
-                            .text_size(ui(11.5))
-                            .text_color(rgb(theme::ERROR))
-                            .child(err),
-                    )
-                });
-
-            let dialog_footer = div()
-                .flex()
-                .items_center()
-                .justify_end()
-                .gap(ui(8.0))
-                .px(ui(16.0))
-                .py(ui(11.0))
-                .border_t_1()
-                .border_color(rgb(theme::BORDER))
-                .child(button(
-                    "add-world-cancel",
-                    Some("取消"),
-                    None,
-                    ButtonStyle::Outline,
-                    true,
-                    cx.listener(|editor, _, window, cx| editor.close_add_world_dialog(window, cx)),
-                ))
-                .child(button(
-                    "add-world-confirm",
-                    Some("添加"),
-                    Some("check"),
-                    ButtonStyle::Primary,
-                    true,
-                    cx.listener(|editor, _, window, cx| editor.commit_add_world_dialog(window, cx)),
-                ));
-
-            let dialog_panel = div()
-                .id("add-world-modal-panel")
-                .w(px(scaled(380.0)))
-                .max_w_full()
-                .flex()
-                .flex_col()
-                .rounded(px(scaled(8.0)))
-                .border_1()
-                .border_color(rgb(theme::DIVIDER))
-                .bg(rgb(theme::CARD))
-                .shadow_lg()
-                .overflow_hidden()
-                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                .on_mouse_down(MouseButton::Right, |_, _, cx| cx.stop_propagation())
-                .on_mouse_down(MouseButton::Middle, |_, _, cx| cx.stop_propagation())
-                .on_scroll_wheel(|_, window, cx| {
-                    window.prevent_default();
-                    cx.stop_propagation();
-                })
-                .child(dialog_header)
-                .child(dialog_body)
-                .child(dialog_footer);
-
-            div()
-                .id("add-world-modal-backdrop")
-                .absolute()
-                .inset_0()
-                .bg(tone(theme::CANVAS, 0.56))
-                .flex()
-                .items_center()
-                .justify_center()
-                .p(ui(16.0))
-                .occlude()
-                .on_mouse_down(
-                    MouseButton::Left,
-                    cx.listener(|editor, _, window, cx| {
-                        editor.close_add_world_dialog(window, cx);
-                        cx.stop_propagation();
-                    }),
-                )
-                .on_mouse_down(MouseButton::Right, |_, _, cx| cx.stop_propagation())
-                .on_mouse_down(MouseButton::Middle, |_, _, cx| cx.stop_propagation())
-                .on_scroll_wheel(|_, window, cx| {
-                    window.prevent_default();
-                    cx.stop_propagation();
-                })
-                .child(dialog_panel)
-        });
+        let add_world_dialog_overlay = form
+            .add_world_dialog
+            .as_ref()
+            .map(|dialog| render_add_world_dialog_overlay(dialog, cx));
 
         Some(
             div()
@@ -828,6 +697,145 @@ impl Editor {
                 }),
         )
     }
+}
+
+pub(super) fn render_add_world_dialog_overlay(
+    dialog: &AddWorldDialog,
+    cx: &mut Context<Editor>,
+) -> Stateful<Div> {
+    let dialog_header = div()
+        .flex()
+        .items_center()
+        .justify_between()
+        .px(ui(16.0))
+        .py(ui(12.0))
+        .border_b_1()
+        .border_color(rgb(theme::BORDER))
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap(ui(8.0))
+                .child(icon("plus", 14.0, theme::BLUE_TEXT))
+                .child(
+                    div()
+                        .text_size(ui(14.0))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(rgb(theme::BRIGHT))
+                        .child("添加世界"),
+                ),
+        )
+        .child(button(
+            "add-world-close",
+            None,
+            Some("close"),
+            ButtonStyle::Flat,
+            true,
+            cx.listener(|editor, _, window, cx| editor.close_add_world_dialog(window, cx)),
+        ));
+
+    let dialog_body = div()
+        .flex()
+        .flex_col()
+        .gap(ui(11.0))
+        .px(ui(16.0))
+        .py(ui(14.0))
+        .child(field_block("世界名称", dialog.name.clone()))
+        .child(field_block("世界 ID", dialog.id.clone()))
+        .child(
+            div()
+                .text_size(ui(11.0))
+                .text_color(rgb(theme::MUTED))
+                .child("将自动写入 src/bp/adrb_scripts/common/worlds.py"),
+        )
+        .when_some(dialog.error.clone(), |body, err| {
+            body.child(
+                div()
+                    .px(ui(10.0))
+                    .py(ui(7.0))
+                    .rounded(px(theme::RADIUS))
+                    .border_1()
+                    .border_color(tone(theme::ERROR, 0.4))
+                    .bg(tone(theme::ERROR, 0.10))
+                    .text_size(ui(11.5))
+                    .text_color(rgb(theme::ERROR))
+                    .child(err),
+            )
+        });
+
+    let dialog_footer = div()
+        .flex()
+        .items_center()
+        .justify_end()
+        .gap(ui(8.0))
+        .px(ui(16.0))
+        .py(ui(11.0))
+        .border_t_1()
+        .border_color(rgb(theme::BORDER))
+        .child(button(
+            "add-world-cancel",
+            Some("取消"),
+            None,
+            ButtonStyle::Outline,
+            true,
+            cx.listener(|editor, _, window, cx| editor.close_add_world_dialog(window, cx)),
+        ))
+        .child(button(
+            "add-world-confirm",
+            Some("添加"),
+            Some("check"),
+            ButtonStyle::Primary,
+            true,
+            cx.listener(|editor, _, window, cx| editor.commit_add_world_dialog(window, cx)),
+        ));
+
+    let dialog_panel = div()
+        .id("add-world-modal-panel")
+        .w(px(scaled(380.0)))
+        .max_w_full()
+        .flex()
+        .flex_col()
+        .rounded(px(scaled(8.0)))
+        .border_1()
+        .border_color(rgb(theme::DIVIDER))
+        .bg(rgb(theme::CARD))
+        .shadow_lg()
+        .overflow_hidden()
+        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+        .on_mouse_down(MouseButton::Right, |_, _, cx| cx.stop_propagation())
+        .on_mouse_down(MouseButton::Middle, |_, _, cx| cx.stop_propagation())
+        .on_scroll_wheel(|_, window, cx| {
+            window.prevent_default();
+            cx.stop_propagation();
+        })
+        .child(dialog_header)
+        .child(dialog_body)
+        .child(dialog_footer);
+
+    div()
+        .id("add-world-modal-backdrop")
+        .absolute()
+        .inset_0()
+        .bg(tone(theme::CANVAS, 0.56))
+        .flex()
+        .items_center()
+        .justify_center()
+        .p(ui(16.0))
+        .occlude()
+        .on_mouse_down(
+            MouseButton::Left,
+            cx.listener(|editor, _, window, cx| {
+                editor.close_add_world_dialog(window, cx);
+                cx.stop_propagation();
+            }),
+        )
+        .on_mouse_down(MouseButton::Right, |_, _, cx| cx.stop_propagation())
+        .on_mouse_down(MouseButton::Middle, |_, _, cx| cx.stop_propagation())
+        .on_scroll_wheel(|_, window, cx| {
+            window.prevent_default();
+            cx.stop_propagation();
+        })
+        .child(dialog_panel)
 }
 
 fn field_block(label: &'static str, input: Entity<TextField>) -> Div {

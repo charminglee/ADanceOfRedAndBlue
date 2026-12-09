@@ -1,4 +1,5 @@
 use std::{
+    collections::BTreeSet,
     f32::consts::{FRAC_PI_2, TAU},
     path::PathBuf,
     thread,
@@ -6,21 +7,22 @@ use std::{
 };
 
 use gpui::{
-    App, Bounds, ClipboardItem, Context, Div, Entity, FontWeight, Hsla, MouseButton, PathBuilder,
-    Pixels, Point, ScrollHandle, SharedString, Stateful, Window, canvas, div, point, prelude::*,
-    px, rgb, size,
+    App, Bounds, ClipboardItem, Context, Div, Entity, FontWeight, Hsla, KeyDownEvent, MouseButton,
+    PathBuilder, Pixels, Point, ScrollHandle, SharedString, Stateful, Transformation, Window, canvas,
+    deferred, div, point, prelude::*, px, radians, rgb, size,
 };
 
 use super::{
     Editor, ShaderCompileStatus, ViewportMode,
+    metadata_modal::{AddWorldDialog, format_bytes, render_add_world_dialog_overlay},
     text_field::TextField,
     view::{ButtonStyle, button},
 };
 use crate::{
     builder::{
-        BuildEvent, BuildMetricKey, BuildRequest, BuildStage, BuildSummary, LogKind,
-        RepoBuildContext, inspect_repo_for_project, is_valid_identifier, run_build,
-        suggest_song_id,
+        ArtifactDetail, ArtifactStatus, BuildArtifact, BuildEvent, BuildMetricKey, BuildRequest,
+        BuildStage, BuildSummary, DiffLineKind, LogKind, RepoBuildContext, inspect_repo_for_project,
+        is_valid_identifier, run_build, suggest_song_id,
     },
     preview::shader::find_background_entry,
     resources::locate_repository_root,
@@ -38,11 +40,12 @@ const BORDER_SOFT: u32 = 0x222227;
 const MUTED_DIM: u32 = 0x6f6f76;
 const MAX_LOGS: usize = 500;
 
-#[derive(Clone)]
 pub(super) struct BuildForm {
     pub song_id: Entity<TextField>,
     pub display_name: Entity<TextField>,
     pub selected_world_idx: usize,
+    pub world_dropdown_open: bool,
+    pub add_world_dialog: Option<AddWorldDialog>,
     pub cover_override: Option<PathBuf>,
     pub include_shader: bool,
     pub shader_bg_name: Entity<TextField>,
@@ -90,6 +93,12 @@ enum StageCellState {
     Failed,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ResultTab {
+    Artifacts,
+    Logs,
+}
+
 #[derive(Clone)]
 struct BuildLogLine {
     kind: LogKind,
@@ -122,6 +131,9 @@ pub(super) struct BuildModal {
     logs: Vec<BuildLogLine>,
     log_expanded: bool,
     log_scroll: ScrollHandle,
+    result_tab: ResultTab,
+    expanded_artifacts: BTreeSet<String>,
+    artifact_scroll: ScrollHandle,
     copied_at: Option<Instant>,
     orb_angle: f32,
     merge_t: f32,
@@ -149,6 +161,9 @@ impl BuildModal {
             logs: Vec::new(),
             log_expanded: false,
             log_scroll: ScrollHandle::new(),
+            result_tab: ResultTab::Logs,
+            expanded_artifacts: BTreeSet::new(),
+            artifact_scroll: ScrollHandle::new(),
             copied_at: None,
             orb_angle: 0.0,
             merge_t: 0.0,
@@ -172,6 +187,8 @@ impl BuildModal {
         self.metrics = std::array::from_fn(|_| None);
         self.logs.clear();
         self.log_expanded = false;
+        self.result_tab = ResultTab::Logs;
+        self.expanded_artifacts.clear();
         self.copied_at = None;
         self.merge_t = 0.0;
         self.last_anim = Some(Instant::now());
@@ -251,6 +268,7 @@ impl BuildModal {
                 .into();
                 self.shockwaves.push((0.20, 0.88, theme::GREEN));
                 self.shockwaves.push((0.14, 0.65, theme::ORB_BLUE));
+                self.result_tab = ResultTab::Artifacts;
                 self.phase = BuildPhase::Succeeded(summary);
             }
             BuildEvent::Failed { stage, error } => {
@@ -418,6 +436,8 @@ impl Editor {
             song_id: song_id_field,
             display_name: display_name_field,
             selected_world_idx,
+            world_dropdown_open: false,
+            add_world_dialog: None,
             cover_override: None,
             include_shader: has_shader,
             shader_bg_name: shader_bg_field,
@@ -499,6 +519,8 @@ impl Editor {
         };
 
         if let Some(modal) = &mut self.build_modal {
+            modal.form.world_dropdown_open = false;
+            modal.form.add_world_dialog = None;
             modal.reset_for_run();
         }
         self.clear_message();
@@ -727,6 +749,15 @@ impl Editor {
         };
 
         let can_close_backdrop = matches!(modal.phase, BuildPhase::Configure);
+        let add_world_dialog_overlay = if matches!(modal.phase, BuildPhase::Configure) {
+            modal
+                .form
+                .add_world_dialog
+                .as_ref()
+                .map(|dialog| render_add_world_dialog_overlay(dialog, cx))
+        } else {
+            None
+        };
         Some(
             div()
                 .id("build-modal-backdrop")
@@ -738,6 +769,30 @@ impl Editor {
                 .justify_center()
                 .p(ui(16.0))
                 .occlude()
+                .capture_key_down(cx.listener(|editor, event: &KeyDownEvent, window, cx| {
+                    let modifiers = event.keystroke.modifiers;
+                    if event.keystroke.key == "tab"
+                        && !modifiers.control
+                        && !modifiers.platform
+                        && !modifiers.alt
+                        && let Some(modal) = editor.build_modal.as_ref()
+                        && matches!(modal.phase, BuildPhase::Configure)
+                    {
+                        if let Some(dialog) = modal.form.add_world_dialog.as_ref() {
+                            if !dialog.is_composing(cx) {
+                                dialog.cycle_focus(modifiers.shift, window, cx);
+                                window.prevent_default();
+                                cx.stop_propagation();
+                                cx.notify();
+                            }
+                        } else if !modal.form.is_composing(cx) {
+                            modal.form.cycle_focus(modifiers.shift, window, cx);
+                            window.prevent_default();
+                            cx.stop_propagation();
+                            cx.notify();
+                        }
+                    }
+                }))
                 .on_mouse_down(
                     MouseButton::Left,
                     cx.listener(move |editor, _, window, cx| {
@@ -753,7 +808,10 @@ impl Editor {
                     window.prevent_default();
                     cx.stop_propagation();
                 })
-                .child(panel),
+                .child(panel)
+                .when_some(add_world_dialog_overlay, |backdrop, dialog| {
+                    backdrop.child(dialog)
+                }),
         )
     }
 
@@ -825,73 +883,189 @@ impl Editor {
                 cx.listener(|editor, _, window, cx| editor.close_build_modal(window, cx)),
             ));
 
-        // 世界选择器
-        let mut world_pills = div().flex().flex_wrap().gap(ui(6.0));
-        for (idx, world) in modal.context.worlds.iter().enumerate() {
-            let selected = idx == modal.form.selected_world_idx;
-            let count = world.charts.len();
-            world_pills = world_pills.child(
-                div()
-                    .id(("build-world", idx))
-                    .flex()
-                    .items_center()
-                    .gap(ui(6.0))
-                    .h(ui(28.0))
-                    .px(ui(10.0))
-                    .rounded(px(theme::RADIUS))
-                    .border_1()
-                    .cursor_pointer()
-                    .border_color(if selected {
-                        tone(theme::BLUE, 0.8)
-                    } else {
-                        rgb(theme::BORDER).into()
-                    })
-                    .bg(if selected {
-                        tone(theme::BLUE, 0.24)
-                    } else {
-                        rgb(theme::CANVAS).into()
-                    })
-                    .hover(move |s| {
-                        s.bg(if selected {
-                            tone(theme::BLUE, 0.34)
+        // 世界选择器（悬浮下拉 + 添加世界按钮，与工程信息弹窗一致）
+        let selected_world = modal.context.worlds.get(modal.form.selected_world_idx);
+        let world_selected = selected_world.is_some();
+        let world_label = selected_world
+            .map(|w| w.name.clone())
+            .unwrap_or_else(|| "选择放入的世界（读取自 worlds.py）".to_owned());
+        let mut dropdown_wrap = div().relative().flex_1().min_w_0().child(
+            div()
+                .id("build-world-trigger")
+                .flex()
+                .items_center()
+                .justify_between()
+                .gap(ui(8.0))
+                .h(ui(30.0))
+                .w_full()
+                .px(ui(9.0))
+                .rounded(px(theme::RADIUS))
+                .border_1()
+                .border_color(rgb(if modal.form.world_dropdown_open {
+                    theme::BLUE_TRACK
+                } else {
+                    theme::DIVIDER
+                }))
+                .bg(rgb(theme::CANVAS))
+                .cursor_pointer()
+                .hover(|s| s.bg(rgb(theme::HOVER)))
+                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                .on_click(cx.listener(|editor, _, _, cx| {
+                    if let Some(modal) = &mut editor.build_modal {
+                        modal.form.world_dropdown_open = !modal.form.world_dropdown_open;
+                        cx.notify();
+                    }
+                }))
+                .child(
+                    div()
+                        .truncate()
+                        .text_size(ui(12.5))
+                        .text_color(rgb(if world_selected {
+                            theme::BRIGHT
                         } else {
-                            rgb(theme::HOVER).into()
-                        })
-                    })
-                    .on_click(cx.listener(move |editor, _, _, cx| {
-                        if let Some(modal) = &mut editor.build_modal {
-                            modal.form.selected_world_idx = idx;
-                            cx.notify();
-                        }
-                    }))
-                    .child(
-                        div()
-                            .text_size(ui(12.0))
-                            .font_weight(if selected {
-                                FontWeight::SEMIBOLD
-                            } else {
-                                FontWeight::MEDIUM
-                            })
-                            .text_color(rgb(if selected {
-                                theme::BRIGHT
-                            } else {
-                                theme::TEXT
-                            }))
-                            .child(world.name.clone()),
+                            theme::MUTED
+                        }))
+                        .child(world_label),
+                )
+                .child(
+                    icon(
+                        "chevron-down",
+                        11.5,
+                        if modal.form.world_dropdown_open {
+                            theme::BRIGHT
+                        } else {
+                            theme::MUTED
+                        },
                     )
-                    .child(
+                    .when(modal.form.world_dropdown_open, |chevron| {
+                        chevron.with_transformation(Transformation::rotate(radians(
+                            std::f32::consts::PI,
+                        )))
+                    }),
+                ),
+        );
+
+        if modal.form.world_dropdown_open {
+            let mut list = div()
+                .id("build-world-dropdown")
+                .flex()
+                .flex_col()
+                .max_h(ui(168.0))
+                .overflow_y_scroll()
+                .p(ui(4.0))
+                .gap(ui(2.0))
+                .rounded(px(theme::RADIUS))
+                .border_1()
+                .border_color(rgb(theme::DIVIDER))
+                .bg(rgb(theme::CARD))
+                .shadow_lg()
+                .occlude()
+                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                .on_scroll_wheel(|_, _, cx| cx.stop_propagation());
+
+            if modal.context.worlds.is_empty() {
+                list = list.child(
+                    div()
+                        .px(ui(8.0))
+                        .py(ui(8.0))
+                        .text_size(ui(11.5))
+                        .text_color(rgb(theme::MUTED))
+                        .child("未读取到 worlds.py 中的世界配置"),
+                );
+            } else {
+                for (idx, world) in modal.context.worlds.iter().enumerate() {
+                    let is_selected = idx == modal.form.selected_world_idx;
+                    list = list.child(
                         div()
-                            .font_family(theme::MONO)
-                            .text_size(ui(10.5))
-                            .text_color(rgb(if selected {
-                                theme::BLUE_TEXT
-                            } else {
-                                theme::MUTED
+                            .id(("build-world-opt", idx))
+                            .flex()
+                            .items_center()
+                            .justify_between()
+                            .gap(ui(8.0))
+                            .px(ui(8.0))
+                            .py(ui(5.5))
+                            .rounded(ui(4.0))
+                            .cursor_pointer()
+                            .when(is_selected, |item| item.bg(tone(theme::BLUE, 0.20)))
+                            .hover(move |s| {
+                                s.bg(if is_selected {
+                                    tone(theme::BLUE, 0.28)
+                                } else {
+                                    rgb(theme::HOVER).into()
+                                })
+                            })
+                            .on_click(cx.listener(move |editor, _, _, cx| {
+                                if let Some(modal) = &mut editor.build_modal {
+                                    modal.form.selected_world_idx = idx;
+                                    modal.form.world_dropdown_open = false;
+                                    cx.notify();
+                                }
                             }))
-                            .child(format!("{count} 首")),
-                    ),
+                            .child(
+                                div()
+                                    .flex()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .items_center()
+                                    .gap(ui(8.0))
+                                    .child(
+                                        div()
+                                            .truncate()
+                                            .text_size(ui(12.0))
+                                            .font_weight(FontWeight::MEDIUM)
+                                            .text_color(rgb(if is_selected {
+                                                theme::BRIGHT
+                                            } else {
+                                                theme::TEXT
+                                            }))
+                                            .child(world.name.clone()),
+                                    )
+                                    .child(
+                                        div()
+                                            .font_family(theme::MONO)
+                                            .text_size(ui(10.0))
+                                            .text_color(rgb(theme::MUTED))
+                                            .child(format!("{} · {} 首", world.id, world.charts.len())),
+                                    ),
+                            )
+                            .when(is_selected, |item| {
+                                item.child(icon("check", 12.0, theme::BLUE_TEXT))
+                            }),
+                    );
+                }
+            }
+
+            dropdown_wrap = dropdown_wrap.child(
+                deferred(
+                    div()
+                        .absolute()
+                        .top_full()
+                        .left_0()
+                        .right_0()
+                        .mt(ui(4.0))
+                        .child(list),
+                )
+                .with_priority(1),
             );
         }
+
+        let world_selector_row = div()
+            .flex()
+            .items_center()
+            .gap(ui(6.0))
+            .child(dropdown_wrap)
+            .child(
+                button(
+                    "build-world-add",
+                    Some("添加"),
+                    Some("plus"),
+                    ButtonStyle::Outline,
+                    true,
+                    cx.listener(|editor, _, window, cx| editor.open_add_world_dialog(window, cx)),
+                )
+                .h(ui(30.0))
+                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation()),
+            );
 
         // 封面行
         let cover_row = div()
@@ -1178,7 +1352,7 @@ impl Editor {
                                     .text_size(ui(11.5))
                                     .font_weight(FontWeight::MEDIUM)
                                     .text_color(rgb(theme::MUTED))
-                                    .child("所属世界"),
+                                    .child("世界"),
                             )
                             .child(
                                 div()
@@ -1201,7 +1375,7 @@ impl Editor {
                                     ),
                             ),
                     )
-                    .child(world_pills),
+                    .child(world_selector_row),
             )
             .child(cover_row)
             .child(audio_row)
@@ -1267,8 +1441,18 @@ impl Editor {
             .border_color(rgb(theme::DIVIDER))
             .bg(rgb(theme::CARD))
             .shadow_lg()
-            .overflow_hidden()
-            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|editor, _, _, cx| {
+                    if let Some(modal) = &mut editor.build_modal
+                        && modal.form.world_dropdown_open
+                    {
+                        modal.form.world_dropdown_open = false;
+                        cx.notify();
+                    }
+                    cx.stop_propagation();
+                }),
+            )
             .on_mouse_down(MouseButton::Right, |_, _, cx| cx.stop_propagation())
             .on_mouse_down(MouseButton::Middle, |_, _, cx| cx.stop_propagation())
             .on_scroll_wheel(|_, window, cx| {
@@ -1632,45 +1816,226 @@ impl Editor {
             stages_grid = stages_grid.child(row);
         }
 
-        // 实时日志终端
-        let log_height = if modal.log_expanded {
+        // 实时日志 / 完整产物检视区
+        let succeeded_summary = match &modal.phase {
+            BuildPhase::Succeeded(summary) => Some(summary),
+            _ => None,
+        };
+        let show_artifacts = succeeded_summary.is_some() && modal.result_tab == ResultTab::Artifacts;
+        let scan_t = modal.scan_t;
+        let stream_height = if show_artifacts {
+            if modal.log_expanded {
+                ui(380.0)
+            } else {
+                ui(260.0)
+            }
+        } else if modal.log_expanded {
             ui(172.0)
         } else {
             ui(98.0)
         };
-        let mut log_list = div()
-            .id("build-log-stream")
-            .track_scroll(&modal.log_scroll)
-            .h(log_height)
-            .overflow_y_scroll()
-            .px(ui(12.0))
-            .py(ui(8.0))
-            .font_family(theme::MONO)
-            .text_size(ui(10.5))
-            .line_height(ui(16.0))
-            .flex()
-            .flex_col()
-            .gap(ui(2.0));
-        for line in &modal.logs {
-            let color = match line.kind {
-                LogKind::Cmd => theme::BLUE_TEXT,
-                LogKind::Info => theme::MUTED,
-                LogKind::Ok => theme::GREEN,
-                LogKind::Err => theme::ERROR,
-            };
-            log_list = log_list.child(div().text_color(rgb(color)).child(line.text.clone()));
-        }
 
-        let scan_t = modal.scan_t;
-        let toggle_label = if modal.log_expanded {
-            "收起日志 ▴"
+        let header_left = if let Some(summary) = succeeded_summary {
+            let mut added_cnt = 0usize;
+            let mut modified_cnt = 0usize;
+            let mut removed_cnt = 0usize;
+            let mut unchanged_cnt = 0usize;
+            for artifact in &summary.artifacts {
+                match artifact.status {
+                    ArtifactStatus::Added => added_cnt += 1,
+                    ArtifactStatus::Modified => modified_cnt += 1,
+                    ArtifactStatus::Removed => removed_cnt += 1,
+                    ArtifactStatus::Unchanged => unchanged_cnt += 1,
+                }
+            }
+            div()
+                .flex()
+                .flex_1()
+                .min_w_0()
+                .items_center()
+                .gap(ui(6.0))
+                .child(inspect_tab_button(
+                    "build-tab-artifacts",
+                    format!("构建产物 ({})", summary.artifacts.len()),
+                    modal.result_tab == ResultTab::Artifacts,
+                    cx.listener(|editor, _, _, cx| {
+                        if let Some(modal) = &mut editor.build_modal {
+                            modal.result_tab = ResultTab::Artifacts;
+                            cx.notify();
+                        }
+                    }),
+                ))
+                .child(inspect_tab_button(
+                    "build-tab-logs",
+                    format!("构建日志 ({})", modal.logs.len()),
+                    modal.result_tab == ResultTab::Logs,
+                    cx.listener(|editor, _, _, cx| {
+                        if let Some(modal) = &mut editor.build_modal {
+                            modal.result_tab = ResultTab::Logs;
+                            cx.notify();
+                        }
+                    }),
+                ))
+                .when(show_artifacts, |bar| {
+                    bar.child(div().w(px(1.0)).h(ui(11.0)).bg(rgb(theme::BORDER)))
+                        .when(added_cnt > 0, |bar| {
+                            bar.child(count_chip(format!("+{added_cnt} 新增"), theme::GREEN))
+                        })
+                        .when(modified_cnt > 0, |bar| {
+                            bar.child(count_chip(format!("~{modified_cnt} 修改"), theme::BLUE_TEXT))
+                        })
+                        .when(removed_cnt > 0, |bar| {
+                            bar.child(count_chip(format!("-{removed_cnt} 删除"), theme::ERROR))
+                        })
+                        .when(unchanged_cnt > 0, |bar| {
+                            bar.child(count_chip(format!("{unchanged_cnt} 未改动"), theme::MUTED))
+                        })
+                })
         } else {
-            "展开日志 ▾"
+            div()
+                .flex()
+                .items_center()
+                .gap(ui(8.0))
+                .text_color(rgb(theme::MUTED))
+                .child("BUILD LOG")
+                .child(
+                    div()
+                        .px(ui(5.0))
+                        .py(ui(1.0))
+                        .rounded(ui(3.0))
+                        .bg(rgb(0x191920))
+                        .child(format!("{} lines", modal.logs.len())),
+                )
         };
-        let copy_label = if modal.copied_at.is_some() {
-            "已复制 ✓"
+
+        let header_right = if show_artifacts {
+            let changed_paths: Vec<String> = succeeded_summary
+                .into_iter()
+                .flat_map(|s| s.artifacts.iter())
+                .filter(|a| a.status != ArtifactStatus::Unchanged)
+                .map(|a| a.path.clone())
+                .collect();
+            let has_expanded = !modal.expanded_artifacts.is_empty();
+            let toggle_size_label = if modal.log_expanded {
+                "收起面板 ▴"
+            } else {
+                "放大面板 ▾"
+            };
+            div()
+                .flex()
+                .flex_shrink_0()
+                .items_center()
+                .gap(ui(10.0))
+                .when(!changed_paths.is_empty() || has_expanded, |right| {
+                    let expand_label = if has_expanded { "全部收起" } else { "展开变动" };
+                    right.child(
+                        div()
+                            .id("build-toggle-all-artifacts")
+                            .cursor_pointer()
+                            .text_color(rgb(theme::MUTED))
+                            .hover(|s| s.text_color(rgb(theme::BRIGHT)))
+                            .on_click(cx.listener(move |editor, _, _, cx| {
+                                if let Some(modal) = &mut editor.build_modal {
+                                    if !modal.expanded_artifacts.is_empty() {
+                                        modal.expanded_artifacts.clear();
+                                    } else {
+                                        modal.expanded_artifacts =
+                                            changed_paths.iter().cloned().collect();
+                                    }
+                                    cx.notify();
+                                }
+                            }))
+                            .child(expand_label),
+                    )
+                })
+                .child(
+                    div()
+                        .id("build-toggle-log")
+                        .cursor_pointer()
+                        .text_color(rgb(theme::MUTED))
+                        .hover(|s| s.text_color(rgb(theme::BRIGHT)))
+                        .on_click(cx.listener(|editor, _, _, cx| {
+                            if let Some(modal) = &mut editor.build_modal {
+                                modal.log_expanded = !modal.log_expanded;
+                                cx.notify();
+                            }
+                        }))
+                        .child(toggle_size_label),
+                )
         } else {
-            "复制日志"
+            let toggle_label = if modal.log_expanded {
+                "收起日志 ▴"
+            } else {
+                "展开日志 ▾"
+            };
+            let copy_label = if modal.copied_at.is_some() {
+                "已复制 ✓"
+            } else {
+                "复制日志"
+            };
+            div()
+                .flex()
+                .flex_shrink_0()
+                .items_center()
+                .gap(ui(10.0))
+                .child(
+                    div()
+                        .id("build-copy-log")
+                        .cursor_pointer()
+                        .text_color(rgb(theme::MUTED))
+                        .hover(|s| s.text_color(rgb(theme::BRIGHT)))
+                        .on_click(cx.listener(|editor, _, _, cx| {
+                            if let Some(modal) = &mut editor.build_modal {
+                                let text = modal.all_logs_text();
+                                cx.write_to_clipboard(ClipboardItem::new_string(text));
+                                modal.copied_at = Some(Instant::now());
+                                cx.notify();
+                            }
+                        }))
+                        .child(copy_label),
+                )
+                .child(
+                    div()
+                        .id("build-toggle-log")
+                        .cursor_pointer()
+                        .text_color(rgb(theme::MUTED))
+                        .hover(|s| s.text_color(rgb(theme::BRIGHT)))
+                        .on_click(cx.listener(|editor, _, _, cx| {
+                            if let Some(modal) = &mut editor.build_modal {
+                                modal.log_expanded = !modal.log_expanded;
+                                cx.notify();
+                            }
+                        }))
+                        .child(toggle_label),
+                )
+        };
+
+        let body_stream = if let (true, Some(summary)) = (show_artifacts, succeeded_summary) {
+            render_artifacts_view(summary, modal, stream_height, cx)
+        } else {
+            let mut log_list = div()
+                .id("build-log-stream")
+                .track_scroll(&modal.log_scroll)
+                .h(stream_height)
+                .overflow_y_scroll()
+                .px(ui(12.0))
+                .py(ui(8.0))
+                .font_family(theme::MONO)
+                .text_size(ui(10.5))
+                .line_height(ui(16.0))
+                .flex()
+                .flex_col()
+                .gap(ui(2.0));
+            for line in &modal.logs {
+                let color = match line.kind {
+                    LogKind::Cmd => theme::BLUE_TEXT,
+                    LogKind::Info => theme::MUTED,
+                    LogKind::Ok => theme::GREEN,
+                    LogKind::Err => theme::ERROR,
+                };
+                log_list = log_list.child(div().text_color(rgb(color)).child(line.text.clone()));
+            }
+            log_list
         };
 
         let terminal = div()
@@ -1711,66 +2076,17 @@ impl Editor {
                     .flex()
                     .items_center()
                     .justify_between()
+                    .gap(ui(8.0))
                     .px(ui(12.0))
                     .py(ui(6.0))
                     .border_b_1()
                     .border_color(rgb(BORDER_SOFT))
                     .font_family(theme::MONO)
                     .text_size(ui(10.0))
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap(ui(8.0))
-                            .text_color(rgb(theme::MUTED))
-                            .child("BUILD LOG")
-                            .child(
-                                div()
-                                    .px(ui(5.0))
-                                    .py(ui(1.0))
-                                    .rounded(ui(3.0))
-                                    .bg(rgb(0x191920))
-                                    .child(format!("{} lines", modal.logs.len())),
-                            ),
-                    )
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap(ui(10.0))
-                            .child(
-                                div()
-                                    .id("build-copy-log")
-                                    .cursor_pointer()
-                                    .text_color(rgb(theme::MUTED))
-                                    .hover(|s| s.text_color(rgb(theme::BRIGHT)))
-                                    .on_click(cx.listener(|editor, _, _, cx| {
-                                        if let Some(modal) = &mut editor.build_modal {
-                                            let text = modal.all_logs_text();
-                                            cx.write_to_clipboard(ClipboardItem::new_string(text));
-                                            modal.copied_at = Some(Instant::now());
-                                            cx.notify();
-                                        }
-                                    }))
-                                    .child(copy_label),
-                            )
-                            .child(
-                                div()
-                                    .id("build-toggle-log")
-                                    .cursor_pointer()
-                                    .text_color(rgb(theme::MUTED))
-                                    .hover(|s| s.text_color(rgb(theme::BRIGHT)))
-                                    .on_click(cx.listener(|editor, _, _, cx| {
-                                        if let Some(modal) = &mut editor.build_modal {
-                                            modal.log_expanded = !modal.log_expanded;
-                                            cx.notify();
-                                        }
-                                    }))
-                                    .child(toggle_label),
-                            ),
-                    ),
+                    .child(header_left)
+                    .child(header_right),
             )
-            .child(log_list);
+            .child(body_stream);
 
         // 底部状态与动作条
         let footer = match &modal.phase {
@@ -1907,9 +2223,10 @@ impl Editor {
             BuildPhase::Configure => div(),
         };
 
+        let panel_width = if is_ok { scaled(760.0) } else { scaled(640.0) };
         div()
             .id("build-progress-panel")
-            .w(px(scaled(640.0)))
+            .w(px(panel_width))
             .max_w_full()
             .flex()
             .flex_col()
@@ -2125,4 +2442,541 @@ fn lerp_rgb(a: u32, b: u32, t: f32) -> u32 {
         (ca + (cb - ca) * t).round().clamp(0.0, 255.0) as u32
     };
     (ch(16) << 16) | (ch(8) << 8) | ch(0)
+}
+
+fn inspect_tab_button(
+    id: &'static str,
+    label: String,
+    active: bool,
+    on_click: impl Fn(&gpui::ClickEvent, &mut Window, &mut App) + 'static,
+) -> Stateful<Div> {
+    div()
+        .id(id)
+        .px(ui(8.0))
+        .py(ui(2.5))
+        .rounded(ui(4.0))
+        .cursor_pointer()
+        .bg(if active {
+            tone(theme::BLUE, 0.20)
+        } else {
+            gpui::transparent_black()
+        })
+        .border_1()
+        .border_color(if active {
+            tone(theme::BLUE, 0.45)
+        } else {
+            gpui::transparent_black()
+        })
+        .text_color(rgb(if active { theme::BRIGHT } else { theme::MUTED }))
+        .hover(move |s| {
+            s.bg(if active {
+                tone(theme::BLUE, 0.28)
+            } else {
+                rgb(theme::HOVER).into()
+            })
+        })
+        .on_click(on_click)
+        .child(label)
+}
+
+fn count_chip(label: String, color: u32) -> Div {
+    div()
+        .px(ui(6.0))
+        .py(ui(1.5))
+        .rounded(ui(3.0))
+        .bg(tone(color, 0.13))
+        .text_size(ui(9.5))
+        .text_color(rgb(color))
+        .child(label)
+}
+
+fn render_artifacts_view(
+    summary: &BuildSummary,
+    modal: &BuildModal,
+    height: Pixels,
+    cx: &mut Context<Editor>,
+) -> Stateful<Div> {
+    let mut list = div()
+        .id("build-artifacts-list")
+        .track_scroll(&modal.artifact_scroll)
+        .h(height)
+        .overflow_y_scroll()
+        .p(ui(8.0))
+        .flex()
+        .flex_col()
+        .gap(ui(5.0));
+
+    if summary.artifacts.is_empty() {
+        return list.child(
+            div()
+                .px(ui(10.0))
+                .py(ui(16.0))
+                .text_size(ui(11.5))
+                .text_color(rgb(theme::MUTED))
+                .child("本次构建未产生文件产物"),
+        );
+    }
+
+    for (idx, artifact) in summary.artifacts.iter().enumerate() {
+        let expanded = modal.expanded_artifacts.contains(&artifact.path);
+        let toggle_path = artifact.path.clone();
+
+        let (status_label, status_color) = match artifact.status {
+            ArtifactStatus::Added => ("新增", theme::GREEN),
+            ArtifactStatus::Modified => ("修改", theme::BLUE_TEXT),
+            ArtifactStatus::Removed => ("删除", theme::ERROR),
+            ArtifactStatus::Unchanged => ("未改动", theme::MUTED),
+        };
+
+        let (dir_part, file_part) = match artifact.path.rsplit_once('/') {
+            Some((dir, file)) => (format!("{dir}/"), file.to_owned()),
+            None => (String::new(), artifact.path.clone()),
+        };
+
+        let right_summary = match &artifact.detail {
+            ArtifactDetail::TextDiff {
+                added_lines,
+                removed_lines,
+                ..
+            } => {
+                let mut row = div()
+                    .flex()
+                    .flex_shrink_0()
+                    .items_center()
+                    .gap(ui(6.0))
+                    .font_family(theme::MONO)
+                    .text_size(ui(10.0));
+                if *added_lines > 0 {
+                    row = row.child(div().text_color(rgb(theme::GREEN)).child(format!("+{added_lines}")));
+                }
+                if *removed_lines > 0 {
+                    row = row.child(div().text_color(rgb(theme::ERROR)).child(format!("-{removed_lines}")));
+                }
+                if let Some(size) = artifact.new_size.or(artifact.old_size) {
+                    row = row.child(div().text_color(rgb(MUTED_DIM)).child(format_bytes(size)));
+                }
+                row
+            }
+            ArtifactDetail::TextPreview { total_lines, .. } => {
+                let size_txt = artifact
+                    .new_size
+                    .map(format_bytes)
+                    .unwrap_or_default();
+                div()
+                    .flex()
+                    .flex_shrink_0()
+                    .items_center()
+                    .gap(ui(6.0))
+                    .font_family(theme::MONO)
+                    .text_size(ui(10.0))
+                    .text_color(rgb(MUTED_DIM))
+                    .child(format!("无改动 · {total_lines} 行 · {size_txt}"))
+            }
+            ArtifactDetail::Binary {
+                old_size,
+                new_size,
+                old_dimensions,
+                new_dimensions,
+                ..
+            } => {
+                let size_text = match (old_size, new_size) {
+                    (Some(old), Some(new)) if old == new => {
+                        if artifact.status == ArtifactStatus::Unchanged {
+                            format!("{} · 字节一致", format_bytes(*new))
+                        } else {
+                            format!("{} → {} (同大小)", format_bytes(*old), format_bytes(*new))
+                        }
+                    }
+                    (Some(old), Some(new)) => {
+                        format!("{} → {}", format_bytes(*old), format_bytes(*new))
+                    }
+                    (None, Some(new)) => format!("+{}", format_bytes(*new)),
+                    (Some(old), None) => format!("-{}", format_bytes(*old)),
+                    (None, None) => String::new(),
+                };
+                let dim_text = new_dimensions
+                    .or(*old_dimensions)
+                    .map(|(w, h)| format!("{w}×{h}"));
+                div()
+                    .flex()
+                    .flex_shrink_0()
+                    .items_center()
+                    .gap(ui(6.0))
+                    .font_family(theme::MONO)
+                    .text_size(ui(10.0))
+                    .text_color(rgb(if artifact.status == ArtifactStatus::Unchanged {
+                        MUTED_DIM
+                    } else {
+                        theme::MUTED
+                    }))
+                    .when_some(dim_text, |row, d| row.child(d))
+                    .child(size_text)
+            }
+        };
+
+        let header_row = div()
+            .id(("build-artifact-row", idx))
+            .flex()
+            .items_center()
+            .justify_between()
+            .gap(ui(8.0))
+            .px(ui(9.0))
+            .py(ui(6.0))
+            .cursor_pointer()
+            .hover(|s| s.bg(rgb(theme::HOVER)))
+            .on_click(cx.listener(move |editor, _, _, cx| {
+                if let Some(modal) = &mut editor.build_modal {
+                    if !modal.expanded_artifacts.remove(&toggle_path) {
+                        modal.expanded_artifacts.insert(toggle_path.clone());
+                    }
+                    cx.notify();
+                }
+            }))
+            .child(
+                div()
+                    .flex()
+                    .flex_1()
+                    .min_w_0()
+                    .items_center()
+                    .gap(ui(6.0))
+                    .child(
+                        icon("chevron-down", 10.5, theme::MUTED).when(!expanded, |chevron| {
+                            chevron.with_transformation(Transformation::rotate(radians(-FRAC_PI_2)))
+                        }),
+                    )
+                    .child(
+                        div()
+                            .flex_shrink_0()
+                            .px(ui(5.5))
+                            .py(ui(1.0))
+                            .rounded(ui(3.0))
+                            .bg(tone(status_color, 0.16))
+                            .text_size(ui(9.5))
+                            .font_weight(FontWeight::MEDIUM)
+                            .text_color(rgb(status_color))
+                            .child(status_label),
+                    )
+                    .child(
+                        div()
+                            .flex_shrink_0()
+                            .px(ui(5.0))
+                            .py(ui(1.0))
+                            .rounded(ui(3.0))
+                            .bg(rgb(0x191920))
+                            .text_size(ui(9.5))
+                            .text_color(rgb(theme::MUTED))
+                            .child(artifact.category),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .flex_1()
+                            .min_w_0()
+                            .items_baseline()
+                            .truncate()
+                            .font_family(theme::MONO)
+                            .text_size(ui(10.5))
+                            .when(!dir_part.is_empty(), |p| {
+                                p.child(div().text_color(rgb(MUTED_DIM)).child(dir_part))
+                            })
+                            .child(
+                                div()
+                                    .font_weight(FontWeight::MEDIUM)
+                                    .text_color(rgb(theme::BRIGHT))
+                                    .child(file_part),
+                            ),
+                    ),
+            )
+            .child(right_summary);
+
+        let card = div()
+            .rounded(px(theme::RADIUS))
+            .border_1()
+            .border_color(if expanded {
+                tone(status_color, 0.35)
+            } else {
+                rgb(BORDER_SOFT).into()
+            })
+            .bg(rgb(CMD_BG))
+            .overflow_hidden()
+            .child(header_row)
+            .when(expanded, |card| {
+                card.child(
+                    div()
+                        .border_t_1()
+                        .border_color(rgb(BORDER_SOFT))
+                        .bg(rgb(theme::CANVAS))
+                        .child(render_artifact_detail(idx, artifact)),
+                )
+            });
+
+        list = list.child(card);
+    }
+
+    list
+}
+
+fn render_artifact_detail(idx: usize, artifact: &BuildArtifact) -> Div {
+    match &artifact.detail {
+        ArtifactDetail::TextDiff {
+            lines,
+            total_lines,
+            truncated_lines,
+            ..
+        } => {
+            if lines.is_empty() {
+                return div()
+                    .px(ui(10.0))
+                    .py(ui(8.0))
+                    .font_family(theme::MONO)
+                    .text_size(ui(10.5))
+                    .text_color(rgb(theme::MUTED))
+                    .child(format!("文本无行内容（共 {total_lines} 行）"));
+            }
+            let mut block = div()
+                .id(("build-artifact-diff", idx))
+                .max_h(ui(240.0))
+                .overflow_scroll()
+                .py(ui(4.0))
+                .font_family(theme::MONO)
+                .text_size(ui(10.0))
+                .line_height(ui(15.5))
+                .flex()
+                .flex_col();
+
+            for line in lines {
+                let (bg, fg, prefix) = match line.kind {
+                    DiffLineKind::Hunk => (tone(theme::BLUE, 0.14), theme::BLUE_TEXT, "@"),
+                    DiffLineKind::Added => (tone(theme::GREEN, 0.12), theme::GREEN, "+"),
+                    DiffLineKind::Removed => (tone(theme::ERROR, 0.12), theme::ERROR, "-"),
+                    DiffLineKind::Context => (gpui::transparent_black(), theme::TEXT, " "),
+                    DiffLineKind::Note => (tone(theme::WHITE, 0.04), theme::MUTED, " "),
+                };
+                let old_no = line
+                    .old_line
+                    .map_or_else(|| "    ".to_owned(), |n| format!("{n:>4}"));
+                let new_no = line
+                    .new_line
+                    .map_or_else(|| "    ".to_owned(), |n| format!("{n:>4}"));
+
+                let row = if matches!(line.kind, DiffLineKind::Hunk | DiffLineKind::Note) {
+                    div()
+                        .min_w_full()
+                        .whitespace_nowrap()
+                        .px(ui(10.0))
+                        .py(ui(1.5))
+                        .bg(bg)
+                        .text_color(rgb(fg))
+                        .child(line.text.clone())
+                } else {
+                    div()
+                        .min_w_full()
+                        .whitespace_nowrap()
+                        .flex()
+                        .items_center()
+                        .px(ui(8.0))
+                        .bg(bg)
+                        .child(
+                            div()
+                                .flex_shrink_0()
+                                .w(ui(34.0))
+                                .text_color(rgb(MUTED_DIM))
+                                .child(old_no),
+                        )
+                        .child(
+                            div()
+                                .flex_shrink_0()
+                                .w(ui(34.0))
+                                .text_color(rgb(MUTED_DIM))
+                                .child(new_no),
+                        )
+                        .child(
+                            div()
+                                .flex_shrink_0()
+                                .w(ui(14.0))
+                                .text_color(rgb(fg))
+                                .child(prefix),
+                        )
+                        .child(div().text_color(rgb(fg)).child(line.text.clone()))
+                };
+                block = block.child(row);
+            }
+            let _ = truncated_lines;
+            div().child(block)
+        }
+        ArtifactDetail::TextPreview {
+            total_lines,
+            lines,
+            truncated_lines,
+        } => {
+            let size_label = artifact
+                .new_size
+                .map(format_bytes)
+                .unwrap_or_else(|| "0 B".to_owned());
+            let mut block = div()
+                .id(("build-artifact-preview", idx))
+                .max_h(ui(180.0))
+                .overflow_scroll()
+                .py(ui(4.0))
+                .font_family(theme::MONO)
+                .text_size(ui(10.0))
+                .line_height(ui(15.5))
+                .flex()
+                .flex_col();
+
+            for (i, line) in lines.iter().enumerate() {
+                block = block.child(
+                    div()
+                        .min_w_full()
+                        .whitespace_nowrap()
+                        .flex()
+                        .items_center()
+                        .px(ui(8.0))
+                        .child(
+                            div()
+                                .flex_shrink_0()
+                                .w(ui(36.0))
+                                .text_color(rgb(MUTED_DIM))
+                                .child(format!("{:>4}", i + 1)),
+                        )
+                        .child(div().text_color(rgb(theme::TEXT)).child(line.clone())),
+                );
+            }
+            if *truncated_lines > 0 {
+                block = block.child(
+                    div()
+                        .px(ui(10.0))
+                        .py(ui(2.0))
+                        .text_color(rgb(MUTED_DIM))
+                        .child(format!("... 已省略剩余 {truncated_lines} 行 ...")),
+                );
+            }
+
+            div()
+                .flex()
+                .flex_col()
+                .child(
+                    div()
+                        .px(ui(10.0))
+                        .py(ui(5.0))
+                        .border_b_1()
+                        .border_color(rgb(BORDER_SOFT))
+                        .font_family(theme::MONO)
+                        .text_size(ui(10.0))
+                        .text_color(rgb(theme::MUTED))
+                        .child(format!(
+                            "内容与原文件完全一致 · 共 {total_lines} 行 · {size_label}"
+                        )),
+                )
+                .child(block)
+        }
+        ArtifactDetail::Binary {
+            old_size,
+            new_size,
+            old_sha256,
+            new_sha256,
+            old_dimensions,
+            new_dimensions,
+        } => {
+            if artifact.status == ArtifactStatus::Unchanged {
+                let mut parts = Vec::new();
+                if let Some(size) = new_size {
+                    parts.push(format!("大小 {}", format_bytes(*size)));
+                }
+                if let Some((w, h)) = new_dimensions {
+                    parts.push(format!("尺寸 {w}×{h}"));
+                }
+                if let Some(hash) = new_sha256 {
+                    parts.push(format!("SHA-256 #{hash}"));
+                }
+                return div()
+                    .px(ui(10.0))
+                    .py(ui(8.0))
+                    .font_family(theme::MONO)
+                    .text_size(ui(10.5))
+                    .text_color(rgb(theme::MUTED))
+                    .child(format!("二进制字节完全一致 · {}", parts.join(" · ")));
+            }
+
+            let format_meta = |size_opt: Option<u64>,
+                               dim_opt: Option<(u32, u32)>,
+                               hash_opt: Option<&str>| {
+                let mut items = Vec::new();
+                if let Some(size) = size_opt {
+                    items.push(format!("大小 {}", format_bytes(size)));
+                }
+                if let Some((w, h)) = dim_opt {
+                    items.push(format!("尺寸 {w}×{h}"));
+                }
+                if let Some(hash) = hash_opt {
+                    items.push(format!("SHA-256 #{hash}"));
+                }
+                items.join(" · ")
+            };
+
+            let delta_note = match (*old_size, *new_size) {
+                (Some(old), Some(new)) => {
+                    let delta = new as i64 - old as i64;
+                    let sign = if delta >= 0 { "+" } else { "-" };
+                    Some(format!(
+                        "@@ 二进制文件变更 · 体积变化 {sign}{} @@",
+                        format_bytes(delta.unsigned_abs())
+                    ))
+                }
+                (None, Some(new)) => Some(format!(
+                    "@@ 新增二进制文件 · 体积 {} @@",
+                    format_bytes(new)
+                )),
+                (Some(old), None) => Some(format!(
+                    "@@ 已清理二进制文件 · 原体积 {} @@",
+                    format_bytes(old)
+                )),
+                (None, None) => None,
+            };
+
+            div()
+                .flex()
+                .flex_col()
+                .py(ui(4.0))
+                .font_family(theme::MONO)
+                .text_size(ui(10.0))
+                .line_height(ui(16.0))
+                .when_some(delta_note, |block, note| {
+                    block.child(
+                        div()
+                            .px(ui(10.0))
+                            .py(ui(1.5))
+                            .bg(tone(theme::BLUE, 0.14))
+                            .text_color(rgb(theme::BLUE_TEXT))
+                            .child(note),
+                    )
+                })
+                .when(old_size.is_some() || old_sha256.is_some(), |block| {
+                    block.child(
+                        div()
+                            .px(ui(10.0))
+                            .py(ui(1.5))
+                            .bg(tone(theme::ERROR, 0.12))
+                            .text_color(rgb(theme::ERROR))
+                            .child(format!(
+                                "- 旧: {}",
+                                format_meta(*old_size, *old_dimensions, old_sha256.as_deref())
+                            )),
+                    )
+                })
+                .when(new_size.is_some() || new_sha256.is_some(), |block| {
+                    block.child(
+                        div()
+                            .px(ui(10.0))
+                            .py(ui(1.5))
+                            .bg(tone(theme::GREEN, 0.12))
+                            .text_color(rgb(theme::GREEN))
+                            .child(format!(
+                                "+ 新: {}",
+                                format_meta(*new_size, *new_dimensions, new_sha256.as_deref())
+                            )),
+                    )
+                })
+        }
+    }
 }

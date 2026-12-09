@@ -1,5 +1,6 @@
 pub mod assets;
 pub mod audio;
+pub mod diff;
 pub mod font;
 pub mod model;
 pub mod py_literal;
@@ -16,6 +17,7 @@ use serde_json::{Map, Value, json};
 use tempfile::Builder as TempDirBuilder;
 
 use crate::project::EmbeddedAudio;
+pub use diff::{ArtifactDetail, ArtifactStatus, BuildArtifact, DiffLineKind};
 use model::{
     BACKGROUND_TIME_STEPS, CHART_SOUND_PREFIX, Chart, TRACK_CHART_BASE, parse_start_map_layout,
     validate_camera_track,
@@ -115,6 +117,7 @@ pub struct BuildSummary {
     pub reused_clips: usize,
     pub removed_clips: usize,
     pub written_files: usize,
+    pub artifacts: Vec<BuildArtifact>,
 }
 
 #[derive(Clone, Debug)]
@@ -1115,6 +1118,13 @@ pub fn run_build(request: BuildRequest, mut emit: impl FnMut(BuildEvent)) -> Res
         });
         error
     })?;
+    staged_files.sort();
+    let mut artifacts = Vec::with_capacity(staged_files.len());
+    for rel in &staged_files {
+        let src = stage_root.join(rel);
+        let dst = repo_root.join(rel);
+        artifacts.push(diff::inspect_staged_artifact(rel, &dst, &src));
+    }
     for rel in &staged_files {
         let src = stage_root.join(rel);
         let dst = repo_root.join(rel);
@@ -1137,15 +1147,21 @@ pub fn run_build(request: BuildRequest, mut emit: impl FnMut(BuildEvent)) -> Res
             && !floor.is_empty()
             && floor.bytes().all(|b| b.is_ascii_digit())
         {
-            let obsolete = rp_root
+            let obsolete_rel = PathBuf::from("src/rp")
                 .join(audio::SOUND_DIR_REL)
                 .join(chart_id)
                 .join(format!("{floor}.ogg"));
-            if obsolete.is_file() && fs::remove_file(&obsolete).is_ok() {
-                removed_clips += 1;
+            let obsolete = repo_root.join(&obsolete_rel);
+            if obsolete.is_file() {
+                let removed = diff::inspect_removed_artifact(&obsolete_rel, &obsolete);
+                if fs::remove_file(&obsolete).is_ok() {
+                    removed_clips += 1;
+                    artifacts.push(removed);
+                }
             }
         }
     }
+    diff::sort_artifacts(&mut artifacts);
 
     // 如果当前以发布版独立目录运行，同步内置 resources/ 缓存。
     let _ = crate::resources::sync_bundled_resources_on_startup();
@@ -1173,6 +1189,7 @@ pub fn run_build(request: BuildRequest, mut emit: impl FnMut(BuildEvent)) -> Res
         reused_clips,
         removed_clips,
         written_files: staged_files.len(),
+        artifacts,
     };
     emit(BuildEvent::Finished(summary.clone()));
     Ok(summary)
@@ -1384,5 +1401,35 @@ WORLDS = (
             fs::read_to_string(fake_repo.join("src/bp/adrb_scripts/lib/charts/demo_build.py"))
                 .unwrap();
         assert!(demo_py.contains("'background': (\"demo_bg\", 6.0),"));
+
+        let demo_art = summary
+            .artifacts
+            .iter()
+            .find(|a| a.path == "src/bp/adrb_scripts/lib/charts/demo_build.py")
+            .expect("demo_build.py artifact");
+        assert_eq!(demo_art.status, super::ArtifactStatus::Added);
+        assert!(matches!(demo_art.detail, super::ArtifactDetail::TextDiff { .. }));
+
+        let worlds_art = summary
+            .artifacts
+            .iter()
+            .find(|a| a.path == "src/bp/adrb_scripts/common/worlds.py")
+            .expect("worlds.py artifact");
+        assert_eq!(worlds_art.status, super::ArtifactStatus::Modified);
+        match &worlds_art.detail {
+            super::ArtifactDetail::TextDiff { lines, .. } => {
+                assert!(lines.iter().any(|l| {
+                    l.kind == super::DiffLineKind::Added && l.text.contains("demo_build")
+                }));
+            }
+            other => panic!("unexpected worlds.py detail: {other:?}"),
+        }
+
+        let track_art = summary
+            .artifacts
+            .iter()
+            .find(|a| a.path == "src/rp/textures/entity/adrb/track_data.png")
+            .expect("track_data.png artifact");
+        assert!(matches!(track_art.detail, super::ArtifactDetail::Binary { .. }));
     }
 }
