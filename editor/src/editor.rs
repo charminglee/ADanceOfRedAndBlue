@@ -18,7 +18,7 @@ use crate::{
     board::{self, Camera, DIRECTIONS},
     chart::{self, Chart},
     convert,
-    project::{AdrbProject, EmbeddedAudio, ProjectMetadata},
+    project::{AdrbProject, EmbeddedAudio, EmbeddedCover, ProjectMetadata},
     timeline::TimelineView,
 };
 
@@ -182,6 +182,7 @@ enum Job {
     Edit,
     Save,
     Audio,
+    Cover,
     Shader,
 }
 
@@ -189,6 +190,7 @@ pub(crate) struct LoadedProject {
     pub(crate) chart: Chart,
     pub(crate) metadata: ProjectMetadata,
     pub(crate) audio: Option<EmbeddedAudio>,
+    pub(crate) cover: Option<EmbeddedCover>,
     pub(crate) shader: Option<String>,
     pub(crate) shader_result: Result<Option<String>, String>,
     pub(crate) tracks: Vec<Track>,
@@ -240,6 +242,7 @@ pub struct Editor {
     chart: Option<Chart>,
     project_meta: ProjectMetadata,
     project_audio: Option<EmbeddedAudio>,
+    project_cover: Option<EmbeddedCover>,
     project_dirty: bool,
     suggested_save_dir: Option<PathBuf>,
     suggested_save_stem: Option<String>,
@@ -388,6 +391,7 @@ impl Editor {
             chart: None,
             project_meta: ProjectMetadata::new_blank(),
             project_audio: None,
+            project_cover: None,
             project_dirty: false,
             suggested_save_dir: None,
             suggested_save_stem: None,
@@ -1093,6 +1097,82 @@ impl Editor {
         cx.notify();
     }
 
+    pub(super) fn import_cover_dialog(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.chart.is_none() || self.job.is_some() || self.is_reloading() {
+            return;
+        }
+        self.job = Some(Job::Cover);
+        let picker = cx.prompt_for_paths(picker_options("选择选曲封面图片（.png）"));
+        let editor = cx.weak_entity();
+        window
+            .spawn(cx, async move |cx| {
+                let picked = picked_paths(picker.await.ok())
+                    .map(|paths| paths.and_then(|items| items.into_iter().next()));
+                let _ = cx.update(|_, app| {
+                    let _ = editor.update(app, |editor, cx| {
+                        editor.job = None;
+                        match picked {
+                            Ok(Some(path)) => editor.import_cover_path(path, cx),
+                            Ok(None) => (),
+                            Err(error) => editor.set_error(format!("选择封面图片失败 · {error}")),
+                        }
+                        cx.notify();
+                    });
+                });
+            })
+            .detach();
+        cx.notify();
+    }
+
+    pub(super) fn import_cover_path(&mut self, path: PathBuf, cx: &mut Context<Self>) {
+        if self.chart.is_none() || self.job.is_some() || self.is_reloading() {
+            return;
+        }
+        self.job = Some(Job::Cover);
+        let background = cx.background_executor().clone();
+        let editor = cx.weak_entity();
+        cx.spawn(async move |_, cx| {
+            let result = background
+                .spawn(async move { EmbeddedCover::from_file(&path) })
+                .await;
+            let _ = editor.update(cx, |editor, cx| {
+                editor.job = None;
+                match result {
+                    Ok(embedded) => {
+                        editor.project_meta.cover = Some(embedded.meta.clone());
+                        editor.project_meta.touch();
+                        editor.project_cover = Some(embedded);
+                        editor.project_dirty = true;
+                        editor.sync_dirty();
+                        editor.saved = None;
+                        editor.clear_message();
+                    }
+                    Err(error) => editor.set_error(format!("导入封面失败 · {error}")),
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+        cx.notify();
+    }
+
+    pub(super) fn remove_cover(&mut self, cx: &mut Context<Self>) {
+        if self.chart.is_none() || self.job.is_some() || self.is_reloading() {
+            return;
+        }
+        if self.project_cover.is_none() && self.project_meta.cover.is_none() {
+            return;
+        }
+        self.project_cover = None;
+        self.project_meta.cover = None;
+        self.project_meta.touch();
+        self.project_dirty = true;
+        self.sync_dirty();
+        self.saved = None;
+        self.clear_message();
+        cx.notify();
+    }
+
     pub fn confirm_close(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
         if self.job.is_some() || self.is_build_running() {
             return false;
@@ -1110,6 +1190,15 @@ impl Editor {
                 self.import_audio_path(path, cx);
             } else {
                 self.set_error("请先新建或打开谱面，再拖入音频文件");
+                cx.notify();
+            }
+            return;
+        }
+        if chart::is_cover_file(&path) {
+            if self.chart.is_some() {
+                self.import_cover_path(path, cx);
+            } else {
+                self.set_error("请先新建或打开谱面，再拖入封面图片");
                 cx.notify();
             }
             return;
@@ -1280,6 +1369,7 @@ impl Editor {
             }
         }
         self.project_audio = loaded.audio;
+        self.project_cover = loaded.cover;
         self.suggested_save_dir = loaded.suggested_dir;
         self.suggested_save_stem = loaded.suggested_stem;
         self.camera = Camera {
@@ -1387,6 +1477,7 @@ impl Editor {
                             chart.title = project.metadata.display_title(&chart.title).to_owned();
                             let metadata = project.metadata;
                             let audio = project.audio;
+                            let cover = project.cover;
                             let shader = project.shader;
                             let loaded = background
                                 .spawn(async move {
@@ -1405,6 +1496,7 @@ impl Editor {
                                         chart,
                                         metadata,
                                         audio,
+                                        cover,
                                         shader,
                                         shader_result,
                                         tracks,
@@ -1440,6 +1532,7 @@ impl Editor {
                                         chart,
                                         metadata,
                                         audio,
+                                        cover: None,
                                         shader: None,
                                         shader_result,
                                         tracks,
@@ -1479,6 +1572,7 @@ impl Editor {
                                     chart,
                                     metadata,
                                     audio,
+                                    cover: None,
                                     shader: None,
                                     shader_result,
                                     tracks,
@@ -1503,6 +1597,7 @@ impl Editor {
                             chart,
                             metadata: ProjectMetadata::new_blank(),
                             audio: None,
+                            cover: None,
                             shader: None,
                             shader_result,
                             tracks: Vec::new(),
@@ -1663,6 +1758,7 @@ impl Editor {
         let source = chart.source.clone();
         let metadata = self.project_meta.clone();
         let audio = self.project_audio.clone();
+        let cover = self.project_cover.clone();
         let shader_text = self.shader_editor.read(cx).text().to_owned();
         let shader = (!shader_text.trim().is_empty()).then_some(shader_text);
         let background = cx.background_executor().clone();
@@ -1687,6 +1783,7 @@ impl Editor {
                             metadata,
                             chart: source,
                             audio,
+                            cover,
                             shader,
                         };
                         background

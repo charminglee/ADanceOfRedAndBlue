@@ -1597,6 +1597,10 @@ impl Editor {
                         }
                         None => ("未嵌入".to_owned(), "—".to_owned(), false),
                     };
+                    let (cover_name, has_cover) = match &self.project_meta.cover {
+                        Some(cover) => (cover.filename.clone(), true),
+                        None => ("未嵌入".to_owned(), false),
+                    };
                     project_card = project_card
                         .child(meta("曲名", song_title, false))
                         .child(meta("曲师", artist.to_owned(), false))
@@ -1605,6 +1609,7 @@ impl Editor {
                         .child(meta("世界", world_label, false))
                         .child(meta("原曲", audio_name, has_audio))
                         .child(meta("音频大小", audio_size, has_audio))
+                        .child(meta("封面", cover_name, has_cover))
                         .child(
                             div()
                                 .mt(ui(2.0))
@@ -1636,7 +1641,8 @@ impl Editor {
                         .child(meta("谱师", "—", false))
                         .child(meta("难度", "—", false))
                         .child(meta("世界", "—", false))
-                        .child(meta("原曲", "—", false));
+                        .child(meta("原曲", "—", false))
+                        .child(meta("封面", "—", false));
                 }
                 project_card
             }

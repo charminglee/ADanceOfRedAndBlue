@@ -15,7 +15,7 @@ use crate::{
     chart::{self, Chart, Step},
     mcp::McpState,
     preview::Preview,
-    project::{AdrbProject, EmbeddedAudio, ProjectMetadata},
+    project::{AdrbProject, EmbeddedAudio, EmbeddedCover, ProjectMetadata},
 };
 
 pub(crate) struct ProjectSaveSnapshot {
@@ -408,6 +408,7 @@ impl Editor {
                 metadata: self.project_meta.clone(),
                 chart: chart.source.clone(),
                 audio: self.project_audio.clone(),
+                cover: self.project_cover.clone(),
                 shader,
             },
         })
@@ -476,6 +477,25 @@ impl Editor {
         let duration = self.duration();
         self.time = self.time.min(duration);
         self.wave_view.reset(duration);
+        self.project_dirty = true;
+        self.sync_dirty();
+        self.saved = None;
+        self.clear_message();
+        cx.notify();
+        Ok(())
+    }
+
+    pub(crate) fn mcp_apply_cover(
+        &mut self,
+        embedded: Option<EmbeddedCover>,
+        cx: &mut Context<Self>,
+    ) -> Result<(), String> {
+        if self.chart.is_none() {
+            return Err("当前尚未打开任何谱面工程".into());
+        }
+        self.project_meta.cover = embedded.as_ref().map(|c| c.meta.clone());
+        self.project_meta.touch();
+        self.project_cover = embedded;
         self.project_dirty = true;
         self.sync_dirty();
         self.saved = None;
@@ -601,6 +621,7 @@ pub(crate) fn build_loaded_project_for_audio(
     chart: Chart,
     metadata: ProjectMetadata,
     audio: Option<EmbeddedAudio>,
+    cover: Option<EmbeddedCover>,
     shader: Option<String>,
     shader_result: Result<Option<String>, String>,
     saved: bool,
@@ -623,6 +644,7 @@ pub(crate) fn build_loaded_project_for_audio(
         chart,
         metadata,
         audio,
+        cover,
         shader,
         shader_result,
         tracks,
@@ -650,6 +672,7 @@ pub(crate) fn build_loaded_project_for_external_song(
         chart,
         metadata,
         audio,
+        cover: None,
         shader: None,
         shader_result,
         tracks,

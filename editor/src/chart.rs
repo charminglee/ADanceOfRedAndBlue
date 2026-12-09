@@ -365,9 +365,16 @@ pub fn is_audio_file(path: &Path) -> bool {
     })
 }
 
+pub fn is_cover_file(path: &Path) -> bool {
+    path.extension()
+        .and_then(|ext| ext.to_str())
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("png"))
+}
+
 pub fn accepts_drop(path: &Path) -> bool {
     is_adrb_project(path)
         || is_audio_file(path)
+        || is_cover_file(path)
         || path.extension().and_then(|ext| ext.to_str()).is_some_and(|ext| {
             ext.eq_ignore_ascii_case("adofai")
                 || ext.eq_ignore_ascii_case("json")

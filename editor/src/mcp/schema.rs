@@ -463,7 +463,7 @@ fn tool(name: &str, description: &str, input_schema: Value) -> Value {
     })
 }
 
-/// 返回全部 30 个 MCP Tools 的定义列表。
+/// 返回全部 31 个 MCP Tools 的定义列表。
 pub fn tool_definitions() -> Value {
     json!([
         // 一、工程与会话管理
@@ -493,7 +493,7 @@ pub fn tool_definitions() -> Value {
         ),
         tool(
             "save_project",
-            "将当前编辑器工程保存为 .adrb 文件（含元数据、谱面、内嵌音频与背景着色器）。",
+            "将当前编辑器工程保存为 .adrb 文件（含元数据、谱面、内嵌音频、内嵌封面与背景着色器）。",
             json!({
                 "type": "object",
                 "properties": {
@@ -503,7 +503,7 @@ pub fn tool_definitions() -> Value {
         ),
         tool(
             "get_project_summary",
-            "获取当前工程的完整状态摘要（路径、脏状态、元数据、砖数、时长、检查点、乐段、音频/分轨与着色器状态）。",
+            "获取当前工程的完整状态摘要（路径、脏状态、元数据含音频与封面、砖数、时长、检查点、乐段、音频/分轨与着色器状态）。",
             json!({ "type": "object", "properties": {} })
         ),
         tool(
@@ -561,6 +561,18 @@ pub fn tool_definitions() -> Value {
                 "properties": {
                     "action": { "type": "string", "enum": ["import", "remove"] },
                     "path": { "type": "string", "description": "action=import 时的音频文件路径" }
+                }
+            })
+        ),
+        tool(
+            "set_project_cover",
+            "导入/替换或移除工程内嵌选曲封面图片（.png），保存到 .adrb 工程并在构建时自动使用。",
+            json!({
+                "type": "object",
+                "required": ["action"],
+                "properties": {
+                    "action": { "type": "string", "enum": ["import", "remove"] },
+                    "path": { "type": "string", "description": "action=import 时的封面图片文件路径（.png）" }
                 }
             })
         ),
@@ -989,6 +1001,6 @@ mod tests {
         assert_eq!(patch["countdown_ticks"], json!(4));
         assert_eq!(patch["camera_rotation_target"], json!("Both"));
         assert_eq!(patch["stick_to_floors"], json!(true));
-        assert_eq!(tool_definitions().as_array().unwrap().len(), 30);
+        assert_eq!(tool_definitions().as_array().unwrap().len(), 31);
     }
 }

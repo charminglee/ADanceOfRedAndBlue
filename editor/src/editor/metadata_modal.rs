@@ -160,8 +160,9 @@ impl Editor {
         if self.is_reloading() {
             return None;
         }
-        let can_edit_audio = self.job.is_none();
+        let can_edit_assets = self.job.is_none();
         let audio_meta = self.project_meta.audio.as_ref();
+        let cover_meta = self.project_meta.cover.as_ref();
         let format_version = self.project_meta.format_version;
         let audio_summary = match audio_meta {
             Some(audio) => {
@@ -180,6 +181,31 @@ impl Editor {
             None => (
                 "未嵌入原曲音频".to_owned(),
                 "点击右侧按钮导入，或直接拖入 .ogg / .wav / .mp3 / .flac".to_owned(),
+                false,
+            ),
+        };
+        let cover_summary = match cover_meta {
+            Some(cover) => {
+                let format = if cover.format.is_empty() {
+                    "PNG".to_owned()
+                } else {
+                    cover.format.to_ascii_uppercase()
+                };
+                let dims = if cover.width > 0 && cover.height > 0 {
+                    format!("{}×{} · ", cover.width, cover.height)
+                } else {
+                    String::new()
+                };
+                let hash_short: String = cover.sha256.chars().take(12).collect();
+                (
+                    cover.filename.clone(),
+                    format!("{format} · {dims}{} · #{hash_short}", format_bytes(cover.size)),
+                    true,
+                )
+            }
+            None => (
+                "未嵌入选曲封面".to_owned(),
+                "点击右侧按钮导入，或直接拖入 .png 封面图片".to_owned(),
                 false,
             ),
         };
@@ -561,7 +587,7 @@ impl Editor {
                                         Some(if audio_summary.2 { "更换" } else { "导入" }),
                                         Some("music"),
                                         ButtonStyle::Outline,
-                                        can_edit_audio,
+                                        can_edit_assets,
                                         cx.listener(|editor, _, window, cx| {
                                             editor.import_audio_dialog(window, cx)
                                         }),
@@ -572,8 +598,107 @@ impl Editor {
                                             None,
                                             Some("trash"),
                                             ButtonStyle::Outline,
-                                            can_edit_audio,
+                                            can_edit_assets,
                                             cx.listener(|editor, _, _, cx| editor.remove_audio(cx)),
+                                        ))
+                                    }),
+                            ),
+                    ),
+            )
+            .child(
+                div()
+                    .mt(ui(2.0))
+                    .flex()
+                    .flex_col()
+                    .gap(ui(6.0))
+                    .child(
+                        div()
+                            .text_size(ui(11.5))
+                            .font_weight(FontWeight::MEDIUM)
+                            .text_color(rgb(theme::MUTED))
+                            .child("内嵌选曲封面"),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .justify_between()
+                            .gap(ui(10.0))
+                            .px(ui(10.0))
+                            .py(ui(8.0))
+                            .rounded(px(theme::RADIUS))
+                            .border_1()
+                            .border_color(rgb(theme::BORDER))
+                            .bg(rgb(theme::CANVAS))
+                            .child(
+                                div()
+                                    .flex()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .items_center()
+                                    .gap(ui(8.0))
+                                    .child(icon(
+                                        "image",
+                                        14.0,
+                                        if cover_summary.2 {
+                                            theme::BLUE_TEXT
+                                        } else {
+                                            theme::MUTED
+                                        },
+                                    ))
+                                    .child(
+                                        div()
+                                            .flex()
+                                            .flex_1()
+                                            .min_w_0()
+                                            .flex_col()
+                                            .gap(ui(1.0))
+                                            .child(
+                                                div()
+                                                    .truncate()
+                                                    .text_size(ui(12.0))
+                                                    .font_weight(FontWeight::MEDIUM)
+                                                    .text_color(rgb(if cover_summary.2 {
+                                                        theme::BRIGHT
+                                                    } else {
+                                                        theme::MUTED
+                                                    }))
+                                                    .child(cover_summary.0),
+                                            )
+                                            .child(
+                                                div()
+                                                    .truncate()
+                                                    .font_family(theme::MONO)
+                                                    .text_size(ui(10.5))
+                                                    .text_color(rgb(theme::MUTED))
+                                                    .child(cover_summary.1),
+                                            ),
+                                    ),
+                            )
+                            .child(
+                                div()
+                                    .flex()
+                                    .flex_shrink_0()
+                                    .items_center()
+                                    .gap(ui(6.0))
+                                    .child(button(
+                                        "modal-import-cover",
+                                        Some(if cover_summary.2 { "更换" } else { "导入" }),
+                                        Some("image"),
+                                        ButtonStyle::Outline,
+                                        can_edit_assets,
+                                        cx.listener(|editor, _, window, cx| {
+                                            editor.import_cover_dialog(window, cx)
+                                        }),
+                                    ))
+                                    .when(cover_summary.2, |row| {
+                                        row.child(button(
+                                            "modal-remove-cover",
+                                            None,
+                                            Some("trash"),
+                                            ButtonStyle::Outline,
+                                            can_edit_assets,
+                                            cx.listener(|editor, _, _, cx| editor.remove_cover(cx)),
                                         ))
                                     }),
                             ),

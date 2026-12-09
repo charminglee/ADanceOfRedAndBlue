@@ -16,7 +16,7 @@ use std::{
 use serde_json::{Map, Value, json};
 use tempfile::Builder as TempDirBuilder;
 
-use crate::project::EmbeddedAudio;
+use crate::project::{EmbeddedAudio, EmbeddedCover};
 pub use diff::{ArtifactDetail, ArtifactStatus, BuildArtifact, DiffLineKind};
 use model::{
     BACKGROUND_TIME_STEPS, CHART_SOUND_PREFIX, Chart, TRACK_CHART_BASE, parse_start_map_layout,
@@ -162,6 +162,7 @@ pub struct BuildRequest {
     pub chart_source: Value,
     pub artist: String,
     pub embedded_audio: Option<EmbeddedAudio>,
+    pub embedded_cover: Option<EmbeddedCover>,
     pub cover_source: Option<PathBuf>,
     pub custom_shader: Option<String>,
     pub include_shader: bool,
@@ -624,6 +625,21 @@ pub fn run_build(request: BuildRequest, mut emit: impl FnMut(BuildEvent)) -> Res
             emit(BuildEvent::Log {
                 kind: LogKind::Info,
                 text: format!("[cover] 导出封面 {}", cover_rel.display()),
+            });
+        } else if let Some(embedded_cover) = &request.embedded_cover {
+            let staged_cover = stage_root.join(&cover_rel);
+            if let Some(parent) = staged_cover.parent() {
+                fs::create_dir_all(parent).map_err(|e| format!("创建封面目录失败：{e}"))?;
+            }
+            fs::write(&staged_cover, &embedded_cover.bytes)
+                .map_err(|e| format!("写入工程内嵌封面 PNG 失败：{e}"))?;
+            emit(BuildEvent::Log {
+                kind: LogKind::Info,
+                text: format!(
+                    "[cover] 导出工程内嵌封面 {} ({})",
+                    cover_rel.display(),
+                    embedded_cover.meta.filename
+                ),
             });
         } else if !repo_root.join(&cover_rel).is_file() {
             return Err(format!("缺少选曲封面图片：{}", repo_root.join(&cover_rel).display()));
@@ -1204,7 +1220,7 @@ mod tests {
     use tempfile::tempdir;
 
     use super::{BuildEvent, BuildRequest, inspect_repo_for_project, run_build};
-    use crate::project::EmbeddedAudio;
+    use crate::project::{EmbeddedAudio, EmbeddedCover};
 
     fn repo_root() -> &'static Path {
         Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -1309,6 +1325,7 @@ WORLDS = (
         RgbaImage::from_pixel(16, 16, Rgba([255, 100, 80, 255]))
             .save(&cover_file)
             .unwrap();
+        let embedded_cover = EmbeddedCover::from_file(&cover_file).unwrap();
 
         let request = BuildRequest {
             repo_root: fake_repo.to_path_buf(),
@@ -1325,7 +1342,8 @@ WORLDS = (
             }),
             artist: "Test Artist".into(),
             embedded_audio: Some(embedded),
-            cover_source: Some(cover_file),
+            embedded_cover: Some(embedded_cover),
+            cover_source: None,
             custom_shader: Some(
                 "vec3 drawBackground_demo_bg(vec2 uv, highp vec2 world, highp float songTime) {\n    return vec3(uv, fract(songTime));\n}\n"
                     .into(),

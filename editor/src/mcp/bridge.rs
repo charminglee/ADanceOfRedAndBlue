@@ -17,7 +17,7 @@ use crate::{
         mcp_api::{build_loaded_project_for_audio, build_loaded_project_for_external_song},
     },
     preview::{FrameRequest, FrameView},
-    project::{AdrbProject, EmbeddedAudio, ProjectMetadata},
+    project::{AdrbProject, EmbeddedAudio, EmbeddedCover, ProjectMetadata},
     stems,
 };
 
@@ -106,6 +106,7 @@ async fn dispatch_tool(
         "undo_redo" => tool_undo_redo(params, editor, cx).await,
         "export_project" => tool_export_project(params, editor, cx).await,
         "set_project_audio" => tool_set_audio(params, editor, cx).await,
+        "set_project_cover" => tool_set_cover(params, editor, cx).await,
         "separate_audio_stems" => tool_separate_stems(editor, cx).await,
         "get_waveform_slice" => tool_waveform_slice(params, editor, cx).await,
         "detect_audio_onsets" => tool_detect_onsets(params, editor, cx).await,
@@ -195,6 +196,7 @@ async fn tool_create_project(
         metadata,
         None,
         None,
+        None,
         shader_result,
         false,
         None,
@@ -248,6 +250,7 @@ async fn tool_open_project(
         chart_obj.title = project.metadata.display_title(&chart_obj.title).to_owned();
         let metadata = project.metadata;
         let audio = project.audio;
+        let cover = project.cover;
         let shader = project.shader;
         let suggested_dir = path.parent().map(Path::to_path_buf);
         let recent_path = Some(path.clone());
@@ -257,6 +260,7 @@ async fn tool_open_project(
                     chart_obj,
                     metadata,
                     audio,
+                    cover,
                     shader,
                     shader_result,
                     true,
@@ -633,6 +637,44 @@ async fn tool_set_audio(
                 "duration": ops::round4(duration),
                 "tracks": track_names,
                 "used_cached_stems": used_cached_stems,
+            })))
+        }
+        other => Err(format!("action 仅支持 import 或 remove，收到：{other}")),
+    }
+}
+
+async fn tool_set_cover(
+    params: &Map<String, Value>,
+    editor: &Entity<Editor>,
+    cx: &mut AsyncWindowContext,
+) -> Result<ToolOutput, String> {
+    let action = req_str(params, "action")?;
+    let (has_chart, background) = cx
+        .update(|_, app| (editor.read(app).mcp_has_chart(), app.background_executor().clone()))
+        .map_err(|_| "编辑器窗口已关闭".to_owned())?;
+    if !has_chart {
+        return Err("请先新建或打开谱面工程，再操作封面".into());
+    }
+
+    match action {
+        "remove" => {
+            cx.update(|_, app| editor.update(app, |ed, cx| ed.mcp_apply_cover(None, cx)))
+                .map_err(|_| "编辑器窗口已关闭".to_owned())??;
+            Ok(ToolOutput::ok_json(json!({ "status": "removed" })))
+        }
+        "import" => {
+            let path = resolve_path(req_str(params, "path")?);
+            let embedded = background
+                .spawn(async move { EmbeddedCover::from_file(&path) })
+                .await?;
+            let meta = embedded.meta.clone();
+            cx.update(|_, app| {
+                editor.update(app, |ed, cx| ed.mcp_apply_cover(Some(embedded), cx))
+            })
+            .map_err(|_| "编辑器窗口已关闭".to_owned())??;
+            Ok(ToolOutput::ok_json(json!({
+                "status": "imported",
+                "cover": meta,
             })))
         }
         other => Err(format!("action 仅支持 import 或 remove，收到：{other}")),

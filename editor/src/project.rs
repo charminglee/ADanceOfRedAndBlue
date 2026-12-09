@@ -2,7 +2,7 @@ use std::{
     env,
     fmt::Write as _,
     fs::{self, File},
-    io::{BufWriter, Read, Seek, SeekFrom, Write},
+    io::{BufWriter, Cursor, Read, Seek, SeekFrom, Write},
     path::{Path, PathBuf},
     sync::Arc,
     time::{SystemTime, UNIX_EPOCH},
@@ -24,6 +24,7 @@ const SECTION_META: [u8; 4] = *b"META";
 const SECTION_CHART: [u8; 4] = *b"CHRT";
 const SECTION_AUDIO: [u8; 4] = *b"AUDI";
 const SECTION_SHADER: [u8; 4] = *b"SHDR";
+const SECTION_COVER: [u8; 4] = *b"COVR";
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AudioMetadata {
@@ -100,6 +101,69 @@ impl EmbeddedAudio {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CoverMetadata {
+    pub filename: String,
+    pub format: String,
+    pub width: u32,
+    pub height: u32,
+    pub size: u64,
+    pub sha256: String,
+}
+
+#[derive(Clone, Debug)]
+pub struct EmbeddedCover {
+    pub meta: CoverMetadata,
+    pub bytes: Arc<[u8]>,
+}
+
+impl EmbeddedCover {
+    pub fn from_file(path: &Path) -> Result<Self, String> {
+        let bytes = fs::read(path)
+            .map_err(|error| format!("读取封面图片失败（{}）· {error}", path.display()))?;
+        let filename = path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .filter(|name| !name.trim().is_empty())
+            .unwrap_or("cover.png")
+            .to_owned();
+        Self::from_bytes(filename, bytes)
+    }
+
+    pub fn from_bytes(filename: String, bytes: Vec<u8>) -> Result<Self, String> {
+        let reader = image::ImageReader::new(Cursor::new(&bytes))
+            .with_guessed_format()
+            .map_err(|error| format!("识别封面图片格式失败 · {error}"))?;
+        let guessed_format = reader.format();
+        let img = reader
+            .decode()
+            .map_err(|error| format!("解码封面图片失败（仅支持有效 PNG 图片）· {error}"))?;
+        let width = img.width();
+        let height = img.height();
+        let png_bytes = if guessed_format == Some(image::ImageFormat::Png) {
+            bytes
+        } else {
+            let mut out = Vec::new();
+            img.write_to(&mut Cursor::new(&mut out), image::ImageFormat::Png)
+                .map_err(|error| format!("转换封面为 PNG 失败 · {error}"))?;
+            out
+        };
+        let sha256 = sha256_hex(&png_bytes);
+        let size = png_bytes.len() as u64;
+        Ok(Self {
+            meta: CoverMetadata {
+                filename,
+                format: "png".to_owned(),
+                width,
+                height,
+                size,
+                sha256,
+            },
+            bytes: Arc::from(png_bytes.into_boxed_slice()),
+        })
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ProjectMetadata {
     pub format_version: u16,
     #[serde(default)]
@@ -124,6 +188,8 @@ pub struct ProjectMetadata {
     pub tags: Vec<String>,
     #[serde(default)]
     pub audio: Option<AudioMetadata>,
+    #[serde(default)]
+    pub cover: Option<CoverMetadata>,
 }
 
 impl ProjectMetadata {
@@ -142,6 +208,7 @@ impl ProjectMetadata {
             description: String::new(),
             tags: Vec::new(),
             audio: None,
+            cover: None,
         }
     }
 
@@ -235,6 +302,7 @@ pub struct AdrbProject {
     pub metadata: ProjectMetadata,
     pub chart: Value,
     pub audio: Option<EmbeddedAudio>,
+    pub cover: Option<EmbeddedCover>,
     pub shader: Option<String>,
 }
 
@@ -327,6 +395,70 @@ impl AdrbProject {
             None
         };
 
+        let cover = if let Some(cover_entry) = sections
+            .iter()
+            .find(|entry| entry.kind == SECTION_COVER)
+        {
+            let bytes = read_section_payload(&mut file, *cover_entry, file_len)?;
+            if bytes.is_empty() {
+                None
+            } else {
+                let actual_sha = sha256_hex(&bytes);
+                let meta = match &metadata.cover {
+                    Some(declared) => {
+                        if declared.size != bytes.len() as u64 {
+                            return Err("工程内嵌封面大小与元数据声明不一致".into());
+                        }
+                        if !declared.sha256.is_empty() && declared.sha256 != actual_sha {
+                            return Err("工程内嵌封面 SHA-256 校验失败，文件可能已损坏".into());
+                        }
+                        let (width, height) = if declared.width > 0 && declared.height > 0 {
+                            (declared.width, declared.height)
+                        } else {
+                            image::ImageReader::new(Cursor::new(&bytes))
+                                .with_guessed_format()
+                                .ok()
+                                .and_then(|r| r.into_dimensions().ok())
+                                .unwrap_or((0, 0))
+                        };
+                        CoverMetadata {
+                            filename: declared.filename.clone(),
+                            format: if declared.format.is_empty() {
+                                "png".to_owned()
+                            } else {
+                                declared.format.clone()
+                            },
+                            width,
+                            height,
+                            size: bytes.len() as u64,
+                            sha256: actual_sha,
+                        }
+                    }
+                    None => {
+                        let (width, height) = image::ImageReader::new(Cursor::new(&bytes))
+                            .with_guessed_format()
+                            .ok()
+                            .and_then(|r| r.into_dimensions().ok())
+                            .unwrap_or((0, 0));
+                        CoverMetadata {
+                            filename: "cover.png".into(),
+                            format: "png".into(),
+                            width,
+                            height,
+                            size: bytes.len() as u64,
+                            sha256: actual_sha,
+                        }
+                    }
+                };
+                Some(EmbeddedCover {
+                    meta,
+                    bytes: Arc::from(bytes.into_boxed_slice()),
+                })
+            }
+        } else {
+            None
+        };
+
         let shader = if let Some(shader_entry) = sections
             .iter()
             .find(|entry| entry.kind == SECTION_SHADER)
@@ -347,6 +479,7 @@ impl AdrbProject {
             metadata,
             chart,
             audio,
+            cover,
             shader,
         })
     }
@@ -355,6 +488,7 @@ impl AdrbProject {
         let mut metadata = self.metadata.clone();
         metadata.touch();
         metadata.audio = self.audio.as_ref().map(|audio| audio.meta.clone());
+        metadata.cover = self.cover.as_ref().map(|cover| cover.meta.clone());
 
         let meta_bytes = serde_json::to_vec_pretty(&metadata)
             .map_err(|error| format!("序列化工程元数据失败 · {error}"))?;
@@ -369,6 +503,11 @@ impl AdrbProject {
             && !audio.bytes.is_empty()
         {
             sections.push((SECTION_AUDIO, &audio.bytes));
+        }
+        if let Some(cover) = &self.cover
+            && !cover.bytes.is_empty()
+        {
+            sections.push((SECTION_COVER, &cover.bytes));
         }
         if let Some(shader) = &self.shader
             && !shader.trim().is_empty()
@@ -617,19 +756,29 @@ fn sanitize_filename(filename: &str, format: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use std::fs;
+    use std::{fs, io::Cursor};
 
     use serde_json::json;
     use tempfile::tempdir;
 
-    use super::{AdrbProject, EmbeddedAudio, ProjectMetadata, parse_tags};
+    use super::{AdrbProject, EmbeddedAudio, EmbeddedCover, ProjectMetadata, parse_tags};
+
+    fn sample_png_bytes(width: u32, height: u32) -> Vec<u8> {
+        let img = image::RgbaImage::from_pixel(width, height, image::Rgba([24, 106, 221, 255]));
+        let mut bytes = Vec::new();
+        img.write_to(&mut Cursor::new(&mut bytes), image::ImageFormat::Png)
+            .unwrap();
+        bytes
+    }
 
     #[test]
-    fn roundtrips_project_with_metadata_chart_and_audio() {
+    fn roundtrips_project_with_metadata_chart_audio_and_cover() {
         let dir = tempdir().unwrap();
         let file = dir.path().join("demo.adrb");
         let audio_bytes = b"OggS-fake-full-song-payload-0123456789".to_vec();
         let audio = EmbeddedAudio::from_bytes("demo_song.ogg".into(), audio_bytes.clone());
+        let cover_bytes = sample_png_bytes(16, 12);
+        let cover = EmbeddedCover::from_bytes("demo_cover.png".into(), cover_bytes.clone()).unwrap();
 
         let mut metadata = ProjectMetadata::new_blank();
         metadata.title = "红与蓝测试曲".into();
@@ -640,6 +789,7 @@ mod tests {
         metadata.description = "用于测试 .adrb 工程文件读写".into();
         metadata.tags = parse_tags("电子, 高速，测试, 电子");
         metadata.audio = Some(audio.meta.clone());
+        metadata.cover = Some(cover.meta.clone());
 
         let chart = json!({
             "angle_data": [0.0, 90.0, 180.0],
@@ -652,6 +802,7 @@ mod tests {
             metadata: metadata.clone(),
             chart: chart.clone(),
             audio: Some(audio),
+            cover: Some(cover),
             shader: Some(shader_code.clone()),
         };
         project.write(&file).unwrap();
@@ -667,6 +818,9 @@ mod tests {
             fast_meta.audio.as_ref().map(|a| a.filename.as_str()),
             Some("demo_song.ogg")
         );
+        let fast_cover = fast_meta.cover.as_ref().expect("cover metadata should exist");
+        assert_eq!(fast_cover.filename, "demo_cover.png");
+        assert_eq!((fast_cover.width, fast_cover.height), (16, 12));
 
         let loaded = AdrbProject::read(&file).unwrap();
         assert_eq!(loaded.metadata.title, fast_meta.title);
@@ -674,6 +828,9 @@ mod tests {
         let loaded_audio = loaded.audio.expect("audio section should exist");
         assert_eq!(loaded_audio.bytes.as_ref(), audio_bytes.as_slice());
         assert_eq!(loaded_audio.meta.format, "ogg");
+        let loaded_cover = loaded.cover.expect("cover section should exist");
+        assert_eq!(loaded_cover.bytes.as_ref(), cover_bytes.as_slice());
+        assert_eq!((loaded_cover.meta.width, loaded_cover.meta.height), (16, 12));
         assert_eq!(loaded.shader.as_deref(), Some(shader_code.as_str()));
     }
 
@@ -686,6 +843,7 @@ mod tests {
             metadata: ProjectMetadata::new_blank(),
             chart: json!({ "angle_data": [0.0], "settings": { "bpm": 120.0, "song_filename": "" }, "actions": [] }),
             audio: Some(audio),
+            cover: None,
             shader: None,
         };
         project.write(&file).unwrap();
@@ -710,6 +868,7 @@ mod tests {
             metadata: ProjectMetadata::new_blank(),
             chart: json!({ "angle_data": [0.0], "settings": { "bpm": 120.0, "song_filename": "" }, "actions": [] }),
             audio: None,
+            cover: None,
             shader: None,
         };
         project.write(&file).unwrap();
@@ -717,6 +876,8 @@ mod tests {
         let loaded = AdrbProject::read(&file).unwrap();
         assert!(loaded.audio.is_none());
         assert!(loaded.metadata.audio.is_none());
+        assert!(loaded.cover.is_none());
+        assert!(loaded.metadata.cover.is_none());
         assert!(loaded.shader.is_none());
     }
 }

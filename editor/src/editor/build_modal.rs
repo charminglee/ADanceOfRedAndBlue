@@ -511,6 +511,7 @@ impl Editor {
             chart_source: chart.source.clone(),
             artist: self.project_meta.artist.clone(),
             embedded_audio: self.project_audio.clone(),
+            embedded_cover: self.project_cover.clone(),
             cover_source: modal.form.cover_override.clone(),
             custom_shader: (!shader_text.trim().is_empty()).then_some(shader_text),
             include_shader: modal.form.include_shader,
@@ -663,6 +664,16 @@ impl Editor {
                 .and_then(|s| s.to_str())
                 .unwrap_or("cover.png");
             (true, format!("已选择外部封面：{fname}"))
+        } else if let Some(cover) = &self.project_cover {
+            let dims = if cover.meta.width > 0 && cover.meta.height > 0 {
+                format!(" · {}×{}", cover.meta.width, cover.meta.height)
+            } else {
+                String::new()
+            };
+            (
+                true,
+                format!("使用工程内嵌封面（{}{dims}）", cover.meta.filename),
+            )
         } else if existing_cover.is_some() {
             (true, format!("已匹配封面 song_cover/{display_name}.png"))
         } else {
