@@ -1,9 +1,9 @@
 // 由 tools/build_tracks.py 生成。
-const highp vec2 TRACK_ATLAS_SIZE = vec2(512.0, 256.0);
+const highp vec2 TRACK_ATLAS_SIZE = vec2(512.0, 512.0);
 const int TRACK_BUCKET_PROBES = 7;
 const int TRACK_CELL_TILES = 27;
 const int TRACK_CHANNEL_TWEENS = 2;
-const int TRACK_EFFECT_TWEENS = 1;
+const int TRACK_EFFECT_TWEENS = 10;
 const highp float TRACK_CHART_HEADER = 6.0;
 const highp float TRACK_WORLD_REFERENCE_SIZE = 1.5;
 const highp float TRACK_LONG_HALF_WIDTH = 0.275000000;
@@ -11,8 +11,8 @@ const highp float TRACK_POSE_STEPS = 4096.0;
 const highp float TRACK_CHART_BASE = 16.0;
 const highp float TRACK_WORD_BASE = 128.0;
 const highp float TRACK_FLOOR_BASE = 262144.0;
-const highp float TRACK_EFFECT_INDEX = 81742.0;
-const highp float MENU_MAP_OFFSET = 81652.0;
+const highp float TRACK_EFFECT_INDEX = 139240.0;
+const highp float MENU_MAP_OFFSET = 139114.0;
 const highp vec2 MENU_MAP_ORIGIN = vec2(-4.0, -3.0);
 const highp vec2 MENU_MAP_SIZE = vec2(15.0, 6.0);
 const highp vec3 MENU_MAP_RESUME = vec3(-4.0, 1.0, 1.0);

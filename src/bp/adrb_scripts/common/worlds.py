@@ -35,13 +35,14 @@ WORLDS = (
         'id': "classical",
         'name': "古典",
         'charts': (
-            ("Get After It", "adrb_scripts.lib.charts.get_after_it"),
         ),
     },
     {
         'id': "agile_electronic",
         'name': "灵动电子",
-        'charts': (),
+        'charts': (
+            ("Get After It", "adrb_scripts.lib.charts.get_after_it"),
+        ),
     },
 )
 

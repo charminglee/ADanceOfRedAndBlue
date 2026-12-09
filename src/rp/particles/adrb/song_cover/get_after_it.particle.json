@@ -5,7 +5,7 @@
             "identifier": "nuoyan:adrb_ui_song_cover_get_after_it",
             "basic_render_parameters": {
                 "material": "adrb_ui_particles",
-                "texture": "textures/particle/adrb/song_cover/Get After It"
+                "texture": "textures/particle/adrb/song_cover/get_after_it"
             }
         },
         "components": {
