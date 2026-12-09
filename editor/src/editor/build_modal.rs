@@ -8,8 +8,9 @@ use std::{
 
 use gpui::{
     AnyElement, App, Bounds, ClipboardItem, Context, Div, FontWeight, Hsla, Image, ImageFormat,
-    MouseButton, ObjectFit, PathBuilder, Pixels, Point, ScrollHandle, SharedString, Size, Stateful,
-    Transformation, Window, canvas, div, img, point, prelude::*, px, radians, rgb, size,
+    ListHorizontalSizingBehavior, MouseButton, ObjectFit, PathBuilder, Pixels, Point, ScrollHandle,
+    SharedString, Size, Stateful, Transformation, Window, canvas, div, img, point, prelude::*, px,
+    radians, rgb, size, uniform_list,
 };
 
 use super::{
@@ -2474,10 +2475,7 @@ fn render_artifact_detail(
 ) -> Div {
     match &artifact.detail {
         ArtifactDetail::TextDiff {
-            lines,
-            total_lines,
-            truncated_lines,
-            ..
+            lines, total_lines, ..
         } => {
             if lines.is_empty() {
                 return div()
@@ -2488,158 +2486,134 @@ fn render_artifact_detail(
                     .text_color(rgb(theme::MUTED))
                     .child(format!("文本无行内容（共 {total_lines} 行）"));
             }
-            let max_visible_rows = (f32::from(diff_max_h) / DIFF_ROW_H).floor() as usize;
-            let block = div()
-                .id((id_prefix, 10_000 + idx))
-                .max_h(diff_max_h)
-                .overflow_scroll()
-                .font_family(theme::MONO)
-                .text_size(ui(10.0))
-                .line_height(px(DIFF_ROW_H))
-                .when(lines.len() > max_visible_rows.saturating_sub(1), |block| {
-                    block.on_scroll_wheel(|_, _, cx| cx.stop_propagation())
-                });
-
-            let mut inner = div()
-                .min_w_full()
-                .flex()
-                .flex_col()
-                .flex_shrink_0()
-                .py(px(4.0));
-
+            let total_rows = lines.len();
+            let content_h = (total_rows as f32 * DIFF_ROW_H + 8.0).min(f32::from(diff_max_h));
+            let scrollable = total_rows as f32 * DIFF_ROW_H + 8.0 > f32::from(diff_max_h);
+            let lines_arc = Arc::clone(lines);
             let hunk_bg = rgb(lerp_rgb(theme::CANVAS, theme::BLUE, 0.14));
             let added_bg = rgb(lerp_rgb(theme::CANVAS, theme::GREEN, 0.12));
             let removed_bg = rgb(lerp_rgb(theme::CANVAS, theme::ORB_RED, 0.22));
             let context_bg = rgb(theme::CANVAS);
-            let note_bg = rgb(lerp_rgb(theme::CANVAS, theme::WHITE, 0.04));
 
-            for line in lines {
-                let (bg, fg, prefix) = match line.kind {
-                    DiffLineKind::Hunk => (hunk_bg, theme::BLUE_TEXT, "@"),
-                    DiffLineKind::Added => (added_bg, theme::GREEN, "+"),
-                    DiffLineKind::Removed => (removed_bg, DIFF_DEL_FG, "-"),
-                    DiffLineKind::Context => (context_bg, theme::TEXT, " "),
-                    DiffLineKind::Note => (note_bg, theme::MUTED, " "),
-                };
-                let old_no = line
-                    .old_line
-                    .map_or_else(|| "    ".to_owned(), |n| format!("{n:>4}"));
-                let new_no = line
-                    .new_line
-                    .map_or_else(|| "    ".to_owned(), |n| format!("{n:>4}"));
-
-                let row = if matches!(line.kind, DiffLineKind::Hunk | DiffLineKind::Note) {
-                    div()
-                        .flex_shrink_0()
-                        .h(px(DIFF_META_ROW_H))
-                        .min_w_full()
-                        .flex()
-                        .items_center()
-                        .whitespace_nowrap()
-                        .px(px(10.0))
-                        .bg(bg)
-                        .text_color(rgb(fg))
-                        .child(line.text.clone())
-                } else {
-                    div()
-                        .flex_shrink_0()
-                        .h(px(DIFF_ROW_H))
-                        .min_w_full()
-                        .whitespace_nowrap()
-                        .flex()
-                        .items_center()
-                        .px(px(8.0))
-                        .bg(bg)
-                        .child(
+            let list = uniform_list((id_prefix, 10_000 + idx), total_rows, move |range, _, _| {
+                range
+                    .map(|row_idx| {
+                        let line = &lines_arc[row_idx];
+                        let (bg, fg, prefix) = match line.kind {
+                            DiffLineKind::Hunk => (hunk_bg, theme::BLUE_TEXT, "@"),
+                            DiffLineKind::Added => (added_bg, theme::GREEN, "+"),
+                            DiffLineKind::Removed => (removed_bg, DIFF_DEL_FG, "-"),
+                            DiffLineKind::Context => (context_bg, theme::TEXT, " "),
+                        };
+                        if line.kind == DiffLineKind::Hunk {
                             div()
                                 .flex_shrink_0()
-                                .w(ui(34.0))
-                                .text_color(rgb(MUTED_DIM))
-                                .child(old_no),
-                        )
-                        .child(
-                            div()
-                                .flex_shrink_0()
-                                .w(ui(34.0))
-                                .text_color(rgb(MUTED_DIM))
-                                .child(new_no),
-                        )
-                        .child(
-                            div()
-                                .flex_shrink_0()
-                                .w(ui(14.0))
+                                .h(px(DIFF_ROW_H))
+                                .min_w_full()
+                                .flex()
+                                .items_center()
+                                .whitespace_nowrap()
+                                .px(px(10.0))
+                                .bg(bg)
                                 .text_color(rgb(fg))
-                                .child(prefix),
-                        )
-                        .child(div().text_color(rgb(fg)).child(line.text.clone()))
-                };
-                inner = inner.child(row);
-            }
-            let _ = truncated_lines;
-            div().child(block.child(inner))
+                                .child(line.text.clone())
+                        } else {
+                            let old_no = line
+                                .old_line
+                                .map_or_else(|| "    ".to_owned(), |n| format!("{n:>4}"));
+                            let new_no = line
+                                .new_line
+                                .map_or_else(|| "    ".to_owned(), |n| format!("{n:>4}"));
+                            div()
+                                .flex_shrink_0()
+                                .h(px(DIFF_ROW_H))
+                                .min_w_full()
+                                .whitespace_nowrap()
+                                .flex()
+                                .items_center()
+                                .px(px(8.0))
+                                .bg(bg)
+                                .child(
+                                    div()
+                                        .flex_shrink_0()
+                                        .w(ui(34.0))
+                                        .text_color(rgb(MUTED_DIM))
+                                        .child(old_no),
+                                )
+                                .child(
+                                    div()
+                                        .flex_shrink_0()
+                                        .w(ui(34.0))
+                                        .text_color(rgb(MUTED_DIM))
+                                        .child(new_no),
+                                )
+                                .child(
+                                    div()
+                                        .flex_shrink_0()
+                                        .w(ui(14.0))
+                                        .text_color(rgb(fg))
+                                        .child(prefix),
+                                )
+                                .child(div().text_color(rgb(fg)).child(line.text.clone()))
+                        }
+                    })
+                    .collect()
+            })
+            .with_horizontal_sizing_behavior(ListHorizontalSizingBehavior::Unconstrained)
+            .h(px(content_h))
+            .w_full()
+            .py(px(4.0))
+            .font_family(theme::MONO)
+            .text_size(ui(10.0))
+            .line_height(px(DIFF_ROW_H));
+
+            div()
+                .when(scrollable, |container| {
+                    container.on_scroll_wheel(|_, _, cx| cx.stop_propagation())
+                })
+                .child(list)
         }
-        ArtifactDetail::TextPreview {
-            total_lines,
-            lines,
-            truncated_lines,
-        } => {
+        ArtifactDetail::TextPreview { total_lines, lines } => {
             let size_label = artifact
                 .new_size
                 .map(format_bytes)
                 .unwrap_or_else(|| "0 B".to_owned());
-            let total_rows = lines.len() + usize::from(*truncated_lines > 0);
-            let preview_max_h = px((f32::from(diff_max_h) * 0.75).max(scaled(180.0)));
-            let max_visible_rows = (f32::from(preview_max_h) / DIFF_ROW_H).floor() as usize;
-            let block = div()
-                .id((id_prefix, 20_000 + idx))
-                .max_h(preview_max_h)
-                .overflow_scroll()
-                .font_family(theme::MONO)
-                .text_size(ui(10.0))
-                .line_height(px(DIFF_ROW_H))
-                .when(total_rows > max_visible_rows.saturating_sub(1), |block| {
-                    block.on_scroll_wheel(|_, _, cx| cx.stop_propagation())
-                });
+            let total_rows = lines.len();
+            let preview_max_h = (f32::from(diff_max_h) * 0.75).max(scaled(180.0));
+            let content_h = (total_rows as f32 * DIFF_ROW_H + 8.0).min(preview_max_h);
+            let scrollable = total_rows as f32 * DIFF_ROW_H + 8.0 > preview_max_h;
+            let lines_arc = Arc::clone(lines);
 
-            let mut inner = div()
-                .min_w_full()
-                .flex()
-                .flex_col()
-                .flex_shrink_0()
-                .py(px(4.0));
-
-            for (i, line) in lines.iter().enumerate() {
-                inner = inner.child(
-                    div()
-                        .flex_shrink_0()
-                        .h(px(DIFF_ROW_H))
-                        .min_w_full()
-                        .whitespace_nowrap()
-                        .flex()
-                        .items_center()
-                        .px(px(8.0))
-                        .child(
-                            div()
-                                .flex_shrink_0()
-                                .w(ui(36.0))
-                                .text_color(rgb(MUTED_DIM))
-                                .child(format!("{:>4}", i + 1)),
-                        )
-                        .child(div().text_color(rgb(theme::TEXT)).child(line.clone())),
-                );
-            }
-            if *truncated_lines > 0 {
-                inner = inner.child(
-                    div()
-                        .flex_shrink_0()
-                        .h(px(DIFF_META_ROW_H))
-                        .flex()
-                        .items_center()
-                        .px(px(10.0))
-                        .text_color(rgb(MUTED_DIM))
-                        .child(format!("... 已省略剩余 {truncated_lines} 行 ...")),
-                );
-            }
+            let list = uniform_list((id_prefix, 20_000 + idx), total_rows, move |range, _, _| {
+                range
+                    .map(|row_idx| {
+                        let line = &lines_arc[row_idx];
+                        div()
+                            .flex_shrink_0()
+                            .h(px(DIFF_ROW_H))
+                            .min_w_full()
+                            .whitespace_nowrap()
+                            .flex()
+                            .items_center()
+                            .px(px(8.0))
+                            .child(
+                                div()
+                                    .flex_shrink_0()
+                                    .w(ui(36.0))
+                                    .text_color(rgb(MUTED_DIM))
+                                    .child(format!("{:>4}", row_idx + 1)),
+                            )
+                            .child(div().text_color(rgb(theme::TEXT)).child(line.clone()))
+                    })
+                    .collect()
+            })
+            .with_horizontal_sizing_behavior(ListHorizontalSizingBehavior::Unconstrained)
+            .h(px(content_h))
+            .w_full()
+            .py(px(4.0))
+            .font_family(theme::MONO)
+            .text_size(ui(10.0))
+            .line_height(px(DIFF_ROW_H));
 
             div()
                 .flex()
@@ -2658,7 +2632,13 @@ fn render_artifact_detail(
                             "内容与原文件完全一致 · 共 {total_lines} 行 · {size_label}"
                         )),
                 )
-                .child(block.child(inner))
+                .child(
+                    div()
+                        .when(scrollable, |container| {
+                            container.on_scroll_wheel(|_, _, cx| cx.stop_propagation())
+                        })
+                        .child(list),
+                )
         }
         ArtifactDetail::Binary {
             old_size,

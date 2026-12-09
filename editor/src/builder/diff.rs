@@ -5,9 +5,6 @@ use sha2::{Digest, Sha256};
 const TEXT_EXTENSIONS: &[&str] = &["py", "h", "json", "glsl", "fragment", "vertex", "txt", "md"];
 const MAX_LCS_CELLS: usize = 2_000_000;
 const DIFF_CONTEXT_LINES: usize = 3;
-const MAX_DIFF_DISPLAY_LINES: usize = 240;
-const MAX_SINGLE_SIDE_DIFF_LINES: usize = 160;
-const MAX_PREVIEW_LINES: usize = 48;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ArtifactStatus {
@@ -34,7 +31,6 @@ pub enum DiffLineKind {
     Context,
     Added,
     Removed,
-    Note,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -59,13 +55,11 @@ pub enum ArtifactDetail {
         added_lines: usize,
         removed_lines: usize,
         total_lines: usize,
-        lines: Vec<DiffLine>,
-        truncated_lines: usize,
+        lines: Arc<Vec<DiffLine>>,
     },
     TextPreview {
         total_lines: usize,
-        lines: Vec<String>,
-        truncated_lines: usize,
+        lines: Arc<Vec<String>>,
     },
     Binary {
         old_size: Option<u64>,
@@ -331,22 +325,17 @@ fn split_lines(text: &str) -> Vec<String> {
 fn build_text_preview(text: &str) -> ArtifactDetail {
     let all_lines = split_lines(text);
     let total_lines = all_lines.len();
-    let kept = total_lines.min(MAX_PREVIEW_LINES);
-    let truncated_lines = total_lines.saturating_sub(kept);
     ArtifactDetail::TextPreview {
         total_lines,
-        lines: all_lines.into_iter().take(kept).collect(),
-        truncated_lines,
+        lines: Arc::new(all_lines),
     }
 }
 
 fn build_single_side_text_diff(text: &str, added: bool) -> ArtifactDetail {
     let all_lines = split_lines(text);
     let total_lines = all_lines.len();
-    let kept = total_lines.min(MAX_SINGLE_SIDE_DIFF_LINES);
-    let truncated_lines = total_lines.saturating_sub(kept);
 
-    let mut lines = Vec::with_capacity(kept + 2);
+    let mut lines = Vec::with_capacity(total_lines + 1);
     if total_lines > 0 {
         let header = if added {
             format!("@@ -0,0 +1,{total_lines} @@")
@@ -360,7 +349,7 @@ fn build_single_side_text_diff(text: &str, added: bool) -> ArtifactDetail {
             text: header,
         });
     }
-    for (idx, line) in all_lines.into_iter().take(kept).enumerate() {
+    for (idx, line) in all_lines.into_iter().enumerate() {
         let line_no = idx + 1;
         lines.push(DiffLine {
             kind: if added {
@@ -373,21 +362,12 @@ fn build_single_side_text_diff(text: &str, added: bool) -> ArtifactDetail {
             text: line,
         });
     }
-    if truncated_lines > 0 {
-        lines.push(DiffLine {
-            kind: DiffLineKind::Note,
-            old_line: None,
-            new_line: None,
-            text: format!("... 已省略剩余 {truncated_lines} 行 ..."),
-        });
-    }
 
     ArtifactDetail::TextDiff {
         added_lines: if added { total_lines } else { 0 },
         removed_lines: if added { 0 } else { total_lines },
         total_lines,
-        lines,
-        truncated_lines,
+        lines: Arc::new(lines),
     }
 }
 
@@ -509,10 +489,8 @@ fn build_unified_text_diff(old_text: &str, new_text: &str) -> ArtifactDetail {
     }
 
     let mut display_lines = Vec::new();
-    let mut omitted = 0usize;
-    let mut content_count = 0usize;
 
-    'hunks: for (hunk_start, hunk_end) in hunks {
+    for (hunk_start, hunk_end) in hunks {
         let slice = &ops[hunk_start..hunk_end];
         let mut old_count = 0usize;
         let mut new_count = 0usize;
@@ -538,22 +516,13 @@ fn build_unified_text_diff(old_text: &str, new_text: &str) -> ArtifactDetail {
         }
         let old_start = old_start.unwrap_or(0);
         let new_start = new_start.unwrap_or(0);
-        if content_count >= MAX_DIFF_DISPLAY_LINES {
-            omitted += slice.len();
-            continue;
-        }
         display_lines.push(DiffLine {
             kind: DiffLineKind::Hunk,
             old_line: None,
             new_line: None,
             text: format!("@@ -{old_start},{old_count} +{new_start},{new_count} @@"),
         });
-        for (pos, &op) in slice.iter().enumerate() {
-            if content_count >= MAX_DIFF_DISPLAY_LINES {
-                omitted += slice.len() - pos;
-                continue 'hunks;
-            }
-            content_count += 1;
+        for &op in slice {
             match op {
                 DiffOp::Equal(o, n) => display_lines.push(DiffLine {
                     kind: DiffLineKind::Context,
@@ -577,21 +546,11 @@ fn build_unified_text_diff(old_text: &str, new_text: &str) -> ArtifactDetail {
         }
     }
 
-    if omitted > 0 {
-        display_lines.push(DiffLine {
-            kind: DiffLineKind::Note,
-            old_line: None,
-            new_line: None,
-            text: format!("... 已省略剩余 {omitted} 行差异 ..."),
-        });
-    }
-
     ArtifactDetail::TextDiff {
         added_lines,
         removed_lines,
         total_lines,
-        lines: display_lines,
-        truncated_lines: omitted,
+        lines: Arc::new(display_lines),
     }
 }
 
@@ -655,12 +614,10 @@ mod tests {
                 added_lines,
                 removed_lines,
                 lines,
-                truncated_lines,
                 ..
             } => {
                 assert_eq!(*added_lines, 2);
                 assert_eq!(*removed_lines, 1);
-                assert_eq!(*truncated_lines, 0);
                 assert!(lines.iter().any(|l| l.kind == DiffLineKind::Hunk));
                 assert!(
                     lines
@@ -726,14 +683,12 @@ mod tests {
             ArtifactDetail::TextDiff {
                 added_lines,
                 removed_lines,
-                truncated_lines,
                 lines,
                 ..
             } => {
                 assert_eq!(added_lines, 1500);
                 assert_eq!(removed_lines, 1500);
-                assert!(truncated_lines > 0);
-                assert!(lines.last().is_some_and(|l| l.kind == DiffLineKind::Note));
+                assert_eq!(lines.len(), 3001);
             }
             other => panic!("unexpected detail: {other:?}"),
         }
