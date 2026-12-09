@@ -14,7 +14,7 @@ START_MAP_LAYOUT = (
     "  ooooo",
     "> ooooo",
     "ooooxoo",
-    "# ooooo  w w",
+    "# ooooo  w w w",
     "  ooooooooooooo",
     "    <",
 )
@@ -46,6 +46,11 @@ WORLDS = (
         'charts': (
             ("Get After It", "adrb_scripts.lib.charts.get_after_it"),
         ),
+    },
+    {
+        'id': "agile_electronic",
+        'name': "灵动电子",
+        'charts': (),
     },
 )
 
