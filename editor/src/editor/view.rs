@@ -1538,6 +1538,10 @@ impl Editor {
                     let artist = non_empty_or_dash(&self.project_meta.artist);
                     let charter = non_empty_or_dash(&self.project_meta.charter);
                     let difficulty = non_empty_or_dash(&self.project_meta.difficulty);
+                    let world_label = crate::builder::resolve_world_display_name(
+                        &self.project_meta.world,
+                        &self.available_worlds,
+                    );
                     let (audio_name, audio_size, has_audio) = match &self.project_meta.audio {
                         Some(audio) => {
                             let fmt = if audio.format.is_empty() {
@@ -1558,6 +1562,7 @@ impl Editor {
                         .child(meta("曲师", artist.to_owned(), false))
                         .child(meta("谱师", charter.to_owned(), false))
                         .child(meta("难度", difficulty.to_owned(), false))
+                        .child(meta("世界", world_label, false))
                         .child(meta("原曲", audio_name, has_audio))
                         .child(meta("音频大小", audio_size, has_audio))
                         .child(
@@ -1590,6 +1595,7 @@ impl Editor {
                         .child(meta("曲师", "—", false))
                         .child(meta("谱师", "—", false))
                         .child(meta("难度", "—", false))
+                        .child(meta("世界", "—", false))
                         .child(meta("原曲", "—", false));
                 }
                 project_card

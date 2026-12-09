@@ -508,7 +508,7 @@ pub fn tool_definitions() -> Value {
         ),
         tool(
             "update_project_metadata",
-            "更新工程元数据（标题、音乐作者、谱师、难度、简介、标签）并同步到编辑器。",
+            "更新工程元数据（标题、音乐作者、谱师、难度、世界、简介、标签）并同步到编辑器。",
             json!({
                 "type": "object",
                 "properties": {
@@ -516,6 +516,7 @@ pub fn tool_definitions() -> Value {
                     "artist": { "type": "string" },
                     "charter": { "type": "string" },
                     "difficulty": { "type": "string" },
+                    "world": { "type": "string", "description": "所属世界 id（对应 worlds.py）" },
                     "description": { "type": "string" },
                     "tags": {
                         "type": "array",

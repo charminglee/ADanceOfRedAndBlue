@@ -868,6 +868,142 @@ pub fn parse_song_backgrounds_py(
     Ok((map, steps))
 }
 
+/// 向 `worlds.py` 的 `WORLDS` 元组追加一个新的世界定义。
+pub fn append_world_to_worlds_py(
+    existing: &str,
+    world_id: &str,
+    world_name: &str,
+) -> Result<String, String> {
+    let (_, worlds) = parse_worlds_py(existing)?;
+    if worlds.iter().any(|w| w.id == world_id) {
+        return Err(format!("世界 ID \"{world_id}\" 已存在"));
+    }
+
+    let line_ending = if existing.contains("\r\n") {
+        "\r\n"
+    } else {
+        "\n"
+    };
+    let had_trailing_newline = existing.ends_with('\n');
+    let mut lines: Vec<String> = existing.lines().map(str::to_owned).collect();
+
+    let worlds_start = lines
+        .iter()
+        .position(|line| line.trim_start().starts_with("WORLDS") && line.contains('='))
+        .ok_or("无法在 worlds.py 定位 WORLDS 声明")?;
+
+    let mut paren_depth = 0i32;
+    let mut opened = false;
+    let mut close_line = None;
+    let mut quote: Option<(char, bool)> = None;
+
+    for (line_idx, line) in lines.iter().enumerate().skip(worlds_start) {
+        let chars: Vec<char> = line.chars().collect();
+        let mut i = 0;
+        while i < chars.len() {
+            if let Some((q, triple)) = quote {
+                if !triple && chars[i] == '\\' {
+                    i += 2;
+                    continue;
+                }
+                if triple {
+                    if chars[i] == q && i + 2 < chars.len() && chars[i + 1] == q && chars[i + 2] == q {
+                        quote = None;
+                        i += 3;
+                        continue;
+                    }
+                    if chars[i] == '\\' {
+                        i += 2;
+                        continue;
+                    }
+                } else if chars[i] == q {
+                    quote = None;
+                }
+                i += 1;
+                continue;
+            }
+
+            let ch = chars[i];
+            if ch == '#' {
+                break;
+            }
+            if ch == '"' || ch == '\'' {
+                let triple = i + 2 < chars.len() && chars[i + 1] == ch && chars[i + 2] == ch;
+                quote = Some((ch, triple));
+                i += if triple { 3 } else { 1 };
+                continue;
+            }
+            if ch == '(' {
+                paren_depth += 1;
+                opened = true;
+            } else if ch == ')' {
+                paren_depth -= 1;
+                if opened && paren_depth == 0 {
+                    close_line = Some(line_idx);
+                    break;
+                }
+            }
+            i += 1;
+        }
+        if let Some((_, false)) = quote {
+            quote = None;
+        }
+        if close_line.is_some() {
+            break;
+        }
+    }
+
+    let close_idx = close_line.ok_or("WORLDS 元组未闭合")?;
+    let quoted_id = serde_json::to_string(world_id).map_err(|e| e.to_string())?;
+    let quoted_name = serde_json::to_string(world_name).map_err(|e| e.to_string())?;
+    let new_block = [
+        "    {".to_owned(),
+        format!("        'id': {quoted_id},"),
+        format!("        'name': {quoted_name},"),
+        "        'charts': (),".to_owned(),
+        "    },".to_owned(),
+    ];
+
+    if close_idx == worlds_start {
+        lines[worlds_start] = "WORLDS = (".to_owned();
+        let mut insert_at = worlds_start + 1;
+        for entry_line in new_block {
+            lines.insert(insert_at, entry_line);
+            insert_at += 1;
+        }
+        lines.insert(insert_at, ")".to_owned());
+    } else {
+        // 若上一条世界块末尾缺少逗号，先补全逗号再追加新世界。
+        for prev in (worlds_start + 1..close_idx).rev() {
+            let trimmed = lines[prev].trim_end();
+            if trimmed.trim().is_empty() || trimmed.trim_start().starts_with('#') {
+                continue;
+            }
+            if trimmed.ends_with('}') {
+                lines[prev] = format!("{trimmed},");
+            }
+            break;
+        }
+        for (offset, entry_line) in new_block.into_iter().enumerate() {
+            lines.insert(close_idx + offset, entry_line);
+        }
+    }
+
+    let mut result = lines.join(line_ending);
+    if had_trailing_newline {
+        result.push_str(line_ending);
+    }
+
+    let (_, verified) = parse_worlds_py(&result)?;
+    let ok = verified
+        .iter()
+        .any(|w| w.id == world_id && w.name == world_name && w.charts.is_empty());
+    if !ok {
+        return Err("更新后的 worlds.py 校验未通过".into());
+    }
+    Ok(result)
+}
+
 /// 更新 `worlds.py` 中的曲目登记：若模块已存在则更新或迁移，否则追加到目标世界末尾。
 pub fn update_worlds_py(
     existing: &str,
@@ -1101,8 +1237,9 @@ mod tests {
     use std::{fs, path::Path};
 
     use super::{
-        extract_top_level_assignment, format_chart_py, parse_song_backgrounds_py, parse_worlds_py,
-        py_ascii_unicode_literal, py_value_to_json, update_background_config_py, update_worlds_py,
+        append_world_to_worlds_py, extract_top_level_assignment, format_chart_py,
+        parse_song_backgrounds_py, parse_worlds_py, py_ascii_unicode_literal, py_value_to_json,
+        update_background_config_py, update_worlds_py,
     };
 
     fn repo_root() -> &'static Path {
@@ -1174,6 +1311,35 @@ mod tests {
 
         let worlds_src =
             fs::read_to_string(root.join("src/bp/adrb_scripts/common/worlds.py")).unwrap();
+        let with_new_world =
+            append_world_to_worlds_py(&worlds_src, "neon_pulse", "霓虹脉冲").unwrap();
+        let (_, parsed_new_world) = parse_worlds_py(&with_new_world).unwrap();
+        assert!(
+            parsed_new_world
+                .iter()
+                .any(|w| w.id == "neon_pulse" && w.name == "霓虹脉冲" && w.charts.is_empty())
+        );
+        assert!(append_world_to_worlds_py(&with_new_world, "neon_pulse", "重复世界").is_err());
+
+        let with_new_track = update_worlds_py(
+            &with_new_world,
+            "neon_pulse",
+            "New Track",
+            "adrb_scripts.lib.charts.new_track",
+        )
+        .unwrap();
+        let (_, parsed_new_track) = parse_worlds_py(&with_new_track).unwrap();
+        assert!(
+            parsed_new_track
+                .iter()
+                .find(|w| w.id == "neon_pulse")
+                .is_some_and(|w| {
+                    w.charts
+                        .iter()
+                        .any(|(t, m)| t == "New Track" && m == "adrb_scripts.lib.charts.new_track")
+                })
+        );
+
         let added = update_worlds_py(
             &worlds_src,
             "classical",

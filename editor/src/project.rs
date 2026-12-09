@@ -117,6 +117,8 @@ pub struct ProjectMetadata {
     #[serde(default)]
     pub difficulty: String,
     #[serde(default)]
+    pub world: String,
+    #[serde(default)]
     pub description: String,
     #[serde(default)]
     pub tags: Vec<String>,
@@ -136,6 +138,7 @@ impl ProjectMetadata {
             artist: String::new(),
             charter: String::new(),
             difficulty: String::new(),
+            world: String::new(),
             description: String::new(),
             tags: Vec::new(),
             audio: None,
@@ -633,6 +636,7 @@ mod tests {
         metadata.artist = "Composer".into();
         metadata.charter = "Nuoyan".into();
         metadata.difficulty = "Lv.9".into();
+        metadata.world = "classical".into();
         metadata.description = "用于测试 .adrb 工程文件读写".into();
         metadata.tags = parse_tags("电子, 高速，测试, 电子");
         metadata.audio = Some(audio.meta.clone());
@@ -657,6 +661,7 @@ mod tests {
         assert_eq!(fast_meta.artist, "Composer");
         assert_eq!(fast_meta.charter, "Nuoyan");
         assert_eq!(fast_meta.difficulty, "Lv.9");
+        assert_eq!(fast_meta.world, "classical");
         assert_eq!(fast_meta.tags, vec!["电子", "高速", "测试"]);
         assert_eq!(
             fast_meta.audio.as_ref().map(|a| a.filename.as_str()),

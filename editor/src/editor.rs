@@ -243,6 +243,7 @@ pub struct Editor {
     project_dirty: bool,
     suggested_save_dir: Option<PathBuf>,
     suggested_save_stem: Option<String>,
+    available_worlds: Vec<crate::builder::py_literal::WorldInfo>,
     metadata_form: Option<metadata_modal::MetadataForm>,
     build_modal: Option<build_modal::BuildModal>,
     preview: BoardPreview,
@@ -390,6 +391,7 @@ impl Editor {
             project_dirty: false,
             suggested_save_dir: None,
             suggested_save_stem: None,
+            available_worlds: crate::builder::load_available_worlds(),
             metadata_form: None,
             build_modal: None,
             preview: BoardPreview::new(window, cx),
@@ -806,8 +808,10 @@ impl Editor {
         self.wave_hover = None;
         self.show_wheel = false;
         self.recent_menu_open = false;
+        self.available_worlds = crate::builder::load_available_worlds();
         self.metadata_form = Some(metadata_modal::MetadataForm::open(
             &self.project_meta,
+            &self.available_worlds,
             window,
             cx,
         ));
@@ -867,6 +871,70 @@ impl Editor {
             window.set_window_title(&self.window_title());
         }
         self.focus_active_viewport(window, cx);
+        cx.notify();
+    }
+
+    pub(super) fn open_add_world_dialog(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.metadata_form.is_none() {
+            return;
+        }
+        let dialog = metadata_modal::AddWorldDialog::open(window, cx);
+        if let Some(form) = self.metadata_form.as_mut() {
+            form.world_dropdown_open = false;
+            form.add_world_dialog = Some(dialog);
+        }
+        cx.notify();
+    }
+
+    pub(super) fn close_add_world_dialog(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(form) = self.metadata_form.as_mut()
+            && form.add_world_dialog.take().is_some()
+        {
+            window.focus(form.title.read(cx).focus_handle());
+            cx.notify();
+        }
+    }
+
+    pub(super) fn commit_add_world_dialog(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some((world_name, world_id)) = self
+            .metadata_form
+            .as_ref()
+            .and_then(|form| form.add_world_dialog.as_ref())
+            .map(|dialog| {
+                (
+                    dialog.name.read(cx).text().trim().to_owned(),
+                    dialog.id.read(cx).text().trim().to_owned(),
+                )
+            })
+        else {
+            return;
+        };
+
+        match crate::builder::add_world_to_repo(&world_id, &world_name) {
+            Ok(worlds) => {
+                self.available_worlds = worlds.clone();
+                if let Some(form) = self.metadata_form.as_mut() {
+                    form.worlds = worlds;
+                    form.selected_world = world_id;
+                    form.add_world_dialog = None;
+                    form.world_dropdown_open = false;
+                    window.focus(form.title.read(cx).focus_handle());
+                }
+            }
+            Err(err) => {
+                if let Some(dialog) = self
+                    .metadata_form
+                    .as_mut()
+                    .and_then(|form| form.add_world_dialog.as_mut())
+                {
+                    dialog.error = Some(err);
+                }
+            }
+        }
         cx.notify();
     }
 
@@ -1149,6 +1217,23 @@ impl Editor {
         self.history.reset(loaded.saved);
         self.project_dirty = !loaded.saved;
         self.project_meta = loaded.metadata;
+        if self.project_meta.world.trim().is_empty()
+            && let Some(stem) = loaded
+                .chart
+                .path
+                .as_deref()
+                .and_then(Path::file_stem)
+                .and_then(|s| s.to_str())
+        {
+            let module_path = format!("adrb_scripts.lib.charts.{stem}");
+            if let Some(world) = self
+                .available_worlds
+                .iter()
+                .find(|w| w.charts.iter().any(|(_, m)| m == &module_path))
+            {
+                self.project_meta.world = world.id.clone();
+            }
+        }
         self.project_audio = loaded.audio;
         self.suggested_save_dir = loaded.suggested_dir;
         self.suggested_save_stem = loaded.suggested_stem;
@@ -2070,6 +2155,45 @@ impl Editor {
             return;
         }
         if self.metadata_form.is_some() {
+            let add_world_open = self
+                .metadata_form
+                .as_ref()
+                .is_some_and(|form| form.add_world_dialog.is_some());
+            if add_world_open {
+                if key == "tab" && !modifiers.control && !modifiers.platform && !modifiers.alt {
+                    if let Some(dialog) = self
+                        .metadata_form
+                        .as_ref()
+                        .and_then(|form| form.add_world_dialog.as_ref())
+                        && !dialog.is_composing(cx)
+                    {
+                        dialog.cycle_focus(modifiers.shift, window, cx);
+                        window.prevent_default();
+                        cx.stop_propagation();
+                        cx.notify();
+                    }
+                } else if !modifiers.modified() {
+                    let composing = self
+                        .metadata_form
+                        .as_ref()
+                        .and_then(|form| form.add_world_dialog.as_ref())
+                        .is_some_and(|dialog| dialog.is_composing(cx));
+                    match key {
+                        "escape" => {
+                            self.close_add_world_dialog(window, cx);
+                            window.prevent_default();
+                            cx.stop_propagation();
+                        }
+                        "enter" if !composing => {
+                            self.commit_add_world_dialog(window, cx);
+                            window.prevent_default();
+                            cx.stop_propagation();
+                        }
+                        _ => (),
+                    }
+                }
+                return;
+            }
             if key == "tab" && !modifiers.control && !modifiers.platform && !modifiers.alt {
                 if let Some(form) = self.metadata_form.as_ref()
                     && !form.is_composing(cx)
@@ -2082,7 +2206,14 @@ impl Editor {
             } else if !modifiers.modified() {
                 match key {
                     "escape" => {
-                        self.close_metadata_modal(window, cx);
+                        if let Some(form) = self.metadata_form.as_mut()
+                            && form.world_dropdown_open
+                        {
+                            form.world_dropdown_open = false;
+                            cx.notify();
+                        } else {
+                            self.close_metadata_modal(window, cx);
+                        }
                         window.prevent_default();
                         cx.stop_propagation();
                     }

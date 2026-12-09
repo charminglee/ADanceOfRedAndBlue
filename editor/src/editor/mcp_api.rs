@@ -320,6 +320,7 @@ impl Editor {
         artist: Option<String>,
         charter: Option<String>,
         difficulty: Option<String>,
+        world: Option<String>,
         description: Option<String>,
         tags: Option<Vec<String>>,
         window: &mut Window,
@@ -339,6 +340,9 @@ impl Editor {
         }
         if let Some(v) = difficulty {
             self.project_meta.difficulty = v.trim().to_owned();
+        }
+        if let Some(v) = world {
+            self.project_meta.world = v.trim().to_owned();
         }
         if let Some(v) = description {
             self.project_meta.description = v.trim().to_owned();

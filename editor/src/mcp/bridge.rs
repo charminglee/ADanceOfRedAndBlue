@@ -388,6 +388,7 @@ async fn tool_update_metadata(
     let artist = opt_str(params, "artist").map(str::to_owned);
     let charter = opt_str(params, "charter").map(str::to_owned);
     let difficulty = opt_str(params, "difficulty").map(str::to_owned);
+    let world = opt_str(params, "world").map(str::to_owned);
     let description = opt_str(params, "description").map(str::to_owned);
     let tags = params
         .get("tags")
@@ -408,6 +409,7 @@ async fn tool_update_metadata(
                     artist,
                     charter,
                     difficulty,
+                    world,
                     description,
                     tags,
                     window,

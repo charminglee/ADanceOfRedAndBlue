@@ -211,6 +211,59 @@ impl RepoBuildContext {
     }
 }
 
+pub fn load_available_worlds() -> Vec<WorldInfo> {
+    let candidates = [
+        crate::resources::locate_repository_root().map(|root| root.join(WORLDS_REL)),
+        crate::resources::resolve_runtime()
+            .ok()
+            .map(|rt| rt.root.join(WORLDS_REL)),
+    ];
+    for path in candidates.into_iter().flatten() {
+        if path.is_file()
+            && let Ok(src) = fs::read_to_string(&path)
+            && let Ok((_, worlds)) = parse_worlds_py(&src)
+        {
+            return worlds;
+        }
+    }
+    Vec::new()
+}
+
+pub fn resolve_world_display_name(world_id: &str, worlds: &[WorldInfo]) -> String {
+    let trimmed = world_id.trim();
+    if trimmed.is_empty() {
+        return "—".to_owned();
+    }
+    worlds
+        .iter()
+        .find(|w| w.id == trimmed)
+        .map(|w| w.name.clone())
+        .unwrap_or_else(|| trimmed.to_owned())
+}
+
+pub fn add_world_to_repo(world_id: &str, world_name: &str) -> Result<Vec<WorldInfo>, String> {
+    let id = world_id.trim();
+    let name = world_name.trim();
+    if name.is_empty() {
+        return Err("请输入世界名称".into());
+    }
+    if name.contains('\n') || name.contains('\r') {
+        return Err("世界名称不能包含换行符".into());
+    }
+    if id.is_empty() || !is_valid_identifier(id) {
+        return Err("世界 ID 须以小写英文字母开头，仅含小写字母、数字和下划线".into());
+    }
+    let repo_root = crate::resources::locate_repository_root()
+        .ok_or_else(|| "未定位到项目仓库根目录，无法写入 worlds.py".to_owned())?;
+    let worlds_path = repo_root.join(WORLDS_REL);
+    let src =
+        fs::read_to_string(&worlds_path).map_err(|e| format!("读取 worlds.py 失败：{e}"))?;
+    let updated = py_literal::append_world_to_worlds_py(&src, id, name)?;
+    fs::write(&worlds_path, &updated).map_err(|e| format!("写入 worlds.py 失败：{e}"))?;
+    let (_, worlds) = parse_worlds_py(&updated)?;
+    Ok(worlds)
+}
+
 pub fn inspect_repo_for_project(repo_root: &Path) -> Result<RepoBuildContext, String> {
     let worlds_src = fs::read_to_string(repo_root.join(WORLDS_REL))
         .map_err(|e| format!("读取 worlds.py 失败：{e}"))?;

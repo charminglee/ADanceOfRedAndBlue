@@ -1,6 +1,6 @@
 use gpui::{
-    App, Context, Div, Entity, FontWeight, KeyDownEvent, MouseButton, Stateful, Window, div,
-    prelude::*, px, rgb,
+    App, Context, Div, Entity, FontWeight, KeyDownEvent, MouseButton, Stateful, Transformation,
+    Window, deferred, div, prelude::*, px, radians, rgb,
 };
 
 use super::{
@@ -9,9 +9,47 @@ use super::{
     view::{ButtonStyle, button},
 };
 use crate::{
+    builder::{py_literal::WorldInfo, resolve_world_display_name},
     project::{ProjectMetadata, parse_tags},
     theme::{self, icon, scaled, tone, ui},
 };
+
+pub(super) struct AddWorldDialog {
+    pub name: Entity<TextField>,
+    pub id: Entity<TextField>,
+    pub error: Option<String>,
+}
+
+impl AddWorldDialog {
+    pub fn open(window: &mut Window, cx: &mut Context<Editor>) -> Self {
+        let name = cx.new(|cx| TextField::new(String::new(), "例如 霓虹脉冲", cx));
+        let id = cx.new(|cx| TextField::new(String::new(), "小写字母开头，如 neon_pulse", cx));
+        window.focus(name.read(cx).focus_handle());
+        Self {
+            name,
+            id,
+            error: None,
+        }
+    }
+
+    pub fn is_composing(&self, cx: &App) -> bool {
+        self.name.read(cx).is_composing() || self.id.read(cx).is_composing()
+    }
+
+    pub fn cycle_focus(&self, reverse: bool, window: &mut Window, cx: &App) {
+        let fields = [&self.name, &self.id];
+        let current = fields
+            .iter()
+            .position(|field| field.read(cx).focus_handle().is_focused(window));
+        let next = match (current, reverse) {
+            (Some(index), false) => (index + 1) % fields.len(),
+            (Some(index), true) => (index + fields.len() - 1) % fields.len(),
+            (None, false) => 0,
+            (None, true) => fields.len() - 1,
+        };
+        window.focus(fields[next].read(cx).focus_handle());
+    }
+}
 
 pub(super) struct MetadataForm {
     pub title: Entity<TextField>,
@@ -20,10 +58,19 @@ pub(super) struct MetadataForm {
     pub difficulty: Entity<TextField>,
     pub tags: Entity<TextField>,
     pub description: Entity<TextField>,
+    pub worlds: Vec<WorldInfo>,
+    pub selected_world: String,
+    pub world_dropdown_open: bool,
+    pub add_world_dialog: Option<AddWorldDialog>,
 }
 
 impl MetadataForm {
-    pub fn open(meta: &ProjectMetadata, window: &mut Window, cx: &mut Context<Editor>) -> Self {
+    pub fn open(
+        meta: &ProjectMetadata,
+        worlds: &[WorldInfo],
+        window: &mut Window,
+        cx: &mut Context<Editor>,
+    ) -> Self {
         let title = cx.new(|cx| TextField::new(meta.title.clone(), "输入曲名", cx));
         let artist = cx.new(|cx| TextField::new(meta.artist.clone(), "输入曲师", cx));
         let charter = cx.new(|cx| TextField::new(meta.charter.clone(), "输入谱师", cx));
@@ -38,6 +85,10 @@ impl MetadataForm {
             difficulty,
             tags,
             description,
+            worlds: worlds.to_vec(),
+            selected_world: meta.world.clone(),
+            world_dropdown_open: false,
+            add_world_dialog: None,
         }
     }
 
@@ -77,6 +128,7 @@ impl MetadataForm {
         let artist = self.artist.read(cx).text().trim().to_owned();
         let charter = self.charter.read(cx).text().trim().to_owned();
         let difficulty = self.difficulty.read(cx).text().trim().to_owned();
+        let world = self.selected_world.trim().to_owned();
         let tags = parse_tags(self.tags.read(cx).text());
         let description = self.description.read(cx).text().trim().to_owned();
 
@@ -84,6 +136,7 @@ impl MetadataForm {
             || meta.artist != artist
             || meta.charter != charter
             || meta.difficulty != difficulty
+            || meta.world != world
             || meta.tags != tags
             || meta.description != description;
 
@@ -92,6 +145,7 @@ impl MetadataForm {
             meta.artist = artist;
             meta.charter = charter;
             meta.difficulty = difficulty;
+            meta.world = world;
             meta.tags = tags;
             meta.description = description;
             meta.touch();
@@ -172,6 +226,237 @@ impl Editor {
                 cx.listener(|editor, _, window, cx| editor.close_metadata_modal(window, cx)),
             ));
 
+        let world_selected = !form.selected_world.trim().is_empty();
+        let world_label = if world_selected {
+            resolve_world_display_name(&form.selected_world, &form.worlds)
+        } else {
+            "选择放入的世界（读取自 worlds.py）".to_owned()
+        };
+        let mut dropdown_wrap = div().relative().flex_1().min_w_0().child(
+            div()
+                .id("meta-world-trigger")
+                .flex()
+                .items_center()
+                .justify_between()
+                .gap(ui(8.0))
+                .h(ui(30.0))
+                .w_full()
+                .px(ui(9.0))
+                .rounded(px(theme::RADIUS))
+                .border_1()
+                .border_color(rgb(if form.world_dropdown_open {
+                    theme::BLUE_TRACK
+                } else {
+                    theme::DIVIDER
+                }))
+                .bg(rgb(theme::CANVAS))
+                .cursor_pointer()
+                .hover(|s| s.bg(rgb(theme::HOVER)))
+                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                .on_click(cx.listener(|editor, _, _, cx| {
+                    if let Some(form) = &mut editor.metadata_form {
+                        form.world_dropdown_open = !form.world_dropdown_open;
+                        cx.notify();
+                    }
+                }))
+                .child(
+                    div()
+                        .truncate()
+                        .text_size(ui(12.5))
+                        .text_color(rgb(if world_selected {
+                            theme::BRIGHT
+                        } else {
+                            theme::MUTED
+                        }))
+                        .child(world_label),
+                )
+                .child(
+                    icon(
+                        "chevron-down",
+                        11.5,
+                        if form.world_dropdown_open {
+                            theme::BRIGHT
+                        } else {
+                            theme::MUTED
+                        },
+                    )
+                    .when(form.world_dropdown_open, |chevron| {
+                        chevron.with_transformation(Transformation::rotate(radians(
+                            std::f32::consts::PI,
+                        )))
+                    }),
+                ),
+        );
+
+        if form.world_dropdown_open {
+            let mut list = div()
+                .id("meta-world-dropdown")
+                .flex()
+                .flex_col()
+                .max_h(ui(168.0))
+                .overflow_y_scroll()
+                .p(ui(4.0))
+                .gap(ui(2.0))
+                .rounded(px(theme::RADIUS))
+                .border_1()
+                .border_color(rgb(theme::DIVIDER))
+                .bg(rgb(theme::CARD))
+                .shadow_lg()
+                .occlude()
+                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                .on_scroll_wheel(|_, _, cx| cx.stop_propagation());
+
+            if form.worlds.is_empty() {
+                list = list.child(
+                    div()
+                        .px(ui(8.0))
+                        .py(ui(8.0))
+                        .text_size(ui(11.5))
+                        .text_color(rgb(theme::MUTED))
+                        .child("未读取到 worlds.py 中的世界配置"),
+                );
+            } else {
+                let none_selected = form.selected_world.trim().is_empty();
+                list = list.child(
+                    div()
+                        .id("meta-world-opt-none")
+                        .flex()
+                        .items_center()
+                        .justify_between()
+                        .gap(ui(8.0))
+                        .px(ui(8.0))
+                        .py(ui(5.0))
+                        .rounded(ui(4.0))
+                        .cursor_pointer()
+                        .when(none_selected, |item| item.bg(tone(theme::BLUE, 0.16)))
+                        .hover(|s| s.bg(rgb(theme::HOVER)))
+                        .on_click(cx.listener(|editor, _, _, cx| {
+                            if let Some(form) = &mut editor.metadata_form {
+                                form.selected_world.clear();
+                                form.world_dropdown_open = false;
+                                cx.notify();
+                            }
+                        }))
+                        .child(
+                            div()
+                                .text_size(ui(12.0))
+                                .text_color(rgb(theme::MUTED))
+                                .child("未指定世界"),
+                        )
+                        .when(none_selected, |item| {
+                            item.child(icon("check", 12.0, theme::BLUE_TEXT))
+                        }),
+                );
+
+                for (idx, world) in form.worlds.iter().enumerate() {
+                    let is_selected = form.selected_world == world.id;
+                    let target_id = world.id.clone();
+                    list = list.child(
+                        div()
+                            .id(("meta-world-opt", idx))
+                            .flex()
+                            .items_center()
+                            .justify_between()
+                            .gap(ui(8.0))
+                            .px(ui(8.0))
+                            .py(ui(5.5))
+                            .rounded(ui(4.0))
+                            .cursor_pointer()
+                            .when(is_selected, |item| item.bg(tone(theme::BLUE, 0.20)))
+                            .hover(move |s| {
+                                s.bg(if is_selected {
+                                    tone(theme::BLUE, 0.28)
+                                } else {
+                                    rgb(theme::HOVER).into()
+                                })
+                            })
+                            .on_click(cx.listener(move |editor, _, _, cx| {
+                                if let Some(form) = &mut editor.metadata_form {
+                                    form.selected_world = target_id.clone();
+                                    form.world_dropdown_open = false;
+                                    cx.notify();
+                                }
+                            }))
+                            .child(
+                                div()
+                                    .flex()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .items_center()
+                                    .gap(ui(8.0))
+                                    .child(
+                                        div()
+                                            .truncate()
+                                            .text_size(ui(12.0))
+                                            .font_weight(FontWeight::MEDIUM)
+                                            .text_color(rgb(if is_selected {
+                                                theme::BRIGHT
+                                            } else {
+                                                theme::TEXT
+                                            }))
+                                            .child(world.name.clone()),
+                                    )
+                                    .child(
+                                        div()
+                                            .font_family(theme::MONO)
+                                            .text_size(ui(10.0))
+                                            .text_color(rgb(theme::MUTED))
+                                            .child(format!("{} · {} 首", world.id, world.charts.len())),
+                                    ),
+                            )
+                            .when(is_selected, |item| {
+                                item.child(icon("check", 12.0, theme::BLUE_TEXT))
+                            }),
+                    );
+                }
+            }
+            dropdown_wrap = dropdown_wrap.child(
+                deferred(
+                    div()
+                        .absolute()
+                        .top_full()
+                        .left_0()
+                        .right_0()
+                        .mt(ui(4.0))
+                        .child(list),
+                )
+                .with_priority(1),
+            );
+        }
+
+        let world_selector = div()
+            .flex()
+            .flex_col()
+            .gap(ui(5.0))
+            .child(
+                div()
+                    .text_size(ui(11.5))
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(rgb(theme::MUTED))
+                    .child("世界"),
+            )
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(ui(6.0))
+                    .child(dropdown_wrap)
+                    .child(
+                        button(
+                            "meta-world-add",
+                            Some("添加"),
+                            Some("plus"),
+                            ButtonStyle::Outline,
+                            true,
+                            cx.listener(|editor, _, window, cx| {
+                                editor.open_add_world_dialog(window, cx)
+                            }),
+                        )
+                        .h(ui(30.0))
+                        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation()),
+                    ),
+            );
+
         let fields = div()
             .flex()
             .flex_col()
@@ -193,6 +478,7 @@ impl Editor {
                     .child(div().w(ui(148.0)).flex_shrink_0().child(field_block("难度", form.difficulty.clone())))
                     .child(div().flex_1().min_w_0().child(field_block("标签", form.tags.clone()))),
             )
+            .child(world_selector)
             .child(field_block("简介", form.description.clone()))
             .child(
                 div()
@@ -331,8 +617,18 @@ impl Editor {
             .border_color(rgb(theme::DIVIDER))
             .bg(rgb(theme::CARD))
             .shadow_lg()
-            .overflow_hidden()
-            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|editor, _, _, cx| {
+                    if let Some(form) = &mut editor.metadata_form
+                        && form.world_dropdown_open
+                    {
+                        form.world_dropdown_open = false;
+                        cx.notify();
+                    }
+                    cx.stop_propagation();
+                }),
+            )
             .on_mouse_down(MouseButton::Right, |_, _, cx| cx.stop_propagation())
             .on_mouse_down(MouseButton::Middle, |_, _, cx| cx.stop_propagation())
             .on_scroll_wheel(|_, window, cx| {
@@ -342,6 +638,142 @@ impl Editor {
             .child(header)
             .child(fields)
             .child(footer);
+
+        let add_world_dialog_overlay = form.add_world_dialog.as_ref().map(|dialog| {
+            let dialog_header = div()
+                .flex()
+                .items_center()
+                .justify_between()
+                .px(ui(16.0))
+                .py(ui(12.0))
+                .border_b_1()
+                .border_color(rgb(theme::BORDER))
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(ui(8.0))
+                        .child(icon("plus", 14.0, theme::BLUE_TEXT))
+                        .child(
+                            div()
+                                .text_size(ui(14.0))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_color(rgb(theme::BRIGHT))
+                                .child("添加世界"),
+                        ),
+                )
+                .child(button(
+                    "add-world-close",
+                    None,
+                    Some("close"),
+                    ButtonStyle::Flat,
+                    true,
+                    cx.listener(|editor, _, window, cx| editor.close_add_world_dialog(window, cx)),
+                ));
+
+            let dialog_body = div()
+                .flex()
+                .flex_col()
+                .gap(ui(11.0))
+                .px(ui(16.0))
+                .py(ui(14.0))
+                .child(field_block("世界名称", dialog.name.clone()))
+                .child(field_block("世界 ID", dialog.id.clone()))
+                .child(
+                    div()
+                        .text_size(ui(11.0))
+                        .text_color(rgb(theme::MUTED))
+                        .child("将自动写入 src/bp/adrb_scripts/common/worlds.py"),
+                )
+                .when_some(dialog.error.clone(), |body, err| {
+                    body.child(
+                        div()
+                            .px(ui(10.0))
+                            .py(ui(7.0))
+                            .rounded(px(theme::RADIUS))
+                            .border_1()
+                            .border_color(tone(theme::ERROR, 0.4))
+                            .bg(tone(theme::ERROR, 0.10))
+                            .text_size(ui(11.5))
+                            .text_color(rgb(theme::ERROR))
+                            .child(err),
+                    )
+                });
+
+            let dialog_footer = div()
+                .flex()
+                .items_center()
+                .justify_end()
+                .gap(ui(8.0))
+                .px(ui(16.0))
+                .py(ui(11.0))
+                .border_t_1()
+                .border_color(rgb(theme::BORDER))
+                .child(button(
+                    "add-world-cancel",
+                    Some("取消"),
+                    None,
+                    ButtonStyle::Outline,
+                    true,
+                    cx.listener(|editor, _, window, cx| editor.close_add_world_dialog(window, cx)),
+                ))
+                .child(button(
+                    "add-world-confirm",
+                    Some("添加"),
+                    Some("check"),
+                    ButtonStyle::Primary,
+                    true,
+                    cx.listener(|editor, _, window, cx| editor.commit_add_world_dialog(window, cx)),
+                ));
+
+            let dialog_panel = div()
+                .id("add-world-modal-panel")
+                .w(px(scaled(380.0)))
+                .max_w_full()
+                .flex()
+                .flex_col()
+                .rounded(px(scaled(8.0)))
+                .border_1()
+                .border_color(rgb(theme::DIVIDER))
+                .bg(rgb(theme::CARD))
+                .shadow_lg()
+                .overflow_hidden()
+                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                .on_mouse_down(MouseButton::Right, |_, _, cx| cx.stop_propagation())
+                .on_mouse_down(MouseButton::Middle, |_, _, cx| cx.stop_propagation())
+                .on_scroll_wheel(|_, window, cx| {
+                    window.prevent_default();
+                    cx.stop_propagation();
+                })
+                .child(dialog_header)
+                .child(dialog_body)
+                .child(dialog_footer);
+
+            div()
+                .id("add-world-modal-backdrop")
+                .absolute()
+                .inset_0()
+                .bg(tone(theme::CANVAS, 0.56))
+                .flex()
+                .items_center()
+                .justify_center()
+                .p(ui(16.0))
+                .occlude()
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(|editor, _, window, cx| {
+                        editor.close_add_world_dialog(window, cx);
+                        cx.stop_propagation();
+                    }),
+                )
+                .on_mouse_down(MouseButton::Right, |_, _, cx| cx.stop_propagation())
+                .on_mouse_down(MouseButton::Middle, |_, _, cx| cx.stop_propagation())
+                .on_scroll_wheel(|_, window, cx| {
+                    window.prevent_default();
+                    cx.stop_propagation();
+                })
+                .child(dialog_panel)
+        });
 
         Some(
             div()
@@ -361,12 +793,20 @@ impl Editor {
                         && !modifiers.platform
                         && !modifiers.alt
                         && let Some(form) = editor.metadata_form.as_ref()
-                        && !form.is_composing(cx)
                     {
-                        form.cycle_focus(modifiers.shift, window, cx);
-                        window.prevent_default();
-                        cx.stop_propagation();
-                        cx.notify();
+                        if let Some(dialog) = form.add_world_dialog.as_ref() {
+                            if !dialog.is_composing(cx) {
+                                dialog.cycle_focus(modifiers.shift, window, cx);
+                                window.prevent_default();
+                                cx.stop_propagation();
+                                cx.notify();
+                            }
+                        } else if !form.is_composing(cx) {
+                            form.cycle_focus(modifiers.shift, window, cx);
+                            window.prevent_default();
+                            cx.stop_propagation();
+                            cx.notify();
+                        }
                     }
                 }))
                 .on_mouse_down(
@@ -382,7 +822,10 @@ impl Editor {
                     window.prevent_default();
                     cx.stop_propagation();
                 })
-                .child(panel),
+                .child(panel)
+                .when_some(add_world_dialog_overlay, |backdrop, dialog| {
+                    backdrop.child(dialog)
+                }),
         )
     }
 }

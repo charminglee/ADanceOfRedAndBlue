@@ -367,6 +367,7 @@ impl Editor {
             cx.notify();
             return;
         }
+        self.available_worlds = context.worlds.clone();
 
         let chart = self.chart.as_ref().unwrap();
         let display_name = self.project_meta.display_title(&chart.title).trim().to_owned();
@@ -384,8 +385,11 @@ impl Editor {
         };
         let module_path = format!("adrb_scripts.lib.charts.{default_song_id}");
 
-        let selected_world_idx = context
-            .world_index_for_module(&module_path)
+        let meta_world = self.project_meta.world.trim();
+        let selected_world_idx = (!meta_world.is_empty())
+            .then(|| context.worlds.iter().position(|w| w.id == meta_world))
+            .flatten()
+            .or_else(|| context.world_index_for_module(&module_path))
             .unwrap_or_else(|| context.worlds.len().saturating_sub(1));
 
         let shader_text = self.shader_editor.read(cx).text().to_owned();
@@ -477,6 +481,7 @@ impl Editor {
             return;
         }
 
+        let target_world_id = validation.world_id.clone();
         let shader_text = self.shader_editor.read(cx).text().to_owned();
         let request = BuildRequest {
             repo_root: modal.context.repo_root.clone(),
@@ -509,10 +514,21 @@ impl Editor {
             while let Ok(event) = rx.recv().await {
                 let keep_going = editor
                     .update(cx, |editor, cx| {
+                        let finished = matches!(event, BuildEvent::Finished(_));
                         let Some(modal) = &mut editor.build_modal else {
                             return false;
                         };
                         modal.apply_event(event);
+                        if finished {
+                            editor.available_worlds = crate::builder::load_available_worlds();
+                            if editor.project_meta.world != target_world_id {
+                                editor.project_meta.world = target_world_id.clone();
+                                editor.project_meta.touch();
+                                editor.project_dirty = true;
+                                editor.sync_dirty();
+                                editor.saved = None;
+                            }
+                        }
                         cx.notify();
                         true
                     })
@@ -1154,10 +1170,36 @@ impl Editor {
                     .gap(ui(5.0))
                     .child(
                         div()
-                            .text_size(ui(11.5))
-                            .font_weight(FontWeight::MEDIUM)
-                            .text_color(rgb(theme::MUTED))
-                            .child("所属世界"),
+                            .flex()
+                            .items_center()
+                            .justify_between()
+                            .child(
+                                div()
+                                    .text_size(ui(11.5))
+                                    .font_weight(FontWeight::MEDIUM)
+                                    .text_color(rgb(theme::MUTED))
+                                    .child("所属世界"),
+                            )
+                            .child(
+                                div()
+                                    .text_size(ui(10.5))
+                                    .text_color(rgb(if self.project_meta.world.trim()
+                                        == validation.world_id
+                                    {
+                                        theme::GREEN
+                                    } else {
+                                        theme::MUTED
+                                    }))
+                                    .child(
+                                        if self.project_meta.world.trim() == validation.world_id {
+                                            "来自工程信息 ✓"
+                                        } else if self.project_meta.world.trim().is_empty() {
+                                            "构建时将加入所选世界并写入工程信息"
+                                        } else {
+                                            "构建时将加入所选世界并更新工程信息"
+                                        },
+                                    ),
+                            ),
                     )
                     .child(world_pills),
             )
