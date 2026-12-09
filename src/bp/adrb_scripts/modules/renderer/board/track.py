@@ -23,8 +23,20 @@ from ..screen_effects import ScreenEffects
 from .track_effects import Tween, compile_effects, tile_index, timed_range
 
 
+def _collect_track_paths():
+    """
+    按世界配置顺序收集去重后的曲目路径，确保新增曲目追加在轨道图集末尾。
+    """
+    paths = []
+    for world in WORLDS:
+        for _, path in world['charts']:
+            if path not in paths:
+                paths.append(path)
+    return tuple(paths)
+
+
 ANGLE_TICKS = 1020
-TRACK_PATHS = tuple(sorted({path for world in WORLDS for _, path in world['charts']}))
+TRACK_PATHS = _collect_track_paths()
 TRACK_NUMBERS = {path: index + 1 for index, path in enumerate(TRACK_PATHS)}
 TILE_HALF_WIDTH = 0.4125 / 1.5
 CLOCK_RATE = 256

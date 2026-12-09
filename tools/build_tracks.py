@@ -225,10 +225,10 @@ def build_tracks(charts, stage):
     """
     生成包含谱面空间索引和开始地图的图集及采样布局。
     """
-    # 曲目头部存储哈希表布局和两张判定索引的地址。
+    # 曲目头部按编号上限固定预留，新增曲目只写入空闲槽位并在末尾追加轨道数据。
     if len(TRACK_PATHS) >= TRACK_CHART_BASE:
         raise ValueError("曲目数量超出轨道时钟字的曲目编号范围")
-    texels = [0] * (CHART_HEADER * len(TRACK_PATHS))
+    texels = [0] * (CHART_HEADER * (TRACK_CHART_BASE - 1))
     effect_roots, screen_effects = [], []
     max_probes, max_tiles, max_tweens, max_effect_tweens = 1, 1, 1, 1
     for index, path in enumerate(TRACK_PATHS):

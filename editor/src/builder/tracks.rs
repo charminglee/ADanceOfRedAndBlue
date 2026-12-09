@@ -340,7 +340,8 @@ pub fn build_tracks(
         return Err("曲目数量超出轨道时钟字的曲目编号范围".into());
     }
 
-    let mut texels = vec![0u32; CHART_HEADER * track_paths.len()];
+    // 曲目头部按编号上限固定预留，新增曲目只写入空闲槽位并在末尾追加轨道数据。
+    let mut texels = vec![0u32; CHART_HEADER * (TRACK_CHART_BASE - 1)];
     let mut effect_roots = Vec::with_capacity(track_paths.len());
     let mut screen_effects = Vec::with_capacity(track_paths.len());
     let (mut max_probes, mut max_tiles, mut max_tweens, mut max_effect_tweens) = (1, 1, 1, 1);
@@ -559,13 +560,16 @@ pub fn build_tracks(
 }
 
 pub fn collect_track_paths(worlds: &[super::py_literal::WorldInfo]) -> Vec<String> {
-    let mut set = BTreeSet::new();
+    let mut paths = Vec::new();
+    let mut seen = BTreeSet::new();
     for world in worlds {
         for (_, path) in &world.charts {
-            set.insert(path.clone());
+            if seen.insert(path.as_str()) {
+                paths.push(path.clone());
+            }
         }
     }
-    set.into_iter().collect()
+    paths
 }
 
 #[cfg(test)]
