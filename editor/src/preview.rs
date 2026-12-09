@@ -34,13 +34,35 @@ pub struct AtlasStats {
     pub effect_tweens: i32,
 }
 
-#[derive(Deserialize)]
 struct Atlas {
     steps: Vec<Step>,
     size: [u32; 2],
     limits: [i32; 4],
     effects: f32,
     menu: f32,
+}
+
+fn format_py_chart(source: &Value) -> Result<String, String> {
+    let mut data = crate::convert::convert_imported_chart(source, None)?.data;
+    if let Some(root) = data.as_object_mut() {
+        let note_count = root
+            .get("angle_data")
+            .and_then(Value::as_array)
+            .map(|angles| {
+                angles
+                    .iter()
+                    .filter(|angle| angle.as_f64() != Some(999.0))
+                    .count()
+            });
+        if let (Some(count), Some(settings)) = (
+            note_count,
+            root.get_mut("settings").and_then(Value::as_object_mut),
+        ) && settings.contains_key("note_count")
+        {
+            settings.insert("note_count".to_owned(), serde_json::json!(count));
+        }
+    }
+    crate::builder::py_literal::format_chart_py(&data)
 }
 
 impl Atlas {
@@ -567,10 +589,7 @@ impl Preview {
                 let _ = reply.send_blocking(result);
             }
             Command::FormatPy(source, reply) => {
-                let result = host
-                    .as_mut()
-                    .map_err(|error| error.clone())
-                    .and_then(|host| host.format_py(source));
+                let result = format_py_chart(&source);
                 let _ = reply.send_blocking(result);
             }
             Command::Compile(source, stem, reply) => {

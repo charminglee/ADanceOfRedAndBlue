@@ -16,8 +16,12 @@ import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from convert_chart import PLAYER_CAMERA_FIELDS, TEMP, Chart, convert_chart
-from adrb_scripts.modules.renderer.camera.cues import CameraTrack, REFERENCES
+ROOT = Path(__file__).resolve().parents[1]
+TEMP = ROOT / ".tmp"
+PLAYER_CAMERA_FIELDS = (('playerRoll', 'player_roll'), ('playerFovOffset', 'player_fov_offset'))
+
+sys.path.insert(0, str(ROOT / "src" / "bp"))
+from adrb_scripts.modules.renderer.camera.cues import REFERENCES
 from adrb_scripts.modules.renderer.camera.easing import EASE_NAMES
 
 
@@ -187,9 +191,6 @@ def import_parameters(chart, env):
         action.update((field, previous[field]) for field, _ in PLAYER_CAMERA_FIELDS if field in previous)
         chart['actions'][index] = action
     chart['_sceneOnlyEffects'] = sorted(archived, key=lambda entry: entry['order'])
-    # 使用运行时编译检查恢复后的节拍和镜头参数。
-    data, _ = convert_chart(chart)
-    CameraTrack(Chart("adrb_scripts.lib.charts.scene_import", data))
 
 
 def main():

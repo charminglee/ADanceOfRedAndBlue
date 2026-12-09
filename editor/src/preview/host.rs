@@ -1,15 +1,47 @@
 use std::{
-    io::{BufRead, BufReader, Read, Write},
+    io::{BufRead, BufReader, Write},
     os::windows::process::CommandExt,
     path::Path,
     process::{Child, ChildStdin, ChildStdout, Command, Stdio},
 };
 
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 use windows::Win32::System::Threading::CREATE_NO_WINDOW;
 
 use super::{Atlas, FrameRequest, ViewCamera, post_process::FrameEffects};
+use crate::{
+    builder::{model::Chart, tracks::compile_preview_track_atlas},
+    chart::Step,
+    convert::convert_imported_chart,
+};
+
+#[derive(Deserialize)]
+struct CompileReply {
+    steps: Vec<Step>,
+    chart_number: usize,
+    path: String,
+}
+
+fn prepare_preview_chart(source: &Value, stem: &str) -> Result<Value, String> {
+    let mut data = convert_imported_chart(source, Some(stem))?.data;
+    let Some(root) = data.as_object_mut() else {
+        return Err("谱面根节点必须为 JSON 对象".into());
+    };
+    let settings = root
+        .entry("settings".to_owned())
+        .or_insert_with(|| Value::Object(Map::new()));
+    if !settings.is_object() {
+        *settings = Value::Object(Map::new());
+    }
+    if let Some(map) = settings.as_object_mut() {
+        map.remove("note_count");
+        map.remove("audio_segments");
+        map.remove("audio_segment_timing");
+        map.insert("song_filename".to_owned(), json!("preview.ogg"));
+    }
+    Ok(data)
+}
 
 #[derive(Default, Clone, Debug, Deserialize, Serialize)]
 pub struct FrameState {
@@ -97,22 +129,24 @@ impl ChartHost {
         self.request(json!({ "action": "read_py", "path": path }))
     }
 
-    pub fn format_py(&mut self, source: Value) -> Result<String, String> {
-        self.request(json!({ "action": "format_py", "source": source }))
-    }
-
     pub fn compile(&mut self, source: Value, stem: String) -> Result<(Atlas, Vec<u8>), String> {
-        let atlas: Atlas =
-            self.request(json!({ "action": "compile", "source": source, "stem": stem }))?;
-        let [width, height] = atlas.size;
-        if width == 0 || height == 0 || width > 512 || height > 4096 || atlas.steps.is_empty() {
+        let converted = prepare_preview_chart(&source, &stem)?;
+        let reply: CompileReply =
+            self.request(json!({ "action": "compile", "source": converted, "stem": stem }))?;
+        let chart = Chart::compile(&reply.path, &converted)?;
+        let compiled = compile_preview_track_atlas(&chart, reply.chart_number)?;
+        let [width, height] = compiled.size;
+        if width == 0 || height == 0 || width > 512 || height > 4096 || reply.steps.is_empty() {
             return Err("模组编译器返回了无效的图集或谱面".into());
         }
-        let mut rgb = vec![0; width as usize * height as usize * 3];
-        self.output
-            .read_exact(&mut rgb)
-            .map_err(|error| error.to_string())?;
-        Ok((atlas, rgb))
+        let atlas = Atlas {
+            steps: reply.steps,
+            size: compiled.size,
+            limits: compiled.limits,
+            effects: compiled.effects,
+            menu: 0.0,
+        };
+        Ok((atlas, compiled.pixels))
     }
 
     pub fn frame(&mut self, frame: FrameRequest, size: [u32; 2]) -> Result<FramePayload, String> {

@@ -141,10 +141,7 @@ try {
     $resourcePaths = @(
         'editor/extract_stem_waveforms.py'
         'editor/preview.py'
-        'editor/preview_atlas.py'
         'editor/preview_runtime.py'
-        'tools/convert_chart.py'
-        'tools/build_tracks.py'
         'src/rp/shaders/glsl'
         'src/rp/textures/entity/adrb/font_atlas.png'
         'src/rp/textures/entity/adrb/graphics_atlas.png'
@@ -158,7 +155,6 @@ try {
     Compile-PythonTree (Join-Path $stagedPython 'python.exe') @(
         (Join-Path $stagedPython 'Lib')
         (Join-Path $stagedResources 'editor')
-        (Join-Path $stagedResources 'tools')
         (Join-Path $stagedResources 'src\bp')
     )
 

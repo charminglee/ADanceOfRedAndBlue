@@ -25,14 +25,12 @@ from types import SimpleNamespace
 
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(ROOT / "editor"), str(ROOT / "tools"), str(ROOT / "src" / "bp")]
+sys.path[:0] = [str(ROOT / "editor"), str(ROOT / "src" / "bp")]
 
 from preview_runtime import install_engine_adapters
 
 install_engine_adapters()
 
-from convert_chart import convert_chart, format_chart
-from preview_atlas import compile_track_atlas
 from adrb_scripts.common.constant import BeatGrade, ScreenMode
 from adrb_scripts.lib.chart import Chart, EVENT_TYPES
 from adrb_scripts.modules.arcade.rhythm import RhythmRun
@@ -209,61 +207,33 @@ def _read_py_chart(path):
     raise ValueError("Python 谱面缺少 CHART 字面量")
 
 
-def _format_py_chart(source):
-    """
-    将内存中的谱面数据格式化为模组可导入的 Python 谱面源码。
-    """
-    if 'angle_data' in source:
-        settings = dict(source['settings']) if 'settings' in source and source['settings'] else {}
-        if 'note_count' in settings:
-            settings['note_count'] = sum(1 for angle in source['angle_data'] if angle != 999)
-        data = {
-            'angle_data': source['angle_data'],
-            'settings': settings,
-            'actions': source['actions'] if 'actions' in source and source['actions'] else (),
-        }
-    else:
-        data, _ = convert_chart(source)
-    return format_chart(data)
-
-
 class Preview(object):
     """
     将桌面播放时钟和输入映射到模组的街机状态。
     """
     def __init__(self, source, stem):
+        if 'angle_data' not in source:
+            raise ValueError("预览谱面必须先转换为 angle_data 格式")
         name = stem.casefold()
-        if 'angle_data' in source:
-            # 模组 Python 谱面已包含编译后的字段，跳过格式转换并统一接管预览音频占位。
-            settings = dict(source['settings']) if 'settings' in source and source['settings'] else {}
-            settings.pop('note_count', None)
-            settings.pop('audio_segments', None)
-            settings.pop('audio_segment_timing', None)
-            settings['song_filename'] = "preview.ogg"
-            data = {
-                'angle_data': source['angle_data'],
-                'settings': settings,
-                'actions': source['actions'] if 'actions' in source and source['actions'] else (),
-            }
-        else:
-            if (source.get('_source') or {}).get('textAssetPath') == "internallevels/3/main":
-                name = "test_chart3"
-            # 3-X 沿用模组资源构建时为 step 标签指定的定时导入规则。
-            timed_move_track_tag = "step" if name == "test_chart3" else None
-            # 音轨实际由编辑器读取，模组只需用原曲的时间轴构造入口。
-            settings = {'bpm': 120, 'songFilename': ""}
-            settings.update(source.get('settings') or {})
-            data, _ = convert_chart(
-                dict(source, settings=settings, actions=source.get('actions') or ()),
-                timed_move_track_tag=timed_move_track_tag,
-            )
-            data['settings']['song_filename'] = "preview.ogg"
+        if (source.get('_source') or {}).get('textAssetPath') == "internallevels/3/main":
+            name = "test_chart3"
+        settings = dict(source['settings']) if 'settings' in source and source['settings'] else {}
+        settings.pop('note_count', None)
+        settings.pop('audio_segments', None)
+        settings.pop('audio_segment_timing', None)
+        settings['song_filename'] = "preview.ogg"
+        data = {
+            'angle_data': source['angle_data'],
+            'settings': settings,
+            'actions': source['actions'] if 'actions' in source and source['actions'] else (),
+        }
 
         path = CHART_MODULES.get(name, "adrb_scripts.lib.charts.preview")
         background_numbers = _background_chart_numbers()
         number = TRACK_NUMBERS.get(path) or next(
             index for index in range(1, TRACK_CHART_BASE) if index not in background_numbers
         )
+        self.path = path
         self.chart = Chart(path, data)
         self.board = BoardChart(self.chart)
         if path not in TRACK_NUMBERS:
@@ -428,25 +398,23 @@ class Preview(object):
 
 def main():
     """
-    使用逐行 JSON 控制消息传输元数据，图集紧跟响应发送原始 RGB。
+    使用逐行 JSON 控制消息传输预览元数据与逐帧状态。
     """
     active = None
     output = sys.stdout.buffer
     for line in sys.stdin.buffer:
-        pixels = b""
         candidate = None
         try:
             request = json.loads(line)
             if request['action'] == "compile":
                 candidate = Preview(request['source'], request['stem'])
-                size, pixels, limits, effects = compile_track_atlas(
-                    candidate.chart, candidate.board.layout, candidate.chart_number,
-                )
-                data = {'steps': candidate.steps, 'size': size, 'limits': limits, 'effects': effects, 'menu': 0}
+                data = {
+                    'steps': candidate.steps,
+                    'chart_number': candidate.chart_number,
+                    'path': candidate.path,
+                }
             elif request['action'] == "read_py":
                 data = _read_py_chart(request['path'])
-            elif request['action'] == "format_py":
-                data = _format_py_chart(request['source'])
             elif request['action'] == "frame" and active:
                 data = active.frame(
                     request['time'], request['run'], request['playtest'], request['camera'], request['inputs'],
@@ -462,10 +430,8 @@ def main():
             ValueError,
         ) as error:
             traceback.print_exc(file=sys.stderr)
-            pixels = b""
             response = json.dumps({'error': str(error)}, ensure_ascii=False).encode("utf-8")
         output.write(response + b"\n")
-        output.write(pixels)
         output.flush()
 
 

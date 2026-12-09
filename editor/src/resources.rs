@@ -12,10 +12,7 @@ const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 pub const STATIC_PATHS: &[&str] = &[
     "editor/extract_stem_waveforms.py",
     "editor/preview.py",
-    "editor/preview_atlas.py",
     "editor/preview_runtime.py",
-    "tools/convert_chart.py",
-    "tools/build_tracks.py",
     "src/rp/shaders/glsl",
     "src/rp/textures/entity/adrb/font_atlas.png",
     "src/rp/textures/entity/adrb/graphics_atlas.png",
@@ -137,7 +134,7 @@ fn find_repository_root(start: &Path, bundled: &Path) -> Option<PathBuf> {
             && dir
                 .join("src/rp/shaders/glsl/adrb_screen.fragment")
                 .is_file()
-            && dir.join("tools/convert_chart.py").is_file();
+            && dir.join("editor/Cargo.toml").is_file();
         is_repo.then(|| dir.to_path_buf())
     })
 }
@@ -396,6 +393,7 @@ mod tests {
         for root in MOD_PY_ROOTS {
             write_file(&repo.join(root).join("init_mod.py"), b"VALUE = 1\n");
         }
+        write_file(&repo.join("editor/Cargo.toml"), b"[package]\n");
     }
 
     #[test]
@@ -414,7 +412,7 @@ mod tests {
         assert_eq!(
             first,
             SyncOutcome::Synced {
-                added: 14,
+                added: 11,
                 updated: 0,
                 removed: 0,
             }
@@ -484,7 +482,7 @@ mod tests {
             &standalone_bundled.join("src/rp/shaders/glsl/adrb_screen.fragment"),
             b"x",
         );
-        write_file(&standalone_bundled.join("tools/convert_chart.py"), b"x");
+        write_file(&standalone_bundled.join("editor/Cargo.toml"), b"x");
         assert_eq!(find_repository_root(&standalone, &standalone_bundled), None);
     }
 }

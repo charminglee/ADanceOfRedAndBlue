@@ -1686,7 +1686,7 @@ fn run_reload_pipeline(
         // ---------- 阶段 3：预编译 Python 字节码 ----------
         let installed_python = installed_resources.join("python").join("python.exe");
         let py_cmd = format!(
-            "{} -m compileall -q -j 0 -f editor tools src/bp",
+            "{} -m compileall -q -j 0 -f editor src/bp",
             installed_python.display()
         );
         let _ = tx.send_blocking(ReloadEvent::Stage {
@@ -1702,7 +1702,7 @@ fn run_reload_pipeline(
                 text: format!("$ {py_cmd}"),
             });
             let mut targets = Vec::new();
-            for sub in ["editor", "tools", "src/bp"] {
+            for sub in ["editor", "src/bp"] {
                 let p = staged_resources.join(sub);
                 if p.exists() {
                     targets.push(p);
@@ -1740,7 +1740,7 @@ fn run_reload_pipeline(
             progress: 92.0,
         });
 
-        let sections = ["editor", "tools", "src"];
+        let sections = ["editor", "src"];
         let mut swapped: Vec<&str> = Vec::new();
         let swap_res: Result<(), String> = (|| {
             for section in sections {
@@ -1777,7 +1777,7 @@ fn run_reload_pipeline(
 
         let _ = tx.send_blocking(ReloadEvent::Log {
             kind: LogKind::Info,
-            text: "[swap]  已原子切换 release/resources (editor / tools / src)".to_owned(),
+            text: "[swap]  已原子切换 release/resources (editor / src)".to_owned(),
         });
         let _ = tx.send_blocking(ReloadEvent::Progress(96.0));
 

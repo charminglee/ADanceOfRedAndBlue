@@ -1108,13 +1108,17 @@ mod tests {
     }
 
     #[test]
-    fn matches_python_convert_chart_on_all_repo_assets() {
-        use std::{fs, path::PathBuf, process::Command};
+    fn converts_all_repo_assets_and_compiles_charts() {
+        use std::{fs, path::PathBuf};
+
+        use crate::builder::{
+            model::Chart,
+            py_literal::{extract_top_level_assignment, py_value_to_json},
+        };
 
         let repo = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..");
         let charts_dir = repo.join("assets/charts");
-        let python = repo.join(".venv/Scripts/python.exe");
-        if !charts_dir.is_dir() || !python.is_file() {
+        if !charts_dir.is_dir() {
             return;
         }
 
@@ -1133,57 +1137,40 @@ mod tests {
         files.sort();
         assert!(!files.is_empty());
 
-        let py_script = r#"
-import json, sys
-from pathlib import Path
-sys.path.insert(0, str(Path(sys.argv[1]) / "tools"))
-import convert_chart as cc
-out = {}
-for raw in sys.argv[2:]:
-    p = Path(raw)
-    src = json.loads(p.read_text(encoding="utf-8-sig"))
-    tag = "step" if p.stem.lower() == "test_chart3" else None
-    data, skipped = cc.convert_chart(src, tag)
-    out[p.name] = {"data": data, "skipped": dict(skipped)}
-print(json.dumps(out, ensure_ascii=False))
-"#;
-        let output = Command::new(&python)
-            .arg("-c")
-            .arg(py_script)
-            .arg(&repo)
-            .args(&files)
-            .output()
-            .expect("run python convert_chart");
-        assert!(
-            output.status.success(),
-            "python convert_chart failed: {}",
-            String::from_utf8_lossy(&output.stderr)
-        );
-        let expected: serde_json::Value =
-            serde_json::from_slice(&output.stdout).expect("parse python output");
-
         for file in &files {
             let name = file.file_name().unwrap().to_str().unwrap();
+            let stem = file.file_stem().unwrap().to_str().unwrap();
             let raw = fs::read(file).unwrap();
             let source: serde_json::Value =
                 serde_json::from_slice(raw.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(&raw)).unwrap();
-            let tag = file
-                .file_stem()
-                .and_then(|s| s.to_str())
-                .is_some_and(|s| s.eq_ignore_ascii_case("test_chart3"))
-                .then_some("step");
+            let tag = stem.eq_ignore_ascii_case("test_chart3").then_some("step");
             let actual = convert_chart(&source, tag)
                 .unwrap_or_else(|err| panic!("Rust convert_chart failed on {name}: {err}"));
-            let py_entry = &expected[name];
-            assert_eq!(
-                actual.data, py_entry["data"],
-                "converted data mismatch on {name}"
-            );
-            let actual_skipped = serde_json::to_value(&actual.skipped).unwrap();
-            assert_eq!(
-                actual_skipped, py_entry["skipped"],
-                "skipped actions mismatch on {name}"
-            );
+
+            let mut compiled_input = actual.data.clone();
+            if let Some(settings) = compiled_input
+                .get_mut("settings")
+                .and_then(serde_json::Value::as_object_mut)
+            {
+                settings.insert("song_filename".into(), json!(format!("{stem}.ogg")));
+            }
+            let module_path = format!("adrb_scripts.lib.charts.{stem}");
+            let chart = Chart::compile(&module_path, &compiled_input)
+                .unwrap_or_else(|err| panic!("Chart::compile failed on {name}: {err}"));
+            assert!(chart.length > 0, "empty chart on {name}");
+
+            let installed_py = repo
+                .join("src/bp/adrb_scripts/lib/charts")
+                .join(format!("{stem}.py"));
+            if installed_py.is_file() {
+                let py_src = fs::read_to_string(&installed_py).unwrap();
+                let py_val = extract_top_level_assignment(&py_src, "CHART").unwrap();
+                let installed_json = py_value_to_json(&py_val);
+                assert_eq!(
+                    actual.data["angle_data"], installed_json["angle_data"],
+                    "angle_data mismatch against installed chart on {name}"
+                );
+            }
         }
     }
 }

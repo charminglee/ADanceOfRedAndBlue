@@ -81,10 +81,7 @@ try {
     $resourcePaths = @(
         'editor/extract_stem_waveforms.py'
         'editor/preview.py'
-        'editor/preview_atlas.py'
         'editor/preview_runtime.py'
-        'tools/convert_chart.py'
-        'tools/build_tracks.py'
         'src/rp/shaders/glsl'
         'src/rp/textures/entity/adrb/font_atlas.png'
         'src/rp/textures/entity/adrb/graphics_atlas.png'
@@ -99,12 +96,11 @@ try {
     if (Test-Path -LiteralPath $installedPython -PathType Leaf) {
         Compile-PythonTree $installedPython @(
             (Join-Path $stagedResources 'editor')
-            (Join-Path $stagedResources 'tools')
             (Join-Path $stagedResources 'src\bp')
         )
     }
 
-    $resourceSections = @('editor', 'tools', 'src')
+    $resourceSections = @('editor', 'src')
     $swapped = New-Object System.Collections.Generic.List[string]
     try {
         foreach ($section in $resourceSections) {

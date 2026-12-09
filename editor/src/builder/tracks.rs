@@ -559,6 +559,103 @@ pub fn build_tracks(
     })
 }
 
+pub struct PreviewTrackAtlas {
+    pub size: [u32; 2],
+    pub pixels: Vec<u8>,
+    pub limits: [i32; 4],
+    pub effects: f32,
+}
+
+/// 为编辑器实时预览编译单张谱面的轨道图集，返回原始 RGB 像素与寻址参数。
+pub fn compile_preview_track_atlas(
+    chart: &Chart,
+    number: usize,
+) -> Result<PreviewTrackAtlas, String> {
+    if number == 0 {
+        return Err("预览曲目编号必须大于 0".into());
+    }
+    let mut texels = vec![0u32; CHART_HEADER * number];
+    let layout = TrackLayout::compile(chart)?;
+    let (effect_root, effect_tweens) = encode_effects(&mut texels, &layout)?;
+    let (cells, addresses, tweens) = tile_cells(chart, &layout, &mut texels)?;
+
+    let keys: Vec<(i64, i64)> = cells.keys().copied().collect();
+    let bucket_count = next_pow2_at_least(2 * keys.len());
+    let (probes, factors, buckets) = CELL_HASHES
+        .iter()
+        .copied()
+        .filter(|&(c, r)| ((bucket_count - 1) as i64) * c.max(r) < (1 << 24))
+        .map(|factors| hash_cells(&keys, bucket_count, factors))
+        .min_by(|a, b| a.0.cmp(&b.0).then(a.1.cmp(&b.1)))
+        .ok_or("找不到满足精度约束的空间哈希系数")?;
+
+    let bucket_offset = texels.len();
+    texels.resize(bucket_offset + 3 * bucket_count, 0);
+    let mut max_tiles = 1usize;
+    for (bucket, key_opt) in buckets.into_iter().enumerate() {
+        let Some(key) = key_opt else {
+            continue;
+        };
+        let floors = &cells[&key];
+        let count = floors.len() / 2;
+        let entry = bucket_offset + 3 * bucket;
+        texels[entry] = texels.len() as u32;
+        texels[entry + 1] = (key.0 + CELL_BIAS) as u32;
+        texels[entry + 2] = (key.1 + CELL_BIAS) as u32;
+        texels.push(count as u32);
+        texels.extend_from_slice(floors);
+        max_tiles = max_tiles.max(count);
+    }
+
+    let ranks = texels.len() as u32;
+    for floor in 0..addresses.len() {
+        texels.push(layout.judgment_ranks.get(&floor).copied().unwrap_or(0) as u32);
+    }
+    let poses = texels.len() as u32;
+    for &floor in &layout.judgment_floors {
+        texels.push(addresses[floor]);
+    }
+    let header = (number - 1) * CHART_HEADER;
+    texels[header] = bucket_count as u32;
+    texels[header + 1] = bucket_offset as u32;
+    texels[header + 2] = factors.0 as u32;
+    texels[header + 3] = factors.1 as u32;
+    texels[header + 4] = ranks;
+    texels[header + 5] = poses;
+
+    let flash_root = encode_flashes(&mut texels, chart, layout.screen_effects.as_ref())?;
+    let mut effect_roots = vec![0u32; number - 1];
+    effect_roots.push(effect_root);
+    let mut flash_roots = vec![0u32; number - 1];
+    flash_roots.push(flash_root);
+    let effects = encode_effect_index(&mut texels, &effect_roots, &flash_roots) as f32;
+
+    let rows = (texels.len() + ATLAS_WIDTH - 1).div_ceil(ATLAS_WIDTH).max(1);
+    let height = next_pow2_at_least(rows);
+    if height > MAX_ATLAS_HEIGHT {
+        return Err(format!("预览轨道图集超过 {ATLAS_WIDTH}×{MAX_ATLAS_HEIGHT}"));
+    }
+    let mut pixels = vec![0u8; ATLAS_WIDTH * height * 3];
+    for (index, &value) in texels.iter().enumerate() {
+        let bytes = value.to_le_bytes();
+        let base = index * 3;
+        pixels[base] = bytes[0];
+        pixels[base + 1] = bytes[1];
+        pixels[base + 2] = bytes[2];
+    }
+    Ok(PreviewTrackAtlas {
+        size: [ATLAS_WIDTH as u32, height as u32],
+        pixels,
+        limits: [
+            probes as i32,
+            max_tiles as i32,
+            tweens as i32,
+            effect_tweens.max(1) as i32,
+        ],
+        effects,
+    })
+}
+
 pub fn collect_track_paths(worlds: &[super::py_literal::WorldInfo]) -> Vec<String> {
     let mut paths = Vec::new();
     let mut seen = BTreeSet::new();
