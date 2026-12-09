@@ -261,8 +261,26 @@ pub fn sort_artifacts(artifacts: &mut [BuildArtifact]) {
         a.status
             .sort_rank()
             .cmp(&b.status.sort_rank())
+            .then_with(|| category_sort_rank(a.category).cmp(&category_sort_rank(b.category)))
+            .then_with(|| a.category.cmp(b.category))
             .then_with(|| a.path.cmp(&b.path))
     });
+}
+
+fn category_sort_rank(category: &str) -> u8 {
+    match category {
+        "谱面" => 0,
+        "世界配置" => 1,
+        "轨道图集" => 2,
+        "字形" => 3,
+        "着色器" => 4,
+        "选曲封面" => 5,
+        "原曲音频" => 6,
+        "恢复音轨" => 7,
+        "音效配置" => 8,
+        "资源" => 9,
+        _ => u8::MAX,
+    }
 }
 
 fn normalize_rel_path(rel: &Path) -> String {
@@ -791,5 +809,59 @@ mod tests {
         assert_eq!(list[1].status, ArtifactStatus::Modified);
         assert_eq!(list[2].status, ArtifactStatus::Removed);
         assert_eq!(list[3].status, ArtifactStatus::Unchanged);
+
+        let old_text = dir.path().join("old_mod.txt");
+        let new_text = dir.path().join("new_mod.txt");
+        fs::write(&old_text, "old\n").unwrap();
+        fs::write(&new_text, "new\n").unwrap();
+
+        let mut secondary = vec![
+            inspect_staged_artifact(
+                Path::new("src/rp/textures/entity/adrb/font_atlas.png"),
+                &old_text,
+                &new_text,
+            ),
+            inspect_staged_artifact(
+                Path::new("src/rp/shaders/glsl/adrb_bg_demo.h"),
+                &old_text,
+                &new_text,
+            ),
+            inspect_staged_artifact(
+                Path::new("src/bp/adrb_scripts/common/worlds.py"),
+                &old_text,
+                &new_text,
+            ),
+            inspect_staged_artifact(
+                Path::new("src/bp/adrb_scripts/modules/particle/ui/font_layout.py"),
+                &old_text,
+                &new_text,
+            ),
+            inspect_staged_artifact(
+                Path::new("src/bp/adrb_scripts/lib/charts/demo.py"),
+                &old_text,
+                &new_text,
+            ),
+            inspect_staged_artifact(
+                Path::new("src/rp/shaders/glsl/adrb_track_layout.h"),
+                &old_text,
+                &new_text,
+            ),
+        ];
+        sort_artifacts(&mut secondary);
+        let ordered: Vec<(&str, &str)> = secondary
+            .iter()
+            .map(|a| (a.category, a.path.as_str()))
+            .collect();
+        assert_eq!(
+            ordered,
+            vec![
+                ("谱面", "src/bp/adrb_scripts/lib/charts/demo.py"),
+                ("世界配置", "src/bp/adrb_scripts/common/worlds.py"),
+                ("轨道图集", "src/rp/shaders/glsl/adrb_track_layout.h"),
+                ("字形", "src/bp/adrb_scripts/modules/particle/ui/font_layout.py"),
+                ("字形", "src/rp/textures/entity/adrb/font_atlas.png"),
+                ("着色器", "src/rp/shaders/glsl/adrb_bg_demo.h"),
+            ]
+        );
     }
 }
