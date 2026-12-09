@@ -33,6 +33,14 @@ pub(super) fn save_last_chart(path: &Path) -> Vec<PathBuf> {
     recent
 }
 
+pub(super) fn remove_recent_chart(path: &Path) -> Vec<PathBuf> {
+    let state_file = state_file_path();
+    let mut recent = read_state(&state_file);
+    remove_recent(&mut recent, path);
+    let _ = write_state(&state_file, &recent);
+    recent
+}
+
 fn state_file_path() -> PathBuf {
     if let Ok(executable) = env::current_exe()
         && let Some(directory) = executable.parent()
@@ -62,6 +70,10 @@ fn push_recent(recent: &mut Vec<PathBuf>, path: &Path) {
     recent.retain(|item| !same_path(item, path));
     recent.insert(0, path.to_path_buf());
     recent.truncate(MAX_RECENT_CHARTS);
+}
+
+fn remove_recent(recent: &mut Vec<PathBuf>, path: &Path) {
+    recent.retain(|item| !same_path(item, path));
 }
 
 fn read_state(state_file: &Path) -> Vec<PathBuf> {
@@ -109,7 +121,7 @@ mod tests {
 
     use tempfile::tempdir;
 
-    use super::{push_recent, read_state, write_state};
+    use super::{push_recent, read_state, remove_recent, write_state};
 
     #[test]
     fn persists_recent_charts_deduplicates_and_ignores_missing_files() {
@@ -129,5 +141,42 @@ mod tests {
 
         fs::remove_file(&first).unwrap();
         assert_eq!(read_state(&state_file), vec![second]);
+    }
+
+    #[test]
+    fn removes_recent_chart_and_updates_last_chart() {
+        let dir = tempdir().unwrap();
+        let state_file = dir.path().join("cache/state.json");
+        let first = dir.path().join("first.adofai");
+        let second = dir.path().join("second.py");
+        let third = dir.path().join("third.adrb");
+        fs::write(&first, b"{}").unwrap();
+        fs::write(&second, b"CHART = {}").unwrap();
+        fs::write(&third, b"{}").unwrap();
+
+        let mut recent = Vec::new();
+        push_recent(&mut recent, &third);
+        push_recent(&mut recent, &second);
+        push_recent(&mut recent, &first);
+        write_state(&state_file, &recent).unwrap();
+        assert_eq!(
+            read_state(&state_file),
+            vec![first.clone(), second.clone(), third.clone()]
+        );
+
+        let mut loaded = read_state(&state_file);
+        remove_recent(&mut loaded, &second);
+        write_state(&state_file, &loaded).unwrap();
+        assert_eq!(read_state(&state_file), vec![first.clone(), third.clone()]);
+
+        let mut loaded = read_state(&state_file);
+        remove_recent(&mut loaded, &first);
+        write_state(&state_file, &loaded).unwrap();
+        assert_eq!(read_state(&state_file), vec![third.clone()]);
+
+        let mut loaded = read_state(&state_file);
+        remove_recent(&mut loaded, &third);
+        write_state(&state_file, &loaded).unwrap();
+        assert!(read_state(&state_file).is_empty());
     }
 }

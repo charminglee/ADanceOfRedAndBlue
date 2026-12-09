@@ -1097,13 +1097,7 @@ impl Editor {
             self.recent_titles = self
                 .recent_charts
                 .iter()
-                .map(|path| {
-                    chart::is_adrb_project(path)
-                        .then(|| AdrbProject::read_metadata(path).ok())
-                        .flatten()
-                        .map(|meta| meta.title.trim().to_owned())
-                        .filter(|title| !title.is_empty())
-                })
+                .map(|path| read_recent_title(path))
                 .collect();
             self.show_wheel = false;
         }
@@ -1134,6 +1128,25 @@ impl Editor {
             return;
         }
         self.open_path(path, window, cx);
+    }
+
+    pub(super) fn remove_recent_chart(&mut self, path: &Path, cx: &mut Context<Self>) {
+        let previous_charts = std::mem::take(&mut self.recent_charts);
+        let previous_titles = std::mem::take(&mut self.recent_titles);
+        let updated = state::remove_recent_chart(path);
+        self.recent_titles = updated
+            .iter()
+            .map(|item| {
+                previous_charts
+                    .iter()
+                    .position(|existing| state::same_path(existing, item))
+                    .and_then(|index| previous_titles.get(index))
+                    .cloned()
+                    .unwrap_or_else(|| read_recent_title(item))
+            })
+            .collect();
+        self.recent_charts = updated;
+        cx.notify();
     }
 
     fn file_action(&mut self, action: FileAction, window: &mut Window, cx: &mut Context<Self>) {
@@ -2708,6 +2721,14 @@ fn find_release_script() -> Option<PathBuf> {
     }
     let manifest = Path::new(env!("CARGO_MANIFEST_DIR")).join("release.cmd");
     manifest.is_file().then_some(manifest)
+}
+
+fn read_recent_title(path: &Path) -> Option<String> {
+    chart::is_adrb_project(path)
+        .then(|| AdrbProject::read_metadata(path).ok())
+        .flatten()
+        .map(|meta| meta.title.trim().to_owned())
+        .filter(|title| !title.is_empty())
 }
 
 #[cfg(test)]

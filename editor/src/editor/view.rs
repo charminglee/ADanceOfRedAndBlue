@@ -589,16 +589,13 @@ impl Editor {
                     parent_dir
                 };
                 let target = path.clone();
+                let remove_target = path.clone();
                 let item = div()
                     .id(("recent-chart-item", index))
+                    .group("recent-chart-item")
                     .flex()
                     .items_center()
-                    .justify_between()
-                    .gap(ui(8.0))
-                    .px(ui(8.0))
-                    .py(ui(6.0))
                     .rounded(ui(4.0))
-                    .cursor_pointer()
                     .when(is_current, |item| item.bg(tone(theme::BLUE, 0.16)))
                     .hover(move |style| {
                         style.bg(if is_current {
@@ -607,17 +604,23 @@ impl Editor {
                             rgb(theme::HOVER).into()
                         })
                     })
-                    .active(|style| style.bg(rgb(theme::PRESSED)))
-                    .on_click(cx.listener(move |editor, _, window, cx| {
-                        editor.select_recent_chart(target.clone(), window, cx);
-                    }))
                     .child(
                         div()
+                            .id(("recent-chart-open", index))
                             .flex()
                             .flex_1()
                             .min_w_0()
                             .flex_col()
                             .gap(ui(1.0))
+                            .pl(ui(8.0))
+                            .pr(ui(6.0))
+                            .py(ui(6.0))
+                            .rounded_l(ui(4.0))
+                            .cursor_pointer()
+                            .active(|style| style.bg(rgb(theme::PRESSED)))
+                            .on_click(cx.listener(move |editor, _, window, cx| {
+                                editor.select_recent_chart(target.clone(), window, cx);
+                            }))
                             .child(
                                 div()
                                     .truncate()
@@ -641,9 +644,46 @@ impl Editor {
                                 )
                             }),
                     )
-                    .when(is_current, |item| {
-                        item.child(icon("check", 12.0, theme::BLUE_TEXT))
-                    });
+                    .child(
+                        div()
+                            .relative()
+                            .flex()
+                            .flex_shrink_0()
+                            .mr(ui(6.0))
+                            .size(ui(22.0))
+                            .items_center()
+                            .justify_center()
+                            .when(is_current, |slot| {
+                                slot.child(
+                                    div()
+                                        .flex()
+                                        .items_center()
+                                        .justify_center()
+                                        .group_hover("recent-chart-item", |style| style.invisible())
+                                        .child(icon("check", 12.0, theme::BLUE_TEXT)),
+                                )
+                            })
+                            .child(
+                                div()
+                                    .id(("recent-chart-remove", index))
+                                    .absolute()
+                                    .inset_0()
+                                    .flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .rounded(ui(4.0))
+                                    .cursor_pointer()
+                                    .invisible()
+                                    .group_hover("recent-chart-item", |style| style.visible())
+                                    .hover(|style| style.bg(tone(theme::WHITE, 0.10)))
+                                    .active(|style| style.bg(tone(theme::WHITE, 0.18)))
+                                    .on_click(cx.listener(move |editor, _, _, cx| {
+                                        editor.remove_recent_chart(&remove_target, cx);
+                                    }))
+                                    .tooltip(tooltip("从最近打开中移除", None))
+                                    .child(icon("close", 9.5, theme::TEXT)),
+                            ),
+                    );
                 list = list.child(item);
             }
         }
