@@ -165,7 +165,6 @@ fn encode_flashes(
     texels: &mut Vec<u32>,
     chart: &Chart,
     effects: Option<&ScreenEffects>,
-    song_backgrounds: &BTreeMap<String, (String, f64)>,
 ) -> Result<u32, String> {
     let Some(effects) = effects else {
         return Ok(0);
@@ -190,8 +189,9 @@ fn encode_flashes(
             texels.push((a0_q + 256 * a1_q + 65536 * ease_idx) as u32);
         }
     }
-    let background_end = song_backgrounds
-        .get(&chart.path)
+    let background_end = chart
+        .background
+        .as_ref()
         .map_or(0.0, |(_, dur)| *dur);
     let address = texels.len() as u32;
     texels.extend_from_slice(&channels);
@@ -334,7 +334,6 @@ pub fn build_tracks(
     charts: &BTreeMap<String, Chart>,
     world_ids: &[String],
     start_map: &StartMapLayout,
-    song_backgrounds: &BTreeMap<String, (String, f64)>,
     resource_stage: &Path,
 ) -> Result<TracksBuildInfo, String> {
     if track_paths.len() >= TRACK_CHART_BASE {
@@ -350,7 +349,7 @@ pub fn build_tracks(
         let chart = charts
             .get(path)
             .ok_or_else(|| format!("缺少已编译谱面：{path}"))?;
-        let layout = TrackLayout::compile(chart, song_backgrounds)?;
+        let layout = TrackLayout::compile(chart)?;
         let (root, effect_tweens) = encode_effects(&mut texels, &layout)?;
         effect_roots.push(root);
         let (cells, addresses, tweens) = tile_cells(chart, &layout, &mut texels)?;
@@ -432,12 +431,7 @@ pub fn build_tracks(
     let mut flash_roots = Vec::with_capacity(track_paths.len());
     for (path, se) in &screen_effects {
         let chart = &charts[path];
-        flash_roots.push(encode_flashes(
-            &mut texels,
-            chart,
-            se.as_ref(),
-            song_backgrounds,
-        )?);
+        flash_roots.push(encode_flashes(&mut texels, chart, se.as_ref())?);
     }
     let effect_index = encode_effect_index(&mut texels, &effect_roots, &flash_roots);
 
@@ -584,10 +578,7 @@ mod tests {
     use super::{ATLAS_REL_PATH, LAYOUT_REL_PATH, build_tracks, collect_track_paths};
     use crate::builder::{
         model::{Chart, parse_start_map_layout},
-        py_literal::{
-            extract_top_level_assignment, parse_song_backgrounds_py, parse_worlds_py,
-            py_value_to_json,
-        },
+        py_literal::{extract_top_level_assignment, parse_worlds_py, py_value_to_json},
     };
 
     fn repo_root() -> &'static Path {
@@ -605,12 +596,6 @@ mod tests {
         let world_ids: Vec<String> = worlds.iter().map(|w| w.id.clone()).collect();
         let start_map = parse_start_map_layout(&layout_lines, &world_ids).unwrap();
 
-        let bg_src = fs::read_to_string(
-            root.join("src/bp/adrb_scripts/modules/renderer/background/config.py"),
-        )
-        .unwrap();
-        let (song_backgrounds, _) = parse_song_backgrounds_py(&bg_src).unwrap();
-
         let track_paths = collect_track_paths(&worlds);
         let mut charts = BTreeMap::new();
         for path in &track_paths {
@@ -627,15 +612,7 @@ mod tests {
         }
 
         let stage = tempdir().unwrap();
-        let info = build_tracks(
-            &track_paths,
-            &charts,
-            &world_ids,
-            &start_map,
-            &song_backgrounds,
-            stage.path(),
-        )
-        .unwrap();
+        let info = build_tracks(&track_paths, &charts, &world_ids, &start_map, stage.path()).unwrap();
 
         let expected_layout = fs::read_to_string(root.join("src/rp").join(LAYOUT_REL_PATH))
             .unwrap()

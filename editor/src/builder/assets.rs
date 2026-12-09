@@ -84,7 +84,7 @@ pub fn is_valid_shader_name(name: &str) -> bool {
 
 /// 校验已登记的逐曲着色器，按轨道编号生成背景分发（对应 `build_charts.py::build_backgrounds`）。
 pub fn build_backgrounds(
-    song_backgrounds: &BTreeMap<String, (String, f64)>,
+    charts: &BTreeMap<String, crate::builder::model::Chart>,
     track_numbers: &BTreeMap<String, usize>,
     background_time_steps: i64,
     rp_root: &Path,
@@ -94,7 +94,10 @@ pub fn build_backgrounds(
     let mut seen_names = BTreeMap::<String, ()>::new();
     let mut cases = Vec::new();
 
-    for (path, (name, duration)) in song_backgrounds {
+    for (path, chart) in charts {
+        let Some((name, duration)) = &chart.background else {
+            continue;
+        };
         let Some(&track_number) = track_numbers.get(path) else {
             return Err(format!("背景引用了未登记的曲目谱面：{path}"));
         };
@@ -147,7 +150,8 @@ mod tests {
 
     use super::{BACKGROUND_DISPATCH_REL, build_backgrounds, build_song_cover_particles};
     use crate::builder::{
-        py_literal::{parse_song_backgrounds_py, parse_worlds_py},
+        model::{BACKGROUND_TIME_STEPS, Chart},
+        py_literal::{extract_top_level_assignment, parse_worlds_py, py_value_to_json},
         tracks::collect_track_paths,
     };
 
@@ -178,11 +182,18 @@ mod tests {
             .map(|(i, p)| (p.clone(), i + 1))
             .collect();
 
-        let bg_src = fs::read_to_string(
-            root.join("src/bp/adrb_scripts/modules/renderer/background/config.py"),
-        )
-        .unwrap();
-        let (song_backgrounds, steps) = parse_song_backgrounds_py(&bg_src).unwrap();
+        let mut charts = BTreeMap::new();
+        for path in &track_paths {
+            let stem = path.rsplit('.').next().unwrap();
+            let chart_src = fs::read_to_string(
+                root.join("src/bp/adrb_scripts/lib/charts")
+                    .join(format!("{stem}.py")),
+            )
+            .unwrap();
+            let val = extract_top_level_assignment(&chart_src, "CHART").unwrap();
+            let chart = Chart::compile(path, &py_value_to_json(&val)).unwrap();
+            charts.insert(path.clone(), chart);
+        }
 
         let stage = tempdir().unwrap();
         let particles = build_song_cover_particles(&names, &rp, stage.path()).unwrap();
@@ -193,7 +204,8 @@ mod tests {
             assert_eq!(actual, expected);
         }
 
-        build_backgrounds(&song_backgrounds, &track_numbers, steps, &rp, stage.path()).unwrap();
+        build_backgrounds(&charts, &track_numbers, BACKGROUND_TIME_STEPS, &rp, stage.path())
+            .unwrap();
         let expected_bg = fs::read_to_string(rp.join(BACKGROUND_DISPATCH_REL))
             .unwrap()
             .replace("\r\n", "\n");

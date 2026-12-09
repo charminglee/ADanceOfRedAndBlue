@@ -21,7 +21,6 @@ from ...nuoyanlib.client import LvComp
 from ..arcade.menu import INTRO_DURATION
 from ..arcade.page_transition import BALL_FLIGHT, page_progress
 from .background.background import song_position, song_tick
-from .background.config import SONG_BACKGROUNDS
 from .board.board import BoardLayer, TEMPO_ICON_FPS, TEMPO_ICON_LOOP_FRAMES
 from .board.planets import ORBIT_DASHES_PER_SECOND, SMOKE_LIFETIME, PlanetMotion
 from .camera.motion import CameraMotion, FollowCamera, menu_camera_offset
@@ -112,7 +111,7 @@ class ScreenView(object):
         创建独立的棋盘和镜头运行状态。
         """
         self.board = BoardLayer(chart) if chart else None
-        self.background = SONG_BACKGROUNDS.get(chart.path) if chart else None
+        self.background = chart.background if chart else None
         self.judgments = deque(maxlen=JUDGMENT_LIMIT)
         self.camera_track = camera_track
         self.camera = None

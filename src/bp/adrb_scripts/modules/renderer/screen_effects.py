@@ -18,7 +18,6 @@ from collections import defaultdict
 from math import cos, radians, sin
 
 from ...lib.chart import _number
-from .background.config import SONG_BACKGROUNDS
 from .board.track_effects import Tween, _rgba
 from .camera.cues import _condition_tags, boolean, choice, floor_beat, floor_entries, floor_entry_beats, repeat_placements
 from .camera.easing import EASE_NAMES, ease_value
@@ -183,7 +182,7 @@ class ScreenEffects(object):
         if flashes:
             start = min(chart.song_origin(step) for step in chart.checkpoints | {chart.first_step})
             start = min(0.0, start, min(flash.at for flash in flashes))
-            background_end = SONG_BACKGROUNDS[chart.path][1] if chart.path in SONG_BACKGROUNDS else 0.0
+            background_end = chart.background[1] if chart.background else 0.0
             end = max(background_end, max(flash.end for flash in flashes), start + 1.0 / 256.0)
             _number(end - start, "Flash.clock_span")
             self.flash_range = start, end

@@ -1,7 +1,7 @@
 ---
 name: adrb-visual-design
 description: >-
-  《红与蓝之舞》（ADanceOfRedAndBlue）专业视觉演出与特效设计指南。全程基于 adrb-editor MCP（内置实时编辑器服务器）完成街机与 Minecraft 玩家双镜头运镜（MoveCamera / ShakeScreen / playerRoll / playerFovOffset / playerStrength）、原生屏幕后处理（Flash / 21 种 SetFilter / Bloom）、轨道动态特效（ColorTrack / AnimateTrack / ChangeTrack / PositionTrack / MoveTrack / LightBridge / CollectTrack）、滤镜美学与光污染控制、装饰/视差/轴心原理转译，以及 GLSL 逐曲背景着色器（adrb_bg_<song_id>.h / SONG_BACKGROUNDS）的实时 OpenGL 编译校验、离屏截帧自检、编辑器视口联动预览与导出实装。谱面采音、BPM/偏移校准与轨道几何构型请先使用 adrb-chart-design 技能完成。
+  《红与蓝之舞》（ADanceOfRedAndBlue）专业视觉演出与特效设计指南。全程基于 adrb-editor MCP（内置实时编辑器服务器）完成街机与 Minecraft 玩家双镜头运镜（MoveCamera / ShakeScreen / playerRoll / playerFovOffset / playerStrength）、原生屏幕后处理（Flash / 21 种 SetFilter / Bloom）、轨道动态特效（ColorTrack / AnimateTrack / ChangeTrack / PositionTrack / MoveTrack / LightBridge / CollectTrack）、滤镜美学与光污染控制、装饰/视差/轴心原理转译，以及 GLSL 逐曲背景着色器（adrb_bg_<song_id>.h / CHART['settings']['background']）的实时 OpenGL 编译校验、离屏截帧自检、编辑器视口联动预览与导出实装。谱面采音、BPM/偏移校准与轨道几何构型请先使用 adrb-chart-design 技能完成。
 ---
 
 # 红与蓝之舞视觉演出与特效设计指南
@@ -21,7 +21,7 @@ description: >-
 
 所有运镜、轨道特效、后处理事件与 GLSL 背景着色器的编写、编译调试与预览验收，**全程通过 `adrb-editor` MCP 工具操作**，修改实时同步到正在运行的 ADRB Editor，并经由真实 OpenGL 3.3 管线渲染（不再编写独立 HTML/WebGL 预览页面）。
 
-1. **未过审禁止写入模组工程**：在用户通过 ADRB Editor 实时观看视觉效果并明确审核通过前，**只保存为 `.adrb` 工程文件**（`save_project`）；**不得**导出写入 `src/bp/adrb_scripts/lib/charts/<song_id>.py`、**不得**新增或修改 `src/rp/shaders/glsl/adrb_bg_<song_id>.h` 与 `renderer/background/config.py` 的 `SONG_BACKGROUNDS`，也**不得**执行 `tools/build_charts.py` 改动游戏资源。
+1. **未过审禁止写入模组工程**：在用户通过 ADRB Editor 实时观看视觉效果并明确审核通过前，**只保存为 `.adrb` 工程文件**（`save_project`）；**不得**导出写入 `src/bp/adrb_scripts/lib/charts/<song_id>.py`、**不得**新增或修改 `src/rp/shaders/glsl/adrb_bg_<song_id>.h`，也**不得**执行 `tools/build_charts.py` 改动游戏资源。
 2. **着色器实时真机级编译校验**：通过 `set_background_shader` 写入 GLSL 背景源码，编辑器立即调用真实 OpenGL 3.3 管线编译；编译失败会直接返回报错行号与日志，编译通过立即在编辑器预览画面生效。
 3. **设计完后直接通过 MCP 查看效果与交付审核**：
    - **完整规则审计**：调用 `validate_chart` 检查图集尺寸（`512×4096` 上限）、`TRACK_CELL_TILES` 性能预算、检查点上限（`≤7`）、坐标范围（`±2048`）、图标冲突及 MC 第一人称 3D 防晕阈值（`player_roll` / `player_fov_offset`）。
@@ -57,7 +57,7 @@ description: >-
    - 用户确认通过后，先 `save_project` 存盘，再分别调用：
      - `export_project(format="py", output_path="src/bp/adrb_scripts/lib/charts/<song_id>.py", audio_segments=True, song_id="<song_id>")`
      - `export_project(format="shader_h", output_path="src/rp/shaders/glsl/adrb_bg_<song_id>.h")`
-   - 在 `src/bp/adrb_scripts/modules/renderer/background/config.py` 的 `SONG_BACKGROUNDS` 登记精准采样时长（`原曲总采样数 / 采样率`）；
+   - 在对应谱面 `CHART['settings']['background']` 登记 `("<曲名>", <原曲总采样数> / <采样率>.0)`；
    - 运行 `py -3 -B tools/build_charts.py --tracks-only`（全量上线时跑 `build_charts.py`），逐项完成对比度与读谱验收、MC 第一人称防晕疲劳度测试、准备/游玩/续关/失败/通关五态无状态一致性测试与性能终检。
    - 详见 [视觉常见错误与验收清单](references/visual-mistakes-and-review.md)。
 
@@ -81,7 +81,7 @@ description: >-
 | **地砖表现** | `tile_shape`（统一 `Long`）、`stick_to_floors`、`PositionTrack`、`MoveTrack`（按进砖时刻定时调度）、`ColorTrack`（单色 `Single`）、`AnimateTrack`（`Fade`/`Extend`/`Retract`）、`ChangeTrack`、`LightBridge`、`CollectTrack` | `Short` 砖型、`trackStyle`、`RecolorTrack`、多色渐变/彩虹/贴图地砖 |
 | **双镜头运镜** | `MoveCamera`、`ShakeScreen`；**本项目扩展**：`camera_rotation_target`/`camera_shake_target`/`camera_pulse_target`、`player_roll`、`player_fov_offset`、`player_strength` | `RepeatEvents`、`SetConditionalEvents`、`SetInputEvent`（已被转换器过滤，周期运镜改为按拍批量生成事件）；任何 `hitbox="Event"` 装饰碰撞触发事件 |
 | **原生屏幕后处理** | **`Flash`**（`Background`/`Foreground`）、**`SetFilter`**（21 种原生滤镜：6 畸变 `Fisheye`/`Waves`/`LightWater`/`Aberration`/`Glitch`/`MotionBlur` + 7 色彩 `Grayscale`/`Sepia`/`Invert`/`Contrast`/`Posterize`/`Drawing`/`OilPaint` + 8 氛围 `VHS`/`Static`/`Grain`/`Compression`/`EightiesTV`/`Rain`/`Blizzard`/`PixelSnow`）、**`Bloom`**（均编译至原曲时间轴，实时可预览） | `SetFilterAdvanced`、`HallOfMirrors`、`ScreenTile`、`ScreenScroll`、`SetFrameRate` 及未在 21 种列表内的滤镜（转译至 GLSL 背景或改用原生滤镜近似） |
-| **逐曲背景与场景** | **独立 GLSL 管线**：`src/rp/shaders/glsl/adrb_bg_<song_id>.h` + `SONG_BACKGROUNDS`（严格按 `songTime` 绘制，早于轨道与双球，输入/判定/事件均不触发背景动画） | `.adofai` 内的 `CustomBackground`、`SetBackgroundColor`、`AddDecoration`/`MoveDecorations`/`AddText`/`SetText`/`AddObject`/`SetObject`/`AddParticle`/`SetParticle`/`EmitParticle` |
+| **逐曲背景与场景** | **独立 GLSL 管线**：`src/rp/shaders/glsl/adrb_bg_<song_id>.h` + 谱面 `settings.background`（严格按 `songTime` 绘制，早于轨道与双球，输入/判定/事件均不触发背景动画） | `.adofai` 内的 `CustomBackground`、`SetBackgroundColor`、`AddDecoration`/`MoveDecorations`/`AddText`/`SetText`/`AddObject`/`SetObject`/`AddParticle`/`SetParticle`/`EmitParticle` |
 
 ### 视觉工程硬限制（编译与性能红线）
 
@@ -99,7 +99,7 @@ description: >-
    - 导出谱面：`export_project(format="py", output_path="src/bp/adrb_scripts/lib/charts/<song_id>.py", audio_segments=True, song_id="<song_id>")`；
    - 导出背景：`export_project(format="shader_h", output_path="src/rp/shaders/glsl/adrb_bg_<song_id>.h")`。
 2. **登记背景与执行资源构建**：
-   - 在 `src/bp/adrb_scripts/modules/renderer/background/config.py` 的 `SONG_BACKGROUNDS` 注册 `("<曲名>", <原曲总采样数> / <采样率>.0)`；
+   - 在谱面 `CHART['settings']['background']` 注册 `("<曲名>", <原曲总采样数> / <采样率>.0)`（或在 ADRB Editor 点击“构建”自动写入）；
    - 运行构建命令：
      ```powershell
      py -3 -B tools/build_charts.py --tracks-only    # 仅改轨道特效或 GLSL 背景时快速重建图集与背景分发

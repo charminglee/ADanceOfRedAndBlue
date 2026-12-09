@@ -37,7 +37,6 @@ from adrb_scripts.common.constant import BeatGrade, ScreenMode
 from adrb_scripts.lib.chart import Chart, EVENT_TYPES
 from adrb_scripts.modules.arcade.rhythm import RhythmRun
 from adrb_scripts.modules.renderer.background.background import song_position
-from adrb_scripts.modules.renderer.background.config import SONG_BACKGROUNDS
 from adrb_scripts.modules.renderer.board.board import BoardChart
 from adrb_scripts.modules.renderer.board.track import TRACK_CHART_BASE, TRACK_NUMBERS
 from adrb_scripts.modules.renderer.camera.cues import CameraTrack
@@ -49,6 +48,16 @@ from adrb_scripts.modules.renderer.view import ScreenView
 
 CHART_MODULES = {path.rsplit(".", 1)[-1].casefold(): path for path in TRACK_NUMBERS}
 SCRUB_RESET_GAP = 0.25
+
+
+def _background_chart_numbers():
+    dispatch = ROOT / "src" / "rp" / "shaders" / "glsl" / "adrb_backgrounds.h"
+    if not dispatch.is_file():
+        return set()
+    return {
+        int(match.group(1))
+        for match in re.finditer(r"\bchart\s*==\s*(\d+)\.0\b", dispatch.read_text(encoding="utf-8"))
+    }
 
 
 def _eval_vec2(expression):
@@ -143,6 +152,45 @@ class PreviewScreen(ScreenView):
         return frame
 
 
+def _eval_chart_literal(node):
+    """
+    安全求值 Python 谱面字面量，支持常见容器与简单数字四则表达式。
+    """
+    if isinstance(node, ast.Constant):
+        return node.value
+    if isinstance(node, ast.Tuple):
+        return tuple(_eval_chart_literal(item) for item in node.elts)
+    if isinstance(node, ast.List):
+        return [_eval_chart_literal(item) for item in node.elts]
+    if isinstance(node, ast.Dict):
+        if any(key is None for key in node.keys):
+            raise ValueError("不支持字典解包字面量")
+        return {
+            _eval_chart_literal(key): _eval_chart_literal(value)
+            for key, value in zip(node.keys, node.values)
+        }
+    if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.UAdd, ast.USub)):
+        value = _eval_chart_literal(node.operand)
+        if type(value) not in (int, float):
+            raise ValueError("一元运算符仅支持数字")
+        return value if isinstance(node.op, ast.UAdd) else -value
+    if isinstance(node, ast.BinOp) and isinstance(
+        node.op, (ast.Add, ast.Sub, ast.Mult, ast.Div)
+    ):
+        left = _eval_chart_literal(node.left)
+        right = _eval_chart_literal(node.right)
+        if type(left) not in (int, float) or type(right) not in (int, float):
+            raise ValueError("二元运算符仅支持数字")
+        if isinstance(node.op, ast.Add):
+            return left + right
+        if isinstance(node.op, ast.Sub):
+            return left - right
+        if isinstance(node.op, ast.Mult):
+            return left * right
+        return left / right
+    raise ValueError("不支持的谱面字面量节点: {0!r}".format(node))
+
+
 def _read_py_chart(path):
     """
     解析 Python 谱面文件中的 CHART 字面量。
@@ -154,7 +202,7 @@ def _read_py_chart(path):
         if isinstance(statement, ast.Assign) and any(
             isinstance(target, ast.Name) and target.id == "CHART" for target in statement.targets
         ):
-            data = ast.literal_eval(statement.value)
+            data = _eval_chart_literal(statement.value)
             if not isinstance(data, dict) or 'angle_data' not in data or 'settings' not in data:
                 raise ValueError("Python 谱面的 CHART 缺少 angle_data 或 settings")
             return data
@@ -212,7 +260,7 @@ class Preview(object):
             data['settings']['song_filename'] = "preview.ogg"
 
         path = CHART_MODULES.get(name, "adrb_scripts.lib.charts.preview")
-        background_numbers = {TRACK_NUMBERS[path] for path in SONG_BACKGROUNDS if path in TRACK_NUMBERS}
+        background_numbers = _background_chart_numbers()
         number = TRACK_NUMBERS.get(path) or next(
             index for index in range(1, TRACK_CHART_BASE) if index not in background_numbers
         )

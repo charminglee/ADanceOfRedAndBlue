@@ -15,9 +15,8 @@ from pathlib import Path
 from PIL import Image
 
 from adrb_scripts.common.worlds import WORLD_IDS
+from adrb_scripts.lib.chart import song_tick
 from adrb_scripts.modules.arcade.menu import CALIBRATION_TILE, CONTINUE_TILE, EXIT_TILE, MAP_TILES, WORLD_TILES
-from adrb_scripts.modules.renderer.background.background import song_tick
-from adrb_scripts.modules.renderer.background.config import SONG_BACKGROUNDS
 from adrb_scripts.modules.renderer.camera.cues import TILE_SIZE
 from adrb_scripts.modules.renderer.camera.easing import EASE_NAMES
 from adrb_scripts.modules.renderer.board.track import (
@@ -137,7 +136,7 @@ def encode_flashes(texels, chart, effects):
             ))
 
     # 背景函数的输入仍为相对原曲时长的刻度，记录零点和曲终在共用时钟中的位置。
-    background_end = SONG_BACKGROUNDS[chart.path][1] if chart.path in SONG_BACKGROUNDS else 0.0
+    background_end = chart.background[1] if chart.background else 0.0
     address = len(texels)
     texels.extend(channels + [song_tick(0.0, *bounds), song_tick(background_end, *bounds)])
     return address

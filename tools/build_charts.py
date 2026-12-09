@@ -28,9 +28,8 @@ CHART_MODULE = re.compile(r"adrb_scripts\.lib\.charts\.[a-z][a-z0-9_]*")
 
 # 复用游戏端的谱面解析，保持音轨和实际游玩使用同一时间轴。
 sys.path.insert(0, str(ROOT / "src" / "bp"))
-from adrb_scripts.lib.chart import CHART_SOUND_PREFIX, load_chart
+from adrb_scripts.lib.chart import BACKGROUND_TIME_STEPS, CHART_SOUND_PREFIX, load_chart
 from adrb_scripts.common.worlds import SONG_COVER_EFFECT_PREFIX, WORLD_IDS, WORLDS
-from adrb_scripts.modules.renderer.background.config import BACKGROUND_TIME_STEPS, SONG_BACKGROUNDS
 from adrb_scripts.modules.renderer.board.track import TRACK_NUMBERS
 from build_font import build_font
 from build_tracks import build_tracks
@@ -80,13 +79,16 @@ def _publish(stage, font_outputs, resource_outputs):
         (stage / path).replace(target)
 
 
-def build_backgrounds(stage):
+def build_backgrounds(charts, stage):
     """
     校验已登记的逐曲着色器，按轨道编号生成背景分发。
     """
     includes = {}
     cases = []
-    for path, (name, duration) in sorted(SONG_BACKGROUNDS.items()):
+    for path, chart in sorted(charts.items()):
+        if chart.background is None:
+            continue
+        name, duration = chart.background
         if path not in TRACK_NUMBERS:
             raise ValueError("背景引用了未登记的曲目谱面：" + path)
         if not re.fullmatch(r"[a-z][a-z0-9_]*", name) or not math.isfinite(duration) or duration <= 0.0:
@@ -154,7 +156,7 @@ def main():
             print("已生成共用字形图集和 {0} 首谱面的封面粒子定义。".format(len(paths)))
             return
         outputs.extend(build_tracks(paths, resource_stage))
-        outputs.append(build_backgrounds(resource_stage))
+        outputs.append(build_backgrounds(paths, resource_stage))
         if args.tracks_only:
             _publish(stage, font_outputs, outputs)
             print("已生成 {0} 首谱面的轨道数据、背景分发和共用字形图集。".format(len(paths)))

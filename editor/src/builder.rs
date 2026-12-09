@@ -17,17 +17,17 @@ use tempfile::Builder as TempDirBuilder;
 
 use crate::project::EmbeddedAudio;
 use model::{
-    CHART_SOUND_PREFIX, Chart, TRACK_CHART_BASE, parse_start_map_layout, validate_camera_track,
+    BACKGROUND_TIME_STEPS, CHART_SOUND_PREFIX, Chart, TRACK_CHART_BASE, parse_start_map_layout,
+    validate_camera_track,
 };
 use py_literal::{
-    WorldInfo, extract_top_level_assignment, format_chart_py, parse_song_backgrounds_py,
-    parse_worlds_py, py_value_to_json, update_background_config_py, update_worlds_py,
+    WorldInfo, extract_top_level_assignment, format_chart_py, parse_worlds_py, py_value_to_json,
+    update_worlds_py,
 };
 
 pub const WORLDS_REL: &str = "src/bp/adrb_scripts/common/worlds.py";
 pub const CONFIG_REL: &str = "src/bp/adrb_scripts/common/config.py";
 pub const CHARTS_DIR_REL: &str = "src/bp/adrb_scripts/lib/charts";
-pub const BG_CONFIG_REL: &str = "src/bp/adrb_scripts/modules/renderer/background/config.py";
 pub const SONGS_DIR_REL: &str = "assets/songs";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -264,6 +264,22 @@ pub fn add_world_to_repo(world_id: &str, world_name: &str) -> Result<Vec<WorldIn
     Ok(worlds)
 }
 
+fn read_chart_background(chart_file: &Path) -> Option<(String, f64)> {
+    let src = fs::read_to_string(chart_file).ok()?;
+    let chart_val = extract_top_level_assignment(&src, "CHART").ok()?;
+    let json = py_value_to_json(&chart_val);
+    let pair = json.get("settings")?.get("background")?.as_array()?;
+    if pair.len() != 2 {
+        return None;
+    }
+    let name = pair[0].as_str()?;
+    let duration = pair[1].as_f64()?;
+    if !is_valid_identifier(name) || !duration.is_finite() || duration <= 0.0 {
+        return None;
+    }
+    Some((name.to_owned(), duration))
+}
+
 pub fn inspect_repo_for_project(repo_root: &Path) -> Result<RepoBuildContext, String> {
     let worlds_src = fs::read_to_string(repo_root.join(WORLDS_REL))
         .map_err(|e| format!("读取 worlds.py 失败：{e}"))?;
@@ -277,9 +293,17 @@ pub fn inspect_repo_for_project(repo_root: &Path) -> Result<RepoBuildContext, St
         }
     }
 
-    let bg_src = fs::read_to_string(repo_root.join(BG_CONFIG_REL))
-        .map_err(|e| format!("读取 background/config.py 失败：{e}"))?;
-    let (existing_backgrounds, _) = parse_song_backgrounds_py(&bg_src)?;
+    let mut existing_backgrounds = BTreeMap::new();
+    for path in &unique_paths {
+        if let Some(stem) = path.rsplit('.').next()
+            && is_valid_identifier(stem)
+        {
+            let chart_file = repo_root.join(CHARTS_DIR_REL).join(format!("{stem}.py"));
+            if let Some(bg) = read_chart_background(&chart_file) {
+                existing_backgrounds.insert(path.clone(), bg);
+            }
+        }
+    }
 
     Ok(RepoBuildContext {
         repo_root: repo_root.to_path_buf(),
@@ -321,6 +345,7 @@ fn prepare_chart_for_export(
     source: &Value,
     artist: &str,
     song_id: &str,
+    background: Option<(&str, f64)>,
 ) -> Result<(Value, Chart), String> {
     let mut obj = source
         .as_object()
@@ -336,6 +361,9 @@ fn prepare_chart_for_export(
     let trimmed_artist = artist.trim();
     if !trimmed_artist.is_empty() {
         settings.insert("artist".into(), Value::String(trimmed_artist.to_owned()));
+    }
+    if let Some((bg_name, duration)) = background {
+        settings.insert("background".into(), json!([bg_name, duration]));
     }
     settings.remove("song_filename");
     settings.remove("audio_segments");
@@ -472,11 +500,68 @@ pub fn run_build(request: BuildRequest, mut emit: impl FnMut(BuildEvent)) -> Res
             ));
         };
 
-        // 1.2 导出 Python 谱面到暂存区
-        let (export_data, compiled_chart) =
-            prepare_chart_for_export(&request.chart_source, &request.artist, &request.song_id)?;
-        let chart_py = format_chart_py(&export_data)?;
+        // 1.2 可选写入自定义背景着色器并确定谱面 background 字段
         let chart_rel = PathBuf::from(CHARTS_DIR_REL).join(format!("{}.py", request.song_id));
+        let export_background = if request.include_shader {
+            let shader_code = request
+                .custom_shader
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .ok_or("已勾选实装自定义背景着色器，但代码为空")?;
+            let bg_name = request.shader_bg_name.trim();
+            if !is_valid_identifier(bg_name) {
+                return Err(format!("背景着色器标识 \"{bg_name}\" 须以小写字母开头，只含小写字母、数字和下划线"));
+            }
+            if song_rate == 0 || song_frames == 0 {
+                return Err("无法确定原曲采样时长，不能注册背景着色器".into());
+            }
+            let expected_fn = format!("drawBackground_{bg_name}");
+            let entry = crate::preview::shader::find_background_entry(shader_code)
+                .ok_or("自定义背景着色器未定义 drawBackground_<名称> 入口函数")?;
+            let mut normalized_shader = shader_code.replace("\r\n", "\n");
+            if entry.display_name() != expected_fn {
+                normalized_shader = normalized_shader.replacen(entry.display_name(), &expected_fn, 1);
+            }
+            if !normalized_shader.ends_with('\n') {
+                normalized_shader.push('\n');
+            }
+            let shader_rel = PathBuf::from("src/rp/shaders/glsl").join(format!("adrb_bg_{bg_name}.h"));
+            let staged_shader = stage_root.join(&shader_rel);
+            if let Some(parent) = staged_shader.parent() {
+                fs::create_dir_all(parent).map_err(|e| format!("创建着色器目录失败：{e}"))?;
+            }
+            fs::write(&staged_shader, normalized_shader)
+                .map_err(|e| format!("写入背景着色器失败：{e}"))?;
+
+            let duration = song_frames as f64 / f64::from(song_rate);
+            emit(BuildEvent::Log {
+                kind: LogKind::Ok,
+                text: format!(
+                    "[shader] 写入 {} 并绑定 {}（{song_frames} / {song_rate}.0 s）",
+                    shader_rel.display(),
+                    expected_fn
+                ),
+            });
+            Some((bg_name.to_owned(), duration))
+        } else if request
+            .chart_source
+            .get("settings")
+            .and_then(|s| s.get("background"))
+            .is_some_and(|v| !v.is_null())
+        {
+            None
+        } else {
+            read_chart_background(&repo_root.join(&chart_rel))
+        };
+
+        // 1.3 导出 Python 谱面到暂存区
+        let bg_ref = export_background
+            .as_ref()
+            .map(|(name, dur)| (name.as_str(), *dur));
+        let (export_data, compiled_chart) =
+            prepare_chart_for_export(&request.chart_source, &request.artist, &request.song_id, bg_ref)?;
+        let chart_py = format_chart_py(&export_data)?;
         let staged_chart = stage_root.join(&chart_rel);
         if let Some(parent) = staged_chart.parent() {
             fs::create_dir_all(parent).map_err(|e| format!("创建谱面目录失败：{e}"))?;
@@ -492,7 +577,7 @@ pub fn run_build(request: BuildRequest, mut emit: impl FnMut(BuildEvent)) -> Res
             ),
         });
 
-        // 1.3 更新 worlds.py 到暂存区
+        // 1.4 更新 worlds.py 到暂存区
         let worlds_src = fs::read_to_string(repo_root.join(WORLDS_REL))
             .map_err(|e| format!("读取 worlds.py 失败：{e}"))?;
         let updated_worlds =
@@ -508,7 +593,7 @@ pub fn run_build(request: BuildRequest, mut emit: impl FnMut(BuildEvent)) -> Res
             text: format!("[worlds] 登记曲目 \"{display_name}\" -> 世界 {}", request.world_id),
         });
 
-        // 1.4 复制可选封面 PNG 到暂存区
+        // 1.5 复制可选封面 PNG 到暂存区
         let cover_rel = PathBuf::from("src/rp")
             .join(assets::COVER_TEXTURES_REL)
             .join(format!("{display_name}.png"));
@@ -539,61 +624,6 @@ pub fn run_build(request: BuildRequest, mut emit: impl FnMut(BuildEvent)) -> Res
             });
         } else if !repo_root.join(&cover_rel).is_file() {
             return Err(format!("缺少选曲封面图片：{}", repo_root.join(&cover_rel).display()));
-        }
-
-        // 1.5 可选写入自定义背景着色器并登记 background/config.py
-        if request.include_shader {
-            let shader_code = request
-                .custom_shader
-                .as_deref()
-                .map(str::trim)
-                .filter(|s| !s.is_empty())
-                .ok_or("已勾选实装自定义背景着色器，但代码为空")?;
-            let bg_name = request.shader_bg_name.trim();
-            if !is_valid_identifier(bg_name) {
-                return Err(format!("背景着色器标识 \"{bg_name}\" 须以小写字母开头，只含小写字母、数字和下划线"));
-            }
-            let expected_fn = format!("drawBackground_{bg_name}");
-            let entry = crate::preview::shader::find_background_entry(shader_code)
-                .ok_or("自定义背景着色器未定义 drawBackground_<名称> 入口函数")?;
-            let mut normalized_shader = shader_code.replace("\r\n", "\n");
-            if entry.display_name() != expected_fn {
-                normalized_shader = normalized_shader.replacen(entry.display_name(), &expected_fn, 1);
-            }
-            if !normalized_shader.ends_with('\n') {
-                normalized_shader.push('\n');
-            }
-            let shader_rel = PathBuf::from("src/rp/shaders/glsl").join(format!("adrb_bg_{bg_name}.h"));
-            let staged_shader = stage_root.join(&shader_rel);
-            if let Some(parent) = staged_shader.parent() {
-                fs::create_dir_all(parent).map_err(|e| format!("创建着色器目录失败：{e}"))?;
-            }
-            fs::write(&staged_shader, normalized_shader)
-                .map_err(|e| format!("写入背景着色器失败：{e}"))?;
-
-            let bg_cfg_src = fs::read_to_string(repo_root.join(BG_CONFIG_REL))
-                .map_err(|e| format!("读取 background/config.py 失败：{e}"))?;
-            let updated_bg_cfg = update_background_config_py(
-                &bg_cfg_src,
-                &module_path,
-                bg_name,
-                song_frames,
-                song_rate,
-            )?;
-            let staged_bg_cfg = stage_root.join(BG_CONFIG_REL);
-            if let Some(parent) = staged_bg_cfg.parent() {
-                fs::create_dir_all(parent).map_err(|e| format!("创建背景配置目录失败：{e}"))?;
-            }
-            fs::write(&staged_bg_cfg, updated_bg_cfg)
-                .map_err(|e| format!("写入 background/config.py 失败：{e}"))?;
-            emit(BuildEvent::Log {
-                kind: LogKind::Ok,
-                text: format!(
-                    "[shader] 写入 {} 并登记 {}（{song_frames} / {song_rate}.0 s）",
-                    shader_rel.display(),
-                    expected_fn
-                ),
-            });
         }
 
         emit(BuildEvent::StageDone {
@@ -710,15 +740,6 @@ pub fn run_build(request: BuildRequest, mut emit: impl FnMut(BuildEvent)) -> Res
             ));
         }
 
-        let bg_cfg_path = if stage_root.join(BG_CONFIG_REL).is_file() {
-            stage_root.join(BG_CONFIG_REL)
-        } else {
-            repo_root.join(BG_CONFIG_REL)
-        };
-        let bg_src = fs::read_to_string(&bg_cfg_path)
-            .map_err(|e| format!("读取 background/config.py 失败：{e}"))?;
-        let (song_backgrounds, bg_steps) = parse_song_backgrounds_py(&bg_src)?;
-
         let screen_range = fs::read_to_string(repo_root.join(CONFIG_REL))
             .ok()
             .and_then(|src| extract_top_level_assignment(&src, "SCREEN_RANGE").ok())
@@ -732,23 +753,12 @@ pub fn run_build(request: BuildRequest, mut emit: impl FnMut(BuildEvent)) -> Res
             names,
             charts,
             track_paths,
-            song_backgrounds,
-            bg_steps,
             screen_range,
         ))
     })();
 
-    let (
-        worlds,
-        world_ids,
-        start_map,
-        names,
-        charts,
-        track_paths,
-        song_backgrounds,
-        bg_steps,
-        screen_range,
-    ) = match compile_result {
+    let (worlds, world_ids, start_map, names, charts, track_paths, screen_range) =
+        match compile_result {
         Ok(v) => v,
         Err(error) => {
             emit(BuildEvent::Failed {
@@ -853,27 +863,21 @@ pub fn run_build(request: BuildRequest, mut emit: impl FnMut(BuildEvent)) -> Res
         .enumerate()
         .map(|(i, p)| (p.clone(), i + 1))
         .collect();
-    let tracks_info = match tracks::build_tracks(
-        &track_paths,
-        &charts,
-        &world_ids,
-        &start_map,
-        &song_backgrounds,
-        &stage_rp,
-    ) {
-        Ok(info) => info,
-        Err(error) => {
-            emit(BuildEvent::Failed {
-                stage: BuildStage::BuildTracksAndBg,
-                error: error.clone(),
-            });
-            return Err(error);
-        }
-    };
+    let tracks_info =
+        match tracks::build_tracks(&track_paths, &charts, &world_ids, &start_map, &stage_rp) {
+            Ok(info) => info,
+            Err(error) => {
+                emit(BuildEvent::Failed {
+                    stage: BuildStage::BuildTracksAndBg,
+                    error: error.clone(),
+                });
+                return Err(error);
+            }
+        };
     if let Err(error) = assets::build_backgrounds(
-        &song_backgrounds,
+        &charts,
         &track_numbers,
-        bg_steps,
+        BACKGROUND_TIME_STEPS,
         &rp_root,
         &stage_rp,
     ) {
@@ -1246,7 +1250,7 @@ mod tests {
             copy_file(&src_repo.join(rel), &fake_repo.join(rel));
         }
 
-        // 写精简 worlds.py 与 background/config.py，仅包含 1 首已登记曲目
+        // 写精简 worlds.py，仅包含 1 首已登记曲目
         let worlds_py = r##"# -*- coding: utf-8 -*-
 START_MAP_LAYOUT = (
     "  ooooo",
@@ -1276,11 +1280,6 @@ WORLDS = (
             worlds_py,
         )
         .unwrap();
-
-        let bg_cfg = fake_repo.join("src/bp/adrb_scripts/modules/renderer/background/config.py");
-        fs::create_dir_all(bg_cfg.parent().unwrap()).unwrap();
-        fs::write(&bg_cfg, "SONG_BACKGROUNDS = {\n}\nBACKGROUND_TIME_STEPS = (1 << 14) - 1\n")
-            .unwrap();
 
         // 准备 6 秒 PCM WAV 音频测试非 OGG 转码分支，并预置 test_chart1/0.ogg 测试增量复用分支
         let wav_bytes = make_test_wav(44_100, 6);
@@ -1377,6 +1376,13 @@ WORLDS = (
 
         let ctx = inspect_repo_for_project(fake_repo).unwrap();
         assert_eq!(ctx.total_registered_charts, 2);
-        assert!(ctx.existing_backgrounds.contains_key("adrb_scripts.lib.charts.demo_build"));
+        assert_eq!(
+            ctx.existing_backgrounds.get("adrb_scripts.lib.charts.demo_build"),
+            Some(&("demo_bg".to_owned(), 6.0))
+        );
+        let demo_py =
+            fs::read_to_string(fake_repo.join("src/bp/adrb_scripts/lib/charts/demo_build.py"))
+                .unwrap();
+        assert!(demo_py.contains("'background': (\"demo_bg\", 6.0),"));
     }
 }

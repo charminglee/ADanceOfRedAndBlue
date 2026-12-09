@@ -1,4 +1,4 @@
-use std::{collections::BTreeMap, fmt::Write as _};
+use std::fmt::Write as _;
 
 use serde_json::{Map, Value};
 
@@ -749,6 +749,13 @@ pub fn format_chart_py(data: &Value) -> Result<String, String> {
                 }
             }
             out.push_str("        ),\n");
+        } else if key == "background"
+            && let Some(pair) = value.as_array()
+            && pair.len() == 2
+        {
+            let name = format_py_json_value(&pair[0]);
+            let duration = format_py_json_value(&pair[1]);
+            let _ = writeln!(out, "        'background': ({name}, {duration}),");
         } else {
             let _ = writeln!(
                 out,
@@ -836,36 +843,6 @@ pub fn parse_worlds_py(source: &str) -> Result<(Vec<String>, Vec<WorldInfo>), St
         worlds.push(WorldInfo { id, name, charts });
     }
     Ok((layout, worlds))
-}
-
-pub fn parse_song_backgrounds_py(
-    source: &str,
-) -> Result<(BTreeMap<String, (String, f64)>, i64), String> {
-    let bg_val = extract_top_level_assignment(source, "SONG_BACKGROUNDS")?;
-    let bg_dict = bg_val.as_dict().ok_or("SONG_BACKGROUNDS 必须是字典")?;
-    let mut map = BTreeMap::new();
-    for (k, v) in bg_dict {
-        let path = k
-            .as_str()
-            .ok_or("SONG_BACKGROUNDS 键必须是字符串")?
-            .to_owned();
-        let pair = v.as_seq().ok_or("SONG_BACKGROUNDS 值必须是二元组")?;
-        if pair.len() != 2 {
-            return Err("SONG_BACKGROUNDS 值长度必须为 2".into());
-        }
-        let name = pair[0]
-            .as_str()
-            .ok_or("SONG_BACKGROUNDS 名称必须是字符串")?
-            .to_owned();
-        let duration = pair[1]
-            .as_f64()
-            .ok_or("SONG_BACKGROUNDS 时长必须是数字")?;
-        map.insert(path, (name, duration));
-    }
-    let steps = extract_top_level_assignment(source, "BACKGROUND_TIME_STEPS")?
-        .as_i64()
-        .ok_or("BACKGROUND_TIME_STEPS 必须是整数")?;
-    Ok((map, steps))
 }
 
 /// 向 `worlds.py` 的 `WORLDS` 元组追加一个新的世界定义。
@@ -1161,85 +1138,13 @@ pub fn update_worlds_py(
     Ok(result)
 }
 
-/// 更新或追加 `renderer/background/config.py` 中的 `SONG_BACKGROUNDS` 条目。
-pub fn update_background_config_py(
-    existing: &str,
-    module_path: &str,
-    bg_name: &str,
-    frames: u64,
-    sample_rate: u32,
-) -> Result<String, String> {
-    let line_ending = if existing.contains("\r\n") {
-        "\r\n"
-    } else {
-        "\n"
-    };
-    let had_trailing_newline = existing.ends_with('\n');
-    let mut lines: Vec<String> = existing.lines().map(str::to_owned).collect();
-
-    let start_line = lines
-        .iter()
-        .position(|line| line.trim_start().starts_with("SONG_BACKGROUNDS") && line.contains('{'))
-        .ok_or("未能在 config.py 定位 SONG_BACKGROUNDS 字典")?;
-
-    let mut brace_depth = 0i32;
-    let mut opened = false;
-    let mut close_line = None;
-    for (i, line) in lines.iter().enumerate().skip(start_line) {
-        for ch in line.chars() {
-            if ch == '{' {
-                brace_depth += 1;
-                opened = true;
-            } else if ch == '}' {
-                brace_depth -= 1;
-                if opened && brace_depth == 0 {
-                    close_line = Some(i);
-                    break;
-                }
-            }
-        }
-        if close_line.is_some() {
-            break;
-        }
-    }
-    let close_idx = close_line.ok_or("SONG_BACKGROUNDS 字典未闭合")?;
-    let entry_line = format!("    '{module_path}': (\"{bg_name}\", {frames} / {sample_rate}.0),");
-
-    let key_single = format!("'{module_path}'");
-    let key_double = format!("\"{module_path}\"");
-    let existing_line = (start_line..=close_idx)
-        .find(|&i| lines[i].contains(&key_single) || lines[i].contains(&key_double));
-
-    if let Some(idx) = existing_line {
-        lines[idx] = entry_line;
-    } else if close_idx == start_line {
-        lines[start_line] = "SONG_BACKGROUNDS = {".to_owned();
-        lines.insert(start_line + 1, entry_line);
-        lines.insert(start_line + 2, "}".to_owned());
-    } else {
-        lines.insert(close_idx, entry_line);
-    }
-
-    let mut result = lines.join(line_ending);
-    if had_trailing_newline {
-        result.push_str(line_ending);
-    }
-
-    let (parsed, _) = parse_song_backgrounds_py(&result)?;
-    if parsed.get(module_path).map(|(n, _)| n.as_str()) != Some(bg_name) {
-        return Err("更新后的 background/config.py 校验未通过".into());
-    }
-    Ok(result)
-}
-
 #[cfg(test)]
 mod tests {
     use std::{fs, path::Path};
 
     use super::{
-        append_world_to_worlds_py, extract_top_level_assignment, format_chart_py,
-        parse_song_backgrounds_py, parse_worlds_py, py_ascii_unicode_literal, py_value_to_json,
-        update_background_config_py, update_worlds_py,
+        append_world_to_worlds_py, extract_top_level_assignment, format_chart_py, parse_worlds_py,
+        py_ascii_unicode_literal, py_value_to_json, update_worlds_py,
     };
 
     fn repo_root() -> &'static Path {
@@ -1256,14 +1161,6 @@ mod tests {
         let (layout, worlds) = parse_worlds_py(&worlds_src).unwrap();
         assert_eq!(layout.len(), 6);
         assert!(worlds.len() >= 2);
-
-        let bg_src = fs::read_to_string(
-            root.join("src/bp/adrb_scripts/modules/renderer/background/config.py"),
-        )
-        .unwrap();
-        let (bgs, steps) = parse_song_backgrounds_py(&bg_src).unwrap();
-        assert_eq!(steps, 16383);
-        assert!(bgs.contains_key("adrb_scripts.lib.charts.test_chart12"));
 
         let texts_src =
             fs::read_to_string(root.join("src/bp/adrb_scripts/modules/particle/ui/texts.py"))
@@ -1283,6 +1180,7 @@ mod tests {
         assert!(extract_top_level_assignment(&font_layout_src, "FONT_SIGNATURE").is_ok());
         assert!(extract_top_level_assignment(&font_layout_src, "GLYPH_UVS").is_ok());
 
+        let mut chart12_has_bg = false;
         for world in &worlds {
             for (_, module_path) in &world.charts {
                 let stem = module_path.rsplit('.').next().unwrap();
@@ -1294,20 +1192,31 @@ mod tests {
                 let json = py_value_to_json(&val);
                 assert!(json["angle_data"].as_array().is_some());
                 assert!(json["settings"]["bpm"].as_f64().is_some());
+                if stem == "test_chart12" {
+                    let bg = json["settings"]["background"].as_array().unwrap();
+                    assert_eq!(bg[0].as_str(), Some("artificial_chariot"));
+                    assert!((bg[1].as_f64().unwrap() - 4401728.0 / 44100.0).abs() < 1e-9);
+                    chart12_has_bg = true;
+                }
             }
         }
+        assert!(chart12_has_bg);
     }
 
     #[test]
-    fn roundtrips_chart_and_updates_worlds_and_bg_config() {
+    fn roundtrips_chart_and_updates_worlds() {
         let root = repo_root();
-        let chart_src =
-            fs::read_to_string(root.join("src/bp/adrb_scripts/lib/charts/test_chart3.py")).unwrap();
-        let val = extract_top_level_assignment(&chart_src, "CHART").unwrap();
-        let json = py_value_to_json(&val);
-        let formatted = format_chart_py(&json).unwrap();
-        let reparsed = extract_top_level_assignment(&formatted, "CHART").unwrap();
-        assert_eq!(py_value_to_json(&reparsed), json);
+        for chart_file in ["test_chart3.py", "test_chart12.py"] {
+            let chart_src = fs::read_to_string(
+                root.join("src/bp/adrb_scripts/lib/charts").join(chart_file),
+            )
+            .unwrap();
+            let val = extract_top_level_assignment(&chart_src, "CHART").unwrap();
+            let json = py_value_to_json(&val);
+            let formatted = format_chart_py(&json).unwrap();
+            let reparsed = extract_top_level_assignment(&formatted, "CHART").unwrap();
+            assert_eq!(py_value_to_json(&reparsed), json);
+        }
 
         let worlds_src =
             fs::read_to_string(root.join("src/bp/adrb_scripts/common/worlds.py")).unwrap();
@@ -1374,24 +1283,6 @@ mod tests {
                 .charts
                 .iter()
                 .any(|(t, m)| t == "Test Song Renamed" && m == "adrb_scripts.lib.charts.test_alpha")
-        );
-
-        let bg_src = fs::read_to_string(
-            root.join("src/bp/adrb_scripts/modules/renderer/background/config.py"),
-        )
-        .unwrap();
-        let bg_updated = update_background_config_py(
-            &bg_src,
-            "adrb_scripts.lib.charts.get_after_it",
-            "get_after_it",
-            480000,
-            48000,
-        )
-        .unwrap();
-        let (parsed_bg, _) = parse_song_backgrounds_py(&bg_updated).unwrap();
-        assert_eq!(
-            parsed_bg.get("adrb_scripts.lib.charts.get_after_it"),
-            Some(&("get_after_it".to_owned(), 10.0))
         );
 
         assert_eq!(py_ascii_unicode_literal(' '), "u' '");

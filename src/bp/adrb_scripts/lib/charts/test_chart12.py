@@ -58,6 +58,7 @@ CHART = {
             (0, "adrb.chart.test_chart12.0"),
             (175, "adrb.chart.test_chart12.175"),
         ),
+        'background': ("artificial_chariot", 99.81242630385488),
     },
     'actions': (
         {

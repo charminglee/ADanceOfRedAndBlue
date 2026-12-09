@@ -81,6 +81,7 @@ class BoardChart(object):
     """
     def __init__(self, chart):
         self.path = chart.path
+        self.background = chart.background
         self.directions = chart.directions
         self.layout = TrackLayout(chart)
         self.tiles = tuple(pose[:2] for pose in self.layout.poses)

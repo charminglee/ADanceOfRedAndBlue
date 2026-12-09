@@ -9,7 +9,20 @@
 
 
 import math
+import re
 from ..common.config import COUNT_IN
+
+
+BACKGROUND_NAME = re.compile(r"^[a-z][a-z0-9_]*\Z")
+BACKGROUND_TIME_STEPS = (1 << 14) - 1
+
+
+def song_tick(position, start, end):
+    """
+    把指定范围内的原曲秒数量化到现有 14 位屏幕时钟。
+    """
+    progress = min(1.0, max(0.0, float(position - start) / float(end - start)))
+    return int(BACKGROUND_TIME_STEPS * progress + 0.5)
 
 
 START_LEAD = 0.45
@@ -120,6 +133,19 @@ class Chart(object):
         self.artist = settings.get('artist', "")
         if not isinstance(self.artist, str):
             raise ValueError("settings.artist must be a string")
+        bg = settings.get('background')
+        if bg is None:
+            self.background = None
+        else:
+            if not isinstance(bg, (tuple, list)) or len(bg) != 2:
+                raise ValueError("settings.background must be a 2-item pair")
+            bg_name, bg_duration = bg
+            if not isinstance(bg_name, str) or not BACKGROUND_NAME.match(bg_name):
+                raise ValueError("settings.background[0] must be a valid background identifier")
+            bg_duration = _number(bg_duration, "settings.background[1]", 0.0)
+            if bg_duration <= 0.0:
+                raise ValueError("settings.background[1] must be positive")
+            self.background = (bg_name, bg_duration)
         angles = [_number(angle, "angle_data[{0}]".format(i)) for i, angle in enumerate(data['angle_data'])]
         first_direction = next((angle for angle in angles if angle != 999.0), None)
         if first_direction is None:

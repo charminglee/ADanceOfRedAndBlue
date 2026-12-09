@@ -363,6 +363,12 @@ def format_chart(data):
                 for step, sound in value
             )
             lines.append("        ),")
+        elif key == "background" and isinstance(value, (list, tuple)) and len(value) == 2:
+            lines.append(
+                "        'background': ({0}, {1!r}),".format(
+                    json.dumps(value[0], ensure_ascii=False), float(value[1])
+                )
+            )
         else:
             literal = json.dumps(value, ensure_ascii=False) if isinstance(value, str) else repr(value)
             lines.append("        {0!r}: {1},".format(key, literal))

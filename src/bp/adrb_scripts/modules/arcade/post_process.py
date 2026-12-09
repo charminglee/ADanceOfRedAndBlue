@@ -16,7 +16,6 @@
 from ...common.constant import ScreenMode
 from ...nuoyanlib.client import LvComp
 from ..renderer.background.background import song_position
-from ..renderer.background.config import SONG_BACKGROUNDS
 from ..renderer.screen_effects import (
     ATMOSPHERE, BLOOM, COLOR, DISTORTION, ScreenEffects, camera_motion, post_process_parameters,
 )
@@ -145,8 +144,8 @@ class ArcadePostProcess(object):
             return
 
         at = song_position(view.state, now, view.start, view.origin)
-        if self.chart.path in SONG_BACKGROUNDS:
-            at = min(at, SONG_BACKGROUNDS[self.chart.path][1])
+        if self.chart.background:
+            at = min(at, self.chart.background[1])
         filters, bloom = self.effects.post_process_at(at)
         motion = (0.0, 0.0)
         if self.effects.motion_blur:

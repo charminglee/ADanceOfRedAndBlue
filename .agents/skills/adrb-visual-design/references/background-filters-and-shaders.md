@@ -137,8 +137,8 @@
    - 调用 `control_editor_view(viewport="chart", preview_camera=true, playing=true)`（或 `viewport="shader"`）让用户在 ADRB Editor 实时查看动态效果与源码。
 5. **用户过审后导出、登记与构建**：
    - 先 `save_project` 保存 `.adrb` 工程，再调用 `export_project(format="shader_h", output_path="src/rp/shaders/glsl/adrb_bg_<曲名>.h")` 导出独立头文件；
-   - 在 `src/bp/adrb_scripts/modules/renderer/background/config.py` 的 `SONG_BACKGROUNDS` 注册：
+   - 在对应谱面 `CHART['settings']['background']` 注册：
      ```python
-     'adrb_scripts.lib.charts.<song_id>': ("<曲名>", <原曲总采样数> / <采样率>.0),
+     'background': ("<曲名>", <原曲总采样数> / <采样率>.0),
      ```
    - 运行 `py -3 -B tools/build_charts.py --tracks-only` 自动生成分发文件 `adrb_backgrounds.h`。

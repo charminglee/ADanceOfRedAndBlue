@@ -330,6 +330,7 @@ pub struct Chart {
     pub note_count: usize,
     pub source_music: String,
     pub music: Vec<(usize, f64, String)>,
+    pub background: Option<(String, f64)>,
 }
 
 impl Chart {
@@ -351,6 +352,24 @@ impl Chart {
                 .as_str()
                 .ok_or("settings.artist must be a string")?
                 .to_owned(),
+        };
+        let background = match settings.get("background") {
+            None | Some(Value::Null) => None,
+            Some(v) => {
+                let pair = v
+                    .as_array()
+                    .filter(|arr| arr.len() == 2)
+                    .ok_or("settings.background must be a 2-item pair")?;
+                let bg_name = pair[0]
+                    .as_str()
+                    .filter(|s| crate::builder::assets::is_valid_shader_name(s))
+                    .ok_or("settings.background[0] must be a valid background identifier")?;
+                let bg_duration = check_number(&pair[1], "settings.background[1]", Some(0.0))?;
+                if bg_duration <= 0.0 {
+                    return Err("settings.background[1] must be positive".into());
+                }
+                Some((bg_name.to_owned(), bg_duration))
+            }
         };
 
         let raw_angles = obj
@@ -637,6 +656,7 @@ impl Chart {
             note_count,
             source_music: source_music.clone(),
             music: Vec::new(),
+            background,
         };
 
         if !source_music.is_empty() {
@@ -1623,10 +1643,7 @@ pub struct ScreenEffects {
 }
 
 impl ScreenEffects {
-    pub fn compile(
-        chart: &Chart,
-        song_backgrounds: &BTreeMap<String, (String, f64)>,
-    ) -> Result<Self, String> {
+    pub fn compile(chart: &Chart) -> Result<Self, String> {
         let entries = floor_entries(chart);
         let beats: Vec<f64> = chart
             .arcs
@@ -1802,8 +1819,9 @@ impl ScreenEffects {
                     start = start.min(f.at);
                 }
             }
-            let bg_end = song_backgrounds
-                .get(&chart.path)
+            let bg_end = chart
+                .background
+                .as_ref()
                 .map_or(0.0, |(_, dur)| *dur);
             let mut end = bg_end.max(start + 1.0 / 256.0);
             for layer in &flash {
@@ -2028,10 +2046,7 @@ pub struct TrackLayout {
 }
 
 impl TrackLayout {
-    pub fn compile(
-        chart: &Chart,
-        song_backgrounds: &BTreeMap<String, (String, f64)>,
-    ) -> Result<Self, String> {
+    pub fn compile(chart: &Chart) -> Result<Self, String> {
         let shape = chart
             .track_settings
             .get("tile_shape")
@@ -2055,7 +2070,7 @@ impl TrackLayout {
         let screen_effects = if chart.screen_actions.is_empty() {
             None
         } else {
-            Some(ScreenEffects::compile(chart, song_backgrounds)?)
+            Some(ScreenEffects::compile(chart)?)
         };
         let beats: Vec<f64> = chart
             .arcs

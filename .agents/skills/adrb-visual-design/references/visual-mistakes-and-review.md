@@ -89,7 +89,7 @@
     - *现象*：从检查点续玩时背景与音乐对不上；准备页与失败定格画面乱跳或仍在空转。
     - *修法*：严禁使用全局 `TIME`！全部背景动画、粒子、闪烁和段间过渡一律由 `songTime` 确定性纯函数求值。
 
-18. **`SONG_BACKGROUNDS` 时长估算不准或漏跑构建脚本**
+18. **谱面 `settings.background` 时长估算不准或漏跑构建脚本**
     - *现象*：中后段背景重拍脉冲越跑越偏；或新增着色器进游戏不显示。
     - *修法*：时长严格按 `原曲总采样数 / 采样率` 登记，改完必跑 `py -3 -B tools/build_charts.py --tracks-only` 重新生成 `adrb_backgrounds.h`。
 
@@ -105,7 +105,7 @@
 
 ## 二、视觉交付门禁与四轮专业验收协议（全程 `adrb-editor` MCP）
 
-> **强制交付门禁**：在导出写入游戏谱面、生成 `adrb_bg_<song_id>.h` / 修改 `SONG_BACKGROUNDS` 以及执行构建前，**必须先在 ADRB Editor 中通过 `adrb-editor` MCP 完成实时 OpenGL 渲染检查（`validate_chart` + `inspect_frame_state` + `render_preview_frames` + `control_editor_view`），让用户直接查看效果并明确审核通过后方可导出实装**。
+> **强制交付门禁**：在导出写入游戏谱面、生成 `adrb_bg_<song_id>.h` / 写入 `settings.background` 以及执行构建前，**必须先在 ADRB Editor 中通过 `adrb-editor` MCP 完成实时 OpenGL 渲染检查（`validate_chart` + `inspect_frame_state` + `render_preview_frames` + `control_editor_view`），让用户直接查看效果并明确审核通过后方可导出实装**。
 
 视觉、运镜与背景演出实装上线前，必须完整通过以下四轮验收：
 
@@ -120,5 +120,5 @@
    - 实装后在游戏内完整核查准备页、游玩推进、检查点续玩、中途失败定格与通关尾奏五态一致。
 4. **第 4 轮：用户过审后的 MCP 导出与构建性能红线终检**
    - 确认用户已在 ADRB Editor 实时查看效果并明确放行，先调用 `save_project` 保存最终 `.adrb` 工程；
-   - 调用 `export_project(format="py", output_path="src/bp/adrb_scripts/lib/charts/<song_id>.py", audio_segments=True, song_id="<song_id>")` 与 `export_project(format="shader_h", output_path="src/rp/shaders/glsl/adrb_bg_<song_id>.h")`，并在 `SONG_BACKGROUNDS` 登记精确采样时长；
+   - 调用 `export_project(format="py", output_path="src/bp/adrb_scripts/lib/charts/<song_id>.py", audio_segments=True, song_id="<song_id>")` 与 `export_project(format="shader_h", output_path="src/rp/shaders/glsl/adrb_bg_<song_id>.h")`，并在谱面 `CHART['settings']['background']` 登记精确采样时长；
    - 运行 `py -3 -B tools/build_charts.py` 全量构建零报错，结合 `validate_chart` 确认 `TEXTURE_2` 未超限、`adrb_backgrounds.h` 已更新且实机帧率稳定。

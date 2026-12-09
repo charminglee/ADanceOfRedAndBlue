@@ -14,7 +14,7 @@
 
 
 from ....common.constant import ScreenMode
-from .config import BACKGROUND_TIME_STEPS
+from ....lib.chart import BACKGROUND_TIME_STEPS, song_tick
 
 
 def song_position(state, now, start, origin):
@@ -29,11 +29,3 @@ def song_position(state, now, start, origin):
     else:
         elapsed = state['elapsed']
     return origin + max(0.0, elapsed)
-
-
-def song_tick(position, start, end):
-    """
-    把指定范围内的原曲秒数量化到现有 14 位屏幕时钟。
-    """
-    progress = min(1.0, max(0.0, (position - start) / (end - start)))
-    return int(BACKGROUND_TIME_STEPS * progress + 0.5)
