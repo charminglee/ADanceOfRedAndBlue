@@ -23,6 +23,7 @@ use crate::{
 };
 
 mod board_preview;
+mod build_modal;
 pub(crate) mod code_editor;
 mod history;
 pub(crate) mod mcp_api;
@@ -243,6 +244,7 @@ pub struct Editor {
     suggested_save_dir: Option<PathBuf>,
     suggested_save_stem: Option<String>,
     metadata_form: Option<metadata_modal::MetadataForm>,
+    build_modal: Option<build_modal::BuildModal>,
     preview: BoardPreview,
     selected: usize,
     show_wheel: bool,
@@ -389,6 +391,7 @@ impl Editor {
             suggested_save_dir: None,
             suggested_save_stem: None,
             metadata_form: None,
+            build_modal: None,
             preview: BoardPreview::new(window, cx),
             selected: 0,
             show_wheel: false,
@@ -788,7 +791,10 @@ impl Editor {
     }
 
     fn has_blocking_overlay(&self) -> bool {
-        self.is_reloading() || self.metadata_form.is_some() || self.recent_menu_open
+        self.is_reloading()
+            || self.metadata_form.is_some()
+            || self.build_modal.is_some()
+            || self.recent_menu_open
     }
 
     pub(super) fn open_metadata_modal(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -988,7 +994,7 @@ impl Editor {
     }
 
     pub fn confirm_close(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
-        if self.job.is_some() {
+        if self.job.is_some() || self.is_build_running() {
             return false;
         }
         if !self.dirty {
@@ -1808,6 +1814,7 @@ impl Editor {
     fn advance(&mut self, window: &mut Window) {
         self.advance_logo(window);
         self.advance_reload(window);
+        self.advance_build_modal(window);
         if self.is_reloading() {
             return;
         }
@@ -2023,6 +2030,45 @@ impl Editor {
         }
         let key = event.keystroke.key.as_str();
         let modifiers = event.keystroke.modifiers;
+        if let Some(modal) = &self.build_modal {
+            match modal.phase {
+                build_modal::BuildPhase::Configure => {
+                    if key == "tab" && !modifiers.control && !modifiers.platform && !modifiers.alt {
+                        if !modal.form.is_composing(cx) {
+                            modal.form.cycle_focus(modifiers.shift, window, cx);
+                            window.prevent_default();
+                            cx.stop_propagation();
+                            cx.notify();
+                        }
+                    } else if !modifiers.modified() {
+                        match key {
+                            "escape" => {
+                                self.close_build_modal(window, cx);
+                                window.prevent_default();
+                                cx.stop_propagation();
+                            }
+                            "enter"
+                                if !modal.form.is_composing(cx) && self.can_submit_build(cx) =>
+                            {
+                                self.start_game_build(cx);
+                                window.prevent_default();
+                                cx.stop_propagation();
+                            }
+                            _ => (),
+                        }
+                    }
+                }
+                build_modal::BuildPhase::Running => {}
+                build_modal::BuildPhase::Succeeded(_) | build_modal::BuildPhase::Failed { .. } => {
+                    if !modifiers.modified() && key == "escape" {
+                        self.close_build_modal(window, cx);
+                        window.prevent_default();
+                        cx.stop_propagation();
+                    }
+                }
+            }
+            return;
+        }
         if self.metadata_form.is_some() {
             if key == "tab" && !modifiers.control && !modifiers.platform && !modifiers.alt {
                 if let Some(form) = self.metadata_form.as_ref()
@@ -2083,6 +2129,7 @@ impl Editor {
                     }
                     "s" if !event.is_held && modifiers.shift => self.save_as(window, cx),
                     "s" if !event.is_held => self.save(window, cx),
+                    "b" if !event.is_held && !modifiers.shift => self.open_build_modal(window, cx),
                     _ => return,
                 }
                 window.prevent_default();
@@ -2100,6 +2147,7 @@ impl Editor {
                 }
                 "s" if !event.is_held && modifiers.shift => self.save_as(window, cx),
                 "s" if !event.is_held => self.save(window, cx),
+                "b" if !event.is_held && !modifiers.shift => self.open_build_modal(window, cx),
                 "z" if modifiers.shift => self.redo(cx),
                 "z" => self.undo(cx),
                 "y" if !modifiers.shift => self.redo(cx),

@@ -85,6 +85,9 @@ impl Render for Editor {
             .when_some(self.metadata_modal_overlay(cx), |body, modal| {
                 body.child(modal)
             })
+            .when_some(self.build_modal_overlay(cx), |body, modal| {
+                body.child(modal)
+            })
             .when_some(self.reload_overlay(cx), |body, overlay| body.child(overlay));
         #[cfg(not(target_os = "windows"))]
         let body = self.chart_drop(body, cx);
@@ -314,6 +317,19 @@ impl Editor {
                             if saved_as { "已另存为" } else { "另存为" },
                             Some("Ctrl+Shift+S"),
                         )),
+                    )
+                    .child(
+                        button(
+                            "build-game",
+                            Some("构建"),
+                            Some("build"),
+                            ButtonStyle::Primary,
+                            ready && !self.is_build_running(),
+                            cx.listener(|editor, _, window, cx| {
+                                editor.open_build_modal(window, cx)
+                            }),
+                        )
+                        .tooltip(tooltip("构建并实装到游戏", Some("Ctrl+B"))),
                     ),
             );
 
