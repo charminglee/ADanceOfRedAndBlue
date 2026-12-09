@@ -886,17 +886,6 @@ impl Editor {
                 form.add_world_dialog = Some(dialog);
             }
             cx.notify();
-        } else if self
-            .build_modal
-            .as_ref()
-            .is_some_and(|modal| matches!(modal.phase, build_modal::BuildPhase::Configure))
-        {
-            let dialog = metadata_modal::AddWorldDialog::open(window, cx);
-            if let Some(modal) = self.build_modal.as_mut() {
-                modal.form.world_dropdown_open = false;
-                modal.form.add_world_dialog = Some(dialog);
-            }
-            cx.notify();
         }
     }
 
@@ -905,11 +894,6 @@ impl Editor {
             && form.add_world_dialog.take().is_some()
         {
             window.focus(form.title.read(cx).focus_handle());
-            cx.notify();
-        } else if let Some(modal) = self.build_modal.as_mut()
-            && modal.form.add_world_dialog.take().is_some()
-        {
-            window.focus(modal.form.song_id.read(cx).focus_handle());
             cx.notify();
         }
     }
@@ -922,12 +906,7 @@ impl Editor {
         let dialog_ref = self
             .metadata_form
             .as_ref()
-            .and_then(|form| form.add_world_dialog.as_ref())
-            .or_else(|| {
-                self.build_modal
-                    .as_ref()
-                    .and_then(|modal| modal.form.add_world_dialog.as_ref())
-            });
+            .and_then(|form| form.add_world_dialog.as_ref());
         let Some((world_name, world_id)) = dialog_ref.map(|dialog| {
             (
                 dialog.name.read(cx).text().trim().to_owned(),
@@ -946,14 +925,6 @@ impl Editor {
                     form.add_world_dialog = None;
                     form.world_dropdown_open = false;
                     window.focus(form.title.read(cx).focus_handle());
-                } else if let Some(modal) = self.build_modal.as_mut() {
-                    if let Some(idx) = worlds.iter().position(|w| w.id == world_id) {
-                        modal.form.selected_world_idx = idx;
-                    }
-                    modal.context.worlds = worlds;
-                    modal.form.add_world_dialog = None;
-                    modal.form.world_dropdown_open = false;
-                    window.focus(modal.form.song_id.read(cx).focus_handle());
                 }
             }
             Err(err) => {
@@ -961,11 +932,6 @@ impl Editor {
                     .metadata_form
                     .as_mut()
                     .and_then(|form| form.add_world_dialog.as_mut())
-                    .or_else(|| {
-                        self.build_modal
-                            .as_mut()
-                            .and_then(|modal| modal.form.add_world_dialog.as_mut())
-                    })
                 {
                     dialog.error = Some(err);
                 }
@@ -2260,62 +2226,14 @@ impl Editor {
         if let Some(modal) = &self.build_modal {
             match modal.phase {
                 build_modal::BuildPhase::Configure => {
-                    if let Some(dialog) = modal.form.add_world_dialog.as_ref() {
-                        if key == "tab"
-                            && !modifiers.control
-                            && !modifiers.platform
-                            && !modifiers.alt
-                        {
-                            if !dialog.is_composing(cx) {
-                                dialog.cycle_focus(modifiers.shift, window, cx);
-                                window.prevent_default();
-                                cx.stop_propagation();
-                                cx.notify();
-                            }
-                        } else if !modifiers.modified() {
-                            let composing = dialog.is_composing(cx);
-                            match key {
-                                "escape" => {
-                                    self.close_add_world_dialog(window, cx);
-                                    window.prevent_default();
-                                    cx.stop_propagation();
-                                }
-                                "enter" if !composing => {
-                                    self.commit_add_world_dialog(window, cx);
-                                    window.prevent_default();
-                                    cx.stop_propagation();
-                                }
-                                _ => (),
-                            }
-                        }
-                    } else if key == "tab"
-                        && !modifiers.control
-                        && !modifiers.platform
-                        && !modifiers.alt
-                    {
-                        if !modal.form.is_composing(cx) {
-                            modal.form.cycle_focus(modifiers.shift, window, cx);
-                            window.prevent_default();
-                            cx.stop_propagation();
-                            cx.notify();
-                        }
-                    } else if !modifiers.modified() {
+                    if !modifiers.modified() {
                         match key {
                             "escape" => {
-                                if modal.form.world_dropdown_open {
-                                    if let Some(modal) = self.build_modal.as_mut() {
-                                        modal.form.world_dropdown_open = false;
-                                        cx.notify();
-                                    }
-                                } else {
-                                    self.close_build_modal(window, cx);
-                                }
+                                self.close_build_modal(window, cx);
                                 window.prevent_default();
                                 cx.stop_propagation();
                             }
-                            "enter"
-                                if !modal.form.is_composing(cx) && self.can_submit_build(cx) =>
-                            {
+                            "enter" if self.can_submit_build(cx) => {
                                 self.start_game_build(cx);
                                 window.prevent_default();
                                 cx.stop_propagation();

@@ -1,28 +1,27 @@
 use std::{
-    collections::BTreeSet,
+    collections::{BTreeSet, HashMap},
     f32::consts::{FRAC_PI_2, TAU},
-    path::PathBuf,
+    sync::Arc,
     thread,
     time::{Duration, Instant},
 };
 
 use gpui::{
-    App, Bounds, ClipboardItem, Context, Div, Entity, FontWeight, Hsla, KeyDownEvent, MouseButton,
-    PathBuilder, Pixels, Point, ScrollHandle, SharedString, Stateful, Transformation, Window, canvas,
-    deferred, div, point, prelude::*, px, radians, rgb, size,
+    AnyElement, App, Bounds, ClipboardItem, Context, Div, FontWeight, Hsla, Image, ImageFormat,
+    MouseButton, ObjectFit, PathBuilder, Pixels, Point, ScrollHandle, SharedString, Size, Stateful,
+    Transformation, Window, canvas, div, img, point, prelude::*, px, radians, rgb, size,
 };
 
 use super::{
     Editor, ShaderCompileStatus, ViewportMode,
-    metadata_modal::{AddWorldDialog, format_bytes, render_add_world_dialog_overlay},
-    text_field::TextField,
+    metadata_modal::format_bytes,
     view::{ButtonStyle, button},
 };
 use crate::{
     builder::{
-        ArtifactDetail, ArtifactStatus, BuildArtifact, BuildEvent, BuildMetricKey, BuildRequest,
-        BuildStage, BuildSummary, DiffLineKind, LogKind, RepoBuildContext, inspect_repo_for_project,
-        is_valid_identifier, run_build, suggest_song_id,
+        ArtifactDetail, ArtifactStatus, BinaryMedia, BuildArtifact, BuildEvent, BuildMetricKey,
+        BuildRequest, BuildStage, BuildSummary, DiffLineKind, LogKind, RepoBuildContext,
+        inspect_repo_for_project, is_valid_identifier, preview_build, run_build, suggest_song_id,
     },
     preview::shader::find_background_entry,
     resources::locate_repository_root,
@@ -38,48 +37,19 @@ const NODE_DONE_BG: u32 = 0x0f241c;
 const NODE_ERR_BG: u32 = 0x2a1216;
 const BORDER_SOFT: u32 = 0x222227;
 const MUTED_DIM: u32 = 0x6f6f76;
+const DIFF_DEL_FG: u32 = 0xff4d5e;
+const ARTIFACT_HEADER_H: f32 = 34.0;
+const DIFF_ROW_H: f32 = 20.0;
+const DIFF_META_ROW_H: f32 = 24.0;
 const MAX_LOGS: usize = 500;
 
 pub(super) struct BuildForm {
-    pub song_id: Entity<TextField>,
-    pub display_name: Entity<TextField>,
-    pub selected_world_idx: usize,
-    pub world_dropdown_open: bool,
-    pub add_world_dialog: Option<AddWorldDialog>,
-    pub cover_override: Option<PathBuf>,
+    pub song_id: String,
+    pub display_name: String,
+    pub world_id: String,
+    pub world_name: String,
     pub include_shader: bool,
-    pub shader_bg_name: Entity<TextField>,
-    pub rebuild_all_audio: bool,
-}
-
-impl BuildForm {
-    pub fn is_composing(&self, cx: &App) -> bool {
-        self.fields()
-            .into_iter()
-            .any(|field| field.read(cx).is_composing())
-    }
-
-    pub fn cycle_focus(&self, reverse: bool, window: &mut Window, cx: &App) {
-        let fields = self.fields();
-        let current = fields
-            .iter()
-            .position(|field| field.read(cx).focus_handle().is_focused(window));
-        let next = match (current, reverse) {
-            (Some(index), false) => (index + 1) % fields.len(),
-            (Some(index), true) => (index + fields.len() - 1) % fields.len(),
-            (None, false) => 0,
-            (None, true) => fields.len() - 1,
-        };
-        window.focus(fields[next].read(cx).focus_handle());
-    }
-
-    fn fields(&self) -> Vec<&Entity<TextField>> {
-        if self.include_shader {
-            vec![&self.song_id, &self.display_name, &self.shader_bg_name]
-        } else {
-            vec![&self.song_id, &self.display_name]
-        }
-    }
+    pub shader_bg_name: String,
 }
 
 #[derive(Clone)]
@@ -134,6 +104,13 @@ pub(super) struct BuildModal {
     result_tab: ResultTab,
     expanded_artifacts: BTreeSet<String>,
     artifact_scroll: ScrollHandle,
+    preview_generation: u64,
+    preview_loading: bool,
+    preview_artifacts: Vec<BuildArtifact>,
+    preview_error: Option<SharedString>,
+    preview_expanded: BTreeSet<String>,
+    preview_scroll: ScrollHandle,
+    image_cache: HashMap<(String, bool), Arc<Image>>,
     copied_at: Option<Instant>,
     orb_angle: f32,
     merge_t: f32,
@@ -164,6 +141,13 @@ impl BuildModal {
             result_tab: ResultTab::Logs,
             expanded_artifacts: BTreeSet::new(),
             artifact_scroll: ScrollHandle::new(),
+            preview_generation: 0,
+            preview_loading: false,
+            preview_artifacts: Vec::new(),
+            preview_error: None,
+            preview_expanded: BTreeSet::new(),
+            preview_scroll: ScrollHandle::new(),
+            image_cache: HashMap::new(),
             copied_at: None,
             orb_angle: 0.0,
             merge_t: 0.0,
@@ -172,6 +156,31 @@ impl BuildModal {
             last_anim: None,
             shockwaves: Vec::new(),
         }
+    }
+
+    fn rebuild_image_cache(&mut self, artifacts: &[BuildArtifact]) {
+        let mut cache = HashMap::new();
+        for artifact in artifacts {
+            if let ArtifactDetail::Binary {
+                media: Some(BinaryMedia::Image { old_png, new_png }),
+                ..
+            } = &artifact.detail
+            {
+                if let Some(bytes) = old_png {
+                    cache.insert(
+                        (artifact.path.clone(), false),
+                        Arc::new(Image::from_bytes(ImageFormat::Png, bytes.as_ref().clone())),
+                    );
+                }
+                if let Some(bytes) = new_png {
+                    cache.insert(
+                        (artifact.path.clone(), true),
+                        Arc::new(Image::from_bytes(ImageFormat::Png, bytes.as_ref().clone())),
+                    );
+                }
+            }
+        }
+        self.image_cache = cache;
     }
 
     fn reset_for_run(&mut self) {
@@ -189,6 +198,8 @@ impl BuildModal {
         self.log_expanded = false;
         self.result_tab = ResultTab::Logs;
         self.expanded_artifacts.clear();
+        self.preview_generation = self.preview_generation.wrapping_add(1);
+        self.preview_loading = false;
         self.copied_at = None;
         self.merge_t = 0.0;
         self.last_anim = Some(Instant::now());
@@ -269,6 +280,7 @@ impl BuildModal {
                 self.shockwaves.push((0.20, 0.88, theme::GREEN));
                 self.shockwaves.push((0.14, 0.65, theme::ORB_BLUE));
                 self.result_tab = ResultTab::Artifacts;
+                self.rebuild_image_cache(&summary.artifacts);
                 self.phase = BuildPhase::Succeeded(summary);
             }
             BuildEvent::Failed { stage, error } => {
@@ -324,11 +336,6 @@ struct FormValidation {
     shader_bg_name: String,
     world_id: String,
     is_update: bool,
-    has_audio: bool,
-    audio_note: String,
-    has_cover: bool,
-    cover_note: String,
-    shader_note: String,
     error: Option<String>,
 }
 
@@ -427,24 +434,111 @@ impl Editor {
             })
             .unwrap_or_else(|| default_song_id.clone());
 
-        let song_id_field = cx.new(|cx| TextField::new(default_song_id, "小写字母/数字/下划线，如 neon_lights", cx));
-        let display_name_field = cx.new(|cx| TextField::new(display_name, "选曲界面显示的曲名", cx));
-        let shader_bg_field = cx.new(|cx| TextField::new(default_bg_name, "adrb_bg_<标识>.h 的英文标识", cx));
-        window.focus(song_id_field.read(cx).focus_handle());
+        let selected_world = context.worlds.get(selected_world_idx);
+        let world_id = selected_world.map(|w| w.id.clone()).unwrap_or_default();
+        let world_name = selected_world
+            .map(|w| w.name.clone())
+            .filter(|n| !n.is_empty())
+            .unwrap_or_else(|| world_id.clone());
 
         let form = BuildForm {
-            song_id: song_id_field,
-            display_name: display_name_field,
-            selected_world_idx,
-            world_dropdown_open: false,
-            add_world_dialog: None,
-            cover_override: None,
+            song_id: default_song_id,
+            display_name,
+            world_id,
+            world_name,
             include_shader: has_shader,
-            shader_bg_name: shader_bg_field,
-            rebuild_all_audio: false,
+            shader_bg_name: default_bg_name,
         };
+        window.focus(&self.focus);
         self.build_modal = Some(BuildModal::new(context, form));
+        self.schedule_build_preview(cx);
         cx.notify();
+    }
+
+    pub(super) fn schedule_build_preview(&mut self, cx: &mut Context<Self>) {
+        let Some(chart) = &self.chart else {
+            return;
+        };
+        let Some(modal) = &self.build_modal else {
+            return;
+        };
+        if !matches!(modal.phase, BuildPhase::Configure) {
+            return;
+        }
+        let validation = self.validate_build_form(modal, cx);
+        if validation.error.is_some() {
+            if let Some(modal) = &mut self.build_modal {
+                modal.preview_generation = modal.preview_generation.wrapping_add(1);
+                modal.preview_loading = false;
+                modal.preview_error = None;
+            }
+            return;
+        }
+
+        let shader_text = self.shader_editor.read(cx).text().to_owned();
+        let request = self.build_request_from_validation(chart, modal, validation, shader_text);
+        let generation = {
+            let modal = self.build_modal.as_mut().unwrap();
+            modal.preview_generation = modal.preview_generation.wrapping_add(1);
+            modal.preview_loading = true;
+            modal.preview_error = None;
+            modal.preview_generation
+        };
+
+        cx.spawn(async move |editor, cx| {
+            let result = cx
+                .background_executor()
+                .spawn(async move { preview_build(request) })
+                .await;
+
+            let _ = editor.update(cx, |editor, cx| {
+                let Some(modal) = &mut editor.build_modal else {
+                    return;
+                };
+                if !matches!(modal.phase, BuildPhase::Configure)
+                    || modal.preview_generation != generation
+                {
+                    return;
+                }
+                modal.preview_loading = false;
+                match result {
+                    Ok(artifacts) => {
+                        modal.rebuild_image_cache(&artifacts);
+                        modal.preview_artifacts = artifacts;
+                        modal.preview_error = None;
+                    }
+                    Err(err) => {
+                        modal.preview_error = Some(err.into());
+                    }
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    fn build_request_from_validation(
+        &self,
+        chart: &crate::chart::Chart,
+        modal: &BuildModal,
+        validation: FormValidation,
+        shader_text: String,
+    ) -> BuildRequest {
+        BuildRequest {
+            repo_root: modal.context.repo_root.clone(),
+            song_id: validation.song_id,
+            display_name: validation.display_name,
+            world_id: validation.world_id,
+            chart_source: chart.source.clone(),
+            artist: self.project_meta.artist.clone(),
+            embedded_audio: self.project_audio.clone(),
+            embedded_cover: self.project_cover.clone(),
+            cover_source: None,
+            custom_shader: (!shader_text.trim().is_empty()).then_some(shader_text),
+            include_shader: modal.form.include_shader,
+            shader_bg_name: validation.shader_bg_name,
+            rebuild_all_audio: false,
+        }
     }
 
     pub(super) fn close_build_modal(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -455,33 +549,6 @@ impl Editor {
             self.focus_active_viewport(window, cx);
             cx.notify();
         }
-    }
-
-    pub(super) fn pick_build_cover(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(modal) = &self.build_modal else {
-            return;
-        };
-        if !matches!(modal.phase, BuildPhase::Configure) {
-            return;
-        }
-        let picker = cx.prompt_for_paths(super::picker_options("选择选曲封面图片（.png）"));
-        let editor = cx.weak_entity();
-        window
-            .spawn(cx, async move |cx| {
-                if let Ok(Some(paths)) = super::picked_paths(picker.await.ok())
-                    && let Some(path) = paths.into_iter().next()
-                {
-                    let _ = cx.update(|_, app| {
-                        let _ = editor.update(app, |editor, cx| {
-                            if let Some(modal) = &mut editor.build_modal {
-                                modal.form.cover_override = Some(path);
-                                cx.notify();
-                            }
-                        });
-                    });
-                }
-            })
-            .detach();
     }
 
     pub(super) fn start_game_build(&mut self, cx: &mut Context<Self>) {
@@ -503,25 +570,9 @@ impl Editor {
 
         let target_world_id = validation.world_id.clone();
         let shader_text = self.shader_editor.read(cx).text().to_owned();
-        let request = BuildRequest {
-            repo_root: modal.context.repo_root.clone(),
-            song_id: validation.song_id,
-            display_name: validation.display_name,
-            world_id: validation.world_id,
-            chart_source: chart.source.clone(),
-            artist: self.project_meta.artist.clone(),
-            embedded_audio: self.project_audio.clone(),
-            embedded_cover: self.project_cover.clone(),
-            cover_source: modal.form.cover_override.clone(),
-            custom_shader: (!shader_text.trim().is_empty()).then_some(shader_text),
-            include_shader: modal.form.include_shader,
-            shader_bg_name: validation.shader_bg_name,
-            rebuild_all_audio: modal.form.rebuild_all_audio,
-        };
+        let request = self.build_request_from_validation(chart, modal, validation, shader_text);
 
         if let Some(modal) = &mut self.build_modal {
-            modal.form.world_dropdown_open = false;
-            modal.form.add_world_dialog = None;
             modal.reset_for_run();
         }
         self.clear_message();
@@ -617,71 +668,18 @@ impl Editor {
     }
 
     fn validate_build_form(&self, modal: &BuildModal, cx: &App) -> FormValidation {
-        let song_id = modal.form.song_id.read(cx).text().trim().to_owned();
-        let display_name = modal.form.display_name.read(cx).text().trim().to_owned();
-        let shader_bg_name = modal.form.shader_bg_name.read(cx).text().trim().to_owned();
-        let world_id = modal
-            .context
-            .worlds
-            .get(modal.form.selected_world_idx)
-            .map(|w| w.id.clone())
-            .unwrap_or_default();
+        let song_id = modal.form.song_id.trim().to_owned();
+        let display_name = modal.form.display_name.trim().to_owned();
+        let shader_bg_name = modal.form.shader_bg_name.trim().to_owned();
+        let world_id = modal.form.world_id.trim().to_owned();
 
         let module_path = format!("adrb_scripts.lib.charts.{song_id}");
         let is_update = modal.context.is_module_registered(&module_path);
 
-        let existing_song = modal.context.song_ogg_path_for_id(&song_id);
-        let (has_audio, audio_note) = if let Some(audio) = &self.project_audio {
-            let fmt = if audio.meta.format.is_empty() {
-                "AUDIO".to_owned()
-            } else {
-                audio.meta.format.to_ascii_uppercase()
-            };
-            (
-                true,
-                if fmt == "OGG" {
-                    format!("使用工程内嵌原曲（{}）直接写入", audio.meta.filename)
-                } else {
-                    format!("使用工程内嵌 {fmt}，构建时自动转码为 OGG")
-                },
-            )
-        } else if existing_song.is_some() {
-            (
-                true,
-                format!("复用仓库已有音源 assets/songs/{song_id}.ogg"),
-            )
-        } else {
-            (
-                false,
-                format!("工程未嵌入音频且仓库缺少 assets/songs/{song_id}.ogg"),
-            )
-        };
-
-        let existing_cover = modal.context.cover_path_for_name(&display_name);
-        let (has_cover, cover_note) = if let Some(custom) = &modal.form.cover_override {
-            let fname = custom
-                .file_name()
-                .and_then(|s| s.to_str())
-                .unwrap_or("cover.png");
-            (true, format!("已选择外部封面：{fname}"))
-        } else if let Some(cover) = &self.project_cover {
-            let dims = if cover.meta.width > 0 && cover.meta.height > 0 {
-                format!(" · {}×{}", cover.meta.width, cover.meta.height)
-            } else {
-                String::new()
-            };
-            (
-                true,
-                format!("使用工程内嵌封面（{}{dims}）", cover.meta.filename),
-            )
-        } else if existing_cover.is_some() {
-            (true, format!("已匹配封面 song_cover/{display_name}.png"))
-        } else {
-            (
-                false,
-                format!("缺少 song_cover/{display_name}.png，请点击右侧选择图片"),
-            )
-        };
+        let has_audio =
+            self.project_audio.is_some() || modal.context.song_ogg_path_for_id(&song_id).is_some();
+        let has_cover =
+            self.project_cover.is_some() || modal.context.cover_path_for_id(&song_id).is_some();
 
         let shader_text = self.shader_editor.read(cx).text().to_owned();
         let has_shader_code = !shader_text.trim().is_empty();
@@ -691,45 +689,29 @@ impl Editor {
             error = Some("曲目 ID 须以小写字母开头，仅含小写字母、数字和下划线".to_owned());
         } else if display_name.is_empty() {
             error = Some("显示曲名不能为空".to_owned());
-        } else if display_name
-            .chars()
-            .any(|c| matches!(c, '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*'))
-        {
-            error = Some("显示曲名不可包含文件路径非法字符（< > : \" / \\ | ? *）".to_owned());
         } else if world_id.is_empty() {
             error = Some("请选择目标世界".to_owned());
         } else if !is_update && modal.context.total_registered_charts >= 15 {
             error = Some("游戏曲目槽位已达上限（15 首），仅支持覆盖已有曲目".to_owned());
         } else if !has_audio {
-            error = Some(audio_note.clone());
+            error = Some(format!(
+                "工程未嵌入音频且仓库缺少 assets/songs/{song_id}.ogg"
+            ));
         } else if !has_cover {
-            error = Some(cover_note.clone());
-        }
-
-        let shader_note = if !has_shader_code {
-            "当前工程未编写自定义背景着色器".to_owned()
-        } else if modal.form.include_shader {
+            error = Some(format!(
+                "缺少工程内嵌封面且仓库未找到 song_cover/{song_id}.png，请在工程信息中添加封面"
+            ));
+        } else if has_shader_code && modal.form.include_shader {
             if let ShaderCompileStatus::Error(err) = &self.shader_status {
-                if error.is_none() {
-                    error = Some(format!("自定义背景着色器存在编译错误：{err}"));
-                }
-                "着色器编译未通过，请先在着色器页修正".to_owned()
+                error = Some(format!("自定义背景着色器存在编译错误：{err}"));
             } else if find_background_entry(&shader_text).is_none() {
-                if error.is_none() {
-                    error = Some("自定义背景着色器缺少 drawBackground_<名称> 入口函数".to_owned());
-                }
-                "未找到 drawBackground_<名称> 入口函数".to_owned()
+                error = Some("自定义背景着色器缺少 drawBackground_<名称> 入口函数".to_owned());
             } else if !is_valid_identifier(&shader_bg_name) {
-                if error.is_none() {
-                    error = Some("背景着色器标识须以小写字母开头，只含小写字母、数字和下划线".to_owned());
-                }
-                "背景标识格式不合法".to_owned()
-            } else {
-                format!("将实装至 shaders/glsl/adrb_bg_{shader_bg_name}.h 并登记")
+                error = Some(
+                    "背景着色器标识须以小写字母开头，只含小写字母、数字和下划线".to_owned(),
+                );
             }
-        } else {
-            "未勾选实装，保留默认或已有背景配置".to_owned()
-        };
+        }
 
         FormValidation {
             song_id,
@@ -737,38 +719,28 @@ impl Editor {
             shader_bg_name,
             world_id,
             is_update,
-            has_audio,
-            audio_note,
-            has_cover,
-            cover_note,
-            shader_note,
             error,
         }
     }
 
-    pub(super) fn build_modal_overlay(&self, cx: &mut Context<Self>) -> Option<Stateful<Div>> {
+    pub(super) fn build_modal_overlay(
+        &self,
+        viewport: Size<Pixels>,
+        cx: &mut Context<Self>,
+    ) -> Option<Stateful<Div>> {
         let modal = self.build_modal.as_ref()?;
         if self.is_reloading() {
             return None;
         }
 
         let panel = match &modal.phase {
-            BuildPhase::Configure => self.render_build_config_panel(modal, cx),
+            BuildPhase::Configure => self.render_build_config_panel(modal, viewport, cx),
             BuildPhase::Running | BuildPhase::Succeeded(_) | BuildPhase::Failed { .. } => {
-                self.render_build_progress_panel(modal, cx)
+                self.render_build_progress_panel(modal, viewport, cx)
             }
         };
 
         let can_close_backdrop = matches!(modal.phase, BuildPhase::Configure);
-        let add_world_dialog_overlay = if matches!(modal.phase, BuildPhase::Configure) {
-            modal
-                .form
-                .add_world_dialog
-                .as_ref()
-                .map(|dialog| render_add_world_dialog_overlay(dialog, cx))
-        } else {
-            None
-        };
         Some(
             div()
                 .id("build-modal-backdrop")
@@ -780,30 +752,6 @@ impl Editor {
                 .justify_center()
                 .p(ui(16.0))
                 .occlude()
-                .capture_key_down(cx.listener(|editor, event: &KeyDownEvent, window, cx| {
-                    let modifiers = event.keystroke.modifiers;
-                    if event.keystroke.key == "tab"
-                        && !modifiers.control
-                        && !modifiers.platform
-                        && !modifiers.alt
-                        && let Some(modal) = editor.build_modal.as_ref()
-                        && matches!(modal.phase, BuildPhase::Configure)
-                    {
-                        if let Some(dialog) = modal.form.add_world_dialog.as_ref() {
-                            if !dialog.is_composing(cx) {
-                                dialog.cycle_focus(modifiers.shift, window, cx);
-                                window.prevent_default();
-                                cx.stop_propagation();
-                                cx.notify();
-                            }
-                        } else if !modal.form.is_composing(cx) {
-                            modal.form.cycle_focus(modifiers.shift, window, cx);
-                            window.prevent_default();
-                            cx.stop_propagation();
-                            cx.notify();
-                        }
-                    }
-                }))
                 .on_mouse_down(
                     MouseButton::Left,
                     cx.listener(move |editor, _, window, cx| {
@@ -819,16 +767,27 @@ impl Editor {
                     window.prevent_default();
                     cx.stop_propagation();
                 })
-                .child(panel)
-                .when_some(add_world_dialog_overlay, |backdrop, dialog| {
-                    backdrop.child(dialog)
-                }),
+                .child(panel),
         )
     }
 
-    fn render_build_config_panel(&self, modal: &BuildModal, cx: &mut Context<Self>) -> Stateful<Div> {
+    fn render_build_config_panel(
+        &self,
+        modal: &BuildModal,
+        viewport: Size<Pixels>,
+        cx: &mut Context<Self>,
+    ) -> Stateful<Div> {
+        let vw = f32::from(viewport.width);
+        let vh = f32::from(viewport.height);
+        let panel_w = (vw * 0.68)
+            .clamp(scaled(760.0), scaled(1360.0))
+            .min((vw - scaled(40.0)).max(scaled(560.0)));
+        let panel_h = (vh * 0.80)
+            .clamp(scaled(520.0), scaled(960.0))
+            .min((vh - scaled(40.0)).max(scaled(400.0)));
+        let diff_max_h = (panel_h * 0.48).clamp(scaled(240.0), scaled(480.0));
+
         let validation = self.validate_build_form(modal, cx);
-        let has_shader_code = !self.shader_editor.read(cx).text().trim().is_empty();
         let slot_badge = if validation.is_update {
             format!(
                 "覆盖更新 · 曲库 {}/15",
@@ -843,6 +802,7 @@ impl Editor {
 
         let header = div()
             .flex()
+            .flex_shrink_0()
             .items_center()
             .justify_between()
             .px(ui(18.0))
@@ -894,507 +854,202 @@ impl Editor {
                 cx.listener(|editor, _, window, cx| editor.close_build_modal(window, cx)),
             ));
 
-        // 世界选择器（悬浮下拉 + 添加世界按钮，与工程信息弹窗一致）
-        let selected_world = modal.context.worlds.get(modal.form.selected_world_idx);
-        let world_selected = selected_world.is_some();
-        let world_label = selected_world
-            .map(|w| w.name.clone())
-            .unwrap_or_else(|| "选择放入的世界（读取自 worlds.py）".to_owned());
-        let mut dropdown_wrap = div().relative().flex_1().min_w_0().child(
+        let info_cell = |label: &'static str, value: &str, mono: bool| {
+            let text = if value.trim().is_empty() { "—" } else { value.trim() };
             div()
-                .id("build-world-trigger")
+                .flex_1()
+                .min_w_0()
                 .flex()
-                .items_center()
-                .justify_between()
-                .gap(ui(8.0))
-                .h(ui(30.0))
-                .w_full()
-                .px(ui(9.0))
-                .rounded(px(theme::RADIUS))
-                .border_1()
-                .border_color(rgb(if modal.form.world_dropdown_open {
-                    theme::BLUE_TRACK
-                } else {
-                    theme::DIVIDER
-                }))
-                .bg(rgb(theme::CANVAS))
-                .cursor_pointer()
-                .hover(|s| s.bg(rgb(theme::HOVER)))
-                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                .on_click(cx.listener(|editor, _, _, cx| {
-                    if let Some(modal) = &mut editor.build_modal {
-                        modal.form.world_dropdown_open = !modal.form.world_dropdown_open;
-                        cx.notify();
-                    }
-                }))
+                .flex_col()
+                .gap(ui(4.0))
+                .child(section_label(label))
                 .child(
                     div()
                         .truncate()
-                        .text_size(ui(12.5))
-                        .text_color(rgb(if world_selected {
-                            theme::BRIGHT
-                        } else {
-                            theme::MUTED
-                        }))
-                        .child(world_label),
+                        .when(mono, |el| el.font_family(theme::MONO))
+                        .text_size(ui(13.0))
+                        .text_color(rgb(theme::BRIGHT))
+                        .child(text.to_owned()),
                 )
-                .child(
-                    icon(
-                        "chevron-down",
-                        11.5,
-                        if modal.form.world_dropdown_open {
-                            theme::BRIGHT
-                        } else {
-                            theme::MUTED
-                        },
-                    )
-                    .when(modal.form.world_dropdown_open, |chevron| {
-                        chevron.with_transformation(Transformation::rotate(radians(
-                            std::f32::consts::PI,
-                        )))
-                    }),
-                ),
-        );
+        };
 
-        if modal.form.world_dropdown_open {
-            let mut list = div()
-                .id("build-world-dropdown")
+        let info_row = div()
+            .flex_shrink_0()
+            .flex()
+            .gap(ui(16.0))
+            .child(info_cell("曲目模块 ID（英文标识）", &modal.form.song_id, true))
+            .child(info_cell("显示曲名", &modal.form.display_name, false))
+            .child(info_cell("世界", &modal.form.world_name, false));
+
+        let can_start = validation.error.is_none();
+        let artifacts_section = {
+            let (added_cnt, modified_cnt, removed_cnt, unchanged_cnt) =
+                artifact_status_counts(&modal.preview_artifacts);
+            let title = if validation.error.is_none() && !modal.preview_artifacts.is_empty() {
+                format!("构建产物 ({})", modal.preview_artifacts.len())
+            } else {
+                "构建产物".to_owned()
+            };
+
+            let section_header = div()
+                .flex()
+                .flex_shrink_0()
+                .items_center()
+                .justify_between()
+                .gap(ui(8.0))
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(ui(8.0))
+                        .child(section_label(title))
+                        .when(modal.preview_loading, |left| {
+                            left.child(
+                                div()
+                                    .font_family(theme::MONO)
+                                    .text_size(ui(10.0))
+                                    .text_color(rgb(theme::BLUE_TEXT))
+                                    .child("计算中…"),
+                            )
+                        }),
+                )
+                .when(
+                    validation.error.is_none() && !modal.preview_artifacts.is_empty(),
+                    |header| {
+                        header.child(
+                            div()
+                                .flex()
+                                .flex_shrink_0()
+                                .items_center()
+                                .gap(ui(6.0))
+                                .font_family(theme::MONO)
+                                .when(added_cnt > 0, |bar| {
+                                    bar.child(count_chip(format!("+{added_cnt}"), theme::GREEN))
+                                })
+                                .when(modified_cnt > 0, |bar| {
+                                    bar.child(count_chip(
+                                        format!("~{modified_cnt}"),
+                                        theme::BLUE_TEXT,
+                                    ))
+                                })
+                                .when(removed_cnt > 0, |bar| {
+                                    bar.child(count_chip(format!("-{removed_cnt}"), theme::ERROR))
+                                })
+                                .when(unchanged_cnt > 0, |bar| {
+                                    bar.child(count_chip(
+                                        format!("{unchanged_cnt} 未改动"),
+                                        theme::MUTED,
+                                    ))
+                                }),
+                        )
+                    },
+                );
+
+            let preview_body: AnyElement = if let Some(err) = &validation.error {
+                div()
+                    .flex_1()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .p(ui(16.0))
+                    .child(
+                        div()
+                            .text_size(ui(11.5))
+                            .text_color(rgb(theme::MUTED))
+                            .child(format!("无法生成产物预览：{err}")),
+                    )
+                    .into_any_element()
+            } else if let Some(err) = &modal.preview_error {
+                div()
+                    .flex_1()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .p(ui(16.0))
+                    .child(
+                        div()
+                            .text_size(ui(11.5))
+                            .text_color(rgb(theme::ERROR))
+                            .child(format!("产物预演失败：{err}")),
+                    )
+                    .into_any_element()
+            } else if modal.preview_loading && modal.preview_artifacts.is_empty() {
+                div()
+                    .flex_1()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .p(ui(16.0))
+                    .child(
+                        div()
+                            .text_size(ui(11.5))
+                            .text_color(rgb(theme::MUTED))
+                            .child("正在分析构建产物与文件差异…"),
+                    )
+                    .into_any_element()
+            } else {
+                render_artifacts_list(
+                    "preview",
+                    &modal.preview_artifacts,
+                    &modal.preview_expanded,
+                    &modal.preview_scroll,
+                    None,
+                    px(diff_max_h),
+                    &modal.image_cache,
+                    |editor, path| {
+                        if let Some(modal) = &mut editor.build_modal
+                            && !modal.preview_expanded.remove(path)
+                        {
+                            modal.preview_expanded.insert(path.to_owned());
+                        }
+                    },
+                    cx,
+                )
+                .into_any_element()
+            };
+
+            div()
+                .flex_1()
+                .min_h_0()
                 .flex()
                 .flex_col()
-                .max_h(ui(168.0))
-                .overflow_y_scroll()
-                .p(ui(4.0))
-                .gap(ui(2.0))
-                .rounded(px(theme::RADIUS))
-                .border_1()
-                .border_color(rgb(theme::DIVIDER))
-                .bg(rgb(theme::CARD))
-                .shadow_lg()
-                .occlude()
-                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                .on_scroll_wheel(|_, _, cx| cx.stop_propagation());
-
-            if modal.context.worlds.is_empty() {
-                list = list.child(
+                .gap(ui(6.0))
+                .child(section_header)
+                .child(
                     div()
-                        .px(ui(8.0))
-                        .py(ui(8.0))
-                        .text_size(ui(11.5))
-                        .text_color(rgb(theme::MUTED))
-                        .child("未读取到 worlds.py 中的世界配置"),
-                );
-            } else {
-                for (idx, world) in modal.context.worlds.iter().enumerate() {
-                    let is_selected = idx == modal.form.selected_world_idx;
-                    list = list.child(
-                        div()
-                            .id(("build-world-opt", idx))
-                            .flex()
-                            .items_center()
-                            .justify_between()
-                            .gap(ui(8.0))
-                            .px(ui(8.0))
-                            .py(ui(5.5))
-                            .rounded(ui(4.0))
-                            .cursor_pointer()
-                            .when(is_selected, |item| item.bg(tone(theme::BLUE, 0.20)))
-                            .hover(move |s| {
-                                s.bg(if is_selected {
-                                    tone(theme::BLUE, 0.28)
-                                } else {
-                                    rgb(theme::HOVER).into()
-                                })
-                            })
-                            .on_click(cx.listener(move |editor, _, _, cx| {
-                                if let Some(modal) = &mut editor.build_modal {
-                                    modal.form.selected_world_idx = idx;
-                                    modal.form.world_dropdown_open = false;
-                                    cx.notify();
-                                }
-                            }))
-                            .child(
-                                div()
-                                    .flex()
-                                    .flex_1()
-                                    .min_w_0()
-                                    .items_center()
-                                    .gap(ui(8.0))
-                                    .child(
-                                        div()
-                                            .truncate()
-                                            .text_size(ui(12.0))
-                                            .font_weight(FontWeight::MEDIUM)
-                                            .text_color(rgb(if is_selected {
-                                                theme::BRIGHT
-                                            } else {
-                                                theme::TEXT
-                                            }))
-                                            .child(world.name.clone()),
-                                    )
-                                    .child(
-                                        div()
-                                            .font_family(theme::MONO)
-                                            .text_size(ui(10.0))
-                                            .text_color(rgb(theme::MUTED))
-                                            .child(format!("{} · {} 首", world.id, world.charts.len())),
-                                    ),
-                            )
-                            .when(is_selected, |item| {
-                                item.child(icon("check", 12.0, theme::BLUE_TEXT))
-                            }),
-                    );
-                }
-            }
-
-            dropdown_wrap = dropdown_wrap.child(
-                deferred(
-                    div()
-                        .absolute()
-                        .top_full()
-                        .left_0()
-                        .right_0()
-                        .mt(ui(4.0))
-                        .child(list),
-                )
-                .with_priority(1),
-            );
-        }
-
-        let world_selector_row = div()
-            .flex()
-            .items_center()
-            .gap(ui(6.0))
-            .child(dropdown_wrap)
-            .child(
-                button(
-                    "build-world-add",
-                    Some("添加"),
-                    Some("plus"),
-                    ButtonStyle::Outline,
-                    true,
-                    cx.listener(|editor, _, window, cx| editor.open_add_world_dialog(window, cx)),
-                )
-                .h(ui(30.0))
-                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation()),
-            );
-
-        // 封面行
-        let cover_row = div()
-            .flex()
-            .items_center()
-            .justify_between()
-            .gap(ui(10.0))
-            .px(ui(10.0))
-            .py(ui(8.0))
-            .rounded(px(theme::RADIUS))
-            .border_1()
-            .border_color(if validation.has_cover {
-                tone(theme::GREEN, 0.28)
-            } else {
-                tone(theme::ERROR, 0.35)
-            })
-            .bg(rgb(theme::CANVAS))
-            .child(
-                div()
-                    .flex()
-                    .flex_1()
-                    .min_w_0()
-                    .items_center()
-                    .gap(ui(8.0))
-                    .child(icon(
-                        "image",
-                        14.0,
-                        if validation.has_cover {
-                            theme::GREEN
-                        } else {
-                            theme::ERROR
-                        },
-                    ))
-                    .child(
-                        div()
-                            .flex()
-                            .flex_1()
-                            .min_w_0()
-                            .flex_col()
-                            .gap(ui(1.0))
-                            .child(
-                                div()
-                                    .text_size(ui(12.0))
-                                    .font_weight(FontWeight::MEDIUM)
-                                    .text_color(rgb(theme::BRIGHT))
-                                    .child("选曲封面 PNG"),
-                            )
-                            .child(
-                                div()
-                                    .truncate()
-                                    .font_family(theme::MONO)
-                                    .text_size(ui(10.5))
-                                    .text_color(rgb(if validation.has_cover {
-                                        theme::MUTED
-                                    } else {
-                                        theme::ERROR
-                                    }))
-                                    .child(validation.cover_note),
-                            ),
-                    ),
-            )
-            .child(button(
-                "build-pick-cover",
-                Some(if modal.form.cover_override.is_some() || validation.has_cover {
-                    "更换封面…"
-                } else {
-                    "选择图片…"
-                }),
-                Some("image"),
-                ButtonStyle::Outline,
-                true,
-                cx.listener(|editor, _, window, cx| editor.pick_build_cover(window, cx)),
-            ));
-
-        // 音频与着色器状态卡
-        let audio_row = div()
-            .flex()
-            .items_center()
-            .justify_between()
-            .gap(ui(10.0))
-            .px(ui(10.0))
-            .py(ui(7.5))
-            .rounded(px(theme::RADIUS))
-            .border_1()
-            .border_color(if validation.has_audio {
-                rgb(theme::BORDER).into()
-            } else {
-                tone(theme::ERROR, 0.35)
-            })
-            .bg(rgb(theme::CANVAS))
-            .child(
-                div()
-                    .flex()
-                    .flex_1()
-                    .min_w_0()
-                    .items_center()
-                    .gap(ui(8.0))
-                    .child(icon(
-                        "music",
-                        13.5,
-                        if validation.has_audio {
-                            theme::BLUE_TEXT
-                        } else {
-                            theme::ERROR
-                        },
-                    ))
-                    .child(
-                        div()
-                            .truncate()
-                            .text_size(ui(11.5))
-                            .text_color(rgb(if validation.has_audio {
-                                theme::TEXT
-                            } else {
-                                theme::ERROR
-                            }))
-                            .child(validation.audio_note),
-                    ),
-            )
-            .child(
-                div()
-                    .id("build-toggle-rebuild-all")
-                    .flex()
-                    .items_center()
-                    .gap(ui(5.0))
-                    .px(ui(8.0))
-                    .h(ui(22.0))
-                    .rounded(ui(4.0))
-                    .cursor_pointer()
-                    .border_1()
-                    .border_color(if modal.form.rebuild_all_audio {
-                        tone(theme::BLUE, 0.7)
-                    } else {
-                        rgb(theme::DIVIDER).into()
-                    })
-                    .bg(if modal.form.rebuild_all_audio {
-                        tone(theme::BLUE, 0.22)
-                    } else {
-                        rgb(theme::CARD).into()
-                    })
-                    .on_click(cx.listener(|editor, _, _, cx| {
-                        if let Some(modal) = &mut editor.build_modal {
-                            modal.form.rebuild_all_audio = !modal.form.rebuild_all_audio;
-                            cx.notify();
-                        }
-                    }))
-                    .child(
-                        div()
-                            .text_size(ui(10.5))
-                            .text_color(rgb(if modal.form.rebuild_all_audio {
-                                theme::BLUE_TEXT
-                            } else {
-                                theme::MUTED
-                            }))
-                            .child(if modal.form.rebuild_all_audio {
-                                "全量重编音轨"
-                            } else {
-                                "增量仅编本曲"
-                            }),
-                    ),
-            );
-
-        let shader_row = div()
-            .flex()
-            .flex_col()
-            .gap(ui(6.0))
-            .px(ui(10.0))
-            .py(ui(8.0))
-            .rounded(px(theme::RADIUS))
-            .border_1()
-            .border_color(rgb(theme::BORDER))
-            .bg(rgb(theme::CANVAS))
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .justify_between()
-                    .gap(ui(8.0))
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap(ui(8.0))
-                            .min_w_0()
-                            .child(icon(
-                                "shader-code",
-                                13.0,
-                                if modal.form.include_shader && has_shader_code {
-                                    theme::BLUE_TEXT
-                                } else {
-                                    theme::MUTED
-                                },
-                            ))
-                            .child(
-                                div()
-                                    .truncate()
-                                    .text_size(ui(11.5))
-                                    .text_color(rgb(theme::TEXT))
-                                    .child(validation.shader_note),
-                            ),
-                    )
-                    .when(has_shader_code, |row| {
-                        row.child(
+                        .flex_1()
+                        .min_h_0()
+                        .relative()
+                        .rounded(px(theme::RADIUS))
+                        .border_1()
+                        .border_color(rgb(BORDER_SOFT))
+                        .bg(rgb(SURFACE_DARK))
+                        .overflow_hidden()
+                        .child(
                             div()
-                                .id("build-toggle-shader")
-                                .px(ui(8.0))
-                                .h(ui(22.0))
+                                .absolute()
+                                .inset_0()
                                 .flex()
-                                .items_center()
-                                .rounded(ui(4.0))
-                                .cursor_pointer()
-                                .border_1()
-                                .border_color(if modal.form.include_shader {
-                                    tone(theme::BLUE, 0.7)
-                                } else {
-                                    rgb(theme::DIVIDER).into()
-                                })
-                                .bg(if modal.form.include_shader {
-                                    tone(theme::BLUE, 0.22)
-                                } else {
-                                    rgb(theme::CARD).into()
-                                })
-                                .on_click(cx.listener(|editor, _, _, cx| {
-                                    if let Some(modal) = &mut editor.build_modal {
-                                        modal.form.include_shader = !modal.form.include_shader;
-                                        cx.notify();
-                                    }
-                                }))
-                                .child(
-                                    div()
-                                        .text_size(ui(10.5))
-                                        .text_color(rgb(if modal.form.include_shader {
-                                            theme::BLUE_TEXT
-                                        } else {
-                                            theme::MUTED
-                                        }))
-                                        .child(if modal.form.include_shader {
-                                            "实装背景 ✓"
-                                        } else {
-                                            "跳过背景"
-                                        }),
-                                ),
-                        )
-                    }),
-            )
-            .when(has_shader_code && modal.form.include_shader, |box_div| {
-                box_div.child(modal.form.shader_bg_name.clone())
-            });
+                                .flex_col()
+                                .child(preview_body),
+                        ),
+                )
+        };
 
         let body = div()
             .flex()
+            .flex_1()
+            .min_h_0()
             .flex_col()
-            .gap(ui(11.0))
+            .gap(ui(14.0))
             .px(ui(18.0))
             .py(ui(14.0))
-            .child(
-                div()
-                    .flex()
-                    .gap(ui(10.0))
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .child(form_block("曲目模块 ID（英文标识）", modal.form.song_id.clone())),
-                    )
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .child(form_block("显示曲名", modal.form.display_name.clone())),
-                    ),
-            )
-            .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap(ui(5.0))
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .justify_between()
-                            .child(
-                                div()
-                                    .text_size(ui(11.5))
-                                    .font_weight(FontWeight::MEDIUM)
-                                    .text_color(rgb(theme::MUTED))
-                                    .child("世界"),
-                            )
-                            .child(
-                                div()
-                                    .text_size(ui(10.5))
-                                    .text_color(rgb(if self.project_meta.world.trim()
-                                        == validation.world_id
-                                    {
-                                        theme::GREEN
-                                    } else {
-                                        theme::MUTED
-                                    }))
-                                    .child(
-                                        if self.project_meta.world.trim() == validation.world_id {
-                                            "来自工程信息 ✓"
-                                        } else if self.project_meta.world.trim().is_empty() {
-                                            "构建时将加入所选世界并写入工程信息"
-                                        } else {
-                                            "构建时将加入所选世界并更新工程信息"
-                                        },
-                                    ),
-                            ),
-                    )
-                    .child(world_selector_row),
-            )
-            .child(cover_row)
-            .child(audio_row)
-            .child(shader_row);
+            .child(info_row)
+            .child(artifacts_section);
 
-        let can_start = validation.error.is_none();
         let footer = div()
             .flex()
+            .flex_shrink_0()
             .items_center()
             .justify_between()
             .gap(ui(12.0))
@@ -1408,14 +1063,8 @@ impl Editor {
                     .min_w_0()
                     .truncate()
                     .text_size(ui(11.5))
-                    .text_color(rgb(if can_start {
-                        theme::MUTED
-                    } else {
-                        theme::ERROR
-                    }))
-                    .child(validation.error.unwrap_or_else(|| {
-                        "将生成谱面、字形、封面、轨道图集与 96 kbps OGG 并写入游戏包".to_owned()
-                    })),
+                    .text_color(rgb(theme::ERROR))
+                    .when_some(validation.error, |row, err| row.child(err)),
             )
             .child(
                 div()
@@ -1443,8 +1092,10 @@ impl Editor {
 
         div()
             .id("build-config-panel")
-            .w(px(scaled(548.0)))
+            .w(px(panel_w))
+            .h(px(panel_h))
             .max_w_full()
+            .max_h_full()
             .flex()
             .flex_col()
             .rounded(px(scaled(8.0)))
@@ -1452,18 +1103,7 @@ impl Editor {
             .border_color(rgb(theme::DIVIDER))
             .bg(rgb(theme::CARD))
             .shadow_lg()
-            .on_mouse_down(
-                MouseButton::Left,
-                cx.listener(|editor, _, _, cx| {
-                    if let Some(modal) = &mut editor.build_modal
-                        && modal.form.world_dropdown_open
-                    {
-                        modal.form.world_dropdown_open = false;
-                        cx.notify();
-                    }
-                    cx.stop_propagation();
-                }),
-            )
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .on_mouse_down(MouseButton::Right, |_, _, cx| cx.stop_propagation())
             .on_mouse_down(MouseButton::Middle, |_, _, cx| cx.stop_propagation())
             .on_scroll_wheel(|_, window, cx| {
@@ -1475,7 +1115,14 @@ impl Editor {
             .child(footer)
     }
 
-    fn render_build_progress_panel(&self, modal: &BuildModal, cx: &mut Context<Self>) -> Stateful<Div> {
+    fn render_build_progress_panel(
+        &self,
+        modal: &BuildModal,
+        viewport: Size<Pixels>,
+        cx: &mut Context<Self>,
+    ) -> Stateful<Div> {
+        let vw = f32::from(viewport.width);
+        let vh = f32::from(viewport.height);
         let is_running = matches!(modal.phase, BuildPhase::Running);
         let is_ok = matches!(modal.phase, BuildPhase::Succeeded(_));
         let is_err = matches!(modal.phase, BuildPhase::Failed { .. });
@@ -1493,7 +1140,7 @@ impl Editor {
         let secs = elapsed % 60.0;
         let elapsed_str = format!("{mins:02}:{secs:04.1}");
         let pulse_alpha = 0.55 + 0.45 * modal.pulse_t.sin();
-        let song_id = modal.form.song_id.read(cx).text().trim().to_owned();
+        let song_id = modal.form.song_id.clone();
 
         let header = div()
             .flex()
@@ -1834,31 +1481,32 @@ impl Editor {
         };
         let show_artifacts = succeeded_summary.is_some() && modal.result_tab == ResultTab::Artifacts;
         let scan_t = modal.scan_t;
-        let stream_height = if show_artifacts {
+        let max_stream = (vh - scaled(410.0)).max(scaled(140.0));
+        let stream_height_px = if show_artifacts {
             if modal.log_expanded {
-                ui(380.0)
+                (vh * 0.52)
+                    .clamp(scaled(380.0), scaled(680.0))
+                    .min(max_stream)
             } else {
-                ui(260.0)
+                (vh * 0.36)
+                    .clamp(scaled(260.0), scaled(480.0))
+                    .min(max_stream)
             }
         } else if modal.log_expanded {
-            ui(172.0)
+            (vh * 0.30)
+                .clamp(scaled(180.0), scaled(400.0))
+                .min(max_stream)
         } else {
-            ui(98.0)
+            (vh * 0.16)
+                .clamp(scaled(108.0), scaled(220.0))
+                .min(max_stream)
         };
+        let stream_height = px(stream_height_px);
+        let diff_max_h = (stream_height_px * 0.72).clamp(scaled(200.0), scaled(440.0));
 
         let header_left = if let Some(summary) = succeeded_summary {
-            let mut added_cnt = 0usize;
-            let mut modified_cnt = 0usize;
-            let mut removed_cnt = 0usize;
-            let mut unchanged_cnt = 0usize;
-            for artifact in &summary.artifacts {
-                match artifact.status {
-                    ArtifactStatus::Added => added_cnt += 1,
-                    ArtifactStatus::Modified => modified_cnt += 1,
-                    ArtifactStatus::Removed => removed_cnt += 1,
-                    ArtifactStatus::Unchanged => unchanged_cnt += 1,
-                }
-            }
+            let (added_cnt, modified_cnt, removed_cnt, unchanged_cnt) =
+                artifact_status_counts(&summary.artifacts);
             div()
                 .flex()
                 .flex_1()
@@ -1923,7 +1571,7 @@ impl Editor {
             let changed_paths: Vec<String> = succeeded_summary
                 .into_iter()
                 .flat_map(|s| s.artifacts.iter())
-                .filter(|a| a.status != ArtifactStatus::Unchanged)
+                .filter(|a| a.status != ArtifactStatus::Unchanged && is_artifact_expandable(a))
                 .map(|a| a.path.clone())
                 .collect();
             let has_expanded = !modal.expanded_artifacts.is_empty();
@@ -2022,7 +1670,23 @@ impl Editor {
         };
 
         let body_stream = if let (true, Some(summary)) = (show_artifacts, succeeded_summary) {
-            render_artifacts_view(summary, modal, stream_height, cx)
+            render_artifacts_list(
+                "result",
+                &summary.artifacts,
+                &modal.expanded_artifacts,
+                &modal.artifact_scroll,
+                Some(stream_height),
+                px(diff_max_h),
+                &modal.image_cache,
+                |editor, path| {
+                    if let Some(modal) = &mut editor.build_modal
+                        && !modal.expanded_artifacts.remove(path)
+                    {
+                        modal.expanded_artifacts.insert(path.to_owned());
+                    }
+                },
+                cx,
+            )
         } else {
             let mut log_list = div()
                 .id("build-log-stream")
@@ -2165,7 +1829,11 @@ impl Editor {
                             true,
                             cx.listener(|editor, _, _, cx| {
                                 if let Some(modal) = &mut editor.build_modal {
+                                    if let Ok(ctx) = inspect_repo_for_project(&modal.context.repo_root) {
+                                        modal.context = ctx;
+                                    }
                                     modal.phase = BuildPhase::Configure;
+                                    editor.schedule_build_preview(cx);
                                     cx.notify();
                                 }
                             }),
@@ -2218,6 +1886,7 @@ impl Editor {
                             cx.listener(|editor, _, _, cx| {
                                 if let Some(modal) = &mut editor.build_modal {
                                     modal.phase = BuildPhase::Configure;
+                                    editor.schedule_build_preview(cx);
                                     cx.notify();
                                 }
                             }),
@@ -2234,11 +1903,20 @@ impl Editor {
             BuildPhase::Configure => div(),
         };
 
-        let panel_width = if is_ok { scaled(760.0) } else { scaled(640.0) };
+        let panel_width = if is_ok {
+            (vw * 0.72)
+                .clamp(scaled(760.0), scaled(1360.0))
+                .min((vw - scaled(40.0)).max(scaled(600.0)))
+        } else {
+            (vw * 0.52)
+                .clamp(scaled(640.0), scaled(960.0))
+                .min((vw - scaled(40.0)).max(scaled(560.0)))
+        };
         div()
             .id("build-progress-panel")
             .w(px(panel_width))
             .max_w_full()
+            .max_h_full()
             .flex()
             .flex_col()
             .rounded(px(scaled(8.0)))
@@ -2270,19 +1948,12 @@ impl Editor {
     }
 }
 
-fn form_block(label: &'static str, input: Entity<TextField>) -> Div {
+fn section_label(label: impl Into<SharedString>) -> Div {
     div()
-        .flex()
-        .flex_col()
-        .gap(ui(5.0))
-        .child(
-            div()
-                .text_size(ui(11.5))
-                .font_weight(FontWeight::MEDIUM)
-                .text_color(rgb(theme::MUTED))
-                .child(label),
-        )
-        .child(input)
+        .text_size(ui(11.5))
+        .font_weight(FontWeight::MEDIUM)
+        .text_color(rgb(theme::MUTED))
+        .child(label.into())
 }
 
 struct BuildOrbitDraw {
@@ -2501,35 +2172,71 @@ fn count_chip(label: String, color: u32) -> Div {
         .child(label)
 }
 
-fn render_artifacts_view(
-    summary: &BuildSummary,
-    modal: &BuildModal,
-    height: Pixels,
+fn artifact_status_counts(artifacts: &[BuildArtifact]) -> (usize, usize, usize, usize) {
+    let mut added = 0usize;
+    let mut modified = 0usize;
+    let mut removed = 0usize;
+    let mut unchanged = 0usize;
+    for artifact in artifacts {
+        match artifact.status {
+            ArtifactStatus::Added => added += 1,
+            ArtifactStatus::Modified => modified += 1,
+            ArtifactStatus::Removed => removed += 1,
+            ArtifactStatus::Unchanged => unchanged += 1,
+        }
+    }
+    (added, modified, removed, unchanged)
+}
+
+fn is_artifact_expandable(artifact: &BuildArtifact) -> bool {
+    !matches!(artifact.category, "恢复音轨" | "原曲音频")
+}
+
+fn render_artifacts_list(
+    id_prefix: &'static str,
+    artifacts: &[BuildArtifact],
+    expanded_set: &BTreeSet<String>,
+    scroll: &ScrollHandle,
+    height: Option<Pixels>,
+    diff_max_h: Pixels,
+    image_cache: &HashMap<(String, bool), Arc<Image>>,
+    on_toggle: fn(&mut Editor, &str),
     cx: &mut Context<Editor>,
 ) -> Stateful<Div> {
-    let mut list = div()
-        .id("build-artifacts-list")
-        .track_scroll(&modal.artifact_scroll)
-        .h(height)
-        .overflow_y_scroll()
-        .p(ui(8.0))
-        .flex()
-        .flex_col()
-        .gap(ui(5.0));
+    let list = div()
+        .id((id_prefix, 0usize))
+        .track_scroll(scroll)
+        .when_some(height, |list, h| list.h(h))
+        .when(height.is_none(), |list| list.flex_1().min_h_0())
+        .overflow_y_scroll();
 
-    if summary.artifacts.is_empty() {
+    if artifacts.is_empty() {
         return list.child(
             div()
-                .px(ui(10.0))
-                .py(ui(16.0))
-                .text_size(ui(11.5))
-                .text_color(rgb(theme::MUTED))
-                .child("本次构建未产生文件产物"),
+                .w_full()
+                .p(ui(8.0))
+                .child(
+                    div()
+                        .px(ui(10.0))
+                        .py(ui(16.0))
+                        .text_size(ui(11.5))
+                        .text_color(rgb(theme::MUTED))
+                        .child("本次构建未产生文件产物"),
+                ),
         );
     }
 
-    for (idx, artifact) in summary.artifacts.iter().enumerate() {
-        let expanded = modal.expanded_artifacts.contains(&artifact.path);
+    let mut items = div()
+        .w_full()
+        .flex()
+        .flex_col()
+        .flex_shrink_0()
+        .gap(px(8.0))
+        .p(px(8.0));
+
+    for (idx, artifact) in artifacts.iter().enumerate() {
+        let expandable = is_artifact_expandable(artifact);
+        let expanded = expandable && expanded_set.contains(&artifact.path);
         let toggle_path = artifact.path.clone();
 
         let (status_label, status_color) = match artifact.status {
@@ -2556,12 +2263,13 @@ fn render_artifacts_view(
                     .items_center()
                     .gap(ui(6.0))
                     .font_family(theme::MONO)
-                    .text_size(ui(10.0));
+                    .text_size(ui(10.0))
+                    .line_height(px(16.0));
                 if *added_lines > 0 {
                     row = row.child(div().text_color(rgb(theme::GREEN)).child(format!("+{added_lines}")));
                 }
                 if *removed_lines > 0 {
-                    row = row.child(div().text_color(rgb(theme::ERROR)).child(format!("-{removed_lines}")));
+                    row = row.child(div().text_color(rgb(DIFF_DEL_FG)).child(format!("-{removed_lines}")));
                 }
                 if let Some(size) = artifact.new_size.or(artifact.old_size) {
                     row = row.child(div().text_color(rgb(MUTED_DIM)).child(format_bytes(size)));
@@ -2580,6 +2288,7 @@ fn render_artifacts_view(
                     .gap(ui(6.0))
                     .font_family(theme::MONO)
                     .text_size(ui(10.0))
+                    .line_height(px(16.0))
                     .text_color(rgb(MUTED_DIM))
                     .child(format!("无改动 · {total_lines} 行 · {size_txt}"))
             }
@@ -2588,22 +2297,30 @@ fn render_artifacts_view(
                 new_size,
                 old_dimensions,
                 new_dimensions,
+                planned_note,
                 ..
             } => {
-                let size_text = match (old_size, new_size) {
-                    (Some(old), Some(new)) if old == new => {
-                        if artifact.status == ArtifactStatus::Unchanged {
-                            format!("{} · 字节一致", format_bytes(*new))
-                        } else {
-                            format!("{} → {} (同大小)", format_bytes(*old), format_bytes(*new))
+                let size_text = if planned_note.is_some() {
+                    match old_size {
+                        Some(old) => format!("{} → 待编码", format_bytes(*old)),
+                        None => "待编码".to_owned(),
+                    }
+                } else {
+                    match (old_size, new_size) {
+                        (Some(old), Some(new)) if old == new => {
+                            if artifact.status == ArtifactStatus::Unchanged {
+                                format!("{} · 字节一致", format_bytes(*new))
+                            } else {
+                                format!("{} → {} (同大小)", format_bytes(*old), format_bytes(*new))
+                            }
                         }
+                        (Some(old), Some(new)) => {
+                            format!("{} → {}", format_bytes(*old), format_bytes(*new))
+                        }
+                        (None, Some(new)) => format!("+{}", format_bytes(*new)),
+                        (Some(old), None) => format!("-{}", format_bytes(*old)),
+                        (None, None) => String::new(),
                     }
-                    (Some(old), Some(new)) => {
-                        format!("{} → {}", format_bytes(*old), format_bytes(*new))
-                    }
-                    (None, Some(new)) => format!("+{}", format_bytes(*new)),
-                    (Some(old), None) => format!("-{}", format_bytes(*old)),
-                    (None, None) => String::new(),
                 };
                 let dim_text = new_dimensions
                     .or(*old_dimensions)
@@ -2615,6 +2332,7 @@ fn render_artifacts_view(
                     .gap(ui(6.0))
                     .font_family(theme::MONO)
                     .text_size(ui(10.0))
+                    .line_height(px(16.0))
                     .text_color(rgb(if artifact.status == ArtifactStatus::Unchanged {
                         MUTED_DIM
                     } else {
@@ -2626,23 +2344,21 @@ fn render_artifacts_view(
         };
 
         let header_row = div()
-            .id(("build-artifact-row", idx))
+            .id((id_prefix, idx + 1))
+            .h(px(ARTIFACT_HEADER_H))
             .flex()
             .items_center()
             .justify_between()
             .gap(ui(8.0))
-            .px(ui(9.0))
-            .py(ui(6.0))
-            .cursor_pointer()
-            .hover(|s| s.bg(rgb(theme::HOVER)))
-            .on_click(cx.listener(move |editor, _, _, cx| {
-                if let Some(modal) = &mut editor.build_modal {
-                    if !modal.expanded_artifacts.remove(&toggle_path) {
-                        modal.expanded_artifacts.insert(toggle_path.clone());
-                    }
-                    cx.notify();
-                }
-            }))
+            .px(px(10.0))
+            .when(expandable, |row| {
+                row.cursor_pointer()
+                    .hover(|s| s.bg(rgb(theme::HOVER)))
+                    .on_click(cx.listener(move |editor, _, _, cx| {
+                        on_toggle(editor, &toggle_path);
+                        cx.notify();
+                    }))
+            })
             .child(
                 div()
                     .flex()
@@ -2650,19 +2366,28 @@ fn render_artifacts_view(
                     .min_w_0()
                     .items_center()
                     .gap(ui(6.0))
-                    .child(
-                        icon("chevron-down", 10.5, theme::MUTED).when(!expanded, |chevron| {
-                            chevron.with_transformation(Transformation::rotate(radians(-FRAC_PI_2)))
-                        }),
-                    )
+                    .child(if expandable {
+                        icon("chevron-down", 10.5, theme::MUTED)
+                            .when(!expanded, |chevron| {
+                                chevron.with_transformation(Transformation::rotate(radians(
+                                    -FRAC_PI_2,
+                                )))
+                            })
+                            .into_any_element()
+                    } else {
+                        div().flex_shrink_0().w(ui(10.5)).into_any_element()
+                    })
                     .child(
                         div()
                             .flex_shrink_0()
-                            .px(ui(5.5))
-                            .py(ui(1.0))
+                            .h(px(18.0))
+                            .px(px(6.0))
+                            .flex()
+                            .items_center()
                             .rounded(ui(3.0))
                             .bg(tone(status_color, 0.16))
                             .text_size(ui(9.5))
+                            .line_height(px(12.0))
                             .font_weight(FontWeight::MEDIUM)
                             .text_color(rgb(status_color))
                             .child(status_label),
@@ -2670,11 +2395,14 @@ fn render_artifacts_view(
                     .child(
                         div()
                             .flex_shrink_0()
-                            .px(ui(5.0))
-                            .py(ui(1.0))
+                            .h(px(18.0))
+                            .px(px(6.0))
+                            .flex()
+                            .items_center()
                             .rounded(ui(3.0))
                             .bg(rgb(0x191920))
                             .text_size(ui(9.5))
+                            .line_height(px(12.0))
                             .text_color(rgb(theme::MUTED))
                             .child(artifact.category),
                     )
@@ -2683,15 +2411,18 @@ fn render_artifacts_view(
                             .flex()
                             .flex_1()
                             .min_w_0()
-                            .items_baseline()
-                            .truncate()
+                            .items_center()
+                            .overflow_hidden()
                             .font_family(theme::MONO)
                             .text_size(ui(10.5))
+                            .line_height(px(16.0))
                             .when(!dir_part.is_empty(), |p| {
-                                p.child(div().text_color(rgb(MUTED_DIM)).child(dir_part))
+                                p.child(div().min_w_0().truncate().text_color(rgb(MUTED_DIM)).child(dir_part))
                             })
                             .child(
                                 div()
+                                    .flex_shrink_0()
+                                    .whitespace_nowrap()
                                     .font_weight(FontWeight::MEDIUM)
                                     .text_color(rgb(theme::BRIGHT))
                                     .child(file_part),
@@ -2701,6 +2432,7 @@ fn render_artifacts_view(
             .child(right_summary);
 
         let card = div()
+            .flex_shrink_0()
             .rounded(px(theme::RADIUS))
             .border_1()
             .border_color(if expanded {
@@ -2717,17 +2449,29 @@ fn render_artifacts_view(
                         .border_t_1()
                         .border_color(rgb(BORDER_SOFT))
                         .bg(rgb(theme::CANVAS))
-                        .child(render_artifact_detail(idx, artifact)),
+                        .child(render_artifact_detail(
+                            id_prefix,
+                            idx,
+                            artifact,
+                            diff_max_h,
+                            image_cache,
+                        )),
                 )
             });
 
-        list = list.child(card);
+        items = items.child(card);
     }
 
-    list
+    list.child(items)
 }
 
-fn render_artifact_detail(idx: usize, artifact: &BuildArtifact) -> Div {
+fn render_artifact_detail(
+    id_prefix: &'static str,
+    idx: usize,
+    artifact: &BuildArtifact,
+    diff_max_h: Pixels,
+    image_cache: &HashMap<(String, bool), Arc<Image>>,
+) -> Div {
     match &artifact.detail {
         ArtifactDetail::TextDiff {
             lines,
@@ -2744,24 +2488,38 @@ fn render_artifact_detail(idx: usize, artifact: &BuildArtifact) -> Div {
                     .text_color(rgb(theme::MUTED))
                     .child(format!("文本无行内容（共 {total_lines} 行）"));
             }
-            let mut block = div()
-                .id(("build-artifact-diff", idx))
-                .max_h(ui(240.0))
+            let max_visible_rows = (f32::from(diff_max_h) / DIFF_ROW_H).floor() as usize;
+            let block = div()
+                .id((id_prefix, 10_000 + idx))
+                .max_h(diff_max_h)
                 .overflow_scroll()
-                .py(ui(4.0))
                 .font_family(theme::MONO)
                 .text_size(ui(10.0))
-                .line_height(ui(15.5))
+                .line_height(px(DIFF_ROW_H))
+                .when(lines.len() > max_visible_rows.saturating_sub(1), |block| {
+                    block.on_scroll_wheel(|_, _, cx| cx.stop_propagation())
+                });
+
+            let mut inner = div()
+                .min_w_full()
                 .flex()
-                .flex_col();
+                .flex_col()
+                .flex_shrink_0()
+                .py(px(4.0));
+
+            let hunk_bg = rgb(lerp_rgb(theme::CANVAS, theme::BLUE, 0.14));
+            let added_bg = rgb(lerp_rgb(theme::CANVAS, theme::GREEN, 0.12));
+            let removed_bg = rgb(lerp_rgb(theme::CANVAS, theme::ORB_RED, 0.22));
+            let context_bg = rgb(theme::CANVAS);
+            let note_bg = rgb(lerp_rgb(theme::CANVAS, theme::WHITE, 0.04));
 
             for line in lines {
                 let (bg, fg, prefix) = match line.kind {
-                    DiffLineKind::Hunk => (tone(theme::BLUE, 0.14), theme::BLUE_TEXT, "@"),
-                    DiffLineKind::Added => (tone(theme::GREEN, 0.12), theme::GREEN, "+"),
-                    DiffLineKind::Removed => (tone(theme::ERROR, 0.12), theme::ERROR, "-"),
-                    DiffLineKind::Context => (gpui::transparent_black(), theme::TEXT, " "),
-                    DiffLineKind::Note => (tone(theme::WHITE, 0.04), theme::MUTED, " "),
+                    DiffLineKind::Hunk => (hunk_bg, theme::BLUE_TEXT, "@"),
+                    DiffLineKind::Added => (added_bg, theme::GREEN, "+"),
+                    DiffLineKind::Removed => (removed_bg, DIFF_DEL_FG, "-"),
+                    DiffLineKind::Context => (context_bg, theme::TEXT, " "),
+                    DiffLineKind::Note => (note_bg, theme::MUTED, " "),
                 };
                 let old_no = line
                     .old_line
@@ -2772,20 +2530,25 @@ fn render_artifact_detail(idx: usize, artifact: &BuildArtifact) -> Div {
 
                 let row = if matches!(line.kind, DiffLineKind::Hunk | DiffLineKind::Note) {
                     div()
+                        .flex_shrink_0()
+                        .h(px(DIFF_META_ROW_H))
                         .min_w_full()
+                        .flex()
+                        .items_center()
                         .whitespace_nowrap()
-                        .px(ui(10.0))
-                        .py(ui(1.5))
+                        .px(px(10.0))
                         .bg(bg)
                         .text_color(rgb(fg))
                         .child(line.text.clone())
                 } else {
                     div()
+                        .flex_shrink_0()
+                        .h(px(DIFF_ROW_H))
                         .min_w_full()
                         .whitespace_nowrap()
                         .flex()
                         .items_center()
-                        .px(ui(8.0))
+                        .px(px(8.0))
                         .bg(bg)
                         .child(
                             div()
@@ -2810,10 +2573,10 @@ fn render_artifact_detail(idx: usize, artifact: &BuildArtifact) -> Div {
                         )
                         .child(div().text_color(rgb(fg)).child(line.text.clone()))
                 };
-                block = block.child(row);
+                inner = inner.child(row);
             }
             let _ = truncated_lines;
-            div().child(block)
+            div().child(block.child(inner))
         }
         ArtifactDetail::TextPreview {
             total_lines,
@@ -2824,25 +2587,37 @@ fn render_artifact_detail(idx: usize, artifact: &BuildArtifact) -> Div {
                 .new_size
                 .map(format_bytes)
                 .unwrap_or_else(|| "0 B".to_owned());
-            let mut block = div()
-                .id(("build-artifact-preview", idx))
-                .max_h(ui(180.0))
+            let total_rows = lines.len() + usize::from(*truncated_lines > 0);
+            let preview_max_h = px((f32::from(diff_max_h) * 0.75).max(scaled(180.0)));
+            let max_visible_rows = (f32::from(preview_max_h) / DIFF_ROW_H).floor() as usize;
+            let block = div()
+                .id((id_prefix, 20_000 + idx))
+                .max_h(preview_max_h)
                 .overflow_scroll()
-                .py(ui(4.0))
                 .font_family(theme::MONO)
                 .text_size(ui(10.0))
-                .line_height(ui(15.5))
+                .line_height(px(DIFF_ROW_H))
+                .when(total_rows > max_visible_rows.saturating_sub(1), |block| {
+                    block.on_scroll_wheel(|_, _, cx| cx.stop_propagation())
+                });
+
+            let mut inner = div()
+                .min_w_full()
                 .flex()
-                .flex_col();
+                .flex_col()
+                .flex_shrink_0()
+                .py(px(4.0));
 
             for (i, line) in lines.iter().enumerate() {
-                block = block.child(
+                inner = inner.child(
                     div()
+                        .flex_shrink_0()
+                        .h(px(DIFF_ROW_H))
                         .min_w_full()
                         .whitespace_nowrap()
                         .flex()
                         .items_center()
-                        .px(ui(8.0))
+                        .px(px(8.0))
                         .child(
                             div()
                                 .flex_shrink_0()
@@ -2854,10 +2629,13 @@ fn render_artifact_detail(idx: usize, artifact: &BuildArtifact) -> Div {
                 );
             }
             if *truncated_lines > 0 {
-                block = block.child(
+                inner = inner.child(
                     div()
-                        .px(ui(10.0))
-                        .py(ui(2.0))
+                        .flex_shrink_0()
+                        .h(px(DIFF_META_ROW_H))
+                        .flex()
+                        .items_center()
+                        .px(px(10.0))
                         .text_color(rgb(MUTED_DIM))
                         .child(format!("... 已省略剩余 {truncated_lines} 行 ...")),
                 );
@@ -2868,6 +2646,7 @@ fn render_artifact_detail(idx: usize, artifact: &BuildArtifact) -> Div {
                 .flex_col()
                 .child(
                     div()
+                        .flex_shrink_0()
                         .px(ui(10.0))
                         .py(ui(5.0))
                         .border_b_1()
@@ -2879,7 +2658,7 @@ fn render_artifact_detail(idx: usize, artifact: &BuildArtifact) -> Div {
                             "内容与原文件完全一致 · 共 {total_lines} 行 · {size_label}"
                         )),
                 )
-                .child(block)
+                .child(block.child(inner))
         }
         ArtifactDetail::Binary {
             old_size,
@@ -2888,27 +2667,9 @@ fn render_artifact_detail(idx: usize, artifact: &BuildArtifact) -> Div {
             new_sha256,
             old_dimensions,
             new_dimensions,
+            planned_note,
+            media,
         } => {
-            if artifact.status == ArtifactStatus::Unchanged {
-                let mut parts = Vec::new();
-                if let Some(size) = new_size {
-                    parts.push(format!("大小 {}", format_bytes(*size)));
-                }
-                if let Some((w, h)) = new_dimensions {
-                    parts.push(format!("尺寸 {w}×{h}"));
-                }
-                if let Some(hash) = new_sha256 {
-                    parts.push(format!("SHA-256 #{hash}"));
-                }
-                return div()
-                    .px(ui(10.0))
-                    .py(ui(8.0))
-                    .font_family(theme::MONO)
-                    .text_size(ui(10.5))
-                    .text_color(rgb(theme::MUTED))
-                    .child(format!("二进制字节完全一致 · {}", parts.join(" · ")));
-            }
-
             let format_meta = |size_opt: Option<u64>,
                                dim_opt: Option<(u32, u32)>,
                                hash_opt: Option<&str>| {
@@ -2925,69 +2686,270 @@ fn render_artifact_detail(idx: usize, artifact: &BuildArtifact) -> Div {
                 items.join(" · ")
             };
 
-            let delta_note = match (*old_size, *new_size) {
-                (Some(old), Some(new)) => {
-                    let delta = new as i64 - old as i64;
-                    let sign = if delta >= 0 { "+" } else { "-" };
-                    Some(format!(
-                        "@@ 二进制文件变更 · 体积变化 {sign}{} @@",
-                        format_bytes(delta.unsigned_abs())
-                    ))
-                }
-                (None, Some(new)) => Some(format!(
-                    "@@ 新增二进制文件 · 体积 {} @@",
-                    format_bytes(new)
-                )),
-                (Some(old), None) => Some(format!(
-                    "@@ 已清理二进制文件 · 原体积 {} @@",
-                    format_bytes(old)
-                )),
-                (None, None) => None,
-            };
+            let is_image = matches!(media, Some(BinaryMedia::Image { .. }));
 
-            div()
+            let mut container = div()
                 .flex()
                 .flex_col()
-                .py(ui(4.0))
                 .font_family(theme::MONO)
                 .text_size(ui(10.0))
-                .line_height(ui(16.0))
-                .when_some(delta_note, |block, note| {
-                    block.child(
+                .line_height(ui(16.0));
+
+            if !is_image {
+                if artifact.status == ArtifactStatus::Unchanged {
+                    let mut parts = Vec::new();
+                    if let Some(size) = new_size {
+                        parts.push(format!("大小 {}", format_bytes(*size)));
+                    }
+                    if let Some((w, h)) = new_dimensions {
+                        parts.push(format!("尺寸 {w}×{h}"));
+                    }
+                    if let Some(hash) = new_sha256 {
+                        parts.push(format!("SHA-256 #{hash}"));
+                    }
+                    container = container.child(
                         div()
+                            .flex_shrink_0()
                             .px(ui(10.0))
-                            .py(ui(1.5))
-                            .bg(tone(theme::BLUE, 0.14))
-                            .text_color(rgb(theme::BLUE_TEXT))
-                            .child(note),
-                    )
-                })
-                .when(old_size.is_some() || old_sha256.is_some(), |block| {
-                    block.child(
-                        div()
-                            .px(ui(10.0))
-                            .py(ui(1.5))
-                            .bg(tone(theme::ERROR, 0.12))
-                            .text_color(rgb(theme::ERROR))
-                            .child(format!(
-                                "- 旧: {}",
-                                format_meta(*old_size, *old_dimensions, old_sha256.as_deref())
+                            .py(ui(7.0))
+                            .text_size(ui(10.5))
+                            .text_color(rgb(theme::MUTED))
+                            .child(format!("二进制字节完全一致 · {}", parts.join(" · "))),
+                    );
+                } else {
+                    let delta_note = if let Some(note) = planned_note {
+                        Some(format!("@@ {note} @@"))
+                    } else {
+                        match (*old_size, *new_size) {
+                            (Some(old), Some(new)) => {
+                                let delta = new as i64 - old as i64;
+                                let sign = if delta >= 0 { "+" } else { "-" };
+                                Some(format!(
+                                    "@@ 二进制文件变更 · 体积变化 {sign}{} @@",
+                                    format_bytes(delta.unsigned_abs())
+                                ))
+                            }
+                            (None, Some(new)) => Some(format!(
+                                "@@ 新增二进制文件 · 体积 {} @@",
+                                format_bytes(new)
                             )),
-                    )
-                })
-                .when(new_size.is_some() || new_sha256.is_some(), |block| {
-                    block.child(
-                        div()
-                            .px(ui(10.0))
-                            .py(ui(1.5))
-                            .bg(tone(theme::GREEN, 0.12))
-                            .text_color(rgb(theme::GREEN))
-                            .child(format!(
-                                "+ 新: {}",
-                                format_meta(*new_size, *new_dimensions, new_sha256.as_deref())
+                            (Some(old), None) => Some(format!(
+                                "@@ 已清理二进制文件 · 原体积 {} @@",
+                                format_bytes(old)
                             )),
-                    )
-                })
+                            (None, None) => None,
+                        }
+                    };
+
+                    container = container
+                        .when_some(delta_note, |block, note| {
+                            block.child(
+                                div()
+                                    .flex_shrink_0()
+                                    .h(px(DIFF_META_ROW_H))
+                                    .flex()
+                                    .items_center()
+                                    .px(px(10.0))
+                                    .bg(rgb(lerp_rgb(theme::CANVAS, theme::BLUE, 0.14)))
+                                    .text_color(rgb(theme::BLUE_TEXT))
+                                    .child(note),
+                            )
+                        })
+                        .when(old_size.is_some() || old_sha256.is_some(), |block| {
+                            block.child(
+                                div()
+                                    .flex_shrink_0()
+                                    .h(px(DIFF_ROW_H))
+                                    .flex()
+                                    .items_center()
+                                    .px(px(10.0))
+                                    .bg(rgb(lerp_rgb(theme::CANVAS, theme::ORB_RED, 0.22)))
+                                    .text_color(rgb(DIFF_DEL_FG))
+                                    .child(format!(
+                                        "- 旧: {}",
+                                        format_meta(
+                                            *old_size,
+                                            *old_dimensions,
+                                            old_sha256.as_deref()
+                                        )
+                                    )),
+                            )
+                        })
+                        .when(
+                            new_size.is_some() || new_sha256.is_some() || planned_note.is_some(),
+                            |block| {
+                                let text = if let Some(note) = planned_note {
+                                    format!("+ 新: {note}")
+                                } else {
+                                    format!(
+                                        "+ 新: {}",
+                                        format_meta(
+                                            *new_size,
+                                            *new_dimensions,
+                                            new_sha256.as_deref()
+                                        )
+                                    )
+                                };
+                                block.child(
+                                    div()
+                                        .flex_shrink_0()
+                                        .h(px(DIFF_ROW_H))
+                                        .flex()
+                                        .items_center()
+                                        .px(px(10.0))
+                                        .bg(rgb(lerp_rgb(theme::CANVAS, theme::GREEN, 0.12)))
+                                        .text_color(rgb(theme::GREEN))
+                                        .child(text),
+                                )
+                            },
+                        );
+                }
+            }
+
+            if let Some(BinaryMedia::Image { .. }) = media {
+                let old_img = image_cache.get(&(artifact.path.clone(), false)).cloned();
+                let new_img = image_cache.get(&(artifact.path.clone(), true)).cloned();
+                let render_image_box = |label: &'static str,
+                                        label_color: u32,
+                                        meta_text: String,
+                                        image_arc: Arc<Image>,
+                                        dims: Option<(u32, u32)>,
+                                        max_w: f32,
+                                        max_h: f32| {
+                    let (disp_w, disp_h) = fit_image_size(dims, max_w, max_h);
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap(ui(5.0))
+                        .child(
+                            div()
+                                .flex()
+                                .items_center()
+                                .gap(ui(6.0))
+                                .text_size(ui(10.0))
+                                .child(
+                                    div()
+                                        .px(ui(5.0))
+                                        .py(ui(1.0))
+                                        .rounded(ui(3.0))
+                                        .bg(tone(label_color, 0.16))
+                                        .text_color(rgb(label_color))
+                                        .child(label),
+                                )
+                                .when(!meta_text.is_empty(), |row| {
+                                    row.child(div().text_color(rgb(theme::MUTED)).child(meta_text))
+                                }),
+                        )
+                        .child(
+                            div()
+                                .rounded(ui(4.0))
+                                .border_1()
+                                .border_color(rgb(BORDER_SOFT))
+                                .bg(rgb(0x09090c))
+                                .p(ui(8.0))
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .child(
+                                    img(image_arc)
+                                        .w(px(disp_w))
+                                        .h(px(disp_h))
+                                        .object_fit(ObjectFit::Contain),
+                                ),
+                        )
+                };
+
+                let media_row = match (old_img, new_img) {
+                    (Some(old_arc), Some(new_arc)) => Some(
+                        div()
+                            .flex_shrink_0()
+                            .flex()
+                            .flex_wrap()
+                            .items_start()
+                            .gap(ui(14.0))
+                            .p(ui(10.0))
+                            .child(render_image_box(
+                                "旧",
+                                theme::ERROR,
+                                format_meta(*old_size, *old_dimensions, None),
+                                old_arc,
+                                *old_dimensions,
+                                scaled(240.0),
+                                scaled(180.0),
+                            ))
+                            .child(render_image_box(
+                                "新",
+                                theme::GREEN,
+                                format_meta(*new_size, *new_dimensions, None),
+                                new_arc,
+                                *new_dimensions,
+                                scaled(240.0),
+                                scaled(180.0),
+                            )),
+                    ),
+                    (None, Some(new_arc)) => Some(
+                        div()
+                            .flex_shrink_0()
+                            .flex()
+                            .items_start()
+                            .p(ui(10.0))
+                            .child(render_image_box(
+                                if artifact.status == ArtifactStatus::Unchanged {
+                                    "当前"
+                                } else {
+                                    "新"
+                                },
+                                if artifact.status == ArtifactStatus::Unchanged {
+                                    theme::MUTED
+                                } else {
+                                    theme::GREEN
+                                },
+                                format_meta(*new_size, *new_dimensions, None),
+                                new_arc,
+                                *new_dimensions,
+                                scaled(320.0),
+                                scaled(210.0),
+                            )),
+                    ),
+                    (Some(old_arc), None) => Some(
+                        div()
+                            .flex_shrink_0()
+                            .flex()
+                            .items_start()
+                            .p(ui(10.0))
+                            .child(render_image_box(
+                                "旧",
+                                theme::ERROR,
+                                format_meta(*old_size, *old_dimensions, None),
+                                old_arc,
+                                *old_dimensions,
+                                scaled(320.0),
+                                scaled(210.0),
+                            )),
+                    ),
+                    (None, None) => None,
+                };
+                if let Some(row) = media_row {
+                    container = container.child(row);
+                }
+            }
+
+            container
         }
     }
+}
+
+fn fit_image_size(dims: Option<(u32, u32)>, max_w: f32, max_h: f32) -> (f32, f32) {
+    let Some((raw_w, raw_h)) = dims else {
+        let side = max_w.min(max_h);
+        return (side, side);
+    };
+    if raw_w == 0 || raw_h == 0 {
+        let side = max_w.min(max_h);
+        return (side, side);
+    }
+    let w = scaled(raw_w as f32);
+    let h = scaled(raw_h as f32);
+    let ratio = (max_w / w).min(max_h / h).min(1.0);
+    ((w * ratio).max(scaled(24.0)), (h * ratio).max(scaled(24.0)))
 }

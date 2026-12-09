@@ -85,7 +85,7 @@ impl Render for Editor {
             .when_some(self.metadata_modal_overlay(cx), |body, modal| {
                 body.child(modal)
             })
-            .when_some(self.build_modal_overlay(cx), |body, modal| {
+            .when_some(self.build_modal_overlay(viewport, cx), |body, modal| {
                 body.child(modal)
             })
             .when_some(self.reload_overlay(cx), |body, overlay| body.child(overlay));

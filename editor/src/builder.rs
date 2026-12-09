@@ -17,7 +17,7 @@ use serde_json::{Map, Value, json};
 use tempfile::Builder as TempDirBuilder;
 
 use crate::project::{EmbeddedAudio, EmbeddedCover};
-pub use diff::{ArtifactDetail, ArtifactStatus, BuildArtifact, DiffLineKind};
+pub use diff::{ArtifactDetail, ArtifactStatus, BinaryMedia, BuildArtifact, DiffLineKind};
 use model::{
     BACKGROUND_TIME_STEPS, CHART_SOUND_PREFIX, Chart, TRACK_CHART_BASE, parse_start_map_layout,
     validate_camera_track,
@@ -435,45 +435,78 @@ fn replace_file(src: &Path, dst: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// 完整事务化构建与游戏实装管线（完全以纯 Rust 替代四个 Python 构建脚本）。
-pub fn run_build(request: BuildRequest, mut emit: impl FnMut(BuildEvent)) -> Result<BuildSummary, String> {
-    let build_start = Instant::now();
+struct CompiledStage2 {
+    worlds: Vec<WorldInfo>,
+    world_ids: Vec<String>,
+    start_map: model::StartMapLayout,
+    names: BTreeMap<String, String>,
+    charts: BTreeMap<String, Chart>,
+    track_paths: Vec<String>,
+    screen_range: f64,
+}
+
+fn stage_export_project(
+    request: &BuildRequest,
+    stage_root: &Path,
+    dry_run: bool,
+    emit: &mut dyn FnMut(BuildEvent),
+) -> Result<Vec<BuildArtifact>, String> {
     let repo_root = &request.repo_root;
-    let rp_root = repo_root.join("src/rp");
+    if !is_valid_identifier(&request.song_id) {
+        return Err("曲目模块名须以小写字母开头，只含小写字母、数字和下划线".into());
+    }
+    let display_name = request.display_name.trim();
+    if display_name.is_empty() {
+        return Err("显示曲名不能为空".into());
+    }
+    if display_name
+        .chars()
+        .any(|c| matches!(c, '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*'))
+    {
+        return Err("显示曲名包含不可用作封面文件名的字符（< > : \" / \\ | ? *）".into());
+    }
 
-    let run_stage_1 = |stage_root: &Path, emit: &mut dyn FnMut(BuildEvent)| -> Result<(PathBuf, String), String> {
-        let t0 = Instant::now();
-        emit(BuildEvent::StageStart {
+    let module_path = format!("adrb_scripts.lib.charts.{}", request.song_id);
+    let mut planned_artifacts = Vec::new();
+
+    // 1.1 准备原曲 OGG 到暂存区 assets/songs/<song_id>.ogg
+    let song_rel = PathBuf::from(SONGS_DIR_REL).join(format!("{}.ogg", request.song_id));
+    let staged_song = stage_root.join(&song_rel);
+    let repo_song = repo_root.join(&song_rel);
+
+    let (song_frames, song_rate) = if let Some(embedded) = &request.embedded_audio {
+        emit(BuildEvent::StageProgress {
             stage: BuildStage::InstallProject,
-            headline: "正在导出当前谱面与工程配置".into(),
-            detail: format!("target: adrb_scripts.lib.charts.{}", request.song_id),
-            progress: 4.0,
+            detail: format!("准备音源 {}（{}）", song_rel.display(), embedded.meta.format),
+            progress: 8.0,
         });
-
-        if !is_valid_identifier(&request.song_id) {
-            return Err("曲目模块名须以小写字母开头，只含小写字母、数字和下划线".into());
-        }
-        let display_name = request.display_name.trim();
-        if display_name.is_empty() {
-            return Err("显示曲名不能为空".into());
-        }
-        if display_name.chars().any(|c| matches!(c, '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*')) {
-            return Err("显示曲名包含不可用作封面文件名的字符（< > : \" / \\ | ? *）".into());
-        }
-
-        let module_path = format!("adrb_scripts.lib.charts.{}", request.song_id);
-
-        // 1.1 准备原曲 OGG 到暂存区 assets/songs/<song_id>.ogg
-        let song_rel = PathBuf::from(SONGS_DIR_REL).join(format!("{}.ogg", request.song_id));
-        let staged_song = stage_root.join(&song_rel);
-        let repo_song = repo_root.join(&song_rel);
-
-        let (song_frames, song_rate) = if let Some(embedded) = &request.embedded_audio {
-            emit(BuildEvent::StageProgress {
-                stage: BuildStage::InstallProject,
-                detail: format!("准备音源 {}（{}）", song_rel.display(), embedded.meta.format),
-                progress: 8.0,
-            });
+        if dry_run {
+            let (frames, rate) = if request.include_shader {
+                let pcm = audio::decode_audio_bytes(&embedded.bytes, &embedded.meta.filename)?;
+                (pcm.frames, pcm.sample_rate)
+            } else {
+                (0, 0)
+            };
+            if embedded.meta.format.eq_ignore_ascii_case("ogg") {
+                if let Some(parent) = staged_song.parent() {
+                    fs::create_dir_all(parent).map_err(|e| format!("创建音源目录失败：{e}"))?;
+                }
+                fs::write(&staged_song, &embedded.bytes)
+                    .map_err(|e| format!("写入暂存原曲 OGG 失败：{e}"))?;
+            } else {
+                let fmt = if embedded.meta.format.is_empty() {
+                    "AUDIO".to_owned()
+                } else {
+                    embedded.meta.format.to_ascii_uppercase()
+                };
+                planned_artifacts.push(diff::inspect_planned_binary_artifact(
+                    &song_rel,
+                    &repo_song,
+                    format!("构建时由 {fmt} 自动转码为 OGG"),
+                ));
+            }
+            (frames, rate)
+        } else {
             let (frames, rate) =
                 audio::write_source_ogg(&embedded.bytes, &embedded.meta.format, &staged_song)?;
             emit(BuildEvent::Log {
@@ -486,172 +519,442 @@ pub fn run_build(request: BuildRequest, mut emit: impl FnMut(BuildEvent)) -> Res
                 ),
             });
             (frames, rate)
-        } else if repo_song.is_file() {
-            emit(BuildEvent::Log {
-                kind: LogKind::Info,
-                text: format!("[audio] 复用仓库已有原曲 {}", song_rel.display()),
-            });
-            if request.include_shader {
-                let pcm = audio::decode_audio_file(&repo_song)?;
-                (pcm.frames, pcm.sample_rate)
-            } else {
-                (0, 0)
-            }
-        } else {
-            return Err(format!(
-                "工程未嵌入音频且仓库缺少 {}",
-                repo_song.display()
-            ));
-        };
-
-        // 1.2 可选写入自定义背景着色器并确定谱面 background 字段
-        let chart_rel = PathBuf::from(CHARTS_DIR_REL).join(format!("{}.py", request.song_id));
-        let export_background = if request.include_shader {
-            let shader_code = request
-                .custom_shader
-                .as_deref()
-                .map(str::trim)
-                .filter(|s| !s.is_empty())
-                .ok_or("已勾选实装自定义背景着色器，但代码为空")?;
-            let bg_name = request.shader_bg_name.trim();
-            if !is_valid_identifier(bg_name) {
-                return Err(format!("背景着色器标识 \"{bg_name}\" 须以小写字母开头，只含小写字母、数字和下划线"));
-            }
-            if song_rate == 0 || song_frames == 0 {
-                return Err("无法确定原曲采样时长，不能注册背景着色器".into());
-            }
-            let expected_fn = format!("drawBackground_{bg_name}");
-            let entry = crate::preview::shader::find_background_entry(shader_code)
-                .ok_or("自定义背景着色器未定义 drawBackground_<名称> 入口函数")?;
-            let mut normalized_shader = shader_code.replace("\r\n", "\n");
-            if entry.display_name() != expected_fn {
-                normalized_shader = normalized_shader.replacen(entry.display_name(), &expected_fn, 1);
-            }
-            if !normalized_shader.ends_with('\n') {
-                normalized_shader.push('\n');
-            }
-            let shader_rel = PathBuf::from("src/rp/shaders/glsl").join(format!("adrb_bg_{bg_name}.h"));
-            let staged_shader = stage_root.join(&shader_rel);
-            if let Some(parent) = staged_shader.parent() {
-                fs::create_dir_all(parent).map_err(|e| format!("创建着色器目录失败：{e}"))?;
-            }
-            fs::write(&staged_shader, normalized_shader)
-                .map_err(|e| format!("写入背景着色器失败：{e}"))?;
-
-            let duration = song_frames as f64 / f64::from(song_rate);
-            emit(BuildEvent::Log {
-                kind: LogKind::Ok,
-                text: format!(
-                    "[shader] 写入 {} 并绑定 {}（{song_frames} / {song_rate}.0 s）",
-                    shader_rel.display(),
-                    expected_fn
-                ),
-            });
-            Some((bg_name.to_owned(), duration))
-        } else if request
-            .chart_source
-            .get("settings")
-            .and_then(|s| s.get("background"))
-            .is_some_and(|v| !v.is_null())
-        {
-            None
-        } else {
-            read_chart_background(&repo_root.join(&chart_rel))
-        };
-
-        // 1.3 导出 Python 谱面到暂存区
-        let bg_ref = export_background
-            .as_ref()
-            .map(|(name, dur)| (name.as_str(), *dur));
-        let (export_data, compiled_chart) =
-            prepare_chart_for_export(&request.chart_source, &request.artist, &request.song_id, bg_ref)?;
-        let chart_py = format_chart_py(&export_data)?;
-        let staged_chart = stage_root.join(&chart_rel);
-        if let Some(parent) = staged_chart.parent() {
-            fs::create_dir_all(parent).map_err(|e| format!("创建谱面目录失败：{e}"))?;
         }
-        fs::write(&staged_chart, chart_py).map_err(|e| format!("写入导出谱面失败：{e}"))?;
+    } else if repo_song.is_file() {
+        emit(BuildEvent::Log {
+            kind: LogKind::Info,
+            text: format!("[audio] 复用仓库已有原曲 {}", song_rel.display()),
+        });
+        if request.include_shader {
+            let pcm = audio::decode_audio_file(&repo_song)?;
+            (pcm.frames, pcm.sample_rate)
+        } else {
+            (0, 0)
+        }
+    } else {
+        return Err(format!("工程未嵌入音频且仓库缺少 {}", repo_song.display()));
+    };
+
+    // 1.2 可选写入自定义背景着色器并确定谱面 background 字段
+    let chart_rel = PathBuf::from(CHARTS_DIR_REL).join(format!("{}.py", request.song_id));
+    let export_background = if request.include_shader {
+        let shader_code = request
+            .custom_shader
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .ok_or("已勾选实装自定义背景着色器，但代码为空")?;
+        let bg_name = request.shader_bg_name.trim();
+        if !is_valid_identifier(bg_name) {
+            return Err(format!(
+                "背景着色器标识 \"{bg_name}\" 须以小写字母开头，只含小写字母、数字和下划线"
+            ));
+        }
+        if song_rate == 0 || song_frames == 0 {
+            return Err("无法确定原曲采样时长，不能注册背景着色器".into());
+        }
+        let expected_fn = format!("drawBackground_{bg_name}");
+        let entry = crate::preview::shader::find_background_entry(shader_code)
+            .ok_or("自定义背景着色器未定义 drawBackground_<名称> 入口函数")?;
+        let mut normalized_shader = shader_code.replace("\r\n", "\n");
+        if entry.display_name() != expected_fn {
+            normalized_shader = normalized_shader.replacen(entry.display_name(), &expected_fn, 1);
+        }
+        if !normalized_shader.ends_with('\n') {
+            normalized_shader.push('\n');
+        }
+        let shader_rel = PathBuf::from("src/rp/shaders/glsl").join(format!("adrb_bg_{bg_name}.h"));
+        let staged_shader = stage_root.join(&shader_rel);
+        if let Some(parent) = staged_shader.parent() {
+            fs::create_dir_all(parent).map_err(|e| format!("创建着色器目录失败：{e}"))?;
+        }
+        fs::write(&staged_shader, normalized_shader)
+            .map_err(|e| format!("写入背景着色器失败：{e}"))?;
+
+        let duration = song_frames as f64 / f64::from(song_rate);
         emit(BuildEvent::Log {
             kind: LogKind::Ok,
             text: format!(
-                "[export] {}（{} 砖，{} 恢复入口）",
-                chart_rel.display(),
-                compiled_chart.length,
-                compiled_chart.music.len()
+                "[shader] 写入 {} 并绑定 {}（{song_frames} / {song_rate}.0 s）",
+                shader_rel.display(),
+                expected_fn
             ),
         });
+        Some((bg_name.to_owned(), duration))
+    } else if request
+        .chart_source
+        .get("settings")
+        .and_then(|s| s.get("background"))
+        .is_some_and(|v| !v.is_null())
+    {
+        None
+    } else {
+        read_chart_background(&repo_root.join(&chart_rel))
+    };
 
-        // 1.4 更新 worlds.py 到暂存区
-        let worlds_src = fs::read_to_string(repo_root.join(WORLDS_REL))
-            .map_err(|e| format!("读取 worlds.py 失败：{e}"))?;
-        let updated_worlds =
-            update_worlds_py(&worlds_src, &request.world_id, display_name, &module_path)?;
-        let staged_worlds = stage_root.join(WORLDS_REL);
-        if let Some(parent) = staged_worlds.parent() {
-            fs::create_dir_all(parent).map_err(|e| format!("创建 worlds 目录失败：{e}"))?;
+    // 1.3 导出 Python 谱面到暂存区
+    let bg_ref = export_background
+        .as_ref()
+        .map(|(name, dur)| (name.as_str(), *dur));
+    let (export_data, compiled_chart) =
+        prepare_chart_for_export(&request.chart_source, &request.artist, &request.song_id, bg_ref)?;
+    let chart_py = format_chart_py(&export_data)?;
+    let staged_chart = stage_root.join(&chart_rel);
+    if let Some(parent) = staged_chart.parent() {
+        fs::create_dir_all(parent).map_err(|e| format!("创建谱面目录失败：{e}"))?;
+    }
+    fs::write(&staged_chart, chart_py).map_err(|e| format!("写入导出谱面失败：{e}"))?;
+    emit(BuildEvent::Log {
+        kind: LogKind::Ok,
+        text: format!(
+            "[export] {}（{} 砖，{} 恢复入口）",
+            chart_rel.display(),
+            compiled_chart.length,
+            compiled_chart.music.len()
+        ),
+    });
+
+    // 1.4 更新 worlds.py 到暂存区
+    let worlds_src = fs::read_to_string(repo_root.join(WORLDS_REL))
+        .map_err(|e| format!("读取 worlds.py 失败：{e}"))?;
+    let updated_worlds =
+        update_worlds_py(&worlds_src, &request.world_id, display_name, &module_path)?;
+    let staged_worlds = stage_root.join(WORLDS_REL);
+    if let Some(parent) = staged_worlds.parent() {
+        fs::create_dir_all(parent).map_err(|e| format!("创建 worlds 目录失败：{e}"))?;
+    }
+    fs::write(&staged_worlds, updated_worlds)
+        .map_err(|e| format!("写入暂存 worlds.py 失败：{e}"))?;
+    emit(BuildEvent::Log {
+        kind: LogKind::Info,
+        text: format!("[worlds] 登记曲目 \"{display_name}\" -> 世界 {}", request.world_id),
+    });
+
+    // 1.5 复制可选封面 PNG 到暂存区
+    let cover_rel = PathBuf::from("src/rp")
+        .join(assets::COVER_TEXTURES_REL)
+        .join(format!("{display_name}.png"));
+    if let Some(cover_src) = &request.cover_source {
+        let staged_cover = stage_root.join(&cover_rel);
+        if let Some(parent) = staged_cover.parent() {
+            fs::create_dir_all(parent).map_err(|e| format!("创建封面目录失败：{e}"))?;
         }
-        fs::write(&staged_worlds, updated_worlds)
-            .map_err(|e| format!("写入暂存 worlds.py 失败：{e}"))?;
+        let img = image::ImageReader::open(cover_src)
+            .map_err(|e| format!("读取封面文件失败（{}）：{e}", cover_src.display()))?
+            .decode()
+            .map_err(|e| format!("解码封面图片失败（{}）：{e}", cover_src.display()))?;
+        if cover_src
+            .extension()
+            .and_then(|s| s.to_str())
+            .is_some_and(|e| e.eq_ignore_ascii_case("png"))
+        {
+            fs::copy(cover_src, &staged_cover).map_err(|e| format!("复制封面 PNG 失败：{e}"))?;
+        } else {
+            img.save_with_format(&staged_cover, image::ImageFormat::Png)
+                .map_err(|e| format!("转换并保存封面 PNG 失败：{e}"))?;
+        }
         emit(BuildEvent::Log {
             kind: LogKind::Info,
-            text: format!("[worlds] 登记曲目 \"{display_name}\" -> 世界 {}", request.world_id),
+            text: format!("[cover] 导出封面 {}", cover_rel.display()),
         });
-
-        // 1.5 复制可选封面 PNG 到暂存区
-        let cover_rel = PathBuf::from("src/rp")
-            .join(assets::COVER_TEXTURES_REL)
-            .join(format!("{display_name}.png"));
-        if let Some(cover_src) = &request.cover_source {
-            let staged_cover = stage_root.join(&cover_rel);
-            if let Some(parent) = staged_cover.parent() {
-                fs::create_dir_all(parent).map_err(|e| format!("创建封面目录失败：{e}"))?;
-            }
-            // 校验文件可读且为有效 PNG
-            let img = image::ImageReader::open(cover_src)
-                .map_err(|e| format!("读取封面文件失败（{}）：{e}", cover_src.display()))?
-                .decode()
-                .map_err(|e| format!("解码封面图片失败（{}）：{e}", cover_src.display()))?;
-            if cover_src
-                .extension()
-                .and_then(|s| s.to_str())
-                .is_some_and(|e| e.eq_ignore_ascii_case("png"))
-            {
-                fs::copy(cover_src, &staged_cover)
-                    .map_err(|e| format!("复制封面 PNG 失败：{e}"))?;
-            } else {
-                img.save_with_format(&staged_cover, image::ImageFormat::Png)
-                    .map_err(|e| format!("转换并保存封面 PNG 失败：{e}"))?;
-            }
-            emit(BuildEvent::Log {
-                kind: LogKind::Info,
-                text: format!("[cover] 导出封面 {}", cover_rel.display()),
-            });
-        } else if let Some(embedded_cover) = &request.embedded_cover {
-            let staged_cover = stage_root.join(&cover_rel);
-            if let Some(parent) = staged_cover.parent() {
-                fs::create_dir_all(parent).map_err(|e| format!("创建封面目录失败：{e}"))?;
-            }
-            fs::write(&staged_cover, &embedded_cover.bytes)
-                .map_err(|e| format!("写入工程内嵌封面 PNG 失败：{e}"))?;
-            emit(BuildEvent::Log {
-                kind: LogKind::Info,
-                text: format!(
-                    "[cover] 导出工程内嵌封面 {} ({})",
-                    cover_rel.display(),
-                    embedded_cover.meta.filename
-                ),
-            });
-        } else if !repo_root.join(&cover_rel).is_file() {
-            return Err(format!("缺少选曲封面图片：{}", repo_root.join(&cover_rel).display()));
+    } else if let Some(embedded_cover) = &request.embedded_cover {
+        let staged_cover = stage_root.join(&cover_rel);
+        if let Some(parent) = staged_cover.parent() {
+            fs::create_dir_all(parent).map_err(|e| format!("创建封面目录失败：{e}"))?;
         }
-
-        emit(BuildEvent::StageDone {
-            stage: BuildStage::InstallProject,
-            elapsed: t0.elapsed(),
-            summary: format!("已暂存 {}", request.song_id),
+        fs::write(&staged_cover, &embedded_cover.bytes)
+            .map_err(|e| format!("写入工程内嵌封面 PNG 失败：{e}"))?;
+        emit(BuildEvent::Log {
+            kind: LogKind::Info,
+            text: format!(
+                "[cover] 导出工程内嵌封面 {} ({})",
+                cover_rel.display(),
+                embedded_cover.meta.filename
+            ),
         });
-        Ok((staged_song, module_path))
-    };
+    } else if !repo_root.join(&cover_rel).is_file() {
+        return Err(format!("缺少选曲封面图片：{}", repo_root.join(&cover_rel).display()));
+    }
+
+    Ok(planned_artifacts)
+}
+
+fn stage_compile_charts(
+    repo_root: &Path,
+    stage_root: &Path,
+    emit: &mut dyn FnMut(BuildEvent),
+) -> Result<CompiledStage2, String> {
+    let worlds_path = stage_root.join(WORLDS_REL);
+    let worlds_src =
+        fs::read_to_string(&worlds_path).map_err(|e| format!("读取暂存 worlds.py 失败：{e}"))?;
+    let (layout_lines, worlds) = parse_worlds_py(&worlds_src)?;
+
+    let world_ids: Vec<String> = worlds.iter().map(|w| w.id.clone()).collect();
+    let unique_worlds: BTreeSet<&str> = world_ids.iter().map(String::as_str).collect();
+    if unique_worlds.len() != world_ids.len() {
+        return Err("worlds.py contains duplicated world ids".into());
+    }
+    let start_map = parse_start_map_layout(&layout_lines, &world_ids)?;
+
+    let mut names = BTreeMap::new();
+    let mut charts = BTreeMap::new();
+    let total_entries: usize = worlds.iter().map(|w| w.charts.len()).sum();
+    let mut idx = 0usize;
+    for world in &worlds {
+        for (name, path) in &world.charts {
+            idx += 1;
+            if name.is_empty() || !path.starts_with("adrb_scripts.lib.charts.") {
+                return Err(format!("world {}: invalid chart entry {path}", world.id));
+            }
+            let stem = path.rsplit('.').next().unwrap();
+            if !is_valid_identifier(stem) {
+                return Err(format!("world {}: invalid chart module {path}", world.id));
+            }
+            if !charts.contains_key(path) {
+                emit(BuildEvent::StageProgress {
+                    stage: BuildStage::CompileCharts,
+                    detail: format!("编译谱面 ({idx}/{total_entries}) · {stem}"),
+                    progress: 16.0 + (idx as f32 / total_entries.max(1) as f32) * 14.0,
+                });
+                let rel = PathBuf::from(CHARTS_DIR_REL).join(format!("{stem}.py"));
+                let chart_file = if stage_root.join(&rel).is_file() {
+                    stage_root.join(&rel)
+                } else {
+                    repo_root.join(&rel)
+                };
+                let src = fs::read_to_string(&chart_file)
+                    .map_err(|e| format!("读取谱面 {} 失败：{e}", chart_file.display()))?;
+                let chart_val = extract_top_level_assignment(&src, "CHART")?;
+                let chart = Chart::compile(path, &py_value_to_json(&chart_val))?;
+                if chart.has_camera {
+                    validate_camera_track(&chart)?;
+                }
+                charts.insert(path.clone(), chart);
+                names.insert(path.clone(), name.clone());
+            }
+        }
+    }
+
+    let track_paths = tracks::collect_track_paths(&worlds);
+    if track_paths.len() >= TRACK_CHART_BASE {
+        return Err(format!(
+            "曲目总数（{}）超出轨道时钟字上限（{}）",
+            track_paths.len(),
+            TRACK_CHART_BASE - 1
+        ));
+    }
+
+    let screen_range = fs::read_to_string(repo_root.join(CONFIG_REL))
+        .ok()
+        .and_then(|src| extract_top_level_assignment(&src, "SCREEN_RANGE").ok())
+        .and_then(|v| v.as_f64())
+        .unwrap_or(audio::DEFAULT_SCREEN_RANGE);
+
+    Ok(CompiledStage2 {
+        worlds,
+        world_ids,
+        start_map,
+        names,
+        charts,
+        track_paths,
+        screen_range,
+    })
+}
+
+fn load_sound_definitions(rp_root: &Path) -> Result<(Map<String, Value>, Map<String, Value>, Map<String, Value>), String> {
+    let defs_file = rp_root.join(audio::DEFINITIONS_REL);
+    let raw = fs::read_to_string(&defs_file)
+        .map_err(|e| format!("读取 sound_definitions.json 失败：{e}"))?;
+    let val: Value = serde_json::from_str(&raw)
+        .map_err(|e| format!("解析 sound_definitions.json 失败：{e}"))?;
+    let definitions_root = val
+        .as_object()
+        .cloned()
+        .ok_or_else(|| "sound_definitions.json 根节点必须是对象".to_owned())?;
+    let registered_map = definitions_root
+        .get("sound_definitions")
+        .and_then(Value::as_object)
+        .cloned()
+        .unwrap_or_default();
+    let mut base_defs = Map::new();
+    for (name, entry) in &registered_map {
+        if !name.starts_with(CHART_SOUND_PREFIX) {
+            base_defs.insert(name.clone(), entry.clone());
+        }
+    }
+    Ok((definitions_root, registered_map, base_defs))
+}
+
+fn obsolete_clip_paths(
+    repo_root: &Path,
+    registered_map: &Map<String, Value>,
+    final_sound_defs: &Map<String, Value>,
+) -> Vec<PathBuf> {
+    let mut paths = Vec::new();
+    for name in registered_map.keys() {
+        if !final_sound_defs.contains_key(name)
+            && let Some(rest) = name.strip_prefix(CHART_SOUND_PREFIX)
+            && let Some((chart_id, floor)) = rest.split_once('.')
+            && is_valid_identifier(chart_id)
+            && !floor.is_empty()
+            && floor.bytes().all(|b| b.is_ascii_digit())
+        {
+            let rel = PathBuf::from("src/rp")
+                .join(audio::SOUND_DIR_REL)
+                .join(chart_id)
+                .join(format!("{floor}.ogg"));
+            if repo_root.join(&rel).is_file() {
+                paths.push(rel);
+            }
+        }
+    }
+    paths
+}
+
+/// 在独立临时目录无副作用地预计算完整构建产物与差异列表（不写入、不修改或删除仓库文件）。
+pub fn preview_build(request: BuildRequest) -> Result<Vec<BuildArtifact>, String> {
+    let repo_root = &request.repo_root;
+    let rp_root = repo_root.join("src/rp");
+    let temp_root = repo_root.join(".tmp");
+    fs::create_dir_all(&temp_root).map_err(|e| format!("创建 .tmp 目录失败：{e}"))?;
+    let staging = TempDirBuilder::new()
+        .prefix("chart-preview-")
+        .tempdir_in(&temp_root)
+        .map_err(|e| format!("创建预览暂存目录失败：{e}"))?;
+    let stage_root = staging.path();
+    let stage_src = stage_root.join("src");
+    let stage_rp = stage_src.join("rp");
+
+    let mut noop = |_| {};
+    let mut planned_artifacts = stage_export_project(&request, stage_root, true, &mut noop)?;
+    let stage2 = stage_compile_charts(repo_root, stage_root, &mut noop)?;
+
+    let _ = font::build_font(
+        repo_root,
+        &stage2.worlds,
+        &stage2.charts,
+        &repo_root.join("src"),
+        &stage_src,
+    )?;
+    let _ = assets::build_song_cover_particles(&stage2.names, &rp_root, &stage_rp)?;
+
+    let track_numbers: BTreeMap<String, usize> = stage2
+        .track_paths
+        .iter()
+        .enumerate()
+        .map(|(i, p)| (p.clone(), i + 1))
+        .collect();
+    let _ = tracks::build_tracks(
+        &stage2.track_paths,
+        &stage2.charts,
+        &stage2.world_ids,
+        &stage2.start_map,
+        &stage_rp,
+    )?;
+    let _ = assets::build_backgrounds(
+        &stage2.charts,
+        &track_numbers,
+        BACKGROUND_TIME_STEPS,
+        &rp_root,
+        &stage_rp,
+    )?;
+
+    let (mut definitions_root, registered_map, base_defs) = load_sound_definitions(&rp_root)?;
+    let mut generated_defs: BTreeMap<String, Value> = BTreeMap::new();
+    for (path, chart) in &stage2.charts {
+        let mut starts: BTreeSet<usize> = chart.checkpoints.clone();
+        starts.insert(chart.first_step);
+        let sounds: Vec<&str> = chart
+            .music
+            .iter()
+            .filter(|(step, _, _)| starts.contains(step))
+            .map(|(_, _, s)| s.as_str())
+            .collect();
+
+        if !chart.source_music.is_empty()
+            || sounds.iter().any(|s| s.starts_with(CHART_SOUND_PREFIX))
+        {
+            let (defs, outputs) = audio::audio_definitions(chart, stage2.screen_range)?;
+            let all_exist_in_repo = outputs.iter().all(|rel| rp_root.join(rel).is_file())
+                && defs.keys().all(|k| registered_map.contains_key(k));
+            let need_encode =
+                chart.id == request.song_id || request.rebuild_all_audio || !all_exist_in_repo;
+
+            if need_encode {
+                let source_name = if chart.source_music.is_empty() {
+                    format!("{}.ogg", chart.id)
+                } else {
+                    chart.source_music.clone()
+                };
+                let staged_source = stage_root.join(SONGS_DIR_REL).join(&source_name);
+                let repo_source = repo_root.join(SONGS_DIR_REL).join(&source_name);
+                let has_embedded_source =
+                    chart.id == request.song_id && request.embedded_audio.is_some();
+                if !staged_source.is_file() && !repo_source.is_file() && !has_embedded_source {
+                    return Err(format!("找不到曲目原曲音频：{}", repo_source.display()));
+                }
+                for rel in &outputs {
+                    let full_rel = PathBuf::from("src/rp").join(rel);
+                    let old_file = repo_root.join(&full_rel);
+                    planned_artifacts.push(diff::inspect_planned_binary_artifact(
+                        &full_rel,
+                        &old_file,
+                        "构建时编码 48 kHz / 96 kbps Vorbis OGG",
+                    ));
+                }
+            }
+            generated_defs.extend(defs);
+        } else {
+            for sound in sounds {
+                if !base_defs.contains_key(sound) {
+                    return Err(format!("{path}: unregistered sound {sound}"));
+                }
+            }
+        }
+    }
+
+    let mut final_sound_defs = base_defs;
+    for (k, v) in generated_defs {
+        final_sound_defs.insert(k, v);
+    }
+    if final_sound_defs != registered_map {
+        definitions_root.insert("sound_definitions".into(), Value::Object(final_sound_defs.clone()));
+        let serialized = audio::serialize_sound_definitions(&definitions_root)?;
+        let staged_defs = stage_rp.join(audio::DEFINITIONS_REL);
+        if let Some(parent) = staged_defs.parent() {
+            let _ = fs::create_dir_all(parent);
+        }
+        fs::write(&staged_defs, serialized)
+            .map_err(|e| format!("写入暂存 sound_definitions.json 失败：{e}"))?;
+    }
+
+    let mut staged_files = Vec::new();
+    collect_files_recursive(stage_root, stage_root, &mut staged_files)?;
+    staged_files.sort();
+    let mut artifacts = Vec::with_capacity(staged_files.len() + planned_artifacts.len());
+    for rel in &staged_files {
+        artifacts.push(diff::inspect_staged_artifact(
+            rel,
+            &repo_root.join(rel),
+            &stage_root.join(rel),
+        ));
+    }
+    artifacts.extend(planned_artifacts);
+    for obsolete_rel in obsolete_clip_paths(repo_root, &registered_map, &final_sound_defs) {
+        artifacts.push(diff::inspect_removed_artifact(
+            &obsolete_rel,
+            &repo_root.join(&obsolete_rel),
+        ));
+    }
+    diff::sort_artifacts(&mut artifacts);
+    Ok(artifacts)
+}
+
+/// 完整事务化构建与游戏实装管线（完全以纯 Rust 替代四个 Python 构建脚本）。
+pub fn run_build(request: BuildRequest, mut emit: impl FnMut(BuildEvent)) -> Result<BuildSummary, String> {
+    let build_start = Instant::now();
+    let repo_root = &request.repo_root;
+    let rp_root = repo_root.join("src/rp");
 
     let temp_root = repo_root.join(".tmp");
     fs::create_dir_all(&temp_root).map_err(|e| format!("创建 .tmp 目录失败：{e}"))?;
@@ -678,16 +981,25 @@ pub fn run_build(request: BuildRequest, mut emit: impl FnMut(BuildEvent)) -> Res
     });
 
     // ---------------- Stage 1: Export Project ----------------
-    let (_, _) = match run_stage_1(stage_root, &mut emit) {
-        Ok(v) => v,
-        Err(error) => {
-            emit(BuildEvent::Failed {
-                stage: BuildStage::InstallProject,
-                error: error.clone(),
-            });
-            return Err(error);
-        }
-    };
+    let t1 = Instant::now();
+    emit(BuildEvent::StageStart {
+        stage: BuildStage::InstallProject,
+        headline: "正在导出当前谱面与工程配置".into(),
+        detail: format!("target: adrb_scripts.lib.charts.{}", request.song_id),
+        progress: 4.0,
+    });
+    if let Err(error) = stage_export_project(&request, stage_root, false, &mut emit) {
+        emit(BuildEvent::Failed {
+            stage: BuildStage::InstallProject,
+            error: error.clone(),
+        });
+        return Err(error);
+    }
+    emit(BuildEvent::StageDone {
+        stage: BuildStage::InstallProject,
+        elapsed: t1.elapsed(),
+        summary: format!("已暂存 {}", request.song_id),
+    });
 
     // ---------------- Stage 2: Compile All Charts ----------------
     let t2 = Instant::now();
@@ -698,86 +1010,15 @@ pub fn run_build(request: BuildRequest, mut emit: impl FnMut(BuildEvent)) -> Res
         progress: 16.0,
     });
 
-    let compile_result = (|| -> Result<_, String> {
-        let worlds_path = stage_root.join(WORLDS_REL);
-        let worlds_src =
-            fs::read_to_string(&worlds_path).map_err(|e| format!("读取暂存 worlds.py 失败：{e}"))?;
-        let (layout_lines, worlds) = parse_worlds_py(&worlds_src)?;
-
-        let world_ids: Vec<String> = worlds.iter().map(|w| w.id.clone()).collect();
-        let unique_worlds: BTreeSet<&str> = world_ids.iter().map(String::as_str).collect();
-        if unique_worlds.len() != world_ids.len() {
-            return Err("worlds.py contains duplicated world ids".into());
-        }
-        let start_map = parse_start_map_layout(&layout_lines, &world_ids)?;
-
-        let mut names = BTreeMap::new();
-        let mut charts = BTreeMap::new();
-        let total_entries: usize = worlds.iter().map(|w| w.charts.len()).sum();
-        let mut idx = 0usize;
-        for world in &worlds {
-            for (name, path) in &world.charts {
-                idx += 1;
-                if name.is_empty() || !path.starts_with("adrb_scripts.lib.charts.") {
-                    return Err(format!("world {}: invalid chart entry {path}", world.id));
-                }
-                let stem = path.rsplit('.').next().unwrap();
-                if !is_valid_identifier(stem) {
-                    return Err(format!("world {}: invalid chart module {path}", world.id));
-                }
-                if !charts.contains_key(path) {
-                    emit(BuildEvent::StageProgress {
-                        stage: BuildStage::CompileCharts,
-                        detail: format!("编译谱面 ({idx}/{total_entries}) · {stem}"),
-                        progress: 16.0 + (idx as f32 / total_entries.max(1) as f32) * 14.0,
-                    });
-                    let rel = PathBuf::from(CHARTS_DIR_REL).join(format!("{stem}.py"));
-                    let chart_file = if stage_root.join(&rel).is_file() {
-                        stage_root.join(&rel)
-                    } else {
-                        repo_root.join(&rel)
-                    };
-                    let src = fs::read_to_string(&chart_file)
-                        .map_err(|e| format!("读取谱面 {} 失败：{e}", chart_file.display()))?;
-                    let chart_val = extract_top_level_assignment(&src, "CHART")?;
-                    let chart = Chart::compile(path, &py_value_to_json(&chart_val))?;
-                    if chart.has_camera {
-                        validate_camera_track(&chart)?;
-                    }
-                    charts.insert(path.clone(), chart);
-                    names.insert(path.clone(), name.clone());
-                }
-            }
-        }
-
-        let track_paths = tracks::collect_track_paths(&worlds);
-        if track_paths.len() >= TRACK_CHART_BASE {
-            return Err(format!(
-                "曲目总数（{}）超出轨道时钟字上限（{}）",
-                track_paths.len(),
-                TRACK_CHART_BASE - 1
-            ));
-        }
-
-        let screen_range = fs::read_to_string(repo_root.join(CONFIG_REL))
-            .ok()
-            .and_then(|src| extract_top_level_assignment(&src, "SCREEN_RANGE").ok())
-            .and_then(|v| v.as_f64())
-            .unwrap_or(audio::DEFAULT_SCREEN_RANGE);
-
-        Ok((
-            worlds,
-            world_ids,
-            start_map,
-            names,
-            charts,
-            track_paths,
-            screen_range,
-        ))
-    })();
-
-    let (worlds, world_ids, start_map, names, charts, track_paths, screen_range) =
-        match compile_result {
+    let CompiledStage2 {
+        worlds,
+        world_ids,
+        start_map,
+        names,
+        charts,
+        track_paths,
+        screen_range,
+    } = match stage_compile_charts(repo_root, stage_root, &mut emit) {
         Ok(v) => v,
         Err(error) => {
             emit(BuildEvent::Failed {
@@ -938,35 +1179,14 @@ pub fn run_build(request: BuildRequest, mut emit: impl FnMut(BuildEvent)) -> Res
     });
 
     let count_audio_path = repo_root.join(audio::COUNT_AUDIO_REL);
-    let defs_file = rp_root.join(audio::DEFINITIONS_REL);
-    let mut definitions_root = (|| -> Result<Map<String, Value>, String> {
-        let raw = fs::read_to_string(&defs_file)
-            .map_err(|e| format!("读取 sound_definitions.json 失败：{e}"))?;
-        let val: Value = serde_json::from_str(&raw)
-            .map_err(|e| format!("解析 sound_definitions.json 失败：{e}"))?;
-        val.as_object()
-            .cloned()
-            .ok_or_else(|| "sound_definitions.json 根节点必须是对象".into())
-    })()
-    .map_err(|error| {
-        emit(BuildEvent::Failed {
-            stage: BuildStage::BuildAudioAndPublish,
-            error: error.clone(),
-        });
-        error
-    })?;
-
-    let registered_map = definitions_root
-        .get("sound_definitions")
-        .and_then(Value::as_object)
-        .cloned()
-        .unwrap_or_default();
-    let mut base_defs = Map::new();
-    for (name, entry) in &registered_map {
-        if !name.starts_with(CHART_SOUND_PREFIX) {
-            base_defs.insert(name.clone(), entry.clone());
-        }
-    }
+    let (mut definitions_root, registered_map, base_defs) =
+        load_sound_definitions(&rp_root).map_err(|error| {
+            emit(BuildEvent::Failed {
+                stage: BuildStage::BuildAudioAndPublish,
+                error: error.clone(),
+            });
+            error
+        })?;
 
     let mut generated_defs: BTreeMap<String, Value> = BTreeMap::new();
     let mut encoded_clips = 0usize;
@@ -1155,26 +1375,12 @@ pub fn run_build(request: BuildRequest, mut emit: impl FnMut(BuildEvent)) -> Res
 
     // 清理已从 worlds.py 或检查点移除的过期恢复音轨。
     let mut removed_clips = 0usize;
-    for name in registered_map.keys() {
-        if !final_sound_defs.contains_key(name)
-            && let Some(rest) = name.strip_prefix(CHART_SOUND_PREFIX)
-            && let Some((chart_id, floor)) = rest.split_once('.')
-            && is_valid_identifier(chart_id)
-            && !floor.is_empty()
-            && floor.bytes().all(|b| b.is_ascii_digit())
-        {
-            let obsolete_rel = PathBuf::from("src/rp")
-                .join(audio::SOUND_DIR_REL)
-                .join(chart_id)
-                .join(format!("{floor}.ogg"));
-            let obsolete = repo_root.join(&obsolete_rel);
-            if obsolete.is_file() {
-                let removed = diff::inspect_removed_artifact(&obsolete_rel, &obsolete);
-                if fs::remove_file(&obsolete).is_ok() {
-                    removed_clips += 1;
-                    artifacts.push(removed);
-                }
-            }
+    for obsolete_rel in obsolete_clip_paths(repo_root, &registered_map, &final_sound_defs) {
+        let obsolete = repo_root.join(&obsolete_rel);
+        let removed = diff::inspect_removed_artifact(&obsolete_rel, &obsolete);
+        if fs::remove_file(&obsolete).is_ok() {
+            removed_clips += 1;
+            artifacts.push(removed);
         }
     }
     diff::sort_artifacts(&mut artifacts);
@@ -1219,7 +1425,7 @@ mod tests {
     use serde_json::json;
     use tempfile::tempdir;
 
-    use super::{BuildEvent, BuildRequest, inspect_repo_for_project, run_build};
+    use super::{BuildEvent, BuildRequest, inspect_repo_for_project, preview_build, run_build};
     use crate::project::{EmbeddedAudio, EmbeddedCover};
 
     fn repo_root() -> &'static Path {
@@ -1325,8 +1531,8 @@ WORLDS = (
         RgbaImage::from_pixel(16, 16, Rgba([255, 100, 80, 255]))
             .save(&cover_file)
             .unwrap();
-        let embedded_cover = EmbeddedCover::from_file(&cover_file).unwrap();
 
+        let embedded_cover = EmbeddedCover::from_file(&cover_file).unwrap();
         let request = BuildRequest {
             repo_root: fake_repo.to_path_buf(),
             song_id: "demo_build".into(),
@@ -1352,6 +1558,44 @@ WORLDS = (
             shader_bg_name: "demo_bg".into(),
             rebuild_all_audio: false,
         };
+
+        // 先执行无副作用预演，断言返回完整产物且仓库目录保持未写入。
+        let preview_artifacts = preview_build(request.clone()).unwrap();
+        assert!(!fake_repo.join("src/bp/adrb_scripts/lib/charts/demo_build.py").exists());
+        assert!(!fake_repo.join("assets/songs/demo_build.ogg").exists());
+        assert!(preview_artifacts.iter().any(|a| {
+            a.path == "src/bp/adrb_scripts/lib/charts/demo_build.py"
+                && a.status == super::ArtifactStatus::Added
+        }));
+        assert!(preview_artifacts.iter().any(|a| {
+            a.path == "src/bp/adrb_scripts/common/worlds.py"
+                && a.status == super::ArtifactStatus::Modified
+        }));
+        assert!(preview_artifacts.iter().any(|a| {
+            a.path == "assets/songs/demo_build.ogg"
+                && matches!(
+                    a.detail,
+                    super::ArtifactDetail::Binary {
+                        planned_note: Some(_),
+                        ..
+                    }
+                )
+        }));
+        assert!(preview_artifacts.iter().any(|a| {
+            a.path == "src/rp/sounds/adrb/demo_build/0.ogg"
+                && matches!(
+                    a.detail,
+                    super::ArtifactDetail::Binary {
+                        planned_note: Some(_),
+                        ..
+                    }
+                )
+        }));
+        assert!(
+            preview_artifacts
+                .iter()
+                .any(|a| a.path == "src/rp/textures/entity/adrb/track_data.png")
+        );
 
         let mut stages_done = 0usize;
         let summary = run_build(request, |ev| {

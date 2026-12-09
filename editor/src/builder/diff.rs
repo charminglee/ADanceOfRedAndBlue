@@ -1,4 +1,4 @@
-use std::{fmt::Write as _, fs, path::Path};
+use std::{fmt::Write as _, fs, path::Path, sync::Arc};
 
 use sha2::{Digest, Sha256};
 
@@ -46,6 +46,14 @@ pub struct DiffLine {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+pub enum BinaryMedia {
+    Image {
+        old_png: Option<Arc<Vec<u8>>>,
+        new_png: Option<Arc<Vec<u8>>>,
+    },
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ArtifactDetail {
     TextDiff {
         added_lines: usize,
@@ -66,6 +74,8 @@ pub enum ArtifactDetail {
         new_sha256: Option<String>,
         old_dimensions: Option<(u32, u32)>,
         new_dimensions: Option<(u32, u32)>,
+        planned_note: Option<String>,
+        media: Option<BinaryMedia>,
     },
 }
 
@@ -110,20 +120,40 @@ pub fn inspect_staged_artifact(rel: &Path, old_file: &Path, new_file: &Path) -> 
         }
     } else {
         let is_png = has_extension(&path, "png");
+        let old_sha = old_bytes.as_deref().map(sha256_short);
+        let new_sha = sha256_short(&new_bytes);
+        let old_dimensions = old_bytes
+            .as_deref()
+            .filter(|_| is_png)
+            .and_then(parse_png_dimensions);
+        let new_dimensions = if is_png {
+            parse_png_dimensions(&new_bytes)
+        } else {
+            None
+        };
+        let media = if is_png {
+            let new_arc = Arc::new(new_bytes);
+            let old_png = if status == ArtifactStatus::Modified {
+                old_bytes.map(Arc::new)
+            } else {
+                None
+            };
+            Some(BinaryMedia::Image {
+                old_png,
+                new_png: Some(new_arc),
+            })
+        } else {
+            None
+        };
         ArtifactDetail::Binary {
             old_size,
             new_size,
-            old_sha256: old_bytes.as_deref().map(sha256_short),
-            new_sha256: Some(sha256_short(&new_bytes)),
-            old_dimensions: old_bytes
-                .as_deref()
-                .filter(|_| is_png)
-                .and_then(parse_png_dimensions),
-            new_dimensions: if is_png {
-                parse_png_dimensions(&new_bytes)
-            } else {
-                None
-            },
+            old_sha256: old_sha,
+            new_sha256: Some(new_sha),
+            old_dimensions,
+            new_dimensions,
+            planned_note: None,
+            media,
         }
     };
 
@@ -134,6 +164,54 @@ pub fn inspect_staged_artifact(rel: &Path, old_file: &Path, new_file: &Path) -> 
         old_size,
         new_size,
         detail,
+    }
+}
+
+pub fn inspect_planned_binary_artifact(
+    rel: &Path,
+    old_file: &Path,
+    note: impl Into<String>,
+) -> BuildArtifact {
+    let path = normalize_rel_path(rel);
+    let category = classify_category(&path);
+    let old_bytes = fs::read(old_file).ok();
+    let old_size = old_bytes.as_ref().map(|bytes| bytes.len() as u64);
+    let status = if old_bytes.is_some() {
+        ArtifactStatus::Modified
+    } else {
+        ArtifactStatus::Added
+    };
+    let is_png = has_extension(&path, "png");
+    let old_sha = old_bytes.as_deref().map(sha256_short);
+    let old_dimensions = old_bytes
+        .as_deref()
+        .filter(|_| is_png)
+        .and_then(parse_png_dimensions);
+    let media = if is_png {
+        old_bytes.map(|bytes| BinaryMedia::Image {
+            old_png: Some(Arc::new(bytes)),
+            new_png: None,
+        })
+    } else {
+        None
+    };
+
+    BuildArtifact {
+        path,
+        category,
+        status,
+        old_size,
+        new_size: None,
+        detail: ArtifactDetail::Binary {
+            old_size,
+            new_size: None,
+            old_sha256: old_sha,
+            new_sha256: None,
+            old_dimensions,
+            new_dimensions: None,
+            planned_note: Some(note.into()),
+            media,
+        },
     }
 }
 
@@ -148,17 +226,29 @@ pub fn inspect_removed_artifact(rel: &Path, old_file: &Path) -> BuildArtifact {
         build_single_side_text_diff(&old_text, false)
     } else {
         let is_png = has_extension(&path, "png");
+        let old_sha = sha256_short(&old_bytes);
+        let old_dimensions = if is_png {
+            parse_png_dimensions(&old_bytes)
+        } else {
+            None
+        };
+        let media = if is_png {
+            Some(BinaryMedia::Image {
+                old_png: Some(Arc::new(old_bytes)),
+                new_png: None,
+            })
+        } else {
+            None
+        };
         ArtifactDetail::Binary {
             old_size,
             new_size: None,
-            old_sha256: Some(sha256_short(&old_bytes)),
+            old_sha256: Some(old_sha),
             new_sha256: None,
-            old_dimensions: if is_png {
-                parse_png_dimensions(&old_bytes)
-            } else {
-                None
-            },
+            old_dimensions,
             new_dimensions: None,
+            planned_note: None,
+            media,
         }
     };
 
@@ -532,8 +622,8 @@ mod tests {
     use tempfile::tempdir;
 
     use super::{
-        ArtifactDetail, ArtifactStatus, DiffLineKind, inspect_removed_artifact,
-        inspect_staged_artifact, sort_artifacts,
+        ArtifactDetail, ArtifactStatus, BinaryMedia, DiffLineKind, inspect_planned_binary_artifact,
+        inspect_removed_artifact, inspect_staged_artifact, sort_artifacts,
     };
 
     #[test]
@@ -670,21 +760,70 @@ mod tests {
                 new_dimensions,
                 old_sha256,
                 new_sha256,
+                media,
                 ..
             } => {
                 assert_eq!(*old_dimensions, Some((32, 16)));
                 assert_eq!(*new_dimensions, Some((64, 32)));
                 assert_ne!(old_sha256, new_sha256);
+                assert!(matches!(
+                    media,
+                    Some(BinaryMedia::Image {
+                        old_png: Some(_),
+                        new_png: Some(_),
+                    })
+                ));
             }
             other => panic!("unexpected detail: {other:?}"),
         }
 
+        let fake_ogg = dir.path().join("clip.ogg");
+        fs::write(&fake_ogg, b"OggS-test").unwrap();
         let removed = inspect_removed_artifact(
             Path::new("src/rp/sounds/adrb/demo/10.ogg"),
-            &old_png,
+            &fake_ogg,
         );
         assert_eq!(removed.status, ArtifactStatus::Removed);
         assert_eq!(removed.category, "恢复音轨");
+        assert!(matches!(
+            removed.detail,
+            ArtifactDetail::Binary { media: None, .. }
+        ));
+
+        let planned_add = inspect_planned_binary_artifact(
+            Path::new("src/rp/sounds/adrb/demo/0.ogg"),
+            &dir.path().join("missing.ogg"),
+            "构建时编码 48 kHz / 96 kbps Vorbis OGG",
+        );
+        assert_eq!(planned_add.status, ArtifactStatus::Added);
+        assert_eq!(planned_add.category, "恢复音轨");
+        assert!(matches!(
+            planned_add.detail,
+            ArtifactDetail::Binary {
+                old_size: None,
+                new_size: None,
+                planned_note: Some(_),
+                media: None,
+                ..
+            }
+        ));
+
+        let planned_mod = inspect_planned_binary_artifact(
+            Path::new("src/rp/sounds/adrb/demo/1.ogg"),
+            &fake_ogg,
+            "构建时编码 48 kHz / 96 kbps Vorbis OGG",
+        );
+        assert_eq!(planned_mod.status, ArtifactStatus::Modified);
+        assert!(matches!(
+            planned_mod.detail,
+            ArtifactDetail::Binary {
+                old_size: Some(_),
+                new_size: None,
+                planned_note: Some(_),
+                media: None,
+                ..
+            }
+        ));
 
         let mut list = vec![
             inspect_staged_artifact(Path::new("z.txt"), &old_big, &old_big),
