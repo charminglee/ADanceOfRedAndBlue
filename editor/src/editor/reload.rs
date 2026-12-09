@@ -12,8 +12,9 @@ use std::{
 };
 
 use gpui::{
-    Bounds, ClipboardItem, Context, Div, FontWeight, Hsla, MouseButton, PathBuilder, Pixels, Point,
-    ScrollHandle, SharedString, Stateful, Window, canvas, div, point, prelude::*, px, rgb, size,
+    App, Bounds, ClipboardItem, Context, Div, FontWeight, Hsla, MouseButton, PathBuilder, Pixels,
+    Point, ScrollHandle, SharedString, Stateful, Window, canvas, div, point, prelude::*, px, rgb,
+    size,
 };
 use serde_json::Value;
 
@@ -342,7 +343,7 @@ impl Editor {
         cx.notify();
     }
 
-    pub(super) fn advance_reload(&mut self, window: &mut Window) {
+    pub(super) fn advance_reload(&mut self, window: &mut Window, cx: &App) {
         let Some(reload) = &mut self.reload else {
             return;
         };
@@ -413,6 +414,7 @@ impl Editor {
                 window.request_animation_frame();
                 return;
             }
+            self.save_window_state_now(window, cx);
             window.remove_window();
             return;
         }

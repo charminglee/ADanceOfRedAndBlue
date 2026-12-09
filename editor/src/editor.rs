@@ -7,7 +7,7 @@ use std::{
 };
 
 use gpui::{
-    AppContext, Bounds, ClipboardItem, Context, Entity, FocusHandle, KeyDownEvent, KeyUpEvent,
+    App, AppContext, Bounds, ClipboardItem, Context, Entity, FocusHandle, KeyDownEvent, KeyUpEvent,
     MouseMoveEvent, MouseUpEvent, PathPromptOptions, Pixels, Point, PromptButton, PromptLevel,
     SharedString, Size, Subscription, Window, px,
 };
@@ -235,6 +235,10 @@ pub struct Editor {
     shader_compile_seq: u64,
     shader_compile_pending: bool,
     _shader_subscription: Subscription,
+    window_state_seq: u64,
+    window_restore_pending: bool,
+    last_window_state: Option<state::WindowState>,
+    _window_bounds_subscription: Subscription,
     wave_hover: Option<f32>,
     wave_view: TimelineView,
     timeline_cache: Rc<RefCell<crate::timeline::TimelineCache>>,
@@ -361,6 +365,10 @@ impl Editor {
                     }
                 }
             });
+        let window_bounds_subscription =
+            cx.observe_window_bounds(window, |editor, window, cx| {
+                editor.schedule_window_state_save(window, cx);
+            });
         Self {
             focus,
             board_focus: cx.focus_handle().tab_stop(true),
@@ -381,6 +389,10 @@ impl Editor {
             shader_compile_seq: 0,
             shader_compile_pending: false,
             _shader_subscription: shader_subscription,
+            window_state_seq: 0,
+            window_restore_pending: false,
+            last_window_state: state::window_state(),
+            _window_bounds_subscription: window_bounds_subscription,
             wave_hover: None,
             wave_view: TimelineView::default(),
             timeline_cache: Rc::new(RefCell::new(crate::timeline::TimelineCache::default())),
@@ -1144,10 +1156,65 @@ impl Editor {
             return false;
         }
         if !self.dirty {
+            self.save_window_state_now(window, cx);
             return true;
         }
         self.file_action(FileAction::Close, window, cx);
         false
+    }
+
+    #[cfg(target_os = "windows")]
+    pub(crate) fn set_window_restore_pending(&mut self, pending: bool) {
+        self.window_restore_pending = pending;
+    }
+
+    #[cfg(target_os = "windows")]
+    pub(crate) fn finish_window_restore(&mut self, window: &Window, cx: &App) {
+        self.window_restore_pending = false;
+        if let Some(current) = state::window_state_from_window(window, cx) {
+            self.last_window_state = Some(current);
+        }
+    }
+
+    pub(super) fn save_window_state_now(&mut self, window: &Window, cx: &App) {
+        if self.window_restore_pending {
+            return;
+        }
+        let Some(next) = state::window_state_from_window(window, cx) else {
+            return;
+        };
+        if self.last_window_state.as_ref() == Some(&next) {
+            return;
+        }
+        self.window_state_seq = self.window_state_seq.wrapping_add(1);
+        state::save_window_state(&next);
+        self.last_window_state = Some(next);
+    }
+
+    fn schedule_window_state_save(&mut self, window: &Window, cx: &mut Context<Self>) {
+        if self.window_restore_pending {
+            return;
+        }
+        let Some(next) = state::window_state_from_window(window, cx) else {
+            return;
+        };
+        if self.last_window_state.as_ref() == Some(&next) {
+            return;
+        }
+        self.window_state_seq = self.window_state_seq.wrapping_add(1);
+        let seq = self.window_state_seq;
+        let timer = cx.background_executor().timer(Duration::from_millis(350));
+        cx.spawn(async move |editor, cx| {
+            timer.await;
+            let _ = editor.update(cx, |editor, _| {
+                if editor.window_state_seq == seq && editor.last_window_state.as_ref() != Some(&next)
+                {
+                    state::save_window_state(&next);
+                    editor.last_window_state = Some(next);
+                }
+            });
+        })
+        .detach();
     }
 
     pub fn open_path(&mut self, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
@@ -1282,7 +1349,10 @@ impl Editor {
         match action {
             FileAction::New => self.open(None, true, window, cx),
             FileAction::Open(path) => self.open(path, false, window, cx),
-            FileAction::Close => window.remove_window(),
+            FileAction::Close => {
+                self.save_window_state_now(window, cx);
+                window.remove_window();
+            }
             FileAction::Rebuild => self.start_fullscreen_reload(cx),
         }
         cx.notify();
@@ -2004,9 +2074,9 @@ impl Editor {
         cx.notify();
     }
 
-    fn advance(&mut self, window: &mut Window) {
+    fn advance(&mut self, window: &mut Window, cx: &App) {
         self.advance_logo(window);
-        self.advance_reload(window);
+        self.advance_reload(window, cx);
         self.advance_build_modal(window);
         if self.is_reloading() {
             return;
