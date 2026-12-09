@@ -5,7 +5,7 @@ import math
 from bisect import bisect_right
 
 from ..lib.chart import Chart
-from ..lib.charts.test_chart1 import CHART as FIRST_CHART
+from ..lib.charts.test_chart3 import CHART as FIRST_CHART
 from ..lib.charts.test_chart11 import CHART
 from ..modules.renderer.board.board import BoardChart, BoardLayer
 from ..modules.renderer.camera.cues import CameraTrack
@@ -346,7 +346,7 @@ def run_camera_screen_case(anchor):
         {'event_type': "SetInputEvent", 'floor': 1, 'target': "Action1", 'state': "Down",
          'target_event_tag': "input", 'ignore_input': True},
     )
-    reference = Chart("adrb_scripts.lib.charts.test_chart1", dict(
+    reference = Chart("adrb_scripts.lib.charts.test_chart3", dict(
         FIRST_CHART,
         settings=dict(FIRST_CHART['settings'], countdown_ticks=0, pulse_on_floor=False, camera_rotation_target="Arcade"),
         actions=FIRST_CHART['actions'] + actions,

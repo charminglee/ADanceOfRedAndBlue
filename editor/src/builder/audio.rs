@@ -484,28 +484,28 @@ mod tests {
     fn encodes_valid_48khz_vorbis_resume_tracks() {
         let root = repo_root();
         let chart_src =
-            fs::read_to_string(root.join("src/bp/adrb_scripts/lib/charts/test_chart1.py")).unwrap();
+            fs::read_to_string(root.join("src/bp/adrb_scripts/lib/charts/test_chart3.py")).unwrap();
         let val = extract_top_level_assignment(&chart_src, "CHART").unwrap();
         let chart = Chart::compile(
-            "adrb_scripts.lib.charts.test_chart1",
+            "adrb_scripts.lib.charts.test_chart3",
             &py_value_to_json(&val),
         )
         .unwrap();
 
         let (defs, outputs) = audio_definitions(&chart, DEFAULT_SCREEN_RANGE).unwrap();
-        assert_eq!(defs.len(), 1);
-        assert_eq!(outputs.len(), 1);
+        assert_eq!(defs.len(), 2);
+        assert_eq!(outputs.len(), 2);
 
         let stage = tempdir().unwrap();
         let count = build_resume_audio_for_chart(
-            &root.join("assets/songs/test_chart1.ogg"),
+            &root.join("assets/songs/test_chart3.ogg"),
             &root.join(COUNT_AUDIO_REL),
             &chart,
             stage.path(),
             |_, _, _| {},
         )
         .unwrap();
-        assert_eq!(count, 1);
+        assert_eq!(count, 2);
 
         let ogg_path = stage.path().join("0.ogg");
         assert!(ogg_path.is_file());

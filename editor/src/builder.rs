@@ -1474,12 +1474,12 @@ mod tests {
         let tmp = tempdir().unwrap();
         let fake_repo = tmp.path();
 
-        // 构建一个最小隔离仓库：故意不放入 test_chart1 的封面与音频文件，验证不会对其他项目做全量校验。
+        // 构建一个最小隔离仓库：故意不放入 test_chart3 的封面与音频文件，验证不会对其他项目做全量校验。
         for rel in [
             "assets/font/TerrarumSansBitmap.otf",
             "assets/sounds/count.ogg",
             "src/bp/adrb_scripts/common/config.py",
-            "src/bp/adrb_scripts/lib/charts/test_chart1.py",
+            "src/bp/adrb_scripts/lib/charts/test_chart3.py",
             "src/bp/adrb_scripts/modules/particle/ui/texts.py",
             "src/bp/adrb_scripts/modules/particle/ui/font_layout.py",
             "src/rp/textures/entity/adrb/font_atlas.png",
@@ -1505,7 +1505,7 @@ WORLDS = (
         'id': "copper_circuit",
         'name': "铜线回路",
         'charts': (
-            ("A Dance of Fire and Ice", "adrb_scripts.lib.charts.test_chart1"),
+            ("3-X THE WIND-UP", "adrb_scripts.lib.charts.test_chart3"),
         ),
     },
     {
@@ -1626,12 +1626,12 @@ WORLDS = (
         assert!(demo_particle.contains("textures/particle/adrb/song_cover/demo_build"));
         assert!(
             !fake_repo
-                .join("src/rp/particles/adrb/song_cover/test_chart1.particle.json")
+                .join("src/rp/particles/adrb/song_cover/test_chart3.particle.json")
                 .exists()
         );
         let sound_defs =
             fs::read_to_string(fake_repo.join("src/rp/sounds/sound_definitions.json")).unwrap();
-        assert!(sound_defs.contains("adrb.chart.test_chart1.0"));
+        assert!(sound_defs.contains("adrb.chart.test_chart3.0"));
         assert!(sound_defs.contains("adrb.chart.demo_build.0"));
         assert!(
             fake_repo
