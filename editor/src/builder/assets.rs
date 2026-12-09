@@ -16,12 +16,12 @@ pub const GLSL_REL: &str = "shaders/glsl";
 pub const BACKGROUND_DISPATCH_REL: &str = "shaders/glsl/adrb_backgrounds.h";
 pub const SONG_COVER_EFFECT_PREFIX: &str = "nuoyan:adrb_ui_song_cover_";
 
-/// 为每首曲目生成使用同名 PNG 的独立粒子定义（对应 `build_charts.py::build_song_cover_particles`）。
-pub fn build_song_cover_particles(
-    names: &BTreeMap<String, String>,
+/// 为单首曲目生成使用 `<song_id>.png` 的独立封面粒子定义。
+pub fn build_song_cover_particle(
+    song_id: &str,
     rp_root: &Path,
     resource_stage: &Path,
-) -> Result<Vec<PathBuf>, String> {
+) -> Result<PathBuf, String> {
     let template_path = rp_root.join(SELECT_PARTICLE_REL);
     let template = fs::read_to_string(&template_path)
         .map_err(|e| format!("读取选曲粒子模板失败（{}）：{e}", template_path.display()))?;
@@ -44,33 +44,28 @@ pub fn build_song_cover_particles(
     let template_id = serde_json::to_string(template_id_str).map_err(|e| e.to_string())?;
     let template_texture = serde_json::to_string(template_tex_str).map_err(|e| e.to_string())?;
 
+    let cover_rel = PathBuf::from(COVER_TEXTURES_REL).join(format!("{song_id}.png"));
+    let staged_cover = resource_stage.join(&cover_rel);
+    let repo_cover = rp_root.join(&cover_rel);
+    if !staged_cover.is_file() && !repo_cover.is_file() {
+        return Err(format!("找不到曲目封面 PNG：{}", repo_cover.display()));
+    }
+
     let out_dir = resource_stage.join(COVER_PARTICLES_REL);
     fs::create_dir_all(&out_dir).map_err(|e| format!("创建封面粒子目录失败：{e}"))?;
 
-    let mut outputs = Vec::with_capacity(names.len());
-    for (chart_path, name) in names {
-        let chart_id = chart_path.rsplit('.').next().unwrap_or(chart_path.as_str());
-        let cover_rel = PathBuf::from(COVER_TEXTURES_REL).join(format!("{name}.png"));
-        let staged_cover = resource_stage.join(&cover_rel);
-        let repo_cover = rp_root.join(&cover_rel);
-        if !staged_cover.is_file() && !repo_cover.is_file() {
-            return Err(format!("找不到曲目封面 PNG：{}", repo_cover.display()));
-        }
+    let texture = format!("{COVER_TEXTURES_REL}/{song_id}");
+    let identifier = format!("{SONG_COVER_EFFECT_PREFIX}{song_id}");
+    let quoted_id = serde_json::to_string(&identifier).map_err(|e| e.to_string())?;
+    let quoted_tex = serde_json::to_string(&texture).map_err(|e| e.to_string())?;
 
-        let texture = format!("{COVER_TEXTURES_REL}/{name}");
-        let identifier = format!("{SONG_COVER_EFFECT_PREFIX}{chart_id}");
-        let quoted_id = serde_json::to_string(&identifier).map_err(|e| e.to_string())?;
-        let quoted_tex = serde_json::to_string(&texture).map_err(|e| e.to_string())?;
-
-        let contents = template
-            .replacen(&template_id, &quoted_id, 1)
-            .replacen(&template_texture, &quoted_tex, 1);
-        let rel = PathBuf::from(COVER_PARTICLES_REL).join(format!("{chart_id}.particle.json"));
-        fs::write(resource_stage.join(&rel), contents)
-            .map_err(|e| format!("写入封面粒子定义失败（{}）：{e}", rel.display()))?;
-        outputs.push(rel);
-    }
-    Ok(outputs)
+    let contents = template
+        .replacen(&template_id, &quoted_id, 1)
+        .replacen(&template_texture, &quoted_tex, 1);
+    let rel = PathBuf::from(COVER_PARTICLES_REL).join(format!("{song_id}.particle.json"));
+    fs::write(resource_stage.join(&rel), contents)
+        .map_err(|e| format!("写入封面粒子定义失败（{}）：{e}", rel.display()))?;
+    Ok(rel)
 }
 
 pub fn is_valid_shader_name(name: &str) -> bool {
@@ -148,7 +143,9 @@ mod tests {
 
     use tempfile::tempdir;
 
-    use super::{BACKGROUND_DISPATCH_REL, build_backgrounds, build_song_cover_particles};
+    use super::{
+        BACKGROUND_DISPATCH_REL, COVER_TEXTURES_REL, build_backgrounds, build_song_cover_particle,
+    };
     use crate::builder::{
         model::{BACKGROUND_TIME_STEPS, Chart},
         py_literal::{extract_top_level_assignment, parse_worlds_py, py_value_to_json},
@@ -162,19 +159,36 @@ mod tests {
     }
 
     #[test]
-    fn matches_golden_backgrounds_and_cover_particles() {
+    fn builds_single_song_cover_particle_with_song_id() {
+        let rp = repo_root().join("src/rp");
+        let stage = tempdir().unwrap();
+        let cover_path = stage.path().join(COVER_TEXTURES_REL).join("demo_song.png");
+        fs::create_dir_all(cover_path.parent().unwrap()).unwrap();
+        fs::write(&cover_path, b"fake-png").unwrap();
+
+        let rel = build_song_cover_particle("demo_song", &rp, stage.path()).unwrap();
+        assert_eq!(
+            rel,
+            Path::new("particles/adrb/song_cover/demo_song.particle.json")
+        );
+        let content = fs::read_to_string(stage.path().join(&rel)).unwrap();
+        let parsed: serde_json::Value = serde_json::from_str(&content).unwrap();
+        let desc = &parsed["particle_effect"]["description"];
+        assert_eq!(desc["identifier"], "nuoyan:adrb_ui_song_cover_demo_song");
+        assert_eq!(
+            desc["basic_render_parameters"]["texture"],
+            "textures/particle/adrb/song_cover/demo_song"
+        );
+    }
+
+    #[test]
+    fn matches_golden_backgrounds() {
         let root = repo_root();
         let rp = root.join("src/rp");
         let worlds_src =
             fs::read_to_string(root.join("src/bp/adrb_scripts/common/worlds.py")).unwrap();
         let (_, worlds) = parse_worlds_py(&worlds_src).unwrap();
 
-        let mut names = BTreeMap::new();
-        for world in &worlds {
-            for (title, path) in &world.charts {
-                names.entry(path.clone()).or_insert_with(|| title.clone());
-            }
-        }
         let track_paths = collect_track_paths(&worlds);
         let track_numbers: BTreeMap<String, usize> = track_paths
             .iter()
@@ -196,14 +210,6 @@ mod tests {
         }
 
         let stage = tempdir().unwrap();
-        let particles = build_song_cover_particles(&names, &rp, stage.path()).unwrap();
-        assert_eq!(particles.len(), names.len());
-        for rel in particles {
-            let expected = fs::read_to_string(rp.join(&rel)).unwrap();
-            let actual = fs::read_to_string(stage.path().join(&rel)).unwrap();
-            assert_eq!(actual, expected);
-        }
-
         build_backgrounds(&charts, &track_numbers, BACKGROUND_TIME_STEPS, &rp, stage.path())
             .unwrap();
         let expected_bg = fs::read_to_string(rp.join(BACKGROUND_DISPATCH_REL))

@@ -189,8 +189,8 @@ impl RepoBuildContext {
         self.registered_modules.contains_key(module_path)
     }
 
-    pub fn cover_path_for_name(&self, display_name: &str) -> Option<PathBuf> {
-        let trimmed = display_name.trim();
+    pub fn cover_path_for_id(&self, song_id: &str) -> Option<PathBuf> {
+        let trimmed = song_id.trim();
         if trimmed.is_empty() {
             return None;
         }
@@ -439,7 +439,6 @@ struct CompiledStage2 {
     worlds: Vec<WorldInfo>,
     world_ids: Vec<String>,
     start_map: model::StartMapLayout,
-    names: BTreeMap<String, String>,
     charts: BTreeMap<String, Chart>,
     track_paths: Vec<String>,
     screen_range: f64,
@@ -458,12 +457,6 @@ fn stage_export_project(
     let display_name = request.display_name.trim();
     if display_name.is_empty() {
         return Err("显示曲名不能为空".into());
-    }
-    if display_name
-        .chars()
-        .any(|c| matches!(c, '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*'))
-    {
-        return Err("显示曲名包含不可用作封面文件名的字符（< > : \" / \\ | ? *）".into());
     }
 
     let module_path = format!("adrb_scripts.lib.charts.{}", request.song_id);
@@ -630,10 +623,10 @@ fn stage_export_project(
         text: format!("[worlds] 登记曲目 \"{display_name}\" -> 世界 {}", request.world_id),
     });
 
-    // 1.5 复制可选封面 PNG 到暂存区
+    // 1.5 复制可选封面 PNG 到暂存区（统一使用曲目英文标识命名）
     let cover_rel = PathBuf::from("src/rp")
         .join(assets::COVER_TEXTURES_REL)
-        .join(format!("{display_name}.png"));
+        .join(format!("{}.png", request.song_id));
     if let Some(cover_src) = &request.cover_source {
         let staged_cover = stage_root.join(&cover_rel);
         if let Some(parent) = staged_cover.parent() {
@@ -682,6 +675,7 @@ fn stage_export_project(
 fn stage_compile_charts(
     repo_root: &Path,
     stage_root: &Path,
+    current_module_path: &str,
     emit: &mut dyn FnMut(BuildEvent),
 ) -> Result<CompiledStage2, String> {
     let worlds_path = stage_root.join(WORLDS_REL);
@@ -696,7 +690,6 @@ fn stage_compile_charts(
     }
     let start_map = parse_start_map_layout(&layout_lines, &world_ids)?;
 
-    let mut names = BTreeMap::new();
     let mut charts = BTreeMap::new();
     let total_entries: usize = worlds.iter().map(|w| w.charts.len()).sum();
     let mut idx = 0usize;
@@ -713,7 +706,7 @@ fn stage_compile_charts(
             if !charts.contains_key(path) {
                 emit(BuildEvent::StageProgress {
                     stage: BuildStage::CompileCharts,
-                    detail: format!("编译谱面 ({idx}/{total_entries}) · {stem}"),
+                    detail: format!("加载谱面 ({idx}/{total_entries}) · {stem}"),
                     progress: 16.0 + (idx as f32 / total_entries.max(1) as f32) * 14.0,
                 });
                 let rel = PathBuf::from(CHARTS_DIR_REL).join(format!("{stem}.py"));
@@ -726,11 +719,10 @@ fn stage_compile_charts(
                     .map_err(|e| format!("读取谱面 {} 失败：{e}", chart_file.display()))?;
                 let chart_val = extract_top_level_assignment(&src, "CHART")?;
                 let chart = Chart::compile(path, &py_value_to_json(&chart_val))?;
-                if chart.has_camera {
+                if path == current_module_path && chart.has_camera {
                     validate_camera_track(&chart)?;
                 }
                 charts.insert(path.clone(), chart);
-                names.insert(path.clone(), name.clone());
             }
         }
     }
@@ -754,7 +746,6 @@ fn stage_compile_charts(
         worlds,
         world_ids,
         start_map,
-        names,
         charts,
         track_paths,
         screen_range,
@@ -825,9 +816,10 @@ pub fn preview_build(request: BuildRequest) -> Result<Vec<BuildArtifact>, String
     let stage_src = stage_root.join("src");
     let stage_rp = stage_src.join("rp");
 
+    let current_module_path = format!("adrb_scripts.lib.charts.{}", request.song_id);
     let mut noop = |_| {};
     let mut planned_artifacts = stage_export_project(&request, stage_root, true, &mut noop)?;
-    let stage2 = stage_compile_charts(repo_root, stage_root, &mut noop)?;
+    let stage2 = stage_compile_charts(repo_root, stage_root, &current_module_path, &mut noop)?;
 
     let _ = font::build_font(
         repo_root,
@@ -836,7 +828,7 @@ pub fn preview_build(request: BuildRequest) -> Result<Vec<BuildArtifact>, String
         &repo_root.join("src"),
         &stage_src,
     )?;
-    let _ = assets::build_song_cover_particles(&stage2.names, &rp_root, &stage_rp)?;
+    let _ = assets::build_song_cover_particle(&request.song_id, &rp_root, &stage_rp)?;
 
     let track_numbers: BTreeMap<String, usize> = stage2
         .track_paths
@@ -862,6 +854,9 @@ pub fn preview_build(request: BuildRequest) -> Result<Vec<BuildArtifact>, String
     let (mut definitions_root, registered_map, base_defs) = load_sound_definitions(&rp_root)?;
     let mut generated_defs: BTreeMap<String, Value> = BTreeMap::new();
     for (path, chart) in &stage2.charts {
+        if !request.rebuild_all_audio && chart.id != request.song_id {
+            continue;
+        }
         let mut starts: BTreeSet<usize> = chart.checkpoints.clone();
         starts.insert(chart.first_step);
         let sounds: Vec<&str> = chart
@@ -875,33 +870,26 @@ pub fn preview_build(request: BuildRequest) -> Result<Vec<BuildArtifact>, String
             || sounds.iter().any(|s| s.starts_with(CHART_SOUND_PREFIX))
         {
             let (defs, outputs) = audio::audio_definitions(chart, stage2.screen_range)?;
-            let all_exist_in_repo = outputs.iter().all(|rel| rp_root.join(rel).is_file())
-                && defs.keys().all(|k| registered_map.contains_key(k));
-            let need_encode =
-                chart.id == request.song_id || request.rebuild_all_audio || !all_exist_in_repo;
-
-            if need_encode {
-                let source_name = if chart.source_music.is_empty() {
-                    format!("{}.ogg", chart.id)
-                } else {
-                    chart.source_music.clone()
-                };
-                let staged_source = stage_root.join(SONGS_DIR_REL).join(&source_name);
-                let repo_source = repo_root.join(SONGS_DIR_REL).join(&source_name);
-                let has_embedded_source =
-                    chart.id == request.song_id && request.embedded_audio.is_some();
-                if !staged_source.is_file() && !repo_source.is_file() && !has_embedded_source {
-                    return Err(format!("找不到曲目原曲音频：{}", repo_source.display()));
-                }
-                for rel in &outputs {
-                    let full_rel = PathBuf::from("src/rp").join(rel);
-                    let old_file = repo_root.join(&full_rel);
-                    planned_artifacts.push(diff::inspect_planned_binary_artifact(
-                        &full_rel,
-                        &old_file,
-                        "构建时编码 48 kHz / 96 kbps Vorbis OGG",
-                    ));
-                }
+            let source_name = if chart.source_music.is_empty() {
+                format!("{}.ogg", chart.id)
+            } else {
+                chart.source_music.clone()
+            };
+            let staged_source = stage_root.join(SONGS_DIR_REL).join(&source_name);
+            let repo_source = repo_root.join(SONGS_DIR_REL).join(&source_name);
+            let has_embedded_source =
+                chart.id == request.song_id && request.embedded_audio.is_some();
+            if !staged_source.is_file() && !repo_source.is_file() && !has_embedded_source {
+                return Err(format!("找不到曲目原曲音频：{}", repo_source.display()));
+            }
+            for rel in &outputs {
+                let full_rel = PathBuf::from("src/rp").join(rel);
+                let old_file = repo_root.join(&full_rel);
+                planned_artifacts.push(diff::inspect_planned_binary_artifact(
+                    &full_rel,
+                    &old_file,
+                    "构建时编码 48 kHz / 96 kbps Vorbis OGG",
+                ));
             }
             generated_defs.extend(defs);
         } else {
@@ -913,7 +901,18 @@ pub fn preview_build(request: BuildRequest) -> Result<Vec<BuildArtifact>, String
         }
     }
 
-    let mut final_sound_defs = base_defs;
+    let mut final_sound_defs = if request.rebuild_all_audio {
+        base_defs
+    } else {
+        let current_prefix = format!("{CHART_SOUND_PREFIX}{}.", request.song_id);
+        let mut preserved = Map::new();
+        for (k, v) in &registered_map {
+            if !k.starts_with(&current_prefix) {
+                preserved.insert(k.clone(), v.clone());
+            }
+        }
+        preserved
+    };
     for (k, v) in generated_defs {
         final_sound_defs.insert(k, v);
     }
@@ -1001,12 +1000,13 @@ pub fn run_build(request: BuildRequest, mut emit: impl FnMut(BuildEvent)) -> Res
         summary: format!("已暂存 {}", request.song_id),
     });
 
-    // ---------------- Stage 2: Compile All Charts ----------------
+    // ---------------- Stage 2: Compile Charts ----------------
     let t2 = Instant::now();
+    let current_module_path = format!("adrb_scripts.lib.charts.{}", request.song_id);
     emit(BuildEvent::StageStart {
         stage: BuildStage::CompileCharts,
-        headline: "正在编译与校验全量谱面和镜头".into(),
-        detail: "读取 worlds.py 与全部曲目模块".into(),
+        headline: "正在加载曲目并校验当前谱面".into(),
+        detail: format!("校验 {} 并读取已登记曲目用于合并图集", request.song_id),
         progress: 16.0,
     });
 
@@ -1014,11 +1014,10 @@ pub fn run_build(request: BuildRequest, mut emit: impl FnMut(BuildEvent)) -> Res
         worlds,
         world_ids,
         start_map,
-        names,
         charts,
         track_paths,
         screen_range,
-    } = match stage_compile_charts(repo_root, stage_root, &mut emit) {
+    } = match stage_compile_charts(repo_root, stage_root, &current_module_path, &mut emit) {
         Ok(v) => v,
         Err(error) => {
             emit(BuildEvent::Failed {
@@ -1035,12 +1034,16 @@ pub fn run_build(request: BuildRequest, mut emit: impl FnMut(BuildEvent)) -> Res
     });
     emit(BuildEvent::Log {
         kind: LogKind::Ok,
-        text: format!("[compile] 全部 {} 首谱面编译与镜头校验通过", charts.len()),
+        text: format!(
+            "[compile] 当前谱面 {} 校验通过（共载入 {} 首曲目）",
+            request.song_id,
+            charts.len()
+        ),
     });
     emit(BuildEvent::StageDone {
         stage: BuildStage::CompileCharts,
         elapsed: t2.elapsed(),
-        summary: format!("{} 首谱面通过", charts.len()),
+        summary: format!("{} 校验通过", request.song_id),
     });
 
     // ---------------- Stage 3: Font Atlas ----------------
@@ -1082,16 +1085,19 @@ pub fn run_build(request: BuildRequest, mut emit: impl FnMut(BuildEvent)) -> Res
         },
     });
 
-    // ---------------- Stage 4: Song Cover Particles ----------------
+    // ---------------- Stage 4: Song Cover Particle ----------------
     let t4 = Instant::now();
     emit(BuildEvent::StageStart {
         stage: BuildStage::BuildCovers,
-        headline: "正在生成选曲封面粒子定义".into(),
-        detail: format!("为 {} 首曲目生成 song_cover/*.particle.json", names.len()),
+        headline: "正在生成当前曲目封面粒子定义".into(),
+        detail: format!(
+            "为 {} 生成 song_cover/{}.particle.json",
+            request.song_id, request.song_id
+        ),
         progress: 46.0,
     });
-    let cover_particles = match assets::build_song_cover_particles(&names, &rp_root, &stage_rp) {
-        Ok(list) => list,
+    let cover_particle = match assets::build_song_cover_particle(&request.song_id, &rp_root, &stage_rp) {
+        Ok(path) => path,
         Err(error) => {
             emit(BuildEvent::Failed {
                 stage: BuildStage::BuildCovers,
@@ -1102,12 +1108,12 @@ pub fn run_build(request: BuildRequest, mut emit: impl FnMut(BuildEvent)) -> Res
     };
     emit(BuildEvent::Log {
         kind: LogKind::Ok,
-        text: format!("[covers] 生成 {} 份封面粒子定义", cover_particles.len()),
+        text: format!("[covers] 生成封面粒子定义 {}", cover_particle.display()),
     });
     emit(BuildEvent::StageDone {
         stage: BuildStage::BuildCovers,
         elapsed: t4.elapsed(),
-        summary: format!("{} 份粒子定义", cover_particles.len()),
+        summary: format!("{}.particle.json", request.song_id),
     });
 
     // ---------------- Stage 5: Track Atlas & Background Dispatch ----------------
@@ -1190,10 +1196,14 @@ pub fn run_build(request: BuildRequest, mut emit: impl FnMut(BuildEvent)) -> Res
 
     let mut generated_defs: BTreeMap<String, Value> = BTreeMap::new();
     let mut encoded_clips = 0usize;
-    let mut reused_clips = 0usize;
+    let reused_clips = 0usize;
 
-    let total_charts = charts.len().max(1);
-    for (chart_idx, (path, chart)) in charts.iter().enumerate() {
+    let target_charts: Vec<(&String, &Chart)> = charts
+        .iter()
+        .filter(|(_, chart)| request.rebuild_all_audio || chart.id == request.song_id)
+        .collect();
+    let total_targets = target_charts.len().max(1);
+    for (chart_idx, (path, chart)) in target_charts.into_iter().enumerate() {
         let mut starts: BTreeSet<usize> = chart.checkpoints.clone();
         starts.insert(chart.first_step);
         let sounds: Vec<&str> = chart
@@ -1206,7 +1216,7 @@ pub fn run_build(request: BuildRequest, mut emit: impl FnMut(BuildEvent)) -> Res
         if !chart.source_music.is_empty()
             || sounds.iter().any(|s| s.starts_with(CHART_SOUND_PREFIX))
         {
-            let (defs, outputs) = match audio::audio_definitions(chart, screen_range) {
+            let (defs, _outputs) = match audio::audio_definitions(chart, screen_range) {
                 Ok(v) => v,
                 Err(error) => {
                     emit(BuildEvent::Failed {
@@ -1217,82 +1227,64 @@ pub fn run_build(request: BuildRequest, mut emit: impl FnMut(BuildEvent)) -> Res
                 }
             };
 
-            let all_exist_in_repo = outputs.iter().all(|rel| rp_root.join(rel).is_file())
-                && defs.keys().all(|k| registered_map.contains_key(k));
-            let need_encode =
-                chart.id == request.song_id || request.rebuild_all_audio || !all_exist_in_repo;
+            let source_name = if chart.source_music.is_empty() {
+                format!("{}.ogg", chart.id)
+            } else {
+                chart.source_music.clone()
+            };
+            let staged_source = stage_root.join(SONGS_DIR_REL).join(&source_name);
+            let repo_source = repo_root.join(SONGS_DIR_REL).join(&source_name);
+            let source_audio = if staged_source.is_file() {
+                staged_source
+            } else if repo_source.is_file() {
+                repo_source
+            } else {
+                let error = format!("找不到曲目原曲音频：{}", repo_source.display());
+                emit(BuildEvent::Failed {
+                    stage: BuildStage::BuildAudioAndPublish,
+                    error: error.clone(),
+                });
+                return Err(error);
+            };
 
-            if need_encode {
-                let source_name = if chart.source_music.is_empty() {
-                    format!("{}.ogg", chart.id)
-                } else {
-                    chart.source_music.clone()
-                };
-                let staged_source = stage_root.join(SONGS_DIR_REL).join(&source_name);
-                let repo_source = repo_root.join(SONGS_DIR_REL).join(&source_name);
-                let source_audio = if staged_source.is_file() {
-                    staged_source
-                } else if repo_source.is_file() {
-                    repo_source
-                } else {
-                    let error = format!("找不到曲目原曲音频：{}", repo_source.display());
+            let dest = stage_rp.join(audio::SOUND_DIR_REL).join(&chart.id);
+            let base_pct = 68.0 + (chart_idx as f32 / total_targets as f32) * 24.0;
+            let span_pct = 24.0 / total_targets as f32;
+            let chart_id_label = chart.id.clone();
+            let count = match audio::build_resume_audio_for_chart(
+                &source_audio,
+                &count_audio_path,
+                chart,
+                &dest,
+                |step, clip_idx, clip_total| {
+                    let p = base_pct + (clip_idx.saturating_sub(1) as f32 / clip_total.max(1) as f32) * span_pct;
+                    emit(BuildEvent::StageProgress {
+                        stage: BuildStage::BuildAudioAndPublish,
+                        detail: format!(
+                            "Vorbis 编码 {chart_id_label}/{step}.ogg ({clip_idx}/{clip_total})"
+                        ),
+                        progress: p,
+                    });
+                },
+            ) {
+                Ok(n) => n,
+                Err(error) => {
                     emit(BuildEvent::Failed {
                         stage: BuildStage::BuildAudioAndPublish,
                         error: error.clone(),
                     });
                     return Err(error);
-                };
-
-                let dest = stage_rp.join(audio::SOUND_DIR_REL).join(&chart.id);
-                let base_pct = 68.0 + (chart_idx as f32 / total_charts as f32) * 24.0;
-                let span_pct = 24.0 / total_charts as f32;
-                let chart_id_label = chart.id.clone();
-                let count = match audio::build_resume_audio_for_chart(
-                    &source_audio,
-                    &count_audio_path,
-                    chart,
-                    &dest,
-                    |step, clip_idx, clip_total| {
-                        let p = base_pct + (clip_idx.saturating_sub(1) as f32 / clip_total.max(1) as f32) * span_pct;
-                        emit(BuildEvent::StageProgress {
-                            stage: BuildStage::BuildAudioAndPublish,
-                            detail: format!(
-                                "Vorbis 编码 {chart_id_label}/{step}.ogg ({clip_idx}/{clip_total})"
-                            ),
-                            progress: p,
-                        });
-                    },
-                ) {
-                    Ok(n) => n,
-                    Err(error) => {
-                        emit(BuildEvent::Failed {
-                            stage: BuildStage::BuildAudioAndPublish,
-                            error: error.clone(),
-                        });
-                        return Err(error);
-                    }
-                };
-                encoded_clips += count;
-                emit(BuildEvent::Log {
-                    kind: LogKind::Ok,
-                    text: format!(
-                        "[audio] 已编码 {}/{} ({count} 条 96 kbps OGG)",
-                        audio::SOUND_DIR_REL,
-                        chart.id
-                    ),
-                });
-            } else {
-                reused_clips += outputs.len();
-                emit(BuildEvent::Log {
-                    kind: LogKind::Info,
-                    text: format!(
-                        "[audio] 复用已就绪音轨 {}/{} ({} 条)",
-                        audio::SOUND_DIR_REL,
-                        chart.id,
-                        outputs.len()
-                    ),
-                });
-            }
+                }
+            };
+            encoded_clips += count;
+            emit(BuildEvent::Log {
+                kind: LogKind::Ok,
+                text: format!(
+                    "[audio] 已编码 {}/{} ({count} 条 96 kbps OGG)",
+                    audio::SOUND_DIR_REL,
+                    chart.id
+                ),
+            });
             generated_defs.extend(defs);
         } else {
             for sound in sounds {
@@ -1310,10 +1302,21 @@ pub fn run_build(request: BuildRequest, mut emit: impl FnMut(BuildEvent)) -> Res
 
     emit(BuildEvent::Metric {
         key: BuildMetricKey::AudioClips,
-        value: format!("{encoded_clips} 编 / {reused_clips} 复"),
+        value: format!("{encoded_clips} 编"),
     });
 
-    let mut final_sound_defs = base_defs;
+    let mut final_sound_defs = if request.rebuild_all_audio {
+        base_defs
+    } else {
+        let current_prefix = format!("{CHART_SOUND_PREFIX}{}.", request.song_id);
+        let mut preserved = Map::new();
+        for (k, v) in &registered_map {
+            if !k.starts_with(&current_prefix) {
+                preserved.insert(k.clone(), v.clone());
+            }
+        }
+        preserved
+    };
     for (k, v) in generated_defs {
         final_sound_defs.insert(k, v);
     }
@@ -1471,18 +1474,16 @@ mod tests {
         let tmp = tempdir().unwrap();
         let fake_repo = tmp.path();
 
-        // 构建一个最小隔离仓库（复用真实字形、音频、配置与已有部分示例曲目）。
+        // 构建一个最小隔离仓库：故意不放入 test_chart1 的封面与音频文件，验证不会对其他项目做全量校验。
         for rel in [
             "assets/font/TerrarumSansBitmap.otf",
             "assets/sounds/count.ogg",
-            "assets/songs/test_chart1.ogg",
             "src/bp/adrb_scripts/common/config.py",
             "src/bp/adrb_scripts/lib/charts/test_chart1.py",
             "src/bp/adrb_scripts/modules/particle/ui/texts.py",
             "src/bp/adrb_scripts/modules/particle/ui/font_layout.py",
             "src/rp/textures/entity/adrb/font_atlas.png",
             "src/rp/particles/adrb/song_select.particle.json",
-            "src/rp/textures/particle/adrb/song_cover/A Dance of Fire and Ice.png",
             "src/rp/sounds/sound_definitions.json",
             "src/rp/shaders/glsl/adrb_screen.fragment",
         ] {
@@ -1520,13 +1521,9 @@ WORLDS = (
         )
         .unwrap();
 
-        // 准备 6 秒 PCM WAV 音频测试非 OGG 转码分支，并预置 test_chart1/0.ogg 测试增量复用分支
+        // 准备 6 秒 PCM WAV 音频测试非 OGG 转码分支
         let wav_bytes = make_test_wav(44_100, 6);
         let embedded = EmbeddedAudio::from_bytes("demo_build.wav".into(), wav_bytes);
-        copy_file(
-            &src_repo.join("src/rp/sounds/adrb/test_chart1/0.ogg"),
-            &fake_repo.join("src/rp/sounds/adrb/test_chart1/0.ogg"),
-        );
         let cover_file = tmp.path().join("cover_src.png");
         RgbaImage::from_pixel(16, 16, Rgba([255, 100, 80, 255]))
             .save(&cover_file)
@@ -1609,7 +1606,7 @@ WORLDS = (
         assert_eq!(summary.total_charts, 2);
         assert!(summary.added_glyphs >= 1);
         assert_eq!(summary.encoded_clips, 2); // demo_build (0 & 3)
-        assert_eq!(summary.reused_clips, 1); // test_chart1 (0)
+        assert_eq!(summary.reused_clips, 0);
 
         assert!(fake_repo.join("assets/songs/demo_build.ogg").is_file());
         assert!(
@@ -1619,14 +1616,23 @@ WORLDS = (
         );
         assert!(
             fake_repo
-                .join("src/rp/textures/particle/adrb/song_cover/Demo Build构.png")
+                .join("src/rp/textures/particle/adrb/song_cover/demo_build.png")
                 .is_file()
         );
+        let demo_particle_path =
+            fake_repo.join("src/rp/particles/adrb/song_cover/demo_build.particle.json");
+        assert!(demo_particle_path.is_file());
+        let demo_particle = fs::read_to_string(&demo_particle_path).unwrap();
+        assert!(demo_particle.contains("textures/particle/adrb/song_cover/demo_build"));
         assert!(
-            fake_repo
-                .join("src/rp/particles/adrb/song_cover/demo_build.particle.json")
-                .is_file()
+            !fake_repo
+                .join("src/rp/particles/adrb/song_cover/test_chart1.particle.json")
+                .exists()
         );
+        let sound_defs =
+            fs::read_to_string(fake_repo.join("src/rp/sounds/sound_definitions.json")).unwrap();
+        assert!(sound_defs.contains("adrb.chart.test_chart1.0"));
+        assert!(sound_defs.contains("adrb.chart.demo_build.0"));
         assert!(
             fake_repo
                 .join("src/rp/shaders/glsl/adrb_bg_demo_bg.h")
