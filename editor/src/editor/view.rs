@@ -1,13 +1,8 @@
 use gpui::{
     AnyView, App, Bounds, ClickEvent, Context, CursorStyle, Div, FontWeight, MouseButton,
-    MouseDownEvent, SharedString, Stateful, Transformation, Window, canvas, div, point, prelude::*,
-    px, radians, relative, rgb, size,
+    MouseDownEvent, SharedString, Stateful, Transformation, Window, WindowControlArea, canvas, div,
+    point, prelude::*, px, radians, relative, rgb, size,
 };
-
-#[cfg(target_os = "windows")]
-use gpui::WindowControlArea;
-#[cfg(not(target_os = "windows"))]
-use {gpui::ExternalPaths, std::path::PathBuf};
 
 use super::{
     ChartDataStatus, Drag, Editor, FileAction, InspectorTab, Job, SLIDER_THUMB,
@@ -40,7 +35,7 @@ impl Render for Editor {
             Some(Drag::Resize { .. }) => Some(CursorStyle::ResizeLeftRight),
             _ => None,
         };
-        let body = div()
+        div()
             .id("chart-studio")
             .relative()
             .track_focus(&self.focus)
@@ -88,33 +83,12 @@ impl Render for Editor {
             .when_some(self.build_modal_overlay(viewport, cx), |body, modal| {
                 body.child(modal)
             })
-            .when_some(self.reload_overlay(cx), |body, overlay| body.child(overlay));
-        #[cfg(not(target_os = "windows"))]
-        let body = self.chart_drop(body, cx);
-        body
+            .when_some(self.reload_overlay(cx), |body, overlay| body.child(overlay))
     }
 }
 
 impl Editor {
-    #[cfg(not(target_os = "windows"))]
-    fn chart_drop<T: InteractiveElement>(&self, element: T, cx: &mut Context<Self>) -> T {
-        let can_open = self.job.is_none();
-        element
-            .can_drop(move |drag, _, _| {
-                can_open
-                    && drag
-                        .downcast_ref::<ExternalPaths>()
-                        .and_then(dropped_chart)
-                        .is_some()
-            })
-            .on_drop(cx.listener(|editor, files: &ExternalPaths, window, cx| {
-                if let Some(path) = dropped_chart(files) {
-                    editor.open_path(path.clone(), window, cx);
-                }
-            }))
-    }
-
-    fn topbar(&self, _window: &Window, cx: &mut Context<Self>) -> Div {
+    fn topbar(&self, window: &Window, cx: &mut Context<Self>) -> Div {
         let title = self.window_title();
         let ready = self.chart.is_some() && self.job.is_none() && !self.is_reloading();
         let can_rebuild = self.job.is_none() && !self.is_reloading();
@@ -235,10 +209,10 @@ impl Editor {
                 .inset_0(),
             );
 
-        let drag_area = div().id("titlebar").flex_1().h_full().min_w(ui(24.0));
-
-        #[cfg(target_os = "windows")]
-        let drag_area = self.titlebar.area(drag_area, WindowControlArea::Drag);
+        let drag_area = self.titlebar.area(
+            div().id("titlebar").flex_1().h_full().min_w(ui(24.0)),
+            WindowControlArea::Drag,
+        );
 
         let saved = matches!(self.saved, Some((false, _)));
         let saved_as = matches!(self.saved, Some((true, _)));
@@ -333,37 +307,30 @@ impl Editor {
                     ),
             );
 
-        #[cfg(target_os = "windows")]
-        {
-            let maximize = if _window.is_maximized() {
-                "restore"
-            } else {
-                "maximize"
-            };
-            bar.child(
-                div()
-                    .flex()
-                    .h_full()
-                    .ml(ui(4.0))
-                    .flex_shrink_0()
-                    .child(
-                        self.titlebar
-                            .area(caption("minimize", theme::HOVER), WindowControlArea::Min),
-                    )
-                    .child(
-                        self.titlebar
-                            .area(caption(maximize, theme::HOVER), WindowControlArea::Max),
-                    )
-                    .child(
-                        self.titlebar
-                            .area(caption("close", theme::CLOSE), WindowControlArea::Close),
-                    ),
-            )
-        }
-        #[cfg(not(target_os = "windows"))]
-        {
-            bar.pr(ui(12.0))
-        }
+        let maximize = if window.is_maximized() {
+            "restore"
+        } else {
+            "maximize"
+        };
+        bar.child(
+            div()
+                .flex()
+                .h_full()
+                .ml(ui(4.0))
+                .flex_shrink_0()
+                .child(
+                    self.titlebar
+                        .area(caption("minimize", theme::HOVER), WindowControlArea::Min),
+                )
+                .child(
+                    self.titlebar
+                        .area(caption(maximize, theme::HOVER), WindowControlArea::Max),
+                )
+                .child(
+                    self.titlebar
+                        .area(caption("close", theme::CLOSE), WindowControlArea::Close),
+                ),
+        )
     }
 
     fn mcp_status_badge(&self, cx: &mut Context<Self>) -> Stateful<Div> {
@@ -905,8 +872,6 @@ impl Editor {
                                             }))
                                             .child(letter.to_string()),
                                     );
-                                #[cfg(not(target_os = "windows"))]
-                                let direction = self.chart_drop(direction, cx);
                                 interaction = interaction.child(direction);
                             }
                         }
@@ -2303,14 +2268,6 @@ impl Editor {
     }
 }
 
-#[cfg(not(target_os = "windows"))]
-fn dropped_chart(files: &ExternalPaths) -> Option<&PathBuf> {
-    files
-        .paths()
-        .iter()
-        .find(|path| crate::chart::accepts_drop(path))
-}
-
 fn menu_action_item(
     id: &'static str,
     symbol: &'static str,
@@ -2566,7 +2523,6 @@ fn mute_button(
         ))
 }
 
-#[cfg(target_os = "windows")]
 fn caption(symbol: &'static str, hover: u32) -> Stateful<Div> {
     div()
         .id(symbol)

@@ -1113,11 +1113,7 @@ mod tests {
 
         let repo = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..");
         let charts_dir = repo.join("assets/charts");
-        let python = if cfg!(target_os = "windows") {
-            repo.join(".venv/Scripts/python.exe")
-        } else {
-            repo.join(".venv/bin/python")
-        };
+        let python = repo.join(".venv/Scripts/python.exe");
         if !charts_dir.is_dir() || !python.is_file() {
             return;
         }

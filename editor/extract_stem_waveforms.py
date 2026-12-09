@@ -28,10 +28,7 @@ from pathlib import Path
 
 _SCRIPT_PARENTS = Path(__file__).resolve().parents
 PROJECT_ROOT = _SCRIPT_PARENTS[1] if len(_SCRIPT_PARENTS) > 1 else _SCRIPT_PARENTS[-1]
-VENV_PYTHON_CANDIDATES = (
-    PROJECT_ROOT / ".venv" / "Scripts" / "python.exe",
-    PROJECT_ROOT / ".venv" / "bin" / "python",
-)
+VENV_PYTHON = PROJECT_ROOT / ".venv" / "Scripts" / "python.exe"
 DEFAULT_MODEL = "htdemucs_6s"
 DEFAULT_FPS = 100
 PROGRESS_PREFIX = "ADRB_PROGRESS"
@@ -53,9 +50,8 @@ def resolve_default_python():
     """
     优先定位项目根目录 .venv 内的 Python 解释器，不存在时回退到当前解释器。
     """
-    for candidate in VENV_PYTHON_CANDIDATES:
-        if candidate.is_file():
-            return str(candidate)
+    if VENV_PYTHON.is_file():
+        return str(VENV_PYTHON)
     return sys.executable
 
 

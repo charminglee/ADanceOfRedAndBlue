@@ -106,15 +106,12 @@ pub(super) fn window_state_from_window(window: &Window, cx: &App) -> Option<Wind
         .display(cx)
         .and_then(|display| display.uuid().ok())
         .map(|uuid| uuid.to_string());
-    #[cfg(target_os = "windows")]
     let placement_rect = if let Some((rc, win_maximized)) = read_windows_placement(window) {
         maximized = win_maximized;
         Some(rc)
     } else {
         None
     };
-    #[cfg(not(target_os = "windows"))]
-    let placement_rect = None;
 
     let state = WindowState {
         x: Some(f32::from(rect.origin.x).round()),
@@ -128,7 +125,6 @@ pub(super) fn window_state_from_window(window: &Window, cx: &App) -> Option<Wind
     state.is_valid().then_some(state)
 }
 
-#[cfg(target_os = "windows")]
 fn window_hwnd(window: &Window) -> Option<windows::Win32::Foundation::HWND> {
     use raw_window_handle::{HasWindowHandle, RawWindowHandle};
     let handle = HasWindowHandle::window_handle(window).ok()?;
@@ -138,7 +134,6 @@ fn window_hwnd(window: &Window) -> Option<windows::Win32::Foundation::HWND> {
     Some(windows::Win32::Foundation::HWND(win32.hwnd.get() as _))
 }
 
-#[cfg(target_os = "windows")]
 fn read_windows_placement(window: &Window) -> Option<([i32; 4], bool)> {
     use windows::Win32::UI::WindowsAndMessaging::{
         GetWindowPlacement, SW_SHOWMAXIMIZED, SW_SHOWMINIMIZED, WINDOWPLACEMENT,
@@ -160,12 +155,10 @@ fn read_windows_placement(window: &Window) -> Option<([i32; 4], bool)> {
     Some(([rc.left, rc.top, rc.right, rc.bottom], maximized))
 }
 
-#[cfg(target_os = "windows")]
 pub(crate) fn window_hwnd_raw(window: &Window) -> Option<isize> {
     window_hwnd(window).map(|hwnd| hwnd.0 as isize)
 }
 
-#[cfg(target_os = "windows")]
 pub(crate) fn apply_windows_placement_hwnd(raw_hwnd: isize, saved: &WindowState) -> bool {
     use windows::Win32::{
         Foundation::{HWND, POINT, RECT},
@@ -259,19 +252,12 @@ fn state_file_path() -> PathBuf {
 }
 
 pub(super) fn same_path(left: &Path, right: &Path) -> bool {
-    #[cfg(target_os = "windows")]
-    {
-        let normalize = |path: &Path| {
-            path.to_string_lossy()
-                .replace('/', "\\")
-                .to_ascii_lowercase()
-        };
-        normalize(left) == normalize(right)
-    }
-    #[cfg(not(target_os = "windows"))]
-    {
-        left == right
-    }
+    let normalize = |path: &Path| {
+        path.to_string_lossy()
+            .replace('/', "\\")
+            .to_ascii_lowercase()
+    };
+    normalize(left) == normalize(right)
 }
 
 fn push_recent(recent: &mut Vec<PathBuf>, path: &Path) {

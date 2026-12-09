@@ -159,7 +159,7 @@ impl TextField {
     ) {
         let key = event.keystroke.key.as_str();
         let modifiers = event.keystroke.modifiers;
-        let ctrl = (modifiers.control || modifiers.platform) && !modifiers.alt;
+        let ctrl = modifiers.control && !modifiers.platform && !modifiers.alt;
 
         if ctrl {
             if key.eq_ignore_ascii_case("a") {

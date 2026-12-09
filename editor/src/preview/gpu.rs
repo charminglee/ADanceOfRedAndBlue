@@ -687,11 +687,7 @@ mod tests {
     #[test]
     fn renders_artificial_chariot_matching_builtin_background() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
-        let python = if cfg!(target_os = "windows") {
-            root.join(".venv/Scripts/python.exe")
-        } else {
-            root.join(".venv/bin/python")
-        };
+        let python = root.join(".venv/Scripts/python.exe");
         let chart_path = root.join("src/bp/adrb_scripts/lib/charts/test_chart12.py");
         if !python.is_file() || !chart_path.is_file() {
             return;
@@ -797,11 +793,7 @@ mod tests {
     #[test]
     fn double_pbo_stream_matches_synchronous_render_and_resets_cleanly() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
-        let python = if cfg!(target_os = "windows") {
-            root.join(".venv/Scripts/python.exe")
-        } else {
-            root.join(".venv/bin/python")
-        };
+        let python = root.join(".venv/Scripts/python.exe");
         let chart_path = root.join("src/bp/adrb_scripts/lib/charts/test_chart12.py");
         if !python.is_file() || !chart_path.is_file() {
             return;

@@ -707,7 +707,7 @@ impl CodeEditor {
     ) {
         let key = event.keystroke.key.as_str();
         let modifiers = event.keystroke.modifiers;
-        let ctrl = (modifiers.control || modifiers.platform) && !modifiers.alt;
+        let ctrl = modifiers.control && !modifiers.platform && !modifiers.alt;
 
         if ctrl {
             match key {

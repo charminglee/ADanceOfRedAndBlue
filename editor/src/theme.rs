@@ -23,7 +23,6 @@ pub const BLUE_TRACK: u32 = 0x5a81ff;
 pub const BLUE_TEXT: u32 = 0xadbbff;
 pub const GREEN: u32 = 0x00da7e;
 pub const ERROR: u32 = 0xff8289;
-#[cfg(target_os = "windows")]
 pub const CLOSE: u32 = 0xc42b1c;
 pub const ORB_RED: u32 = 0xff3b4d;
 pub const ORB_BLUE: u32 = 0x3dadff;
@@ -38,20 +37,8 @@ pub fn ui(value: f32) -> Pixels {
     px(scaled(value))
 }
 
-pub const FONT: &str = if cfg!(target_os = "windows") {
-    "Segoe UI"
-} else if cfg!(target_os = "macos") {
-    ".AppleSystemUIFont"
-} else {
-    "sans-serif"
-};
-pub const MONO: &str = if cfg!(target_os = "windows") {
-    "Consolas"
-} else if cfg!(target_os = "macos") {
-    "Menlo"
-} else {
-    "monospace"
-};
+pub const FONT: &str = "Segoe UI";
+pub const MONO: &str = "Consolas";
 
 pub fn tone(color: u32, alpha: f32) -> Hsla {
     let mut color: Hsla = rgb(color).into();

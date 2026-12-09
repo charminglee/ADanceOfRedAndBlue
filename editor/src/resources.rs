@@ -1,11 +1,11 @@
 use std::{
     collections::BTreeMap,
     env, fs,
+    os::windows::process::CommandExt,
     path::{Path, PathBuf},
     process::Command,
 };
 
-#[cfg(target_os = "windows")]
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 /// 发布包中按原样复制的模组与编辑器静态资源路径（相对仓库根目录）。
@@ -59,11 +59,7 @@ pub fn resolve_runtime() -> Result<RuntimePaths, String> {
         (bundled, python)
     } else {
         let repo = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..");
-        let python = if cfg!(target_os = "windows") {
-            repo.join(".venv/Scripts/python.exe")
-        } else {
-            repo.join(".venv/bin/python")
-        };
+        let python = repo.join(".venv/Scripts/python.exe");
         (repo, python)
     };
     Ok(RuntimePaths {
@@ -74,11 +70,7 @@ pub fn resolve_runtime() -> Result<RuntimePaths, String> {
 }
 
 fn bundled_python_path(bundled: &Path) -> PathBuf {
-    if cfg!(target_os = "windows") {
-        bundled.join("python/python.exe")
-    } else {
-        bundled.join("python/bin/python")
-    }
+    bundled.join("python/python.exe")
 }
 
 /// 启动时验证发布包 `resources/` 下拷贝的模组资源是否与仓库同步；如有差异则增量同步。
@@ -364,12 +356,10 @@ fn prune_empty_ancestors(mut dir: Option<&Path>, stop_at: &Path) {
 
 fn compile_changed_python(python: &Path, files: &[PathBuf]) {
     let mut command = Command::new(python);
-    command.args(["-m", "py_compile"]).args(files);
-    #[cfg(target_os = "windows")]
-    {
-        use std::os::windows::process::CommandExt;
-        command.creation_flags(CREATE_NO_WINDOW);
-    }
+    command
+        .args(["-m", "py_compile"])
+        .args(files)
+        .creation_flags(CREATE_NO_WINDOW);
     let _ = command.output();
 }
 

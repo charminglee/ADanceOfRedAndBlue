@@ -31,7 +31,6 @@ mod metadata_modal;
 mod reload;
 pub(crate) mod state;
 mod text_field;
-#[cfg(target_os = "windows")]
 mod titlebar;
 mod view;
 
@@ -219,7 +218,6 @@ pub struct Editor {
     focus: FocusHandle,
     board_focus: FocusHandle,
     areas: [Rc<Cell<Bounds<Pixels>>>; 4],
-    #[cfg(target_os = "windows")]
     titlebar: titlebar::NativeTitlebar,
     drag: Option<Drag>,
     panels: PanelSizes,
@@ -297,7 +295,6 @@ impl Editor {
     ) -> Self {
         let focus = cx.focus_handle();
         window.focus(&focus);
-        #[cfg(target_os = "windows")]
         let message = {
             let editor = cx.weak_entity();
             let context = window.to_async(cx);
@@ -315,8 +312,6 @@ impl Editor {
             .err()
             .map(|error| format!("注册文件拖放失败 · {error}").into())
         };
-        #[cfg(not(target_os = "windows"))]
-        let message = None;
         let chart_data_editor = cx.new(|cx| {
             CodeEditor::new(
                 "chart-data-editor",
@@ -373,7 +368,6 @@ impl Editor {
             focus,
             board_focus: cx.focus_handle().tab_stop(true),
             areas: std::array::from_fn(|_| Rc::new(Cell::new(Bounds::default()))),
-            #[cfg(target_os = "windows")]
             titlebar: titlebar::NativeTitlebar::new(window),
             drag: None,
             panels: PanelSizes::default(),
@@ -1163,12 +1157,10 @@ impl Editor {
         false
     }
 
-    #[cfg(target_os = "windows")]
     pub(crate) fn set_window_restore_pending(&mut self, pending: bool) {
         self.window_restore_pending = pending;
     }
 
-    #[cfg(target_os = "windows")]
     pub(crate) fn finish_window_restore(&mut self, window: &Window, cx: &App) {
         self.window_restore_pending = false;
         if let Some(current) = state::window_state_from_window(window, cx) {
@@ -2397,7 +2389,7 @@ impl Editor {
             return;
         }
         if self.recent_menu_open {
-            if (modifiers.control || modifiers.platform) && !modifiers.alt && !modifiers.shift {
+            if modifiers.control && !modifiers.platform && !modifiers.alt && !modifiers.shift {
                 match key {
                     "n" if !event.is_held => {
                         self.file_action(FileAction::New, window, cx);
@@ -2419,7 +2411,7 @@ impl Editor {
             return;
         }
         if self.is_code_editor_focused(window, cx) {
-            if (modifiers.control || modifiers.platform) && !modifiers.alt {
+            if modifiers.control && !modifiers.platform && !modifiers.alt {
                 match key {
                     "n" if !event.is_held && !modifiers.shift => {
                         self.file_action(FileAction::New, window, cx)
@@ -2437,7 +2429,7 @@ impl Editor {
             }
             return;
         }
-        if (modifiers.control || modifiers.platform) && !modifiers.alt {
+        if modifiers.control && !modifiers.platform && !modifiers.alt {
             match key {
                 "n" if !event.is_held && !modifiers.shift => {
                     self.file_action(FileAction::New, window, cx)
@@ -2852,7 +2844,6 @@ fn picked_paths(
     }
 }
 
-#[cfg(target_os = "windows")]
 fn find_release_script() -> Option<PathBuf> {
     let search = |start: &Path| {
         start.ancestors().find_map(|dir| {

@@ -1,4 +1,4 @@
-#![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
+#![windows_subsystem = "windows"]
 
 mod audio;
 mod board;
@@ -13,7 +13,6 @@ mod resources;
 mod stems;
 mod theme;
 mod timeline;
-#[cfg(target_os = "windows")]
 mod windows_integration;
 
 use std::path::PathBuf;
@@ -25,7 +24,6 @@ use gpui::{
 
 fn main() {
     let input = std::env::args_os().nth(1);
-    #[cfg(target_os = "windows")]
     if input
         .as_deref()
         .is_some_and(|arg| arg == "--register-adofai")
@@ -153,12 +151,11 @@ fn main() {
                 window_min_size: Some(minimum),
                 titlebar: Some(TitlebarOptions {
                     title: Some("ADRB Editor".into()),
-                    appears_transparent: cfg!(target_os = "windows"),
+                    appears_transparent: true,
                     traffic_light_position: None,
                 }),
                 ..Default::default()
             };
-            #[cfg(target_os = "windows")]
             let pending_windows_placement = saved_window
                 .as_ref()
                 .filter(|saved| saved.placement_rect.is_some())
@@ -167,7 +164,6 @@ fn main() {
                 .open_window(options, |window, cx| {
                     let editor =
                         cx.new(|cx| editor::Editor::new(resource_sync_error.clone(), window, cx));
-                    #[cfg(target_os = "windows")]
                     if pending_windows_placement.is_some() {
                         editor.update(cx, |editor, _| editor.set_window_restore_pending(true));
                     }
@@ -185,7 +181,6 @@ fn main() {
                     editor
                 })
                 .expect("打开谱面编辑器窗口失败");
-            #[cfg(target_os = "windows")]
             if let Some(saved) = pending_windows_placement {
                 cx.spawn(async move |cx| {
                     let raw_hwnd = window_handle
@@ -202,8 +197,6 @@ fn main() {
                 })
                 .detach();
             }
-            #[cfg(not(target_os = "windows"))]
-            let _ = window_handle;
             cx.on_window_closed(|cx| {
                 if cx.windows().is_empty() {
                     cx.quit();

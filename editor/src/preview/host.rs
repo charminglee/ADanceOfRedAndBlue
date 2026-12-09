@@ -1,11 +1,13 @@
 use std::{
     io::{BufRead, BufReader, Read, Write},
+    os::windows::process::CommandExt,
     path::Path,
     process::{Child, ChildStdin, ChildStdout, Command, Stdio},
 };
 
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::{Value, json};
+use windows::Win32::System::Threading::CREATE_NO_WINDOW;
 
 use super::{Atlas, FrameRequest, ViewCamera, post_process::FrameEffects};
 
@@ -49,12 +51,7 @@ impl ChartHost {
             return Err(format!("未找到虚拟环境 Python：{}", python.display()));
         }
         let mut command = Command::new(python);
-        #[cfg(target_os = "windows")]
-        {
-            use std::os::windows::process::CommandExt;
-            use windows::Win32::System::Threading::CREATE_NO_WINDOW;
-            command.creation_flags(CREATE_NO_WINDOW.0);
-        }
+        command.creation_flags(CREATE_NO_WINDOW.0);
         let mut child = command
             .args(["-I", "-B", "-u"])
             .arg(root.join("editor/preview.py"))

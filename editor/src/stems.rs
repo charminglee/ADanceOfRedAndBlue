@@ -3,6 +3,7 @@ use std::{
     fmt::Write as _,
     fs::{self, File},
     io::{BufRead, BufReader, Read},
+    os::windows::process::CommandExt,
     path::{Path, PathBuf},
     process::{Command, Stdio},
     thread,
@@ -10,6 +11,7 @@ use std::{
 
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
+use windows::Win32::System::Threading::CREATE_NO_WINDOW;
 
 use crate::audio::{PEAKS_PER_SECOND, Track};
 
@@ -71,13 +73,8 @@ pub fn separate(
     });
 
     let mut command = Command::new(&python);
-    #[cfg(target_os = "windows")]
-    {
-        use std::os::windows::process::CommandExt;
-        use windows::Win32::System::Threading::CREATE_NO_WINDOW;
-        command.creation_flags(CREATE_NO_WINDOW.0);
-    }
     command
+        .creation_flags(CREATE_NO_WINDOW.0)
         .env("PYTHONUTF8", "1")
         .env("PYTHONIOENCODING", "utf-8")
         .env("PYTHONUNBUFFERED", "1")

@@ -3,6 +3,7 @@ use std::{
     f32::consts::{FRAC_PI_2, TAU},
     fs,
     io::{BufRead, BufReader},
+    os::windows::process::CommandExt,
     path::{Path, PathBuf},
     process::{Command, Stdio},
     rc::Rc,
@@ -22,10 +23,8 @@ use super::Editor;
 use crate::theme::{self, path, rect, scaled, tone, ui};
 
 const BIN_NAME: &str = env!("CARGO_BIN_NAME");
-#[cfg(target_os = "windows")]
 const EXE_NAME: &str = concat!(env!("CARGO_BIN_NAME"), ".exe");
 
-#[cfg(target_os = "windows")]
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 const RELAUNCH_DELAY_SECS: f32 = 1.05;
@@ -294,52 +293,44 @@ impl Editor {
     }
 
     pub(super) fn start_fullscreen_reload(&mut self, cx: &mut Context<Self>) {
-        #[cfg(not(target_os = "windows"))]
-        {
-            self.message = Some("仅支持在 Windows 下执行全屏重载并自动重启".into());
-        }
+        let Some(script) = super::find_release_script() else {
+            self.message = Some("未找到 release.cmd，无法重新编译".into());
+            cx.notify();
+            return;
+        };
+        let script_root = script
+            .parent()
+            .unwrap_or_else(|| Path::new("."))
+            .to_path_buf();
 
-        #[cfg(target_os = "windows")]
-        {
-            let Some(script) = super::find_release_script() else {
-                self.message = Some("未找到 release.cmd，无法重新编译".into());
-                cx.notify();
-                return;
-            };
-            let script_root = script
-                .parent()
-                .unwrap_or_else(|| Path::new("."))
-                .to_path_buf();
+        self.pause();
+        self.drag = None;
+        self.message = None;
 
-            self.pause();
-            self.drag = None;
-            self.message = None;
+        let target_label = format!("TARGET: release/{EXE_NAME}");
+        self.reload = Some(ReloadState::new(target_label));
 
-            let target_label = format!("TARGET: release/{EXE_NAME}");
-            self.reload = Some(ReloadState::new(target_label));
+        let (tx, rx) = async_channel::unbounded();
+        spawn_reload_worker(script_root, tx);
 
-            let (tx, rx) = async_channel::unbounded();
-            spawn_reload_worker(script_root, tx);
-
-            cx.spawn(async move |editor, cx| {
-                while let Ok(event) = rx.recv().await {
-                    let keep_going = editor
-                        .update(cx, |editor, cx| {
-                            let Some(reload) = &mut editor.reload else {
-                                return false;
-                            };
-                            reload.apply_event(event);
-                            cx.notify();
-                            true
-                        })
-                        .unwrap_or(false);
-                    if !keep_going {
-                        break;
-                    }
+        cx.spawn(async move |editor, cx| {
+            while let Ok(event) = rx.recv().await {
+                let keep_going = editor
+                    .update(cx, |editor, cx| {
+                        let Some(reload) = &mut editor.reload else {
+                            return false;
+                        };
+                        reload.apply_event(event);
+                        cx.notify();
+                        true
+                    })
+                    .unwrap_or(false);
+                if !keep_going {
+                    break;
                 }
-            })
-            .detach();
-        }
+            }
+        })
+        .detach();
         cx.notify();
     }
 
@@ -408,7 +399,6 @@ impl Editor {
         }
 
         if let Some(handoff) = handoff_to_run {
-            #[cfg(target_os = "windows")]
             if let Err(error) = spawn_relaunch_handoff(&handoff) {
                 reload.apply_event(ReloadEvent::Failed(format!("启动自动重启进程失败 · {error}")));
                 window.request_animation_frame();
@@ -1473,7 +1463,6 @@ fn lerp_rgb(a: u32, b: u32, t: f32) -> u32 {
 // 后台重载流水线（与 editor/release.cmd 保持一致的 4 个阶段）
 // =========================================================================
 
-#[cfg(target_os = "windows")]
 fn spawn_reload_worker(script_root: PathBuf, tx: async_channel::Sender<ReloadEvent>) {
     thread::spawn(move || {
         if let Err(error) = run_reload_pipeline(&script_root, &tx) {
@@ -1482,13 +1471,10 @@ fn spawn_reload_worker(script_root: PathBuf, tx: async_channel::Sender<ReloadEve
     });
 }
 
-#[cfg(target_os = "windows")]
 fn run_reload_pipeline(
     script_root: &Path,
     tx: &async_channel::Sender<ReloadEvent>,
 ) -> Result<(), String> {
-    use std::os::windows::process::CommandExt;
-
     let repository = script_root
         .parent()
         .ok_or_else(|| "无法定位项目根目录".to_owned())?
@@ -1820,10 +1806,7 @@ fn run_reload_pipeline(
     }
 }
 
-#[cfg(target_os = "windows")]
 fn spawn_relaunch_handoff(handoff: &RelaunchHandoff) -> Result<(), String> {
-    use std::os::windows::process::CommandExt;
-
     let pid = std::process::id();
     let quote = |path: &Path| format!("'{}'", path.to_string_lossy().replace('\'', "''"));
     let script = format!(
@@ -1860,7 +1843,6 @@ fn spawn_relaunch_handoff(handoff: &RelaunchHandoff) -> Result<(), String> {
         .map_err(|e| e.to_string())
 }
 
-#[cfg(target_os = "windows")]
 fn copy_path_recursive(src: &Path, dst: &Path) -> Result<(), String> {
     if src.is_dir() {
         fs::create_dir_all(dst).map_err(|e| format!("创建目录 {} 失败：{e}", dst.display()))?;
@@ -1881,7 +1863,6 @@ fn copy_path_recursive(src: &Path, dst: &Path) -> Result<(), String> {
     Ok(())
 }
 
-#[cfg(target_os = "windows")]
 fn copy_python_files(repo: &Path, dir: &Path, staged_resources: &Path) -> Result<usize, String> {
     let mut count = 0;
     for entry in fs::read_dir(dir).map_err(|e| format!("读取目录 {} 失败：{e}", dir.display()))? {
