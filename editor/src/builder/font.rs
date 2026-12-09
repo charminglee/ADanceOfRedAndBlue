@@ -384,7 +384,7 @@ fn shader_layout(ui: &UiTexts, glyphs: &BTreeMap<char, (f64, f64, f64)>) -> Stri
     }
 
     lines.push(String::new());
-    lines.join("\n")
+    lines.join("\r\n")
 }
 
 /// 生成共用字形图集、Python 静态度量文件与 GLSL 字形布局（对应 `tools/build_font.py`）。
@@ -494,7 +494,7 @@ pub fn build_font(
     uv_lines.push("}".to_owned());
     uv_lines.push(String::new());
 
-    fs::write(stage_dir.join(UV_REL_PATH), uv_lines.join("\n"))
+    fs::write(stage_dir.join(UV_REL_PATH), uv_lines.join("\r\n"))
         .map_err(|e| format!("写入 font_layout.py 失败：{e}"))?;
     fs::write(stage_dir.join(SHADER_REL_PATH), shader_layout(&ui, &glyphs))
         .map_err(|e| format!("写入 adrb_font_layout.h 失败：{e}"))?;
@@ -551,13 +551,13 @@ mod tests {
         assert!(info1.used_cache);
         assert_eq!(info1.added_glyphs, 0);
 
-        let expected_shader = fs::read_to_string(source_dir.join(SHADER_REL_PATH))
-            .unwrap()
-            .replace("\r\n", "\n");
-        let actual_shader = fs::read_to_string(stage1.path().join(SHADER_REL_PATH))
-            .unwrap()
-            .replace("\r\n", "\n");
+        let expected_shader = fs::read_to_string(source_dir.join(SHADER_REL_PATH)).unwrap();
+        let actual_shader = fs::read_to_string(stage1.path().join(SHADER_REL_PATH)).unwrap();
         assert_eq!(actual_shader, expected_shader);
+
+        let expected_uv = fs::read_to_string(source_dir.join(UV_REL_PATH)).unwrap();
+        let actual_uv = fs::read_to_string(stage1.path().join(UV_REL_PATH)).unwrap();
+        assert_eq!(actual_uv, expected_uv);
 
         // 追加一个现有图集里尚未出现的汉字 '构'，测试 swash 光栅化与不越界。
         let first_chart_path = worlds[0].charts[0].1.clone();

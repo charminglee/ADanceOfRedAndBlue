@@ -59,9 +59,11 @@ pub fn build_song_cover_particle(
     let quoted_id = serde_json::to_string(&identifier).map_err(|e| e.to_string())?;
     let quoted_tex = serde_json::to_string(&texture).map_err(|e| e.to_string())?;
 
-    let contents = template
-        .replacen(&template_id, &quoted_id, 1)
-        .replacen(&template_texture, &quoted_tex, 1);
+    let contents = super::normalize_crlf(
+        &template
+            .replacen(&template_id, &quoted_id, 1)
+            .replacen(&template_texture, &quoted_tex, 1),
+    );
     let rel = PathBuf::from(COVER_PARTICLES_REL).join(format!("{song_id}.particle.json"));
     fs::write(resource_stage.join(&rel), contents)
         .map_err(|e| format!("写入封面粒子定义失败（{}）：{e}", rel.display()))?;
@@ -133,7 +135,8 @@ pub fn build_backgrounds(
     if let Some(parent) = target.parent() {
         fs::create_dir_all(parent).map_err(|e| format!("创建背景分发目录失败：{e}"))?;
     }
-    fs::write(&target, out).map_err(|e| format!("写入背景分发头文件失败：{e}"))?;
+    fs::write(&target, super::normalize_crlf(&out))
+        .map_err(|e| format!("写入背景分发头文件失败：{e}"))?;
     Ok(rel)
 }
 
@@ -212,12 +215,8 @@ mod tests {
         let stage = tempdir().unwrap();
         build_backgrounds(&charts, &track_numbers, BACKGROUND_TIME_STEPS, &rp, stage.path())
             .unwrap();
-        let expected_bg = fs::read_to_string(rp.join(BACKGROUND_DISPATCH_REL))
-            .unwrap()
-            .replace("\r\n", "\n");
-        let actual_bg = fs::read_to_string(stage.path().join(BACKGROUND_DISPATCH_REL))
-            .unwrap()
-            .replace("\r\n", "\n");
+        let expected_bg = fs::read_to_string(rp.join(BACKGROUND_DISPATCH_REL)).unwrap();
+        let actual_bg = fs::read_to_string(stage.path().join(BACKGROUND_DISPATCH_REL)).unwrap();
         assert_eq!(actual_bg, expected_bg);
     }
 }

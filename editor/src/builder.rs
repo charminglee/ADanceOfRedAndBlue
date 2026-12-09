@@ -32,6 +32,24 @@ pub const CONFIG_REL: &str = "src/bp/adrb_scripts/common/config.py";
 pub const CHARTS_DIR_REL: &str = "src/bp/adrb_scripts/lib/charts";
 pub const SONGS_DIR_REL: &str = "assets/songs";
 
+pub(crate) fn normalize_crlf(text: &str) -> String {
+    let mut out = String::with_capacity(text.len() + text.bytes().filter(|&b| b == b'\n').count());
+    let mut chars = text.chars().peekable();
+    while let Some(ch) = chars.next() {
+        match ch {
+            '\r' => {
+                if chars.peek() == Some(&'\n') {
+                    chars.next();
+                }
+                out.push_str("\r\n");
+            }
+            '\n' => out.push_str("\r\n"),
+            _ => out.push(ch),
+        }
+    }
+    out
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BuildStage {
     InstallProject = 0,
@@ -549,12 +567,12 @@ fn stage_export_project(
         let expected_fn = format!("drawBackground_{bg_name}");
         let entry = crate::preview::shader::find_background_entry(shader_code)
             .ok_or("自定义背景着色器未定义 drawBackground_<名称> 入口函数")?;
-        let mut normalized_shader = shader_code.replace("\r\n", "\n");
+        let mut normalized_shader = normalize_crlf(shader_code);
         if entry.display_name() != expected_fn {
             normalized_shader = normalized_shader.replacen(entry.display_name(), &expected_fn, 1);
         }
-        if !normalized_shader.ends_with('\n') {
-            normalized_shader.push('\n');
+        if !normalized_shader.ends_with("\r\n") {
+            normalized_shader.push_str("\r\n");
         }
         let shader_rel = PathBuf::from("src/rp/shaders/glsl").join(format!("adrb_bg_{bg_name}.h"));
         let staged_shader = stage_root.join(&shader_rel);
@@ -1699,5 +1717,24 @@ WORLDS = (
             .find(|a| a.path == "src/rp/textures/entity/adrb/track_data.png")
             .expect("track_data.png artifact");
         assert!(matches!(track_art.detail, super::ArtifactDetail::Binary { .. }));
+
+        for rel in [
+            "src/bp/adrb_scripts/lib/charts/demo_build.py",
+            "src/bp/adrb_scripts/common/worlds.py",
+            "src/bp/adrb_scripts/modules/particle/ui/font_layout.py",
+            "src/rp/shaders/glsl/adrb_font_layout.h",
+            "src/rp/shaders/glsl/adrb_track_layout.h",
+            "src/rp/shaders/glsl/adrb_bg_demo_bg.h",
+            "src/rp/shaders/glsl/adrb_backgrounds.h",
+            "src/rp/particles/adrb/song_cover/demo_build.particle.json",
+            "src/rp/sounds/sound_definitions.json",
+        ] {
+            let content = fs::read_to_string(fake_repo.join(rel)).unwrap();
+            assert!(content.contains("\r\n"), "{rel} 应使用 CRLF 换行符");
+            assert!(
+                !content.replace("\r\n", "").contains('\n'),
+                "{rel} 不应包含裸 LF 换行符"
+            );
+        }
     }
 }

@@ -456,7 +456,7 @@ pub fn serialize_sound_definitions(data: &Map<String, Value>) -> Result<String, 
     let mut s = serde_json::to_string_pretty(&Value::Object(data.clone()))
         .map_err(|e| format!("序列化 sound_definitions.json 失败：{e}"))?;
     s.push('\n');
-    Ok(s)
+    Ok(super::normalize_crlf(&s))
 }
 
 #[cfg(test)]

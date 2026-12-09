@@ -782,7 +782,7 @@ pub fn format_chart_py(data: &Value) -> Result<String, String> {
         out.push_str("        },\n");
     }
     out.push_str("    ),\n}\n");
-    Ok(out)
+    Ok(super::normalize_crlf(&out))
 }
 
 #[derive(Clone, Debug)]
@@ -856,11 +856,7 @@ pub fn append_world_to_worlds_py(
         return Err(format!("世界 ID \"{world_id}\" 已存在"));
     }
 
-    let line_ending = if existing.contains("\r\n") {
-        "\r\n"
-    } else {
-        "\n"
-    };
+    let line_ending = "\r\n";
     let had_trailing_newline = existing.ends_with('\n');
     let mut lines: Vec<String> = existing.lines().map(str::to_owned).collect();
 
@@ -993,11 +989,7 @@ pub fn update_worlds_py(
         return Err(format!("worlds.py 中不存在世界 id：{world_id}"));
     }
 
-    let line_ending = if existing.contains("\r\n") {
-        "\r\n"
-    } else {
-        "\n"
-    };
+    let line_ending = "\r\n";
     let quoted_title = serde_json::to_string(display_name).map_err(|e| e.to_string())?;
     let quoted_module = serde_json::to_string(module_path).map_err(|e| e.to_string())?;
     let new_entry = format!("({quoted_title}, {quoted_module}),");

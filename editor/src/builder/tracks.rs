@@ -546,7 +546,7 @@ pub fn build_tracks(
     if let Some(parent) = layout_target.parent() {
         fs::create_dir_all(parent).map_err(|e| format!("创建轨道布局头文件目录失败：{e}"))?;
     }
-    fs::write(&layout_target, layout_text)
+    fs::write(&layout_target, super::normalize_crlf(&layout_text))
         .map_err(|e| format!("写入轨道布局头文件失败：{e}"))?;
 
     Ok(TracksBuildInfo {
@@ -715,12 +715,10 @@ mod tests {
         let stage = tempdir().unwrap();
         let info = build_tracks(&track_paths, &charts, &world_ids, &start_map, stage.path()).unwrap();
 
-        let expected_layout = fs::read_to_string(root.join("src/rp").join(LAYOUT_REL_PATH))
-            .unwrap()
-            .replace("\r\n", "\n");
-        let actual_layout = fs::read_to_string(stage.path().join(LAYOUT_REL_PATH))
-            .unwrap()
-            .replace("\r\n", "\n");
+        let expected_layout =
+            fs::read_to_string(root.join("src/rp").join(LAYOUT_REL_PATH)).unwrap();
+        let actual_layout =
+            fs::read_to_string(stage.path().join(LAYOUT_REL_PATH)).unwrap();
         assert_eq!(actual_layout, expected_layout);
 
         let expected_img = ImageReader::open(root.join("src/rp").join(ATLAS_REL_PATH))
