@@ -99,6 +99,37 @@ pub fn sync_bundled_resources_on_startup() -> Result<SyncOutcome, String> {
     sync_resources(&repo, &bundled)
 }
 
+/// 查找当前运行环境所在的 ADRB 游戏模组仓库根目录。
+pub fn locate_repository_root() -> Option<PathBuf> {
+    if let Ok(executable) = env::current_exe()
+        && let Some(exe_dir) = executable.parent()
+    {
+        let bundled = exe_dir.join("resources");
+        if let Some(repo) = find_repository_root(exe_dir, &bundled) {
+            return Some(repo);
+        }
+    }
+    if let Ok(cwd) = env::current_dir()
+        && let Some(repo) = find_repository_root_plain(&cwd)
+    {
+        return Some(repo);
+    }
+    let manifest_repo = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..");
+    is_repository_dir(&manifest_repo).then_some(manifest_repo)
+}
+
+fn is_repository_dir(dir: &Path) -> bool {
+    dir.join("src/bp/adrb_scripts/common/worlds.py").is_file()
+        && dir.join("src/rp/shaders/glsl/adrb_screen.fragment").is_file()
+}
+
+fn find_repository_root_plain(start: &Path) -> Option<PathBuf> {
+    start
+        .ancestors()
+        .find(|dir| is_repository_dir(dir))
+        .map(Path::to_path_buf)
+}
+
 fn find_repository_root(start: &Path, bundled: &Path) -> Option<PathBuf> {
     let canonical_bundled = fs::canonicalize(bundled).ok();
     start.ancestors().find_map(|dir| {

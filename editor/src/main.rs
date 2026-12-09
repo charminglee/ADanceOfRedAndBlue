@@ -2,6 +2,7 @@
 
 mod audio;
 mod board;
+mod builder;
 mod chart;
 mod convert;
 mod editor;
