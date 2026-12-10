@@ -2305,8 +2305,9 @@ impl Editor {
         self.track_menu = None;
         self.jump(floor, cx);
         if !self.playing {
-            self.sync_free_camera();
-            self.camera.center = center;
+            if !self.preview_camera {
+                self.camera.center = center;
+            }
             self.show_wheel = true;
             cx.notify();
         }
@@ -2330,8 +2331,9 @@ impl Editor {
         self.selection_anchor = Some(floor);
         self.jump(floor, cx);
         if !self.playing {
-            self.sync_free_camera();
-            self.camera.center = center;
+            if !self.preview_camera {
+                self.camera.center = center;
+            }
             self.show_wheel = true;
             cx.notify();
         }
@@ -2545,7 +2547,6 @@ impl Editor {
         if self.job.is_some() || self.playtest {
             return;
         }
-        self.sync_free_camera();
         if let Some(chart) = &self.chart
             && let Some(source) = chart.redirected(self.selected, angle)
         {
@@ -2557,7 +2558,6 @@ impl Editor {
         if self.job.is_some() || self.playtest {
             return;
         }
-        self.sync_free_camera();
         if let Some(chart) = &self.chart {
             self.apply_chart(
                 chart.extended(),
@@ -2973,10 +2973,9 @@ impl Editor {
     }
 
     fn zoom(&mut self, inward: bool, cx: &mut Context<Self>) {
-        if self.playtest {
+        if self.playtest || self.preview_camera {
             return;
         }
-        self.sync_free_camera();
         self.camera.scale =
             (self.camera.scale * if inward { 1.12 } else { 0.89 }).clamp(24.0, 130.0);
         cx.notify();
@@ -3120,23 +3119,13 @@ impl Editor {
                 let offset = event.position - *origin;
                 let moved_now = offset.x.abs() + offset.y.abs() > px(3.0);
                 *moved |= moved_now;
-                if *moved {
-                    if !self.playtest {
-                        let bounds = self.areas[Surface::Board as usize].get();
-                        if self.preview_camera {
-                            if let Some(view) = self.preview.camera
-                                && let Some(camera) = board::free_camera_from_view(view, bounds)
-                            {
-                                self.camera = camera;
-                            }
-                            self.preview_camera = false;
-                        }
-                        let delta = event.position - *last;
-                        self.camera.center[0] -= f32::from(delta.x) / self.camera.scale;
-                        self.camera.center[1] -= f32::from(delta.y) / self.camera.scale;
-                        *last = event.position;
-                        cx.notify();
-                    }
+                if *moved && !self.playtest {
+                    let delta = event.position - *last;
+                    *last = event.position;
+                    self.sync_free_camera();
+                    self.camera.center[0] -= f32::from(delta.x) / self.camera.scale;
+                    self.camera.center[1] -= f32::from(delta.y) / self.camera.scale;
+                    cx.notify();
                 }
             }
             Some(Drag::BoxSelect {
@@ -3241,7 +3230,6 @@ impl Editor {
                         self.sync_tile_inspector(cx);
                     }
                     if !self.playing && self.selected_floors.len() == 1 {
-                        self.sync_free_camera();
                         self.show_wheel = true;
                     } else {
                         self.show_wheel = false;
@@ -3284,7 +3272,6 @@ impl Editor {
                         }
                         self.sync_tile_inspector(cx);
                         if !self.playing && self.selected_floors.len() == 1 {
-                            self.sync_free_camera();
                             self.show_wheel = true;
                         } else {
                             self.show_wheel = false;

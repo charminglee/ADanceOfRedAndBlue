@@ -1039,7 +1039,8 @@ impl Editor {
                         .on_scroll_wheel(cx.listener(
                             |editor, event: &gpui::ScrollWheelEvent, window, cx| {
                                 let delta = event.delta.pixel_delta(px(18.0)).y;
-                                if delta != px(0.0) {
+                                if delta != px(0.0) && !editor.playtest {
+                                    editor.sync_free_camera();
                                     editor.zoom(delta > px(0.0), cx);
                                 }
                                 window.prevent_default();
