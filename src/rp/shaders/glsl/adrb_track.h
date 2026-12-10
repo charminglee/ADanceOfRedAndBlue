@@ -330,7 +330,7 @@ vec3 drawTrack(vec3 background, highp vec2 point, highp float word, highp float 
         shadow = max(shadow, trackTileShadow(edge) * opacity);
         if (edge >= TRACK_EDGE_AA) continue;
         highp float relative = (effectRoot > 0.0 ? tileIndex : trackTexel(cellEntry)) - step;
-        float marker = relative < 0.0 ? 0.0 : mod(floor(geometry / 1048576.0), 8.0);
+        float marker = mod(floor(geometry / 1048576.0), 8.0);
         vec4 layer = trackTileInk(
             local, edge, relative, marker, tempoFrame, address == finishAddress, tint, flash
         ) * opacity;
