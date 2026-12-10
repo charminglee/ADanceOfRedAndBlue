@@ -1877,6 +1877,11 @@ impl Editor {
                         .child(meta("偏移", offset_text, true))
                         .child(meta("倒计时拍数", countdown_text, true))
                         .child(meta("独立倒计时", separate_countdown_text, false))
+                        .child(meta(
+                            "打拍声",
+                            self.project_meta.beat_sound.label().to_owned(),
+                            false,
+                        ))
                         .child(meta("镜头位置", pos_text, true))
                         .child(meta("落砖脉冲", pulse_text, false))
                         .child(meta("镜头旋转", rotation_text, true))
@@ -2874,7 +2879,7 @@ impl Render for Tooltip {
     }
 }
 
-fn tooltip(
+pub(super) fn tooltip(
     label: &'static str,
     shortcut: Option<&'static str>,
 ) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {

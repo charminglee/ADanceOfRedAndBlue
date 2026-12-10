@@ -1,5 +1,6 @@
 use std::{
     fs::File,
+    io::Cursor,
     path::PathBuf,
     sync::{
         Arc,
@@ -16,7 +17,43 @@ use rodio::{
     cpal::{self, traits::HostTrait},
 };
 
+use serde::{Deserialize, Serialize};
+
 pub const PEAKS_PER_SECOND: usize = 100;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum BeatSound {
+    #[default]
+    Default,
+    Off,
+    HiHat,
+    Kick,
+    Shaker,
+    Cymbal,
+}
+
+impl BeatSound {
+    pub const OPTIONS: [Self; 6] = [
+        Self::Default,
+        Self::Off,
+        Self::HiHat,
+        Self::Kick,
+        Self::Shaker,
+        Self::Cymbal,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Default => "默认",
+            Self::Off => "关闭",
+            Self::HiHat => "高帽镲",
+            Self::Kick => "底鼓",
+            Self::Shaker => "沙槌",
+            Self::Cymbal => "镲片",
+        }
+    }
+}
 
 pub struct Track {
     pub path: PathBuf,
@@ -91,7 +128,7 @@ enum Command {
     },
     SetMuted(Vec<bool>),
     Stop,
-    Tick(bool),
+    Tick(BeatSound, bool),
 }
 
 const HEALTH_CHECK_INTERVAL: Duration = Duration::from_millis(350);
@@ -153,6 +190,7 @@ struct AudioEngine {
     base_volume: f32,
     active: Option<ActivePlayback>,
     ticks: [SamplesBuffer; 2],
+    percussion: [SamplesBuffer; 4],
     last_activity: Instant,
 }
 
@@ -164,6 +202,12 @@ impl AudioEngine {
             base_volume: 1.0,
             active: None,
             ticks: [tick(590.0), tick(840.0)],
+            percussion: [
+                percussion(BeatSound::HiHat),
+                kick_sample(),
+                percussion(BeatSound::Shaker),
+                percussion(BeatSound::Cymbal),
+            ],
             last_activity: Instant::now(),
         }
     }
@@ -254,15 +298,21 @@ impl AudioEngine {
         self.last_activity = Instant::now();
     }
 
-    fn handle_tick(&mut self, accent: bool) {
+    fn handle_tick(&mut self, sound: BeatSound, accent: bool) {
+        let sample = match sound {
+            BeatSound::Default => &self.ticks[usize::from(accent)],
+            BeatSound::Off => return,
+            BeatSound::HiHat => &self.percussion[0],
+            BeatSound::Kick => &self.percussion[1],
+            BeatSound::Shaker => &self.percussion[2],
+            BeatSound::Cymbal => &self.percussion[3],
+        }
+        .clone();
         self.last_activity = Instant::now();
         if self.ensure_output(false)
             && let Some(output) = &self.output
         {
-            output
-                .stream
-                .mixer()
-                .add(self.ticks[usize::from(accent)].clone());
+            output.stream.mixer().add(sample);
         }
     }
 
@@ -358,7 +408,7 @@ impl Playback {
                                     engine.handle_set_muted(muted);
                                 }
                             }
-                            Command::Tick(accent) => engine.handle_tick(accent),
+                            Command::Tick(sound, accent) => engine.handle_tick(sound, accent),
                         }
                     }
                 }
@@ -394,8 +444,10 @@ impl Playback {
         self.send(Command::Stop);
     }
 
-    pub fn hit(&self, accent: bool) {
-        self.send(Command::Tick(accent));
+    pub fn hit(&self, sound: BeatSound, accent: bool) {
+        if sound != BeatSound::Off {
+            self.send(Command::Tick(sound, accent));
+        }
     }
 
     fn send(&self, command: Command) {
@@ -403,6 +455,52 @@ impl Playback {
             let _ = send.send(command);
         }
     }
+}
+
+fn kick_sample() -> SamplesBuffer {
+    // 工程作者提供的《阿丘现场鼓声循环1_looperman.wav》。
+    // 保留原有立体声，降低音量并对最后 20 ms 做淡出。
+    let source = Decoder::try_from(Cursor::new(include_bytes!("../assets/kick.wav").as_slice()))
+        .expect("内置底鼓采样须为有效 WAV");
+    let channels = source.channels();
+    let sample_rate = source.sample_rate();
+    SamplesBuffer::new(channels, sample_rate, source.collect::<Vec<_>>())
+}
+
+fn percussion(sound: BeatSound) -> SamplesBuffer {
+    const SAMPLE_RATE: u32 = 44_100;
+    let (duration_ms, attack, decay, gain) = match sound {
+        BeatSound::HiHat => (70, 0.0015, 67.0, 0.13),
+        BeatSound::Shaker => (110, 0.009, 42.0, 0.16),
+        BeatSound::Cymbal => (360, 0.0015, 16.0, 0.12),
+        _ => unreachable!("only percussion sounds have synthesized samples"),
+    };
+    let mut noise_state = 0x6451_7703_u32;
+    let mut previous_noise = 0.0;
+    let samples: Vec<_> = (0..SAMPLE_RATE * duration_ms / 1000)
+        .map(|sample| {
+            let time = sample as f32 / SAMPLE_RATE as f32;
+            noise_state = noise_state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            let noise = ((noise_state >> 8) as f32 / 8_388_608.0) - 1.0;
+            let high_noise = (noise - previous_noise) * 0.5;
+            previous_noise = noise;
+            let wave = match sound {
+                BeatSound::HiHat => high_noise,
+                BeatSound::Shaker => {
+                    let grains = 0.55 + 0.45 * (std::f32::consts::TAU * 78.0 * time).sin();
+                    (noise * 0.25 + high_noise * 0.75) * grains
+                }
+                BeatSound::Cymbal => {
+                    let ring = (std::f32::consts::TAU * 3487.0 * time).sin()
+                        * (std::f32::consts::TAU * 5179.0 * time).sin();
+                    high_noise * 0.8 + ring * 0.2
+                }
+                _ => unreachable!(),
+            };
+            gain * (time / attack).min(1.0) * (-decay * time).exp() * wave
+        })
+        .collect();
+    SamplesBuffer::new(1, SAMPLE_RATE, samples)
 }
 
 fn tick(frequency: f32) -> SamplesBuffer {
@@ -419,4 +517,20 @@ fn tick(frequency: f32) -> SamplesBuffer {
         })
         .collect();
     SamplesBuffer::new(1, SAMPLE_RATE, samples)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn embedded_kick_is_a_short_audible_sample() {
+        let sample = kick_sample();
+        assert_eq!(sample.channels(), 2);
+        assert_eq!(sample.sample_rate(), 44_100);
+        let duration = sample.total_duration().unwrap();
+        assert!((Duration::from_millis(240)..Duration::from_millis(250)).contains(&duration));
+        let peak = sample.map(f32::abs).fold(0.0, f32::max);
+        assert!((0.15..0.3).contains(&peak));
+    }
 }

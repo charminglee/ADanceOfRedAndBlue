@@ -15,7 +15,7 @@ use gpui::{
 use serde_json::Value;
 
 use crate::{
-    audio::{Playback, Track},
+    audio::{BeatSound, Playback, Track},
     board::{self, Camera, DIRECTIONS},
     chart::{self, Chart, TileSnapshot},
     convert,
@@ -2208,8 +2208,14 @@ impl Editor {
         self.time = next.min(duration);
         self.wave_view.ensure_visible(self.time, duration, 0.15);
         let floor = chart.floor_at(self.time);
-        if self.tracks.is_empty() && floor != previous_floor && !chart.steps[floor].midspin {
-            self.audio.hit(floor.is_multiple_of(4));
+        let beat_sound = self.project_meta.beat_sound;
+        let automatic_beat_sound = match beat_sound {
+            BeatSound::Default => self.tracks.is_empty(),
+            BeatSound::Off => false,
+            _ => !self.playtest,
+        };
+        if automatic_beat_sound && floor != previous_floor && !chart.steps[floor].midspin {
+            self.audio.hit(beat_sound, floor.is_multiple_of(4));
         }
         if !self.preview_camera && !self.playtest && self.drag.is_none() {
             let follow = 1.0 - (-7.7 * dt as f32).exp();
@@ -2791,9 +2797,10 @@ impl Editor {
                 match key {
                     "escape" => {
                         if let Some(form) = self.metadata_form.as_mut()
-                            && form.world_dropdown_open
+                            && (form.world_dropdown_open || form.beat_sound_menu_open)
                         {
                             form.world_dropdown_open = false;
+                            form.beat_sound_menu_open = false;
                             cx.notify();
                         } else {
                             self.close_metadata_modal(window, cx);
@@ -2931,7 +2938,7 @@ impl Editor {
                     && self.speed > 0 =>
                 {
                     self.preview.input(key, self.time, "Down");
-                    self.audio.hit(true);
+                    self.audio.hit(self.project_meta.beat_sound, true);
                     cx.notify();
                 }
                 _ if self.playtest => return,

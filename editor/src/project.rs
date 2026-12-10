@@ -13,6 +13,8 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 use tempfile::NamedTempFile;
 
+use crate::audio::BeatSound;
+
 pub const MAGIC: &[u8; 8] = b"ADRBPROJ";
 pub const FORMAT_VERSION: u16 = 1;
 
@@ -187,6 +189,8 @@ pub struct ProjectMetadata {
     #[serde(default)]
     pub tags: Vec<String>,
     #[serde(default)]
+    pub beat_sound: BeatSound,
+    #[serde(default)]
     pub audio: Option<AudioMetadata>,
     #[serde(default)]
     pub cover: Option<CoverMetadata>,
@@ -207,6 +211,7 @@ impl ProjectMetadata {
             world: String::new(),
             description: String::new(),
             tags: Vec::new(),
+            beat_sound: BeatSound::Default,
             audio: None,
             cover: None,
         }
@@ -761,7 +766,17 @@ mod tests {
     use serde_json::json;
     use tempfile::tempdir;
 
-    use super::{AdrbProject, EmbeddedAudio, EmbeddedCover, ProjectMetadata, parse_tags};
+    use super::{
+        AdrbProject, BeatSound, EmbeddedAudio, EmbeddedCover, FORMAT_VERSION, ProjectMetadata,
+        parse_tags,
+    };
+
+    #[test]
+    fn missing_beat_sound_uses_the_original_playback_default() {
+        let metadata: ProjectMetadata =
+            serde_json::from_value(json!({ "format_version": FORMAT_VERSION })).unwrap();
+        assert_eq!(metadata.beat_sound, BeatSound::Default);
+    }
 
     fn sample_png_bytes(width: u32, height: u32) -> Vec<u8> {
         let img = image::RgbaImage::from_pixel(width, height, image::Rgba([24, 106, 221, 255]));
@@ -788,6 +803,7 @@ mod tests {
         metadata.world = "classical".into();
         metadata.description = "用于测试 .adrb 工程文件读写".into();
         metadata.tags = parse_tags("电子, 高速，测试, 电子");
+        metadata.beat_sound = BeatSound::Kick;
         metadata.audio = Some(audio.meta.clone());
         metadata.cover = Some(cover.meta.clone());
 
@@ -814,6 +830,7 @@ mod tests {
         assert_eq!(fast_meta.difficulty, "Lv.9");
         assert_eq!(fast_meta.world, "classical");
         assert_eq!(fast_meta.tags, vec!["电子", "高速", "测试"]);
+        assert_eq!(fast_meta.beat_sound, BeatSound::Kick);
         assert_eq!(
             fast_meta.audio.as_ref().map(|a| a.filename.as_str()),
             Some("demo_song.ogg")
@@ -824,6 +841,7 @@ mod tests {
 
         let loaded = AdrbProject::read(&file).unwrap();
         assert_eq!(loaded.metadata.title, fast_meta.title);
+        assert_eq!(loaded.metadata.beat_sound, BeatSound::Kick);
         assert_eq!(loaded.chart, chart);
         let loaded_audio = loaded.audio.expect("audio section should exist");
         assert_eq!(loaded_audio.bytes.as_ref(), audio_bytes.as_slice());

@@ -1,15 +1,16 @@
 use gpui::{
-    App, Context, Div, Entity, FontWeight, KeyDownEvent, MouseButton, Stateful, Transformation,
-    Window, deferred, div, prelude::*, px, radians, rgb,
+    App, Context, Div, Entity, FocusHandle, FontWeight, KeyDownEvent, MouseButton, Stateful,
+    Transformation, Window, deferred, div, prelude::*, px, radians, rgb,
 };
 use serde_json::{Map, Value, json};
 
 use super::{
     Editor,
     text_field::TextField,
-    view::{ButtonStyle, button},
+    view::{ButtonStyle, button, tooltip},
 };
 use crate::{
+    audio::BeatSound,
     builder::{py_literal::WorldInfo, resolve_world_display_name},
     project::{ProjectMetadata, parse_tags},
     theme::{self, icon, scaled, tone, ui},
@@ -68,6 +69,9 @@ pub(super) struct MetadataForm {
     pub offset: Entity<TextField>,
     pub countdown_ticks: Entity<TextField>,
     pub separate_countdown_time: bool,
+    beat_sound: BeatSound,
+    beat_sound_focus: FocusHandle,
+    pub beat_sound_menu_open: bool,
     pub position_x: Entity<TextField>,
     pub position_y: Entity<TextField>,
     pub pulse_on_floor: bool,
@@ -124,6 +128,9 @@ impl MetadataForm {
             offset,
             countdown_ticks,
             separate_countdown_time,
+            beat_sound: meta.beat_sound,
+            beat_sound_focus: cx.focus_handle(),
+            beat_sound_menu_open: false,
             position_x,
             position_y,
             pulse_on_floor,
@@ -152,17 +159,19 @@ impl MetadataForm {
     }
 
     pub fn cycle_focus(&self, reverse: bool, window: &mut Window, cx: &App) {
-        let fields = self.fields();
-        let current = fields
-            .iter()
-            .position(|field| field.read(cx).focus_handle().is_focused(window));
+        let mut fields = self
+            .fields()
+            .map(|field| field.read(cx).focus_handle())
+            .to_vec();
+        fields.insert(9, &self.beat_sound_focus);
+        let current = fields.iter().position(|field| field.is_focused(window));
         let next = match (current, reverse) {
             (Some(index), false) => (index + 1) % fields.len(),
             (Some(index), true) => (index + fields.len() - 1) % fields.len(),
             (None, false) => 0,
             (None, true) => fields.len() - 1,
         };
-        window.focus(fields[next].read(cx).focus_handle());
+        window.focus(fields[next]);
     }
 
     fn fields(&self) -> [&Entity<TextField>; 13] {
@@ -246,7 +255,8 @@ impl MetadataForm {
             || meta.difficulty != difficulty
             || meta.world != world
             || meta.tags != tags
-            || meta.description != description;
+            || meta.description != description
+            || meta.beat_sound != self.beat_sound;
 
         if changed {
             meta.title = title;
@@ -256,6 +266,7 @@ impl MetadataForm {
             meta.world = world;
             meta.tags = tags;
             meta.description = description;
+            meta.beat_sound = self.beat_sound;
             meta.touch();
         }
         changed
@@ -263,6 +274,172 @@ impl MetadataForm {
 }
 
 impl Editor {
+    fn beat_sound_selector(&self, form: &MetadataForm, cx: &mut Context<Self>) -> Div {
+        let trigger = div()
+            .id("meta-beat-sound")
+            .track_focus(&form.beat_sound_focus)
+            .flex()
+            .items_center()
+            .justify_between()
+            .h(ui(30.0))
+            .px(ui(8.0))
+            .rounded(px(theme::RADIUS))
+            .border_1()
+            .border_color(rgb(if form.beat_sound_menu_open {
+                theme::BLUE_TRACK
+            } else {
+                theme::DIVIDER
+            }))
+            .bg(rgb(theme::CANVAS))
+            .text_color(rgb(theme::BRIGHT))
+            .cursor_pointer()
+            .hover(|s| s.bg(rgb(theme::HOVER)))
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .on_click(cx.listener(|editor, _, window, cx| {
+                if let Some(form) = &mut editor.metadata_form {
+                    window.focus(&form.beat_sound_focus);
+                    form.beat_sound_menu_open = !form.beat_sound_menu_open;
+                    form.world_dropdown_open = false;
+                    cx.notify();
+                }
+            }))
+            .on_key_down(cx.listener(|editor, event: &KeyDownEvent, window, cx| {
+                let Some(form) = &mut editor.metadata_form else {
+                    return;
+                };
+                if event.keystroke.modifiers.modified() {
+                    return;
+                }
+                match event.keystroke.key.as_str() {
+                    "enter" | "space" => {
+                        if !event.is_held {
+                            form.beat_sound_menu_open = !form.beat_sound_menu_open;
+                            form.world_dropdown_open = false;
+                        }
+                    }
+                    key @ ("up" | "down") => {
+                        let sounds = BeatSound::OPTIONS;
+                        let index = sounds
+                            .iter()
+                            .position(|&sound| sound == form.beat_sound)
+                            .unwrap_or(0);
+                        let next = if key == "up" {
+                            (index + sounds.len() - 1) % sounds.len()
+                        } else {
+                            (index + 1) % sounds.len()
+                        };
+                        form.beat_sound = sounds[next];
+                        form.beat_sound_menu_open = true;
+                        form.world_dropdown_open = false;
+                    }
+                    _ => return,
+                }
+                window.prevent_default();
+                cx.stop_propagation();
+                cx.notify();
+            }))
+            .child(div().truncate().child(form.beat_sound.label()))
+            .child(icon("chevron-down", 10.5, theme::MUTED));
+
+        let mut wrap = div().relative().child(trigger);
+        if form.beat_sound_menu_open {
+            let mut list = div()
+                .flex()
+                .flex_col()
+                .gap(ui(2.0))
+                .p(ui(4.0))
+                .rounded(px(theme::RADIUS))
+                .border_1()
+                .border_color(rgb(theme::DIVIDER))
+                .bg(rgb(theme::CARD))
+                .shadow_lg()
+                .occlude()
+                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                .on_scroll_wheel(|_, _, cx| cx.stop_propagation());
+
+            for (index, sound) in BeatSound::OPTIONS.into_iter().enumerate() {
+                let selected = sound == form.beat_sound;
+                list = list.child(
+                    div()
+                        .id(("beat-sound-option", index))
+                        .flex()
+                        .items_center()
+                        .rounded(ui(4.0))
+                        .when(selected, |row| row.bg(tone(theme::BLUE, 0.16)))
+                        .child(
+                            div()
+                                .id("select-beat-sound")
+                                .flex()
+                                .flex_1()
+                                .min_w_0()
+                                .h(ui(26.0))
+                                .items_center()
+                                .gap(ui(4.0))
+                                .px(ui(4.0))
+                                .rounded(ui(4.0))
+                                .cursor_pointer()
+                                .hover(|s| s.bg(rgb(theme::HOVER)))
+                                .on_click(cx.listener(move |editor, _, window, cx| {
+                                    if let Some(form) = &mut editor.metadata_form {
+                                        form.beat_sound = sound;
+                                        form.beat_sound_menu_open = false;
+                                        window.focus(&form.beat_sound_focus);
+                                        cx.notify();
+                                    }
+                                }))
+                                .when(selected, |row| {
+                                    row.child(icon("check", 10.0, theme::BLUE_TEXT))
+                                })
+                                .child(div().truncate().child(sound.label())),
+                        )
+                        .when(sound != BeatSound::Off, |row| {
+                            row.child(
+                                button(
+                                    "preview-beat-sound",
+                                    None,
+                                    Some("volume"),
+                                    ButtonStyle::Flat,
+                                    true,
+                                    cx.listener(move |editor, _, _, _| {
+                                        editor.audio.hit(sound, true);
+                                    }),
+                                )
+                                .w(ui(22.0))
+                                .h(ui(22.0))
+                                .tooltip(tooltip("试听", None)),
+                            )
+                        }),
+                );
+            }
+            wrap = wrap.child(
+                deferred(
+                    div()
+                        .absolute()
+                        .top_full()
+                        .left_0()
+                        .right_0()
+                        .mt(ui(4.0))
+                        .child(list),
+                )
+                .with_priority(1),
+            );
+        }
+
+        div()
+            .flex()
+            .flex_1()
+            .min_w_0()
+            .flex_col()
+            .gap(ui(5.0))
+            .child(
+                div()
+                    .text_size(ui(11.5))
+                    .text_color(rgb(theme::MUTED))
+                    .child("打拍声"),
+            )
+            .child(wrap)
+    }
+
     pub(super) fn metadata_modal_overlay(&self, cx: &mut Context<Self>) -> Option<Stateful<Div>> {
         let form = self.metadata_form.as_ref()?;
         if self.is_reloading() {
@@ -390,6 +567,7 @@ impl Editor {
                 .on_click(cx.listener(|editor, _, _, cx| {
                     if let Some(form) = &mut editor.metadata_form {
                         form.world_dropdown_open = !form.world_dropdown_open;
+                        form.beat_sound_menu_open = false;
                         cx.notify();
                     }
                 }))
@@ -678,7 +856,8 @@ impl Editor {
                             .flex_1()
                             .min_w_0()
                             .child(field_block("倒计时拍数", form.countdown_ticks.clone())),
-                    ),
+                    )
+                    .child(self.beat_sound_selector(form, cx)),
             )
             .child(
                 div()
@@ -1004,9 +1183,10 @@ impl Editor {
                 MouseButton::Left,
                 cx.listener(|editor, _, _, cx| {
                     if let Some(form) = &mut editor.metadata_form
-                        && form.world_dropdown_open
+                        && (form.world_dropdown_open || form.beat_sound_menu_open)
                     {
                         form.world_dropdown_open = false;
+                        form.beat_sound_menu_open = false;
                         cx.notify();
                     }
                     cx.stop_propagation();
