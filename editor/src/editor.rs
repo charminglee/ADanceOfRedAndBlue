@@ -543,6 +543,7 @@ impl Editor {
         }
         self.viewport_mode = mode;
         if mode != ViewportMode::Chart {
+            self.set_playtest(false);
             self.preview.renderer.set_playback(None);
         }
         self.show_wheel = false;
@@ -551,18 +552,10 @@ impl Editor {
                 window.focus(&self.board_focus);
             }
             ViewportMode::ChartData => {
-                if self.playtest {
-                    self.playtest = false;
-                    self.preview.restart();
-                }
                 let focus = self.chart_data_editor.read(cx).focus_handle().clone();
                 window.focus(&focus);
             }
             ViewportMode::Shader => {
-                if self.playtest {
-                    self.playtest = false;
-                    self.preview.restart();
-                }
                 let focus = self.shader_editor.read(cx).focus_handle().clone();
                 window.focus(&focus);
             }
@@ -2172,11 +2165,23 @@ impl Editor {
         if self.chart.is_none() {
             return;
         }
-        self.playtest = !self.playtest;
-        self.show_wheel = false;
-        self.preview.restart();
+        self.set_playtest(!self.playtest);
         window.focus(&self.focus);
         cx.notify();
+    }
+
+    fn set_playtest(&mut self, enabled: bool) {
+        if self.playtest == enabled {
+            return;
+        }
+        self.playtest = enabled;
+        if enabled {
+            self.preview_camera = true;
+        } else {
+            self.pause();
+        }
+        self.show_wheel = false;
+        self.preview.restart();
     }
 
     fn advance(&mut self, window: &mut Window, cx: &App) {
