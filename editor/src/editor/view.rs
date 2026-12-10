@@ -1051,7 +1051,7 @@ impl Editor {
                                 } else {
                                     "显示砖号"
                                 },
-                                None,
+                                Some("N"),
                             )),
                         )
                         .child(
@@ -1073,7 +1073,7 @@ impl Editor {
                                 } else {
                                     "镜头预览"
                                 },
-                                None,
+                                Some("V"),
                             )),
                         )
                         .child(

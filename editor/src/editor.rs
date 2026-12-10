@@ -2531,6 +2531,16 @@ impl Editor {
                         self.select_current_floor(cx);
                     }
                 }
+                "n" if !modifiers.modified() => {
+                    if !event.is_held {
+                        self.toggle_tile_numbers(cx);
+                    }
+                }
+                "v" if !modifiers.modified() => {
+                    if !event.is_held {
+                        self.toggle_preview_camera(cx);
+                    }
+                }
                 _ => {
                     let Some(&(_, angle)) = DIRECTIONS
                         .iter()
