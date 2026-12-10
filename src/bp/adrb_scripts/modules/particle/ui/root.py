@@ -3,7 +3,7 @@
 #  ⠀
 #   Author: Nuoyan <https://github.com/charminglee>
 #   Email : 1279735247@qq.com
-#   Date  : 2026-12-05
+#   Date  : 2026-12-10
 #  ⠀
 # =================================================
 
@@ -86,11 +86,14 @@ class ParticleSurface(object):
             if pos != old_pos:
                 self.component.SetPos(emitter, pos)
         else:
-            # 引擎会把 0 分配给首个发射器，也会用 0 报告创建失败。
-            occupied_zero = self.component.Exist(0)
+            # 引擎会在第 128 个初始槽位返回 0，也会用 0 报告创建失败；
+            # 且首槽活跃时 Exist(0) 会误报 True，因此再试一次确认特效可创建。
             emitter = self.component.Create(atlas.effect, pos, self.rotation)
-            if emitter == 0 and (occupied_zero or not self.component.Exist(0)):
-                raise RuntimeError("unable to create particle UI emitter: " + atlas.effect)
+            if emitter == 0:
+                probe = self.component.Create(atlas.effect, pos, self.rotation)
+                if probe == 0:
+                    raise RuntimeError("unable to create particle UI emitter: " + atlas.effect)
+                self.component.Remove(probe)
             old_variables = (None,) * len(variables)
 
         for name, value, previous in zip(VARIABLES, variables, old_variables):
