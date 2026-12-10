@@ -2168,6 +2168,25 @@ impl Editor {
         }
     }
 
+    fn select_floor(&mut self, floor: usize, cx: &mut Context<Self>) {
+        let Some((floor, center)) = self.chart.as_ref().map(|chart| {
+            let floor = floor.min(chart.steps.len() - 1);
+            (floor, chart.steps[floor].center)
+        }) else {
+            return;
+        };
+        self.selected = floor;
+        self.sync_tile_inspector(cx);
+        if !self.playing {
+            self.sync_free_camera();
+            self.camera.center = center;
+            self.show_wheel = true;
+        } else {
+            self.show_wheel = false;
+        }
+        cx.notify();
+    }
+
     fn select_current_floor(&mut self, cx: &mut Context<Self>) {
         if self.chart.is_some() && self.show_wheel && !self.playing {
             self.jump(self.selected, cx);
@@ -2524,6 +2543,12 @@ impl Editor {
                     self.jump(self.selected.saturating_sub(1), cx)
                 }
                 "right" if self.board_focus.is_focused(window) => self.jump(self.selected + 1, cx),
+                "up" if !modifiers.modified() => {
+                    self.select_floor(self.selected.saturating_sub(1), cx);
+                }
+                "down" if !modifiers.modified() => {
+                    self.select_floor(self.selected + 1, cx);
+                }
                 "+" | "=" if self.board_focus.is_focused(window) => self.zoom(true, cx),
                 "-" if self.board_focus.is_focused(window) => self.zoom(false, cx),
                 "f" if !modifiers.modified() => {
