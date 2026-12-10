@@ -303,7 +303,6 @@ impl Editor {
             self.sync_tile_inspector(cx);
             return;
         };
-        self.sync_free_camera();
         self.apply_chart(source, EditTransition::Edit { jump: None }, cx);
     }
 
@@ -321,7 +320,6 @@ impl Editor {
             999.0
         };
         if let Some(source) = chart.set_angle(self.selected, next) {
-            self.sync_free_camera();
             self.apply_chart(source, EditTransition::Edit { jump: None }, cx);
         }
     }
@@ -494,7 +492,6 @@ impl Editor {
         let new_index = actions.len();
         actions.push(new_action);
         self.tile_inspector.expanded.insert(new_index);
-        self.sync_free_camera();
         self.apply_chart(source, EditTransition::Edit { jump: None }, cx);
         // 展开后字段在下一帧渲染或回调时按需创建；立即聚焦不阻塞。
         let _ = window;
@@ -532,7 +529,6 @@ impl Editor {
             })
             .collect();
         self.tile_inspector.param_fields.clear();
-        self.sync_free_camera();
         self.apply_chart(source, EditTransition::Edit { jump: None }, cx);
     }
 
@@ -574,7 +570,6 @@ impl Editor {
                 {
                     *slot = Value::Object(normalized);
                 }
-                self.sync_free_camera();
                 self.apply_chart(source, EditTransition::Edit { jump: None }, cx);
             }
             Err(error) => {
