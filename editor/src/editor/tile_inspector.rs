@@ -4,8 +4,8 @@ use std::{
 };
 
 use gpui::{
-    App, Context, Div, Entity, FontWeight, MouseButton, RenderImage, SharedString, Stateful,
-    Subscription, Window, canvas, deferred, div, prelude::*, px, rgb,
+    App, Context, Div, Entity, FontWeight, Hsla, MouseButton, PathBuilder, RenderImage,
+    SharedString, Stateful, Subscription, Window, canvas, deferred, div, point, prelude::*, px, rgb,
 };
 use image::{Frame, RgbaImage};
 use serde_json::{Map, Value, json};
@@ -22,7 +22,7 @@ use crate::{
         TRACK_DISAPPEAR_ANIMATIONS, normalize_action,
     },
     resources,
-    theme::{self, icon, tone, ui},
+    theme::{self, icon, path, tone, ui},
 };
 
 const CHECKPOINT_TEAL: u32 = 0x47d4b4;
@@ -1463,8 +1463,29 @@ impl Editor {
     ) -> Div {
         let current = action.get(field_key).and_then(Value::as_str);
         let is_open = self.tile_inspector.open_enum == Some((action_index, field_key));
+        let is_ease = field_key == "ease";
         let display = current.unwrap_or("默认").to_owned();
         let trigger_id: SharedString = format!("enum-{action_index}-{field_key}").into();
+
+        let mut value_row = div().flex().items_center().gap(ui(5.0)).flex_1().min_w_0();
+        if is_ease && let Some(ease) = current {
+            value_row = value_row.child(ease_curve_icon(
+                ease.to_owned(),
+                rgb(theme::BLUE_TEXT).into(),
+            ));
+        }
+        value_row = value_row.child(
+            div()
+                .truncate()
+                .font_family(theme::MONO)
+                .text_size(ui(11.0))
+                .text_color(rgb(if current.is_some() {
+                    theme::BLUE_TEXT
+                } else {
+                    theme::MUTED
+                }))
+                .child(display),
+        );
 
         let mut wrap = div().relative().flex_1().min_w_0().child(
             div()
@@ -1498,18 +1519,7 @@ impl Editor {
                             cx.notify();
                         }))
                 })
-                .child(
-                    div()
-                        .truncate()
-                        .font_family(theme::MONO)
-                        .text_size(ui(11.0))
-                        .text_color(rgb(if current.is_some() {
-                            theme::BLUE_TEXT
-                        } else {
-                            theme::MUTED
-                        }))
-                        .child(display),
-                )
+                .child(value_row)
                 .child(icon("chevron-down", 10.0, theme::MUTED)),
         );
 
@@ -1528,6 +1538,7 @@ impl Editor {
                     SharedString::from(format!("enum-opt-{action_index}-{field_key}-none")),
                     "默认（清除）",
                     selected,
+                    None,
                     cx.listener(move |editor, _, window, cx| {
                         editor.set_action_enum(action_index, field_key, None, window, cx);
                     }),
@@ -1539,6 +1550,7 @@ impl Editor {
                     SharedString::from(format!("enum-opt-{action_index}-{field_key}-{opt}")),
                     opt,
                     selected,
+                    is_ease.then_some(opt),
                     cx.listener(move |editor, _, window, cx| {
                         editor.set_action_enum(action_index, field_key, Some(opt), window, cx);
                     }),
@@ -1636,6 +1648,7 @@ impl Editor {
                     SharedString::from(format!("tileref-opt-{action_index}-{field_key}-{opt}")),
                     opt,
                     selected,
+                    None,
                     cx.listener(move |editor, _, _, cx| {
                         editor.set_action_tile_ref_anchor(action_index, field_key, opt, cx);
                     }),
@@ -2923,17 +2936,141 @@ fn static_meta(label: &'static str, value: impl Into<SharedString>, numeric: boo
         )
 }
 
+fn bounce_out(progress: f32) -> f32 {
+    if progress < 1.0 / 2.75 {
+        (2.75 * progress).powi(2)
+    } else if progress < 2.0 / 2.75 {
+        (2.75 * progress - 1.5).powi(2) + 0.75
+    } else if progress < 2.5 / 2.75 {
+        (2.75 * progress - 2.25).powi(2) + 0.9375
+    } else {
+        (2.75 * progress - 2.625).powi(2) + 0.984_375
+    }
+}
+
+fn ease_value(name: &str, progress: f32) -> f32 {
+    const OVERSHOOT: f32 = 1.70158;
+    let progress = progress.clamp(0.0, 1.0);
+    if progress <= 0.0 || progress >= 1.0 {
+        return progress;
+    }
+    let name = match name {
+        "Flash" => "Linear",
+        "InFlash" => "InQuad",
+        "OutFlash" => "OutQuad",
+        "InOutFlash" => "InOutQuad",
+        "Unset" => "OutQuad",
+        other => other,
+    };
+    if name == "Linear" {
+        return progress;
+    }
+    let elastic_phase = (1.0 / OVERSHOOT).asin();
+    let (shape, span, reverse, p) = if let Some(rest) = name.strip_prefix("InOut") {
+        let rev = progress >= 0.5;
+        let local = if rev {
+            (progress - 0.5) * 2.0
+        } else {
+            progress * 2.0
+        };
+        (rest, 0.5_f32, rev, local)
+    } else if let Some(rest) = name.strip_prefix("Out") {
+        (rest, 1.0_f32, true, progress)
+    } else if let Some(rest) = name.strip_prefix("In") {
+        (rest, 1.0_f32, false, progress)
+    } else {
+        return progress;
+    };
+    let fraction = if reverse { 1.0 - p } else { p };
+    let value = match shape {
+        "Sine" => 1.0 - (fraction * std::f32::consts::FRAC_PI_2).cos(),
+        "Quad" => fraction.powi(2),
+        "Cubic" => fraction.powi(3),
+        "Quart" => fraction.powi(4),
+        "Quint" => fraction.powi(5),
+        "Expo" => 2.0_f32.powf(10.0 * (fraction - 1.0)),
+        "Circ" => 1.0 - (1.0 - fraction * fraction).max(0.0).sqrt(),
+        "Elastic" => {
+            let period = if span == 1.0 { 0.3 } else { 0.45 };
+            if reverse {
+                let wave = (p * std::f32::consts::TAU / period - elastic_phase).sin();
+                return 1.0 + span * OVERSHOOT * 2.0_f32.powf(-10.0 * p) * wave;
+            }
+            let shifted = fraction - 1.0;
+            let wave = (shifted * std::f32::consts::TAU / period - elastic_phase).sin();
+            -OVERSHOOT * 2.0_f32.powf(10.0 * shifted) * wave
+        }
+        "Back" => {
+            let s = if span == 1.0 {
+                OVERSHOOT
+            } else {
+                1.525 * OVERSHOOT
+            };
+            fraction * fraction * ((s + 1.0) * fraction - s)
+        }
+        "Bounce" => 1.0 - bounce_out(1.0 - fraction),
+        _ => fraction,
+    };
+    if reverse {
+        1.0 - span * value
+    } else {
+        span * value
+    }
+}
+
+fn ease_curve_icon(name: impl Into<SharedString>, color: Hsla) -> Div {
+    let name: SharedString = name.into();
+    div()
+        .size(ui(14.0))
+        .flex_shrink_0()
+        .child(
+            canvas(
+                |_, _, _| (),
+                move |bounds, (), window, _| {
+                    let w = f32::from(bounds.size.width);
+                    let h = f32::from(bounds.size.height);
+                    if w <= 1.0 || h <= 1.0 {
+                        return;
+                    }
+                    let left = f32::from(bounds.left());
+                    let top = f32::from(bounds.top());
+                    let pad_x = (w * 0.1).max(1.0);
+                    let x0 = left + pad_x;
+                    let x1 = left + w - pad_x;
+                    let y_bot = top + h * 0.78;
+                    let y_top = top + h * 0.22;
+
+                    const SAMPLES: usize = 32;
+                    let mut curve = PathBuilder::stroke(px(1.35));
+                    for i in 0..=SAMPLES {
+                        let t = i as f32 / SAMPLES as f32;
+                        let v = ease_value(name.as_ref(), t).clamp(-0.35, 1.35);
+                        let pt = point(px(x0 + (x1 - x0) * t), px(y_bot - (y_bot - y_top) * v));
+                        if i == 0 {
+                            curve.move_to(pt);
+                        } else {
+                            curve.line_to(pt);
+                        }
+                    }
+                    path(window, curve, color);
+                },
+            )
+            .size_full(),
+        )
+}
+
 fn enum_option_row(
     id: SharedString,
     label: &'static str,
     selected: bool,
+    ease_curve: Option<&'static str>,
     click: impl Fn(&gpui::ClickEvent, &mut Window, &mut App) + 'static,
 ) -> Stateful<Div> {
-    div()
+    let mut row = div()
         .id(id)
         .flex()
         .items_center()
-        .justify_between()
+        .gap(ui(6.0))
         .h(ui(22.0))
         .px(ui(6.0))
         .rounded(ui(3.0))
@@ -2948,13 +3085,23 @@ fn enum_option_row(
         })
         .active(|s| s.bg(rgb(theme::PRESSED)))
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-        .on_click(click)
-        .child(
-            div()
-                .truncate()
-                .font_family(theme::MONO)
-                .text_size(ui(11.0))
-                .text_color(rgb(if selected { theme::BRIGHT } else { theme::TEXT }))
-                .child(label),
-        )
+        .on_click(click);
+    if let Some(ease) = ease_curve {
+        let color = if selected {
+            rgb(theme::BRIGHT).into()
+        } else {
+            tone(theme::BLUE_TEXT, 0.85)
+        };
+        row = row.child(ease_curve_icon(ease, color));
+    }
+    row.child(
+        div()
+            .flex_1()
+            .min_w_0()
+            .truncate()
+            .font_family(theme::MONO)
+            .text_size(ui(11.0))
+            .text_color(rgb(if selected { theme::BRIGHT } else { theme::TEXT }))
+            .child(label),
+    )
 }
