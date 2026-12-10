@@ -1,4 +1,5 @@
 mod angle;
+mod related_events;
 
 use std::{
     collections::{HashMap, HashSet},
@@ -7,14 +8,15 @@ use std::{
 
 use gpui::{
     App, Context, CursorStyle, Div, Entity, FontWeight, Hsla, MouseButton, MouseDownEvent,
-    PathBuilder, Pixels, Point, RenderImage, SharedString, Stateful, Subscription, Window, canvas,
-    deferred, div, point, prelude::*, px, rgb,
+    PathBuilder, Pixels, Point, RenderImage, ScrollHandle, SharedString, Stateful, Subscription,
+    Window, canvas, deferred, div, point, prelude::*, px, rgb,
 };
 use image::{Frame, RgbaImage};
 use serde_json::{Map, Value, json};
 
+use self::related_events::{RelatedAction, collect_related_actions};
 use super::{
-    Drag, EditTransition, Editor,
+    Drag, EditTransition, Editor, ViewportMode,
     text_field::{TextField, TextFieldEvent},
     view::{ButtonStyle, button},
 };
@@ -158,6 +160,7 @@ pub(super) struct TileInspectorState {
     _angle_blur_sub: Subscription,
     last_floor: Option<usize>,
     expanded: HashSet<usize>,
+    event_scroll: ScrollHandle,
     add_menu_open: bool,
     open_enum: Option<(usize, &'static str)>,
     param_fields: HashMap<ParamFieldKey, ParamFieldEntry>,
@@ -189,6 +192,7 @@ impl TileInspectorState {
             _angle_blur_sub: angle_blur_sub,
             last_floor: None,
             expanded: HashSet::new(),
+            event_scroll: ScrollHandle::new(),
             add_menu_open: false,
             open_enum: None,
             param_fields: HashMap::new(),
@@ -222,6 +226,7 @@ impl Editor {
         if self.tile_inspector.last_floor != current_floor {
             self.tile_inspector.last_floor = current_floor;
             self.tile_inspector.expanded.clear();
+            self.tile_inspector.event_scroll = ScrollHandle::new();
             self.tile_inspector.add_menu_open = false;
             self.tile_inspector.open_enum = None;
             self.tile_inspector.param_fields.clear();
@@ -965,6 +970,7 @@ impl Editor {
             .is_some_and(|angle| (angle - 999.0).abs() < 1e-6);
 
         let floor_actions = collect_floor_actions(&chart.source, floor);
+        let related = collect_related_actions(chart, floor);
 
         // 基础信息：砖号、角度（可编辑 + 中旋切换）、采音、乐器
         card = card
@@ -974,7 +980,7 @@ impl Editor {
             .child(static_meta("乐器", instrument, false));
 
         // 事件列表区域（可增删、可折叠编辑参数、自带图标事件显示图标）
-        card = card.child(self.events_section(&floor_actions, can_edit, cx));
+        card = card.child(self.events_section(&floor_actions, &related, can_edit, cx));
 
         // 底部添加地砖按钮
         card = card.child(
@@ -1079,10 +1085,11 @@ impl Editor {
     fn events_section(
         &self,
         floor_actions: &[FloorActionItem],
+        related: &[RelatedAction<'_>],
         can_edit: bool,
         cx: &mut Context<Self>,
     ) -> Div {
-        let count = floor_actions.len();
+        let count = floor_actions.len() + related.len();
         let add_open = self.tile_inspector.add_menu_open;
 
         let mut add_trigger = div().relative().child(
@@ -1171,21 +1178,113 @@ impl Editor {
             .gap(ui(6.0))
             .child(header);
 
-        if !floor_actions.is_empty() {
+        if count > 0 {
             let mut list = div()
                 .id("tile-events-list")
                 .flex()
                 .flex_col()
                 .gap(ui(4.0))
                 .max_h(ui(300.0))
-                .overflow_y_scroll();
+                .overflow_y_scroll()
+                .track_scroll(&self.tile_inspector.event_scroll);
             for item in floor_actions {
                 list = list.child(self.event_fold_card(item, can_edit, cx));
+            }
+            if !related.is_empty() {
+                list = list.child(
+                    div()
+                        .mt(ui(3.0))
+                        .text_size(ui(11.5))
+                        .text_color(rgb(theme::MUTED))
+                        .child("关联事件"),
+                );
+                for item in related {
+                    list = list.child(self.related_event_row(item, can_edit, cx));
+                }
             }
             section = section.child(list);
         }
 
         section
+    }
+
+    fn related_event_row(
+        &self,
+        item: &RelatedAction<'_>,
+        can_jump: bool,
+        cx: &mut Context<Self>,
+    ) -> Stateful<Div> {
+        let RelatedAction { floor, index, event_type } = *item;
+        div()
+            .id(("related-event", index))
+            .flex()
+            .flex_shrink_0()
+            .items_center()
+            .gap(ui(5.0))
+            .h(ui(26.0))
+            .px(ui(6.0))
+            .rounded(ui(4.0))
+            .border_1()
+            .border_color(rgb(theme::BORDER))
+            .bg(rgb(theme::WINDOW))
+            .when(can_jump, |row| {
+                row.tab_index(0)
+                    .cursor_pointer()
+                    .hover(|style| style.bg(rgb(theme::HOVER)))
+                    .on_click(cx.listener(move |editor, _, window, cx| {
+                        editor.jump_to_event(floor, index, window, cx);
+                    }))
+            })
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .text_size(ui(11.5))
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(rgb(theme::BRIGHT))
+                    .child(event_type.to_owned()),
+            )
+            .child(
+                div()
+                    .flex_shrink_0()
+                    .text_size(ui(10.5))
+                    .text_color(rgb(theme::BLUE_TEXT))
+                    .child(format!("第 {floor} 砖")),
+            )
+            .child(icon("chevron-right", 10.5, theme::MUTED))
+    }
+
+    fn jump_to_event(
+        &mut self,
+        floor: usize,
+        action_index: usize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.job.is_some() || self.playtest || self.is_reloading() {
+            return;
+        }
+        let Some(chart) = &self.chart else {
+            return;
+        };
+        let actions = collect_floor_actions(&chart.source, floor);
+        let Some((row, action)) = actions
+            .iter()
+            .enumerate()
+            .find(|(_, action)| action.action_index == action_index)
+        else {
+            return;
+        };
+        let expandable = !event_param_specs(&action.event_type).is_empty();
+        self.set_viewport_mode(ViewportMode::Chart, window, cx);
+        self.select_floor(floor, cx);
+        window.focus(&self.board_focus);
+        if expandable {
+            self.tile_inspector.expanded.insert(action_index);
+        }
+        self.tile_inspector.event_scroll.scroll_to_top_of_item(row);
+        cx.notify();
     }
 
     fn add_event_dropdown(&self, cx: &mut Context<Self>) -> gpui::Deferred {

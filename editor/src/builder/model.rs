@@ -1249,25 +1249,19 @@ pub fn tile_index(reference: &Value, floor: usize, last: usize) -> Result<usize,
     Ok((origin + offset).clamp(0, last as i64) as usize)
 }
 
-fn timed_range(
+pub(crate) fn track_range(
     action: &Value,
-    entries: &[f64],
-    beats: &[f64],
+    floor: usize,
     last: usize,
-) -> Result<(f64, f64, Vec<usize>), String> {
+) -> Result<(std::ops::RangeInclusive<usize>, usize), String> {
     let kind = action.get("event_type").and_then(Value::as_str).unwrap_or("");
-    let floor = action.get("floor").and_then(Value::as_u64).unwrap_or(0) as usize;
-    let start_default = Value::Array(vec![Value::from(0), Value::from("ThisTile")]);
-    let start = tile_index(
-        action.get("start_tile").unwrap_or(&start_default),
-        floor,
-        last,
-    )?;
-    let end = tile_index(
-        action.get("end_tile").unwrap_or(&start_default),
-        floor,
-        last,
-    )?;
+    let resolve = |key| {
+        action.get(key).map_or(Ok(floor.min(last)), |reference| {
+            tile_index(reference, floor, last)
+        })
+    };
+    let start = resolve("start_tile")?;
+    let end = resolve("end_tile")?;
     let (low, high) = if start <= end {
         (start, end)
     } else {
@@ -1277,6 +1271,18 @@ fn timed_range(
         None => 0usize,
         Some(v) => check_integer(v, &format!("{kind}.gap_length"), 0, None)? as usize,
     };
+    Ok((low..=high, gap + 1))
+}
+
+fn timed_range(
+    action: &Value,
+    entries: &[f64],
+    beats: &[f64],
+    last: usize,
+) -> Result<(f64, f64, Vec<usize>), String> {
+    let kind = action.get("event_type").and_then(Value::as_str).unwrap_or("");
+    let floor = action.get("floor").and_then(Value::as_u64).unwrap_or(0) as usize;
+    let (range, stride) = track_range(action, floor, last)?;
     let beat = beats[floor];
     let angle_offset = match action.get("angle_offset") {
         None => 0.0,
@@ -1287,8 +1293,7 @@ fn timed_range(
         None => 1.0,
         Some(v) => check_number(v, &format!("{kind}.duration"), Some(0.0))?,
     } * beat;
-    let tiles: Vec<usize> = (low..=high).step_by(gap + 1).collect();
-    Ok((at, duration, tiles))
+    Ok((at, duration, range.step_by(stride).collect()))
 }
 
 pub fn parse_rgba(color: &Value, field: &str) -> Result<[i64; 4], String> {
