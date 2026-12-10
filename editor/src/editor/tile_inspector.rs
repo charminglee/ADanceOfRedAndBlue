@@ -1,3 +1,5 @@
+mod angle;
+
 use std::{
     collections::{HashMap, HashSet},
     sync::Arc,
@@ -228,7 +230,7 @@ impl Editor {
             .chart
             .as_ref()
             .and_then(|chart| chart.angle_at(self.selected))
-            .map(format_number)
+            .map(|value| value.to_string())
             .unwrap_or_default();
         self.tile_inspector
             .angle_field
@@ -293,14 +295,10 @@ impl Editor {
             return;
         };
         let raw = self.tile_inspector.angle_field.read(cx).text().trim().to_owned();
-        let Ok(angle) = raw.parse::<f64>() else {
+        let Some(angle) = angle::parse_tile_angle(&raw) else {
             self.sync_tile_inspector(cx);
             return;
         };
-        if !angle.is_finite() {
-            self.sync_tile_inspector(cx);
-            return;
-        }
         let Some(source) = chart.set_angle(self.selected, angle) else {
             self.sync_tile_inspector(cx);
             return;
