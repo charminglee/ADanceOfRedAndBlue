@@ -1,5 +1,5 @@
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, HashSet},
     fs,
     path::{Path, PathBuf},
     sync::Arc,
@@ -7,6 +7,12 @@ use std::{
 
 use serde::Deserialize;
 use serde_json::{Value, json};
+
+#[derive(Clone, Debug)]
+pub struct TileSnapshot {
+    pub angle: f64,
+    pub actions: Vec<Value>,
+}
 
 #[derive(Deserialize)]
 pub struct Step {
@@ -189,6 +195,288 @@ impl Chart {
             .push(json!(direction));
         source.as_object_mut().unwrap().remove("pathData");
         source
+    }
+
+    pub fn snapshot_tile(&self, floor: usize) -> Option<TileSnapshot> {
+        let angle = self.angle_at(floor)?;
+        let actions = self
+            .source
+            .get("actions")
+            .and_then(Value::as_array)
+            .map(|items| {
+                items
+                    .iter()
+                    .filter(|action| {
+                        action
+                            .get("floor")
+                            .and_then(Value::as_u64)
+                            .is_some_and(|f| f as usize == floor)
+                    })
+                    .cloned()
+                    .collect()
+            })
+            .unwrap_or_default();
+        Some(TileSnapshot { angle, actions })
+    }
+
+    pub fn insert_tiles_at(&self, insert_at: usize, tiles: &[TileSnapshot]) -> Option<Value> {
+        if tiles.is_empty() {
+            return None;
+        }
+        let key = angle_key(&self.source);
+        let mut source = self.source.clone();
+        let angles = source.get_mut(key)?.as_array_mut()?;
+        let old_len = angles.len();
+        let insert_at = insert_at.min(old_len);
+        let delta = tiles.len();
+        let inserted: Vec<Value> = tiles.iter().map(|t| format_angle_json(t.angle)).collect();
+        angles.splice(insert_at..insert_at, inserted);
+
+        if insert_at < old_len {
+            shift_references_for_insert(&mut source, insert_at, delta);
+        }
+
+        let has_actions = tiles.iter().any(|t| !t.actions.is_empty());
+        if has_actions {
+            let root = source.as_object_mut()?;
+            let actions = root
+                .entry("actions".to_owned())
+                .or_insert_with(|| Value::Array(Vec::new()))
+                .as_array_mut()?;
+            for (offset, tile) in tiles.iter().enumerate() {
+                let target_floor = insert_at + offset;
+                for action in &tile.actions {
+                    let mut cloned = action.clone();
+                    if let Some(map) = cloned.as_object_mut() {
+                        map.insert("floor".into(), json!(target_floor));
+                    }
+                    actions.push(cloned);
+                }
+            }
+        }
+        if let Some(root) = source.as_object_mut() {
+            root.remove("pathData");
+        }
+        Some(source)
+    }
+
+    pub fn apply_tile_properties(&self, floors: &[usize], props: &TileSnapshot) -> Option<Value> {
+        let key = angle_key(&self.source);
+        let len = self.source.get(key)?.as_array()?.len();
+        let mut targets: Vec<usize> = floors.iter().copied().filter(|&f| f < len).collect();
+        targets.sort_unstable();
+        targets.dedup();
+        if targets.is_empty() {
+            return None;
+        }
+        let target_set: HashSet<usize> = targets.iter().copied().collect();
+        let angle_val = format_angle_json(props.angle);
+
+        let mut source = self.source.clone();
+        {
+            let angles = source.get_mut(key)?.as_array_mut()?;
+            for &floor in &targets {
+                angles[floor] = angle_val.clone();
+            }
+        }
+        if let Some(tiles) = source.get_mut("tiles").and_then(Value::as_array_mut) {
+            for (index, tile) in tiles.iter_mut().enumerate() {
+                let floor = tile["floor"].as_u64().unwrap_or(index as u64) as usize;
+                if target_set.contains(&floor)
+                    && let Some(map) = tile.as_object_mut()
+                    && map.contains_key("angle")
+                {
+                    map.insert("angle".into(), angle_val.clone());
+                }
+            }
+        }
+        {
+            let root = source.as_object_mut()?;
+            let actions = root
+                .entry("actions".to_owned())
+                .or_insert_with(|| Value::Array(Vec::new()))
+                .as_array_mut()?;
+            actions.retain(|action| {
+                action
+                    .get("floor")
+                    .and_then(Value::as_u64)
+                    .is_none_or(|f| !target_set.contains(&(f as usize)))
+            });
+            for &floor in &targets {
+                for action in &props.actions {
+                    let mut cloned = action.clone();
+                    if let Some(map) = cloned.as_object_mut() {
+                        map.insert("floor".into(), json!(floor));
+                    }
+                    actions.push(cloned);
+                }
+            }
+            root.remove("pathData");
+        }
+        Some(source)
+    }
+
+    pub fn delete_tiles_set(&self, floors: &[usize]) -> Option<Value> {
+        let key = angle_key(&self.source);
+        let old_len = self.source.get(key)?.as_array()?.len();
+        let remove_set: HashSet<usize> = floors.iter().copied().filter(|&f| f < old_len).collect();
+        if remove_set.is_empty() || remove_set.len() >= old_len {
+            return None;
+        }
+        let mut source = self.source.clone();
+        {
+            let angles = source.get_mut(key)?.as_array_mut()?;
+            let mut idx = 0usize;
+            angles.retain(|_| {
+                let keep = !remove_set.contains(&idx);
+                idx += 1;
+                keep
+            });
+        }
+        let mut removed_before = Vec::with_capacity(old_len + 1);
+        let mut count = 0usize;
+        for f in 0..old_len {
+            removed_before.push(count);
+            if remove_set.contains(&f) {
+                count += 1;
+            }
+        }
+        removed_before.push(count);
+        let remap_floor = |floor: usize| -> Option<usize> {
+            if remove_set.contains(&floor) {
+                None
+            } else {
+                let shifted = removed_before
+                    .get(floor)
+                    .copied()
+                    .unwrap_or(count);
+                Some(floor.saturating_sub(shifted))
+            }
+        };
+        let remap_start_ref = |offset: i64| -> i64 {
+            if offset < 0 {
+                return offset;
+            }
+            let idx = (offset as usize).min(old_len);
+            (offset - removed_before[idx] as i64).max(0)
+        };
+
+        if let Some(actions) = source.get_mut("actions").and_then(Value::as_array_mut) {
+            let mut kept = Vec::with_capacity(actions.len());
+            for mut action in actions.drain(..) {
+                let Some(map) = action.as_object_mut() else {
+                    kept.push(action);
+                    continue;
+                };
+                let Some(floor) = map.get("floor").and_then(Value::as_u64).map(|f| f as usize) else {
+                    kept.push(action);
+                    continue;
+                };
+                let Some(new_floor) = remap_floor(floor) else {
+                    continue;
+                };
+                map.insert("floor".into(), json!(new_floor));
+                for ref_key in ["start_tile", "end_tile", "relative_to", "target_tile"] {
+                    if let Some(arr) = map.get_mut(ref_key).and_then(Value::as_array_mut)
+                        && arr.len() == 2
+                        && arr[1].as_str() == Some("Start")
+                        && let Some(offset) = arr[0].as_i64()
+                    {
+                        arr[0] = json!(remap_start_ref(offset));
+                    }
+                }
+                kept.push(action);
+            }
+            *actions = kept;
+        }
+        if let Some(sections) = source.get_mut("sections").and_then(Value::as_array_mut) {
+            let mut kept = Vec::with_capacity(sections.len());
+            for mut marker in sections.drain(..) {
+                let Some(floor) = marker.get("floor").and_then(Value::as_u64).map(|f| f as usize)
+                else {
+                    continue;
+                };
+                let Some(new_floor) = remap_floor(floor) else {
+                    continue;
+                };
+                if let Some(obj) = marker.as_object_mut() {
+                    obj.insert("floor".into(), json!(new_floor));
+                }
+                kept.push(marker);
+            }
+            *sections = kept;
+        }
+        if let Some(tiles) = source.get_mut("tiles").and_then(Value::as_array_mut) {
+            let mut kept = Vec::with_capacity(tiles.len());
+            for (index, mut tile) in tiles.drain(..).enumerate() {
+                let floor = tile["floor"].as_u64().unwrap_or(index as u64) as usize;
+                let Some(new_floor) = remap_floor(floor) else {
+                    continue;
+                };
+                if let Some(obj) = tile.as_object_mut() {
+                    obj.insert("floor".into(), json!(new_floor));
+                }
+                kept.push(tile);
+            }
+            *tiles = kept;
+        }
+        if let Some(root) = source.as_object_mut() {
+            root.remove("pathData");
+        }
+        Some(source)
+    }
+}
+
+fn format_angle_json(angle: f64) -> Value {
+    if (angle - angle.round()).abs() < 1e-9 && angle.abs() < 1e12 {
+        json!(angle.round() as i64)
+    } else {
+        json!(angle)
+    }
+}
+
+fn shift_references_for_insert(source: &mut Value, insert_at: usize, delta: usize) {
+    if let Some(actions) = source.get_mut("actions").and_then(Value::as_array_mut) {
+        for action in actions.iter_mut() {
+            let Some(map) = action.as_object_mut() else {
+                continue;
+            };
+            if let Some(floor) = map.get("floor").and_then(Value::as_u64).map(|f| f as usize)
+                && floor >= insert_at
+            {
+                map.insert("floor".into(), json!(floor + delta));
+            }
+            for ref_key in ["start_tile", "end_tile", "relative_to", "target_tile"] {
+                if let Some(arr) = map.get_mut(ref_key).and_then(Value::as_array_mut)
+                    && arr.len() == 2
+                    && arr[1].as_str() == Some("Start")
+                    && let Some(offset) = arr[0].as_i64()
+                    && offset >= insert_at as i64
+                {
+                    arr[0] = json!(offset + delta as i64);
+                }
+            }
+        }
+    }
+    if let Some(sections) = source.get_mut("sections").and_then(Value::as_array_mut) {
+        for marker in sections.iter_mut() {
+            if let Some(floor) = marker.get("floor").and_then(Value::as_u64).map(|f| f as usize)
+                && floor >= insert_at
+                && let Some(obj) = marker.as_object_mut()
+            {
+                obj.insert("floor".into(), json!(floor + delta));
+            }
+        }
+    }
+    if let Some(tiles) = source.get_mut("tiles").and_then(Value::as_array_mut) {
+        for (index, tile) in tiles.iter_mut().enumerate() {
+            let floor = tile["floor"].as_u64().unwrap_or(index as u64) as usize;
+            if floor >= insert_at
+                && let Some(obj) = tile.as_object_mut()
+            {
+                obj.insert("floor".into(), json!(floor + delta));
+            }
+        }
     }
 }
 

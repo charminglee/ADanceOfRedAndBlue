@@ -1,5 +1,6 @@
 use std::{
     cell::{Cell, RefCell},
+    collections::BTreeSet,
     path::{Path, PathBuf},
     rc::Rc,
     sync::Arc,
@@ -8,15 +9,15 @@ use std::{
 
 use gpui::{
     App, AppContext, Bounds, ClipboardItem, Context, Entity, FocusHandle, KeyDownEvent, KeyUpEvent,
-    MouseMoveEvent, MouseUpEvent, PathPromptOptions, Pixels, Point, PromptButton, PromptLevel,
-    SharedString, Size, Subscription, Window, px,
+    MouseButton, MouseMoveEvent, MouseUpEvent, PathPromptOptions, Pixels, Point, PromptButton,
+    PromptLevel, SharedString, Size, Subscription, Window, point, px, size,
 };
 use serde_json::Value;
 
 use crate::{
     audio::{Playback, Track},
     board::{self, Camera, DIRECTIONS},
-    chart::{self, Chart},
+    chart::{self, Chart, TileSnapshot},
     convert,
     project::{AdrbProject, EmbeddedAudio, EmbeddedCover, ProjectMetadata},
     timeline::TimelineView,
@@ -160,12 +161,25 @@ enum Drag {
         last: Point<Pixels>,
         moved: bool,
     },
+    BoxSelect {
+        origin: Point<Pixels>,
+        current: Point<Pixels>,
+        moved: bool,
+        additive: bool,
+        range: bool,
+    },
     Scrub(Surface),
     Resize {
         split: Split,
         origin: Point<Pixels>,
         initial: f32,
     },
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct TrackContextMenu {
+    pub(super) position: Point<Pixels>,
+    pub(super) target_floor: usize,
 }
 
 enum FileAction {
@@ -255,6 +269,13 @@ pub struct Editor {
     tile_inspector: tile_inspector::TileInspectorState,
     preview: BoardPreview,
     selected: usize,
+    selected_floors: BTreeSet<usize>,
+    selection_anchor: Option<usize>,
+    pending_selection: Option<(usize, BTreeSet<usize>)>,
+    tile_clipboard: Option<Vec<TileSnapshot>>,
+    tile_props_clipboard: Option<TileSnapshot>,
+    track_menu: Option<TrackContextMenu>,
+    started_at: Instant,
     show_wheel: bool,
     show_tile_numbers: bool,
     show_perf: bool,
@@ -411,6 +432,13 @@ impl Editor {
             tile_inspector,
             preview: BoardPreview::new(window, cx),
             selected: 0,
+            selected_floors: BTreeSet::new(),
+            selection_anchor: None,
+            pending_selection: None,
+            tile_clipboard: None,
+            tile_props_clipboard: None,
+            track_menu: None,
+            started_at: Instant::now(),
             show_wheel: false,
             show_tile_numbers: false,
             show_perf: false,
@@ -1406,6 +1434,10 @@ impl Editor {
         self.last_frame = None;
         self.playtest = false;
         self.selected = 0;
+        self.selected_floors.clear();
+        self.selection_anchor = None;
+        self.pending_selection = None;
+        self.track_menu = None;
         self.show_wheel = !loaded.saved && loaded.chart.steps.len() <= 1;
         self.preview_camera = loaded.saved || loaded.chart.steps.len() > 1;
         self.metadata_form = None;
@@ -2220,6 +2252,10 @@ impl Editor {
             return;
         };
         self.selected = floor;
+        self.selected_floors.clear();
+        self.selected_floors.insert(floor);
+        self.selection_anchor = Some(floor);
+        self.track_menu = None;
         self.sync_tile_inspector(cx);
         if !self.playing {
             self.sync_free_camera();
@@ -2232,6 +2268,7 @@ impl Editor {
     }
 
     fn select_current_floor(&mut self, cx: &mut Context<Self>) {
+        self.track_menu = None;
         if self.chart.is_some() && self.show_wheel && !self.playing {
             self.jump(self.selected, cx);
             self.show_wheel = true;
@@ -2243,6 +2280,9 @@ impl Editor {
         }) else {
             return;
         };
+        self.selected_floors.clear();
+        self.selected_floors.insert(floor);
+        self.selection_anchor = Some(floor);
         self.jump(floor, cx);
         if !self.playing {
             self.sync_free_camera();
@@ -2250,6 +2290,210 @@ impl Editor {
             self.show_wheel = true;
             cx.notify();
         }
+    }
+
+    pub(super) fn close_track_menu(&mut self, cx: &mut Context<Self>) {
+        if self.track_menu.take().is_some() {
+            cx.notify();
+        }
+    }
+
+    pub(super) fn selection_box_bounds(&self) -> Option<Bounds<Pixels>> {
+        let Some(Drag::BoxSelect {
+            origin,
+            current,
+            moved: true,
+            ..
+        }) = self.drag
+        else {
+            return None;
+        };
+        Some(normalized_rect(origin, current))
+    }
+
+    fn pick_tile_at(&self, bounds: Bounds<Pixels>, position: Point<Pixels>) -> Option<usize> {
+        let chart = self.chart.as_ref()?;
+        if !bounds.contains(&position) {
+            return None;
+        }
+        if self.preview_camera
+            && let Some(view) = self.preview.camera
+        {
+            board::pick_view(view, &chart.steps, bounds, position)
+        } else {
+            self.camera.pick(&chart.steps, bounds, position)
+        }
+    }
+
+    fn context_targets(&self) -> Vec<usize> {
+        if !self.selected_floors.is_empty() {
+            return self.selected_floors.iter().copied().collect();
+        }
+        if let Some(menu) = self.track_menu {
+            return vec![menu.target_floor];
+        }
+        if self.chart.is_some() {
+            return vec![self.selected];
+        }
+        Vec::new()
+    }
+
+    pub(super) fn can_copy_tile_properties(&self) -> bool {
+        self.chart.is_some() && !self.playtest && self.selected_floors.len() <= 1
+    }
+
+    pub(super) fn has_tile_clipboard(&self) -> bool {
+        self.tile_clipboard.as_ref().is_some_and(|v| !v.is_empty())
+    }
+
+    pub(super) fn has_tile_props_clipboard(&self) -> bool {
+        self.tile_props_clipboard.is_some()
+    }
+
+    pub(super) fn can_delete_selected_tiles(&self) -> bool {
+        let Some(chart) = &self.chart else {
+            return false;
+        };
+        if self.playtest || self.job.is_some() {
+            return false;
+        }
+        let targets = self.context_targets();
+        !targets.is_empty() && targets.len() < chart.steps.len()
+    }
+
+    pub(super) fn copy_selected_tiles(&mut self, cx: &mut Context<Self>) {
+        let Some(chart) = &self.chart else {
+            return;
+        };
+        let targets = self.context_targets();
+        let snapshots: Vec<TileSnapshot> = targets
+            .into_iter()
+            .filter_map(|floor| chart.snapshot_tile(floor))
+            .collect();
+        if !snapshots.is_empty() {
+            self.tile_clipboard = Some(snapshots);
+        }
+        self.track_menu = None;
+        cx.notify();
+    }
+
+    pub(super) fn copy_selected_tile_properties(&mut self, cx: &mut Context<Self>) {
+        if !self.can_copy_tile_properties() {
+            return;
+        }
+        let Some(chart) = &self.chart else {
+            return;
+        };
+        let floor = self
+            .selected_floors
+            .iter()
+            .next()
+            .copied()
+            .or_else(|| self.track_menu.map(|m| m.target_floor))
+            .unwrap_or(self.selected);
+        if let Some(snapshot) = chart.snapshot_tile(floor) {
+            self.tile_props_clipboard = Some(snapshot);
+        }
+        self.track_menu = None;
+        cx.notify();
+    }
+
+    pub(super) fn paste_tiles_after(&mut self, cx: &mut Context<Self>) {
+        if self.job.is_some() || self.playtest {
+            return;
+        }
+        let Some(tiles) = self.tile_clipboard.clone().filter(|v| !v.is_empty()) else {
+            return;
+        };
+        let anchor = self
+            .selected_floors
+            .iter()
+            .next_back()
+            .copied()
+            .or_else(|| self.track_menu.map(|m| m.target_floor))
+            .unwrap_or(self.selected);
+        let insert_at = anchor + 1;
+        let count = tiles.len();
+        let Some(source) = self
+            .chart
+            .as_ref()
+            .and_then(|chart| chart.insert_tiles_at(insert_at, &tiles))
+        else {
+            return;
+        };
+        let new_selection: BTreeSet<usize> = (insert_at..insert_at + count).collect();
+        self.pending_selection = Some((insert_at, new_selection));
+        self.track_menu = None;
+        self.apply_chart(source, EditTransition::Edit { jump: None }, cx);
+    }
+
+    pub(super) fn paste_tile_properties(&mut self, cx: &mut Context<Self>) {
+        if self.job.is_some() || self.playtest {
+            return;
+        }
+        let Some(props) = self.tile_props_clipboard.clone() else {
+            return;
+        };
+        let targets = self.context_targets();
+        let Some(source) = self
+            .chart
+            .as_ref()
+            .and_then(|chart| chart.apply_tile_properties(&targets, &props))
+        else {
+            return;
+        };
+        self.track_menu = None;
+        self.apply_chart(source, EditTransition::Edit { jump: None }, cx);
+    }
+
+    pub(super) fn insert_tile_after(&mut self, cx: &mut Context<Self>) {
+        if self.job.is_some() || self.playtest {
+            return;
+        }
+        let anchor = self
+            .selected_floors
+            .iter()
+            .next_back()
+            .copied()
+            .or_else(|| self.track_menu.map(|m| m.target_floor))
+            .unwrap_or(self.selected);
+        let insert_at = anchor + 1;
+        let Some(source) = self.chart.as_ref().and_then(|chart| {
+            let angle = chart
+                .angle_at(anchor)
+                .filter(|a| (*a - 999.0).abs() > 1e-6)
+                .unwrap_or_else(|| chart.steps[anchor.min(chart.steps.len() - 1)].direction);
+            chart.insert_tiles_at(
+                insert_at,
+                &[TileSnapshot {
+                    angle,
+                    actions: Vec::new(),
+                }],
+            )
+        }) else {
+            return;
+        };
+        self.pending_selection = Some((insert_at, BTreeSet::from([insert_at])));
+        self.track_menu = None;
+        self.apply_chart(source, EditTransition::Edit { jump: None }, cx);
+    }
+
+    pub(super) fn delete_selected_tiles(&mut self, cx: &mut Context<Self>) {
+        if !self.can_delete_selected_tiles() {
+            return;
+        }
+        let targets = self.context_targets();
+        let next_focus = targets.first().copied().unwrap_or(0);
+        let Some(source) = self
+            .chart
+            .as_ref()
+            .and_then(|chart| chart.delete_tiles_set(&targets))
+        else {
+            return;
+        };
+        self.pending_selection = Some((next_focus, BTreeSet::from([next_focus])));
+        self.track_menu = None;
+        self.apply_chart(source, EditTransition::Edit { jump: None }, cx);
     }
 
     fn edit_direction(&mut self, angle: u16, cx: &mut Context<Self>) {
@@ -2336,28 +2580,45 @@ impl Editor {
                         editor.clear_message();
                         editor.replace_preview_chart(None, cx);
                         editor.sync_tile_inspector(cx);
-                        match transition {
-                            EditTransition::Edit { jump: Some(floor) } => {
-                                let chart = editor.chart.as_ref().unwrap();
-                                editor.selected = floor.min(chart.steps.len() - 1);
-                                editor.camera.center = chart.steps[editor.selected].center;
-                                editor.time = editor.time.min(editor.duration());
-                                editor.show_wheel = true;
+                        let max_floor = editor.chart.as_ref().unwrap().steps.len() - 1;
+                        if let Some((primary, floors)) = editor.pending_selection.take() {
+                            editor.selected = primary.min(max_floor);
+                            editor.selected_floors =
+                                floors.into_iter().map(|f| f.min(max_floor)).collect();
+                            editor.selection_anchor = Some(editor.selected);
+                            editor.time = editor.time.min(editor.duration());
+                            if !editor.playing {
+                                editor.show_wheel = editor.selected_floors.len() == 1;
+                            } else {
+                                editor.show_wheel = false;
                             }
-                            EditTransition::Edit { jump: None } => {
-                                let chart = editor.chart.as_ref().unwrap();
-                                editor.selected = editor.selected.min(chart.steps.len() - 1);
-                                editor.time = editor.time.min(editor.duration());
-                            }
-                            EditTransition::Undo | EditTransition::Redo => {
-                                let chart = editor.chart.as_ref().unwrap();
-                                let target = restored.unwrap_or(editor.selected);
-                                editor.selected = target.min(chart.steps.len() - 1);
-                                editor.time = editor.time.min(editor.duration());
-                                if !editor.playing {
+                        } else {
+                            match transition {
+                                EditTransition::Edit { jump: Some(floor) } => {
+                                    let chart = editor.chart.as_ref().unwrap();
+                                    editor.selected = floor.min(max_floor);
+                                    editor.selected_floors = BTreeSet::from([editor.selected]);
+                                    editor.selection_anchor = Some(editor.selected);
                                     editor.camera.center = chart.steps[editor.selected].center;
-                                } else {
-                                    editor.sync_audio();
+                                    editor.time = editor.time.min(editor.duration());
+                                    editor.show_wheel = true;
+                                }
+                                EditTransition::Edit { jump: None } => {
+                                    editor.selected = editor.selected.min(max_floor);
+                                    editor.selected_floors.retain(|&f| f <= max_floor);
+                                    editor.time = editor.time.min(editor.duration());
+                                }
+                                EditTransition::Undo | EditTransition::Redo => {
+                                    let chart = editor.chart.as_ref().unwrap();
+                                    let target = restored.unwrap_or(editor.selected);
+                                    editor.selected = target.min(max_floor);
+                                    editor.selected_floors.retain(|&f| f <= max_floor);
+                                    editor.time = editor.time.min(editor.duration());
+                                    if !editor.playing {
+                                        editor.camera.center = chart.steps[editor.selected].center;
+                                    } else {
+                                        editor.sync_audio();
+                                    }
                                 }
                             }
                         }
@@ -2503,6 +2764,12 @@ impl Editor {
             }
             return;
         }
+        if !modifiers.modified() && key == "escape" && self.track_menu.take().is_some() {
+            window.prevent_default();
+            cx.stop_propagation();
+            cx.notify();
+            return;
+        }
         if !modifiers.modified() && key == "escape" && self.close_tile_inspector_popups(cx) {
             window.prevent_default();
             cx.stop_propagation();
@@ -2541,6 +2808,17 @@ impl Editor {
                 "z" if modifiers.shift => self.redo(cx),
                 "z" => self.undo(cx),
                 "y" if !modifiers.shift => self.redo(cx),
+                "c" if !event.is_held && modifiers.shift && !self.playtest => {
+                    self.copy_selected_tile_properties(cx)
+                }
+                "c" if !event.is_held && !self.playtest => self.copy_selected_tiles(cx),
+                "v" if !event.is_held && modifiers.shift && !self.playtest => {
+                    self.paste_tile_properties(cx)
+                }
+                "v" if !event.is_held && !self.playtest => self.paste_tiles_after(cx),
+                "i" if !event.is_held && !modifiers.shift && !self.playtest => {
+                    self.insert_tile_after(cx)
+                }
                 _ => return,
             }
         } else if !modifiers.alt {
@@ -2606,6 +2884,16 @@ impl Editor {
                 "v" if !modifiers.modified() => {
                     if !event.is_held {
                         self.toggle_preview_camera(cx);
+                    }
+                }
+                "insert" if !modifiers.modified() => {
+                    if !event.is_held {
+                        self.insert_tile_after(cx);
+                    }
+                }
+                "delete" | "backspace" if !modifiers.modified() => {
+                    if !event.is_held {
+                        self.delete_selected_tiles(cx);
                     }
                 }
                 _ => {
@@ -2747,14 +3035,23 @@ impl Editor {
             self.wave_hover = hover;
             cx.notify();
         }
-        if !event.dragging() {
+        let expected_button = match &self.drag {
+            Some(Drag::Pan { .. }) => Some(MouseButton::Right),
+            Some(Drag::BoxSelect { .. } | Drag::Scrub(_) | Drag::Resize { .. }) => {
+                Some(MouseButton::Left)
+            }
+            None => None,
+        };
+        if expected_button.is_some() && event.pressed_button != expected_button {
             match self.drag.take() {
                 Some(Drag::Scrub(_)) => {
                     self.sync_audio();
                     cx.notify();
                 }
-                Some(Drag::Resize { .. }) => cx.notify(),
-                _ => (),
+                Some(Drag::Resize { .. } | Drag::BoxSelect { .. } | Drag::Pan { .. }) => {
+                    cx.notify()
+                }
+                None => (),
             }
             return;
         }
@@ -2786,6 +3083,20 @@ impl Editor {
                     }
                 }
             }
+            Some(Drag::BoxSelect {
+                origin,
+                current,
+                moved,
+                ..
+            }) => {
+                *current = event.position;
+                let offset = event.position - *origin;
+                let moved_now = offset.x.abs() + offset.y.abs() > px(4.0);
+                *moved |= moved_now;
+                if *moved {
+                    cx.notify();
+                }
+            }
             Some(Drag::Scrub(surface)) => {
                 let surface = *surface;
                 self.scrub(surface, event.position, cx);
@@ -2814,41 +3125,141 @@ impl Editor {
             return;
         }
         match self.drag.take() {
-            Some(Drag::Pan { moved: false, .. }) if !self.playtest => {
+            Some(Drag::BoxSelect {
+                origin,
+                current,
+                moved,
+                additive,
+                range,
+            }) if event.button == MouseButton::Left && !self.playtest => {
                 let bounds = self.areas[Surface::Board as usize].get();
-                let picked = self.chart.as_ref().and_then(|chart| {
-                    bounds.contains(&event.position).then(|| {
-                        if self.preview_camera
-                            && let Some(view) = self.preview.camera
-                        {
-                            board::pick_view(view, &chart.steps, bounds, event.position)
-                        } else {
-                            self.camera.pick(&chart.steps, bounds, event.position)
-                        }
-                    })?
-                });
-                if let Some(floor) = picked {
-                    self.selected = floor;
-                    self.sync_tile_inspector(cx);
-                    if !self.playing {
+                if moved {
+                    let rect = normalized_rect(origin, current);
+                    let picked = self
+                        .chart
+                        .as_ref()
+                        .map(|chart| {
+                            let view = self.preview_camera.then_some(self.preview.camera).flatten();
+                            board::pick_in_rect(&chart.steps, bounds, self.camera, view, rect)
+                        })
+                        .unwrap_or_default();
+                    if !additive {
+                        self.selected_floors.clear();
+                    }
+                    for floor in &picked {
+                        self.selected_floors.insert(*floor);
+                    }
+                    if let Some(&first) = picked.first() {
+                        self.selected = first;
+                        self.selection_anchor = Some(first);
+                        self.sync_tile_inspector(cx);
+                    }
+                    if !self.playing && self.selected_floors.len() == 1 {
                         self.sync_free_camera();
                         self.show_wheel = true;
                     } else {
                         self.show_wheel = false;
                     }
                 } else {
-                    self.show_wheel = false;
+                    let picked = self.pick_tile_at(bounds, event.position);
+                    if let Some(floor) = picked {
+                        if range {
+                            let anchor = self.selection_anchor.unwrap_or(self.selected);
+                            let (lo, hi) = if anchor <= floor {
+                                (anchor, floor)
+                            } else {
+                                (floor, anchor)
+                            };
+                            if !additive {
+                                self.selected_floors.clear();
+                            }
+                            for f in lo..=hi {
+                                self.selected_floors.insert(f);
+                            }
+                            self.selected = floor;
+                        } else if additive {
+                            if self.selected_floors.contains(&floor) {
+                                self.selected_floors.remove(&floor);
+                                if self.selected == floor
+                                    && let Some(&fallback) = self.selected_floors.iter().next_back()
+                                {
+                                    self.selected = fallback;
+                                }
+                            } else {
+                                self.selected_floors.insert(floor);
+                                self.selected = floor;
+                                self.selection_anchor = Some(floor);
+                            }
+                        } else {
+                            self.selected_floors.clear();
+                            self.selected_floors.insert(floor);
+                            self.selected = floor;
+                            self.selection_anchor = Some(floor);
+                        }
+                        self.sync_tile_inspector(cx);
+                        if !self.playing && self.selected_floors.len() == 1 {
+                            self.sync_free_camera();
+                            self.show_wheel = true;
+                        } else {
+                            self.show_wheel = false;
+                        }
+                    } else if !additive {
+                        self.selected_floors.clear();
+                        self.show_wheel = false;
+                    }
                 }
             }
-            Some(Drag::Scrub(surface)) => {
+            Some(Drag::Pan { moved: false, .. })
+                if event.button == MouseButton::Right && !self.playtest =>
+            {
+                let bounds = self.areas[Surface::Board as usize].get();
+                if let Some(floor) = self.pick_tile_at(bounds, event.position) {
+                    if !self.selected_floors.contains(&floor) {
+                        self.selected_floors.clear();
+                        self.selected_floors.insert(floor);
+                        self.selected = floor;
+                        self.selection_anchor = Some(floor);
+                        self.sync_tile_inspector(cx);
+                    }
+                    self.show_wheel = false;
+                    self.track_menu = Some(TrackContextMenu {
+                        position: event.position,
+                        target_floor: floor,
+                    });
+                } else {
+                    self.track_menu = None;
+                }
+            }
+            Some(Drag::Scrub(surface)) if event.button == MouseButton::Left => {
                 self.scrub(surface, event.position, cx);
                 self.sync_audio();
             }
+            Some(other) => {
+                // 其他按键抬起时，若不是匹配当前拖拽类型的按键，恢复拖拽状态
+                let mismatched = matches!(
+                    (&other, event.button),
+                    (Drag::BoxSelect { .. }, MouseButton::Right)
+                        | (Drag::Pan { .. }, MouseButton::Left)
+                        | (Drag::Scrub(_), MouseButton::Right)
+                        | (Drag::Resize { .. }, MouseButton::Right)
+                );
+                if mismatched {
+                    self.drag = Some(other);
+                    return;
+                }
+            }
             None => return,
-            _ => (),
         }
         cx.notify();
     }
+}
+
+fn normalized_rect(a: Point<Pixels>, b: Point<Pixels>) -> Bounds<Pixels> {
+    let left = a.x.min(b.x);
+    let top = a.y.min(b.y);
+    let right = a.x.max(b.x);
+    let bottom = a.y.max(b.y);
+    Bounds::new(point(left, top), size(right - left, bottom - top))
 }
 
 fn load_tracks_for_audio(song: PathBuf) -> (Vec<Track>, Option<String>, Option<PathBuf>) {

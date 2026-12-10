@@ -165,6 +165,14 @@ impl AssetSource for Icons {
                 true,
                 r#"<path d="M11.4 2.6a1.4 1.4 0 0 1 2 2L6 12l-3 .8.8-3 7.6-7.2Z"/>"#,
             ),
+            "copy" => (
+                true,
+                r#"<rect x="5.5" y="5.5" width="7.5" height="7.5" rx="1.2"/><path d="M3 10.5V3.8A1.3 1.3 0 0 1 4.3 2.5H11"/>"#,
+            ),
+            "clipboard" => (
+                true,
+                r#"<rect x="3.5" y="3.5" width="9" height="10.5" rx="1.2"/><path d="M6 2.5h4a.8.8 0 0 1 .8.8v1.2H5.2V3.3a.8.8 0 0 1 .8-.8Z"/>"#,
+            ),
             "trash" => (
                 true,
                 r#"<path d="M2.8 4.4h10.4M6 4.4V3a.8.8 0 0 1 .8-.8h2.4a.8.8 0 0 1 .8.8v1.4M4.4 4.4l.6 8.6a1 1 0 0 0 1 .9h4a1 1 0 0 0 1-.9l.6-8.6"/>"#,

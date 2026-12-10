@@ -63,11 +63,21 @@ impl Render for Editor {
                 MouseButton::Left,
                 cx.listener(|editor, _, _, cx| {
                     editor.close_tile_inspector_popups(cx);
+                    editor.close_track_menu(cx);
+                }),
+            )
+            .on_mouse_down(
+                MouseButton::Right,
+                cx.listener(|editor, _, _, cx| {
+                    editor.close_tile_inspector_popups(cx);
+                    editor.close_track_menu(cx);
                 }),
             )
             .on_mouse_move(cx.listener(Self::pointer_move))
             .on_mouse_up(MouseButton::Left, cx.listener(Self::pointer_up))
             .on_mouse_up_out(MouseButton::Left, cx.listener(Self::pointer_up))
+            .on_mouse_up(MouseButton::Right, cx.listener(Self::pointer_up))
+            .on_mouse_up_out(MouseButton::Right, cx.listener(Self::pointer_up))
             .child(self.topbar(window, cx))
             .child(
                 div()
@@ -82,6 +92,9 @@ impl Render for Editor {
             .child(self.h_splitter("split-timeline", Split::Timeline, theme::DIVIDER, cx))
             .child(self.time_panel(cx, time_height, legend_width))
             .when_some(self.recent_menu_overlay(window, cx), |body, menu| {
+                body.child(menu)
+            })
+            .when_some(self.track_context_menu_overlay(viewport, cx), |body, menu| {
                 body.child(menu)
             })
             .when_some(self.metadata_modal_overlay(cx), |body, modal| {
@@ -718,6 +731,236 @@ impl Editor {
         )
     }
 
+    fn track_context_menu_overlay(
+        &self,
+        viewport: gpui::Size<gpui::Pixels>,
+        cx: &mut Context<Self>,
+    ) -> Option<Stateful<Div>> {
+        let menu = self.track_menu?;
+        if self.chart.is_none() || self.playtest || self.has_blocking_overlay() {
+            return None;
+        }
+        let can_edit = self.job.is_none();
+        let selected_count = self.selected_floors.len().max(1);
+        let header_text: SharedString = if selected_count > 1 {
+            format!("已选 {selected_count} 块地砖").into()
+        } else {
+            format!("第 {} 砖", menu.target_floor).into()
+        };
+        let can_copy_props = can_edit && self.can_copy_tile_properties();
+        let can_paste = can_edit && self.has_tile_clipboard();
+        let can_paste_props = can_edit && self.has_tile_props_clipboard();
+        let can_delete = self.can_delete_selected_tiles();
+
+        let menu_width = scaled(204.0);
+        let menu_height = scaled(224.0);
+        let margin = scaled(8.0);
+        let max_left = (f32::from(viewport.width) - menu_width - margin).max(margin);
+        let max_top = (f32::from(viewport.height) - menu_height - margin).max(margin);
+        let left = f32::from(menu.position.x).clamp(margin, max_left);
+        let top = f32::from(menu.position.y).clamp(margin, max_top);
+
+        let menu_item = |id: &'static str,
+                         icon_name: &'static str,
+                         label: &'static str,
+                         hint: Option<&'static str>,
+                         enabled: bool,
+                         danger: bool,
+                         on_click: Box<dyn Fn(&ClickEvent, &mut Window, &mut gpui::App) + 'static>| {
+            let fg = if !enabled {
+                theme::MUTED
+            } else if danger {
+                theme::ERROR
+            } else {
+                theme::TEXT
+            };
+            let icon_color = if !enabled {
+                theme::MUTED
+            } else if danger {
+                theme::ERROR
+            } else {
+                theme::BLUE_TEXT
+            };
+            let mut row = div()
+                .id(id)
+                .flex()
+                .items_center()
+                .justify_between()
+                .gap(ui(8.0))
+                .h(ui(26.0))
+                .px(ui(8.0))
+                .rounded(ui(4.0))
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(ui(7.0))
+                        .min_w_0()
+                        .child(icon(icon_name, 12.5, icon_color))
+                        .child(
+                            div()
+                                .text_size(ui(12.0))
+                                .text_color(rgb(fg))
+                                .child(label),
+                        ),
+                );
+            if let Some(hint) = hint {
+                row = row.child(
+                    div()
+                        .font_family(theme::MONO)
+                        .text_size(ui(10.5))
+                        .text_color(rgb(theme::MUTED))
+                        .child(hint),
+                );
+            }
+            if enabled {
+                row.cursor_pointer()
+                    .hover(move |s| {
+                        s.bg(if danger {
+                            tone(theme::ERROR, 0.16)
+                        } else {
+                            rgb(theme::HOVER).into()
+                        })
+                    })
+                    .active(|s| s.bg(rgb(theme::PRESSED)))
+                    .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                    .on_click(move |event, window, app| {
+                        on_click(event, window, app);
+                    })
+            } else {
+                row.opacity(0.48)
+                    .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            }
+        };
+
+        let separator = || {
+            div()
+                .h(px(1.0))
+                .my(ui(3.0))
+                .mx(ui(4.0))
+                .bg(rgb(theme::DIVIDER))
+        };
+
+        let panel = div()
+            .id("track-context-menu")
+            .absolute()
+            .left(px(left))
+            .top(px(top))
+            .w(px(menu_width))
+            .flex()
+            .flex_col()
+            .p(ui(4.0))
+            .rounded(px(theme::RADIUS))
+            .border_1()
+            .border_color(rgb(theme::DIVIDER))
+            .bg(rgb(theme::CARD))
+            .shadow_lg()
+            .occlude()
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .on_mouse_down(MouseButton::Right, |_, _, cx| cx.stop_propagation())
+            .on_mouse_down(MouseButton::Middle, |_, _, cx| cx.stop_propagation())
+            .child(
+                div()
+                    .px(ui(8.0))
+                    .py(ui(4.0))
+                    .text_size(ui(11.0))
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(rgb(theme::MUTED))
+                    .child(header_text),
+            )
+            .child(separator())
+            .child(menu_item(
+                "track-ctx-copy",
+                "copy",
+                "复制",
+                Some("Ctrl+C"),
+                can_edit,
+                false,
+                Box::new(cx.listener(|editor, _, _, cx| editor.copy_selected_tiles(cx))),
+            ))
+            .child(menu_item(
+                "track-ctx-copy-props",
+                "edit",
+                "复制属性",
+                Some("Ctrl+Shift+C"),
+                can_copy_props,
+                false,
+                Box::new(cx.listener(|editor, _, _, cx| editor.copy_selected_tile_properties(cx))),
+            ))
+            .child(separator())
+            .child(menu_item(
+                "track-ctx-paste",
+                "clipboard",
+                "粘贴",
+                Some("Ctrl+V"),
+                can_paste,
+                false,
+                Box::new(cx.listener(|editor, _, _, cx| editor.paste_tiles_after(cx))),
+            ))
+            .child(menu_item(
+                "track-ctx-paste-props",
+                "chart-tiles",
+                "粘贴属性",
+                Some("Ctrl+Shift+V"),
+                can_paste_props,
+                false,
+                Box::new(cx.listener(|editor, _, _, cx| editor.paste_tile_properties(cx))),
+            ))
+            .child(separator())
+            .child(menu_item(
+                "track-ctx-insert",
+                "plus",
+                "插入",
+                Some("Ctrl+I"),
+                can_edit,
+                false,
+                Box::new(cx.listener(|editor, _, _, cx| editor.insert_tile_after(cx))),
+            ))
+            .child(menu_item(
+                "track-ctx-delete",
+                "trash",
+                "删除",
+                Some("Del"),
+                can_delete,
+                true,
+                Box::new(cx.listener(|editor, _, _, cx| editor.delete_selected_tiles(cx))),
+            ));
+
+        Some(
+            div()
+                .id("track-context-menu-backdrop")
+                .absolute()
+                .inset_0()
+                .occlude()
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(|editor, _, _, cx| {
+                        editor.close_track_menu(cx);
+                        cx.stop_propagation();
+                    }),
+                )
+                .on_mouse_down(
+                    MouseButton::Right,
+                    cx.listener(|editor, _, _, cx| {
+                        editor.close_track_menu(cx);
+                        cx.stop_propagation();
+                    }),
+                )
+                .on_mouse_down(
+                    MouseButton::Middle,
+                    cx.listener(|editor, _, _, cx| {
+                        editor.close_track_menu(cx);
+                        cx.stop_propagation();
+                    }),
+                )
+                .on_scroll_wheel(|_, window, cx| {
+                    window.prevent_default();
+                    cx.stop_propagation();
+                })
+                .child(panel),
+        )
+    }
+
     fn viewport(&self, cx: &mut Context<Self>) -> Div {
         let mut stage = div()
             .id("viewport")
@@ -736,11 +979,19 @@ impl Editor {
                     let camera = self.camera;
                     let preview_view = self.preview_camera.then_some(self.preview.camera).flatten();
                     let selected = self.selected;
+                    let selected_floors = (!self.playtest)
+                        .then(|| self.selected_floors.clone())
+                        .unwrap_or_default();
+                    let selection_box = (!self.playtest)
+                        .then(|| self.selection_box_bounds())
+                        .flatten();
+                    let ant_phase = self.started_at.elapsed().as_secs_f32() * 24.0;
                     let show_tile_numbers = !self.playtest && self.show_tile_numbers;
                     let selection = (!self.playtest
                         && !self.preview_camera
                         && !self.playing
                         && self.show_wheel
+                        && self.selected_floors.len() <= 1
                         && image.is_some())
                     .then_some(self.selected);
                     let region = self.areas[Surface::Board as usize].clone();
@@ -754,13 +1005,28 @@ impl Editor {
                             if matches!(self.drag, Some(Drag::Pan { moved: true, .. })) {
                                 CursorStyle::ClosedHand
                             } else {
-                                CursorStyle::OpenHand
+                                CursorStyle::Arrow
                             },
                         )
                         .on_mouse_down(
                             MouseButton::Left,
-                            cx.listener(|editor, event: &MouseDownEvent, window, _| {
+                            cx.listener(|editor, event: &MouseDownEvent, window, cx| {
                                 window.focus(&editor.board_focus);
+                                editor.close_track_menu(cx);
+                                editor.drag = Some(Drag::BoxSelect {
+                                    origin: event.position,
+                                    current: event.position,
+                                    moved: false,
+                                    additive: event.modifiers.control,
+                                    range: event.modifiers.shift,
+                                });
+                            }),
+                        )
+                        .on_mouse_down(
+                            MouseButton::Right,
+                            cx.listener(|editor, event: &MouseDownEvent, window, cx| {
+                                window.focus(&editor.board_focus);
+                                editor.close_track_menu(cx);
                                 editor.drag = Some(Drag::Pan {
                                     origin: event.position,
                                     last: event.position,
@@ -796,6 +1062,19 @@ impl Editor {
                                             0,
                                             false,
                                         );
+                                        if !selected_floors.is_empty() {
+                                            board::paint_selection_outline(
+                                                window,
+                                                fitted,
+                                                &steps,
+                                                camera,
+                                                preview_view,
+                                                &selected_floors,
+                                                selected,
+                                                ant_phase,
+                                            );
+                                            window.request_animation_frame();
+                                        }
                                         if show_tile_numbers {
                                             board::paint_tile_numbers(
                                                 window,
@@ -806,6 +1085,9 @@ impl Editor {
                                                 preview_view,
                                                 selected,
                                             );
+                                        }
+                                        if let Some(sel_rect) = selection_box {
+                                            board::paint_selection_box(window, sel_rect);
                                         }
                                     }
                                 },
