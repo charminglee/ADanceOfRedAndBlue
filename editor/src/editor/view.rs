@@ -1384,7 +1384,7 @@ impl Editor {
                             )
                             .tooltip(tooltip(
                                 if self.playtest { "退出试玩" } else { "试玩" },
-                                self.playtest.then_some("Esc"),
+                                Some(if self.playtest { "P / Esc" } else { "P" }),
                             )),
                         ),
                 );

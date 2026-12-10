@@ -2909,6 +2909,11 @@ impl Editor {
                         self.seek_end(cx);
                     }
                 }
+                "p" if self.viewport_mode == ViewportMode::Chart => {
+                    if !event.is_held && !modifiers.modified() && self.job.is_none() {
+                        self.toggle_playtest(window, cx);
+                    }
+                }
                 "escape" if self.playtest => self.toggle_playtest(window, cx),
                 "escape" if self.show_wheel => {
                     self.show_wheel = false;
@@ -2990,7 +2995,7 @@ impl Editor {
         if self.playtest
             && self.playing
             && self.speed > 0
-            && !matches!(event.keystroke.key.as_str(), "space" | "home" | "end")
+            && !matches!(event.keystroke.key.as_str(), "space" | "home" | "end" | "p")
         {
             self.preview.input(&event.keystroke.key, self.time, "Up");
             cx.notify();
