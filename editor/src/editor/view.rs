@@ -989,13 +989,7 @@ impl Editor {
                         .flatten();
                     let ant_phase = self.started_at.elapsed().as_secs_f32() * 24.0;
                     let show_tile_numbers = !self.playtest && self.show_tile_numbers;
-                    let selection = (!self.playtest
-                        && !self.preview_camera
-                        && !self.playing
-                        && self.show_wheel
-                        && self.selected_floors.len() <= 1
-                        && image.is_some())
-                    .then_some(self.selected);
+                    let selection = self.direction_wheel_floor().filter(|_| image.is_some());
                     let region = self.areas[Surface::Board as usize].clone();
                     let mut interaction = div()
                         .id("board")
@@ -1100,17 +1094,28 @@ impl Editor {
 
                     if let Some(floor) = selection {
                         let step = &chart.steps[floor];
-                        let offset = self.camera.offset(step.center);
-                        let view = self.areas[Surface::Board as usize].get().size;
-                        let half_width = view.width / 2.0;
-                        let half_height = view.height / 2.0;
-                        if offset.x.abs() < half_width - ui(44.0)
-                            && offset.y.abs() < half_height - ui(44.0)
-                        {
-                            let wheel_radius = scaled(62.0);
-                            let half_button = scaled(27.0);
+                        let bounds = self.areas[Surface::Board as usize].get();
+                        let wheel_radius = scaled(62.0);
+                        let half_button = scaled(27.0);
+                        let extent = px(wheel_radius + half_button);
+                        if bounds.size.width >= extent * 2.0 && bounds.size.height >= extent * 2.0 {
+                            let (offset, rotation) = if let Some(view) = preview_view {
+                                (
+                                    board::project_view(view, step.center, bounds) - bounds.center(),
+                                    view.rotation,
+                                )
+                            } else {
+                                (camera.offset(step.center), 0.0)
+                            };
+                            let limit_x = bounds.size.width / 2.0 - extent;
+                            let limit_y = bounds.size.height / 2.0 - extent;
+                            let offset = point(
+                                offset.x.clamp(-limit_x, limit_x),
+                                offset.y.clamp(-limit_y, limit_y),
+                            );
                             for (letter, angle) in DIRECTIONS {
-                                let (sin, cos) = f32::from(angle).to_radians().sin_cos();
+                                let screen_angle = f32::from(angle) - rotation;
+                                let (sin, cos) = screen_angle.to_radians().sin_cos();
                                 let reverse =
                                     floor > 0 && (step.heading - f64::from(angle)).abs() < 1e-6;
                                 let left =
@@ -1130,12 +1135,12 @@ impl Editor {
                                     .items_center()
                                     .justify_center()
                                     .cursor_pointer()
-                                    .occlude()
                                     .on_mouse_down(MouseButton::Left, |_, _, cx| {
                                         cx.stop_propagation()
                                     })
-                                    .on_click(cx.listener(move |editor, _, _, cx| {
-                                        editor.edit_direction(angle, cx);
+                                    .on_click(cx.listener(move |editor, _, window, cx| {
+                                        window.focus(&editor.board_focus);
+                                        editor.insert_tile_in_direction(floor, angle, cx);
                                         cx.stop_propagation();
                                     }))
                                     .child(
@@ -1143,7 +1148,7 @@ impl Editor {
                                             |_, _, _| (),
                                             move |bounds, (), window, _| {
                                                 board::paint_direction(
-                                                    window, bounds, angle, reverse,
+                                                    window, bounds, screen_angle, reverse,
                                                 );
                                             },
                                         )

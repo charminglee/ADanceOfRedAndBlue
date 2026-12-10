@@ -165,23 +165,30 @@ impl Chart {
             return None;
         }
         let mut source = self.source.clone();
-        let next = if (angle - angle.round()).abs() < 1e-9 && angle.abs() < 1e12 {
-            json!(angle.round() as i64)
-        } else {
-            json!(angle)
-        };
-        source[key][floor] = next.clone();
-        if let Some(tiles) = source.get_mut("tiles").and_then(Value::as_array_mut) {
-            for (index, tile) in tiles.iter_mut().enumerate() {
-                if tile["floor"].as_u64().unwrap_or(index as u64) == floor as u64
-                    && let Some(tile) = tile.as_object_mut()
-                    && tile.contains_key("angle")
-                {
-                    tile.insert("angle".into(), next.clone());
-                }
-            }
-        }
+        write_angle(&mut source, floor, angle);
         source.as_object_mut().unwrap().remove("pathData");
+        Some(source)
+    }
+
+    pub fn insert_tile_in_direction(&self, floor: usize, angle: u16) -> Option<Value> {
+        // 方向数组记录出段。新砖接续原出段，原砖保留自己的事件。
+        let outgoing = self.angle_at(floor)?;
+        let mut source = self.insert_tiles_at(
+            floor + 1,
+            &[TileSnapshot {
+                angle: outgoing,
+                actions: Vec::new(),
+            }],
+        )?;
+        write_angle(&mut source, floor, f64::from(angle));
+        if source["settings"].get("note_count").is_some() {
+            let note_count = source[angle_key(&source)]
+                .as_array()?
+                .iter()
+                .filter(|angle| angle.as_f64() != Some(999.0))
+                .count();
+            source["settings"]["note_count"] = json!(note_count);
+        }
         Some(source)
     }
 
@@ -406,6 +413,22 @@ impl Chart {
             root.remove("pathData");
         }
         Some(source)
+    }
+}
+
+fn write_angle(source: &mut Value, floor: usize, angle: f64) {
+    let key = angle_key(source);
+    let angle = format_angle_json(angle);
+    source[key][floor] = angle.clone();
+    if let Some(tiles) = source.get_mut("tiles").and_then(Value::as_array_mut) {
+        for (index, tile) in tiles.iter_mut().enumerate() {
+            if tile["floor"].as_u64().unwrap_or(index as u64) == floor as u64
+                && let Some(tile) = tile.as_object_mut()
+                && tile.contains_key("angle")
+            {
+                tile.insert("angle".into(), angle.clone());
+            }
+        }
     }
 }
 
@@ -710,6 +733,38 @@ mod tests {
                 kind: "Checkpoint".into(),
             },
         ]
+    }
+
+    #[test]
+    fn inserts_a_tile_along_the_chosen_outgoing_angle() {
+        let chart = Chart::from_source(
+            json!({
+                "angle_data": [0, 90],
+                "settings": { "note_count": 2 },
+                "actions": [
+                    { "floor": 0, "event_type": "Twirl" },
+                    { "floor": 1, "event_type": "Checkpoint" }
+                ],
+                "tiles": [
+                    { "angle": 0, "note": "起点" },
+                    { "angle": 90, "note": "检查点" }
+                ]
+            }),
+            None,
+            sample_steps(),
+        );
+
+        let inserted = chart.insert_tile_in_direction(0, 45).unwrap();
+        assert_eq!(inserted["angle_data"], json!([45, 0, 90]));
+        assert_eq!(inserted["settings"]["note_count"], json!(3));
+        assert_eq!(inserted["actions"][0], chart.source["actions"][0]);
+        assert_eq!(inserted["actions"][1]["floor"], json!(2));
+        assert_eq!(inserted["tiles"][0], json!({ "angle": 45, "note": "起点" }));
+        assert_eq!(inserted["tiles"][1]["floor"], json!(2));
+
+        let appended = chart.insert_tile_in_direction(1, 270).unwrap();
+        assert_eq!(appended["angle_data"], json!([0, 270, 90]));
+        assert_eq!(appended["actions"], chart.source["actions"]);
     }
 
     #[test]

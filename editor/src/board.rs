@@ -118,9 +118,9 @@ fn circle(center: Point<Pixels>, radius: f32) -> Bounds<Pixels> {
     )
 }
 
-pub fn paint_direction(window: &mut Window, bounds: Bounds<Pixels>, angle: u16, reverse: bool) {
+pub fn paint_direction(window: &mut Window, bounds: Bounds<Pixels>, angle: f32, reverse: bool) {
     let center = bounds.center();
-    let (sin, cos) = (90.0 - f32::from(angle)).to_radians().sin_cos();
+    let (sin, cos) = (90.0 - angle).to_radians().sin_cos();
     let at = |x, y| {
         let x = theme::scaled(x);
         let y = theme::scaled(y);

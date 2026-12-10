@@ -2151,7 +2151,6 @@ impl Editor {
             self.sync_free_camera();
         } else {
             self.preview_camera = true;
-            self.show_wheel = false;
         }
         cx.notify();
     }
@@ -2541,6 +2540,26 @@ impl Editor {
         self.pending_selection = Some((next_focus, BTreeSet::from([next_focus])));
         self.track_menu = None;
         self.apply_chart(source, EditTransition::Edit { jump: None }, cx);
+    }
+
+    fn direction_wheel_floor(&self) -> Option<usize> {
+        (self.show_wheel
+            && self.viewport_mode == ViewportMode::Chart
+            && !self.playtest
+            && !self.playing
+            && self.selected_floors.len() <= 1)
+            .then(|| self.selected_floors.first().copied().unwrap_or(self.selected))
+    }
+
+    fn insert_tile_in_direction(&mut self, floor: usize, angle: u16, cx: &mut Context<Self>) {
+        if self.job.is_some() || self.direction_wheel_floor() != Some(floor) {
+            return;
+        }
+        if let Some(chart) = &self.chart
+            && let Some(source) = chart.insert_tile_in_direction(floor, angle)
+        {
+            self.apply_chart(source, EditTransition::Edit { jump: Some(floor + 1) }, cx);
+        }
     }
 
     fn edit_direction(&mut self, angle: u16, cx: &mut Context<Self>) {
@@ -2948,7 +2967,13 @@ impl Editor {
                     else {
                         return;
                     };
-                    self.edit_direction(angle, cx);
+                    if let Some(floor) = self.direction_wheel_floor() {
+                        if !event.is_held {
+                            self.insert_tile_in_direction(floor, angle, cx);
+                        }
+                    } else {
+                        self.edit_direction(angle, cx);
+                    }
                 }
             }
         } else {
