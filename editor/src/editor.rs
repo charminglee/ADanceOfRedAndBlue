@@ -287,6 +287,7 @@ pub struct Editor {
     mcp_copied_at: Option<Instant>,
     resource_sync_error: Option<SharedString>,
     message: Option<SharedString>,
+    ime_enabled: Option<bool>,
 }
 
 impl Editor {
@@ -367,7 +368,7 @@ impl Editor {
             cx.observe_window_bounds(window, |editor, window, cx| {
                 editor.schedule_window_state_save(window, cx);
             });
-        Self {
+        let mut editor = Self {
             focus,
             board_focus: cx.focus_handle().tab_stop(true),
             areas: std::array::from_fn(|_| Rc::new(Cell::new(Bounds::default()))),
@@ -442,7 +443,10 @@ impl Editor {
             mcp_copied_at: None,
             resource_sync_error: resource_sync_error.map(Into::into),
             message,
-        }
+            ime_enabled: None,
+        };
+        editor.sync_ime(window, cx);
+        editor
     }
 
     pub(super) fn copy_mcp_endpoint(&mut self, cx: &mut Context<Self>) {
@@ -534,6 +538,30 @@ impl Editor {
             ViewportMode::Chart => false,
             ViewportMode::ChartData => self.chart_data_editor.read(cx).focus_handle().is_focused(window),
             ViewportMode::Shader => self.shader_editor.read(cx).focus_handle().is_focused(window),
+        }
+    }
+
+    fn is_text_input_focused(&self, window: &Window, cx: &Context<Self>) -> bool {
+        if let Some(form) = self.metadata_form.as_ref() {
+            return form.is_focused(window, cx);
+        }
+        if self.build_modal.is_some() {
+            return false;
+        }
+        self.is_code_editor_focused(window, cx) || self.is_tile_inspector_focused(window, cx)
+    }
+
+    pub(super) fn sync_ime(&mut self, window: &Window, cx: &Context<Self>) {
+        let enabled = self.is_text_input_focused(window, cx);
+        if self.ime_enabled == Some(enabled) {
+            return;
+        }
+        if let Some(raw_hwnd) = state::window_hwnd_raw(window) {
+            crate::windows_integration::set_ime_enabled(
+                windows::Win32::Foundation::HWND(raw_hwnd as _),
+                enabled,
+            );
+            self.ime_enabled = Some(enabled);
         }
     }
 

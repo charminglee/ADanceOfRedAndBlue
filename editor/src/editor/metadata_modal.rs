@@ -36,6 +36,11 @@ impl AddWorldDialog {
         self.name.read(cx).is_composing() || self.id.read(cx).is_composing()
     }
 
+    pub fn is_focused(&self, window: &Window, cx: &App) -> bool {
+        self.name.read(cx).focus_handle().is_focused(window)
+            || self.id.read(cx).focus_handle().is_focused(window)
+    }
+
     pub fn cycle_focus(&self, reverse: bool, window: &mut Window, cx: &App) {
         let fields = [&self.name, &self.id];
         let current = fields
@@ -96,6 +101,15 @@ impl MetadataForm {
         self.fields()
             .into_iter()
             .any(|field| field.read(cx).is_composing())
+    }
+
+    pub fn is_focused(&self, window: &Window, cx: &App) -> bool {
+        if let Some(dialog) = self.add_world_dialog.as_ref() {
+            return dialog.is_focused(window, cx);
+        }
+        self.fields()
+            .into_iter()
+            .any(|field| field.read(cx).focus_handle().is_focused(window))
     }
 
     pub fn cycle_focus(&self, reverse: bool, window: &mut Window, cx: &App) {

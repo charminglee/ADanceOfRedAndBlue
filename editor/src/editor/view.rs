@@ -21,6 +21,7 @@ const BOARD_PADDING: f32 = scaled(6.0);
 
 impl Render for Editor {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.sync_ime(window, cx);
         self.advance(window, cx);
         self.update_preview(window, cx);
         let viewport = window.viewport_size();

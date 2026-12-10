@@ -16,6 +16,14 @@ pub use file_drop::install_file_drop;
 
 const CHART_TYPE: &str = "ADRB.ChartStudio.Chart";
 
+pub fn set_ime_enabled(window: HWND, enabled: bool) {
+    use windows::Win32::UI::Input::Ime::{HIMC, IACE_DEFAULT, ImmAssociateContextEx};
+    let flags = if enabled { IACE_DEFAULT } else { 0 };
+    unsafe {
+        let _ = ImmAssociateContextEx(window, HIMC::default(), flags);
+    }
+}
+
 pub fn set_window_icon(window: HWND) {
     unsafe {
         if let Ok(module) = GetModuleHandleW(None)
