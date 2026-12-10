@@ -2168,6 +2168,27 @@ impl Editor {
         }
     }
 
+    fn select_current_floor(&mut self, cx: &mut Context<Self>) {
+        if self.chart.is_some() && self.show_wheel && !self.playing {
+            self.jump(self.selected, cx);
+            self.show_wheel = true;
+            return;
+        }
+        let Some((floor, center)) = self.chart.as_ref().map(|chart| {
+            let floor = chart.floor_at(self.time);
+            (floor, chart.steps[floor].center)
+        }) else {
+            return;
+        };
+        self.jump(floor, cx);
+        if !self.playing {
+            self.sync_free_camera();
+            self.camera.center = center;
+            self.show_wheel = true;
+            cx.notify();
+        }
+    }
+
     fn edit_direction(&mut self, angle: u16, cx: &mut Context<Self>) {
         if self.job.is_some() || self.playtest {
             return;
@@ -2505,6 +2526,11 @@ impl Editor {
                 "right" if self.board_focus.is_focused(window) => self.jump(self.selected + 1, cx),
                 "+" | "=" if self.board_focus.is_focused(window) => self.zoom(true, cx),
                 "-" if self.board_focus.is_focused(window) => self.zoom(false, cx),
+                "f" if !modifiers.modified() => {
+                    if !event.is_held {
+                        self.select_current_floor(cx);
+                    }
+                }
                 _ => {
                     let Some(&(_, angle)) = DIRECTIONS
                         .iter()
