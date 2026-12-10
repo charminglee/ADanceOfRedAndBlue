@@ -1803,7 +1803,61 @@ impl Editor {
                         Some(cover) => (cover.filename.clone(), true),
                         None => ("未嵌入".to_owned(), false),
                     };
-                    project_card = project_card
+                    let settings = chart.source.get("settings").and_then(serde_json::Value::as_object);
+                    let fmt_f64 = |key: &str, default: f64| -> String {
+                        let v = settings
+                            .and_then(|s| s.get(key))
+                            .and_then(serde_json::Value::as_f64)
+                            .filter(|v| v.is_finite())
+                            .unwrap_or(default);
+                        if (v - v.round()).abs() < 1e-6 {
+                            format!("{}", v.round() as i64)
+                        } else {
+                            let s = format!("{v:.3}");
+                            s.trim_end_matches('0').trim_end_matches('.').to_owned()
+                        }
+                    };
+                    let fmt_bool = |key: &str, default: bool| -> &'static str {
+                        let v = settings
+                            .and_then(|s| s.get(key))
+                            .and_then(serde_json::Value::as_bool)
+                            .unwrap_or(default);
+                        if v { "开启" } else { "关闭" }
+                    };
+                    let pos_text = settings
+                        .and_then(|s| s.get("position"))
+                        .and_then(serde_json::Value::as_array)
+                        .filter(|arr| arr.len() >= 2)
+                        .and_then(|arr| Some((arr[0].as_f64()?, arr[1].as_f64()?)))
+                        .map(|(x, y)| {
+                            let fx = if (x - x.round()).abs() < 1e-6 {
+                                format!("{}", x.round() as i64)
+                            } else {
+                                format!("{x:.2}").trim_end_matches('0').trim_end_matches('.').to_owned()
+                            };
+                            let fy = if (y - y.round()).abs() < 1e-6 {
+                                format!("{}", y.round() as i64)
+                            } else {
+                                format!("{y:.2}").trim_end_matches('0').trim_end_matches('.').to_owned()
+                            };
+                            format!("{fx}, {fy}")
+                        })
+                        .unwrap_or_else(|| "0, 0".to_owned());
+                    let bpm_text = fmt_f64("bpm", 120.0);
+                    let offset_text = format!("{} ms", fmt_f64("offset", 0.0));
+                    let countdown_text = fmt_f64("countdown_ticks", 4.0);
+                    let separate_countdown_text = fmt_bool("separate_countdown_time", true);
+                    let pulse_text = fmt_bool("pulse_on_floor", true);
+                    let rotation_text = format!("{}°", fmt_f64("rotation", 0.0));
+                    let zoom_text = format!("{}%", fmt_f64("zoom", 100.0));
+
+                    let info_list = div()
+                        .id("project-info-scroll")
+                        .flex()
+                        .flex_col()
+                        .gap(ui(6.0))
+                        .max_h(ui(320.0))
+                        .overflow_y_scroll()
                         .child(meta("曲名", song_title, false))
                         .child(meta("曲师", artist.to_owned(), false))
                         .child(meta("谱师", charter.to_owned(), false))
@@ -1812,6 +1866,18 @@ impl Editor {
                         .child(meta("原曲", audio_name, has_audio))
                         .child(meta("音频大小", audio_size, has_audio))
                         .child(meta("封面", cover_name, has_cover))
+                        .child(div().h(px(1.0)).my(ui(2.0)).bg(rgb(theme::BORDER)))
+                        .child(meta("BPM", bpm_text, true))
+                        .child(meta("偏移", offset_text, true))
+                        .child(meta("倒计时拍数", countdown_text, true))
+                        .child(meta("独立倒计时", separate_countdown_text, false))
+                        .child(meta("镜头位置", pos_text, true))
+                        .child(meta("落砖脉冲", pulse_text, false))
+                        .child(meta("镜头旋转", rotation_text, true))
+                        .child(meta("镜头缩放", zoom_text, true));
+
+                    project_card = project_card
+                        .child(info_list)
                         .child(
                             div()
                                 .mt(ui(2.0))

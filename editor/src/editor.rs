@@ -889,8 +889,14 @@ impl Editor {
         self.show_wheel = false;
         self.recent_menu_open = false;
         self.available_worlds = crate::builder::load_available_worlds();
+        let settings = self
+            .chart
+            .as_ref()
+            .and_then(|chart| chart.source.get("settings"))
+            .and_then(Value::as_object);
         self.metadata_form = Some(metadata_modal::MetadataForm::open(
             &self.project_meta,
+            settings,
             &self.available_worlds,
             window,
             cx,
@@ -923,10 +929,40 @@ impl Editor {
         let Some(form) = self.metadata_form.take() else {
             return;
         };
-        let changed = form.apply_to(&mut self.project_meta, cx);
-        if changed {
+        let meta_changed = form.apply_to(&mut self.project_meta, cx);
+        let mut settings_source = None;
+        if let Some(chart) = &self.chart {
+            let mut next_source = chart.source.clone();
+            if let Some(settings) = next_source
+                .as_object_mut()
+                .and_then(|root| {
+                    root.entry("settings")
+                        .or_insert_with(|| Value::Object(serde_json::Map::new()))
+                        .as_object_mut()
+                })
+            {
+                let settings_changed = form.apply_settings_to(settings, cx);
+                if settings_changed {
+                    if meta_changed {
+                        if self.project_meta.artist.is_empty() {
+                            settings.remove("artist");
+                        } else {
+                            settings.insert(
+                                "artist".into(),
+                                Value::String(self.project_meta.artist.clone()),
+                            );
+                        }
+                    }
+                    settings_source = Some(next_source);
+                }
+            }
+        }
+        if meta_changed {
             if let Some(chart) = &mut self.chart {
-                if let Some(settings) = chart.source.get_mut("settings").and_then(Value::as_object_mut) {
+                if settings_source.is_none()
+                    && let Some(settings) =
+                        chart.source.get_mut("settings").and_then(Value::as_object_mut)
+                {
                     if self.project_meta.artist.is_empty() {
                         settings.remove("artist");
                     } else {
@@ -949,6 +985,9 @@ impl Editor {
             self.sync_dirty();
             self.saved = None;
             window.set_window_title(&self.window_title());
+        }
+        if let Some(next_source) = settings_source {
+            self.apply_chart(next_source, EditTransition::Edit { jump: None }, cx);
         }
         self.focus_active_viewport(window, cx);
         cx.notify();

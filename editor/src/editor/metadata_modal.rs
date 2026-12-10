@@ -2,6 +2,7 @@ use gpui::{
     App, Context, Div, Entity, FontWeight, KeyDownEvent, MouseButton, Stateful, Transformation,
     Window, deferred, div, prelude::*, px, radians, rgb,
 };
+use serde_json::{Map, Value, json};
 
 use super::{
     Editor,
@@ -63,6 +64,15 @@ pub(super) struct MetadataForm {
     pub difficulty: Entity<TextField>,
     pub tags: Entity<TextField>,
     pub description: Entity<TextField>,
+    pub bpm: Entity<TextField>,
+    pub offset: Entity<TextField>,
+    pub countdown_ticks: Entity<TextField>,
+    pub separate_countdown_time: bool,
+    pub position_x: Entity<TextField>,
+    pub position_y: Entity<TextField>,
+    pub pulse_on_floor: bool,
+    pub rotation: Entity<TextField>,
+    pub zoom: Entity<TextField>,
     pub worlds: Vec<WorldInfo>,
     pub selected_world: String,
     pub world_dropdown_open: bool,
@@ -72,6 +82,7 @@ pub(super) struct MetadataForm {
 impl MetadataForm {
     pub fn open(
         meta: &ProjectMetadata,
+        settings: Option<&Map<String, Value>>,
         worlds: &[WorldInfo],
         window: &mut Window,
         cx: &mut Context<Editor>,
@@ -82,6 +93,25 @@ impl MetadataForm {
         let difficulty = cx.new(|cx| TextField::new(meta.difficulty.clone(), "例如 Lv.8 / Hard", cx));
         let tags = cx.new(|cx| TextField::new(meta.tags_text(), "多个标签用逗号分隔", cx));
         let description = cx.new(|cx| TextField::new(meta.description.clone(), "谱面简介或备注", cx));
+
+        let bpm_val = setting_f64(settings, "bpm", 120.0);
+        let offset_val = setting_f64(settings, "offset", 0.0);
+        let countdown_val = setting_i64(settings, "countdown_ticks", 4);
+        let separate_countdown_time = setting_bool(settings, "separate_countdown_time", true);
+        let (pos_x, pos_y) = setting_vec2(settings, "position", (0.0, 0.0));
+        let pulse_on_floor = setting_bool(settings, "pulse_on_floor", true);
+        let rotation_val = setting_f64(settings, "rotation", 0.0);
+        let zoom_val = setting_f64(settings, "zoom", 100.0);
+
+        let bpm = cx.new(|cx| TextField::new(fmt_num(bpm_val), "120", cx).mono(true));
+        let offset = cx.new(|cx| TextField::new(fmt_num(offset_val), "0", cx).mono(true));
+        let countdown_ticks =
+            cx.new(|cx| TextField::new(countdown_val.to_string(), "4", cx).mono(true));
+        let position_x = cx.new(|cx| TextField::new(fmt_num(pos_x), "0", cx).mono(true));
+        let position_y = cx.new(|cx| TextField::new(fmt_num(pos_y), "0", cx).mono(true));
+        let rotation = cx.new(|cx| TextField::new(fmt_num(rotation_val), "0", cx).mono(true));
+        let zoom = cx.new(|cx| TextField::new(fmt_num(zoom_val), "100", cx).mono(true));
+
         window.focus(title.read(cx).focus_handle());
         Self {
             title,
@@ -90,6 +120,15 @@ impl MetadataForm {
             difficulty,
             tags,
             description,
+            bpm,
+            offset,
+            countdown_ticks,
+            separate_countdown_time,
+            position_x,
+            position_y,
+            pulse_on_floor,
+            rotation,
+            zoom,
             worlds: worlds.to_vec(),
             selected_world: meta.world.clone(),
             world_dropdown_open: false,
@@ -126,7 +165,7 @@ impl MetadataForm {
         window.focus(fields[next].read(cx).focus_handle());
     }
 
-    fn fields(&self) -> [&Entity<TextField>; 6] {
+    fn fields(&self) -> [&Entity<TextField>; 13] {
         [
             &self.title,
             &self.artist,
@@ -134,7 +173,62 @@ impl MetadataForm {
             &self.difficulty,
             &self.tags,
             &self.description,
+            &self.bpm,
+            &self.offset,
+            &self.countdown_ticks,
+            &self.position_x,
+            &self.position_y,
+            &self.rotation,
+            &self.zoom,
         ]
+    }
+
+    pub fn apply_settings_to(&self, settings: &mut Map<String, Value>, cx: &App) -> bool {
+        let before = settings.clone();
+        if let Ok(v) = self.bpm.read(cx).text().trim().parse::<f64>()
+            && v.is_finite()
+            && v > 0.0
+        {
+            settings.insert("bpm".into(), clean_num_json(v));
+        }
+        if let Ok(v) = self.offset.read(cx).text().trim().parse::<f64>()
+            && v.is_finite()
+        {
+            settings.insert("offset".into(), clean_num_json(v));
+        }
+        if let Ok(v) = self.countdown_ticks.read(cx).text().trim().parse::<i64>()
+            && v >= 0
+        {
+            settings.insert("countdown_ticks".into(), json!(v));
+        }
+        settings.insert(
+            "separate_countdown_time".into(),
+            json!(self.separate_countdown_time),
+        );
+        if let (Ok(px), Ok(py)) = (
+            self.position_x.read(cx).text().trim().parse::<f64>(),
+            self.position_y.read(cx).text().trim().parse::<f64>(),
+        ) && px.is_finite()
+            && py.is_finite()
+        {
+            settings.insert(
+                "position".into(),
+                Value::Array(vec![clean_num_json(px), clean_num_json(py)]),
+            );
+        }
+        settings.insert("pulse_on_floor".into(), json!(self.pulse_on_floor));
+        if let Ok(v) = self.rotation.read(cx).text().trim().parse::<f64>()
+            && v.is_finite()
+        {
+            settings.insert("rotation".into(), clean_num_json(v));
+        }
+        if let Ok(v) = self.zoom.read(cx).text().trim().parse::<f64>()
+            && v.is_finite()
+            && v > 0.0
+        {
+            settings.insert("zoom".into(), clean_num_json(v));
+        }
+        *settings != before
     }
 
     pub fn apply_to(&self, meta: &mut ProjectMetadata, cx: &App) -> bool {
@@ -497,10 +591,159 @@ impl Editor {
                     ),
             );
 
+        let toggle_chip = |id: &'static str,
+                           label: &'static str,
+                           checked: bool,
+                           on_click: Box<dyn Fn(&gpui::ClickEvent, &mut Window, &mut App) + 'static>| {
+            div()
+                .flex()
+                .flex_1()
+                .min_w_0()
+                .items_center()
+                .justify_between()
+                .gap(ui(8.0))
+                .px(ui(10.0))
+                .h(ui(30.0))
+                .rounded(px(theme::RADIUS))
+                .border_1()
+                .border_color(rgb(theme::BORDER))
+                .bg(rgb(theme::CANVAS))
+                .child(
+                    div()
+                        .text_size(ui(12.0))
+                        .text_color(rgb(theme::TEXT))
+                        .child(label),
+                )
+                .child(
+                    div()
+                        .id(id)
+                        .flex()
+                        .items_center()
+                        .h(ui(20.0))
+                        .px(ui(8.0))
+                        .rounded(ui(4.0))
+                        .border_1()
+                        .border_color(if checked {
+                            tone(theme::BLUE, 0.72)
+                        } else {
+                            rgb(theme::DIVIDER).into()
+                        })
+                        .bg(if checked {
+                            tone(theme::BLUE, 0.25)
+                        } else {
+                            rgb(theme::CARD).into()
+                        })
+                        .text_size(ui(11.0))
+                        .text_color(rgb(if checked {
+                            theme::BRIGHT
+                        } else {
+                            theme::MUTED
+                        }))
+                        .cursor_pointer()
+                        .hover(|s| s.bg(rgb(theme::HOVER)))
+                        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                        .on_click(move |event, window, app| on_click(event, window, app))
+                        .child(if checked { "开启" } else { "关闭" }),
+                )
+        };
+
+        let chart_settings_section = div()
+            .mt(ui(2.0))
+            .pt(ui(10.0))
+            .border_t_1()
+            .border_color(rgb(theme::BORDER))
+            .flex()
+            .flex_col()
+            .gap(ui(9.0))
+            .child(
+                div()
+                    .text_size(ui(11.5))
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(rgb(theme::MUTED))
+                    .child("谱面设置"),
+            )
+            .child(
+                div()
+                    .flex()
+                    .gap(ui(10.0))
+                    .child(div().flex_1().min_w_0().child(field_block("BPM", form.bpm.clone())))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .child(field_block("偏移 (ms)", form.offset.clone())),
+                    )
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .child(field_block("倒计时拍数", form.countdown_ticks.clone())),
+                    ),
+            )
+            .child(
+                div()
+                    .flex()
+                    .gap(ui(10.0))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .child(field_block("镜头 X", form.position_x.clone())),
+                    )
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .child(field_block("镜头 Y", form.position_y.clone())),
+                    )
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .child(field_block("镜头旋转", form.rotation.clone())),
+                    )
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .child(field_block("镜头缩放", form.zoom.clone())),
+                    ),
+            )
+            .child(
+                div()
+                    .flex()
+                    .gap(ui(10.0))
+                    .child(toggle_chip(
+                        "meta-separate-countdown",
+                        "独立倒计时",
+                        form.separate_countdown_time,
+                        Box::new(cx.listener(|editor, _, _, cx| {
+                            if let Some(form) = &mut editor.metadata_form {
+                                form.separate_countdown_time = !form.separate_countdown_time;
+                                cx.notify();
+                            }
+                        })),
+                    ))
+                    .child(toggle_chip(
+                        "meta-pulse-on-floor",
+                        "落砖脉冲",
+                        form.pulse_on_floor,
+                        Box::new(cx.listener(|editor, _, _, cx| {
+                            if let Some(form) = &mut editor.metadata_form {
+                                form.pulse_on_floor = !form.pulse_on_floor;
+                                cx.notify();
+                            }
+                        })),
+                    )),
+            );
+
         let fields = div()
+            .id("metadata-modal-fields")
             .flex()
             .flex_col()
             .gap(ui(11.0))
+            .max_h(ui(520.0))
+            .overflow_y_scroll()
             .px(ui(16.0))
             .py(ui(14.0))
             .child(field_block("曲名", form.title.clone()))
@@ -520,6 +763,7 @@ impl Editor {
             )
             .child(world_selector)
             .child(field_block("简介", form.description.clone()))
+            .child(chart_settings_section)
             .child(
                 div()
                     .mt(ui(2.0))
@@ -770,10 +1014,7 @@ impl Editor {
             )
             .on_mouse_down(MouseButton::Right, |_, _, cx| cx.stop_propagation())
             .on_mouse_down(MouseButton::Middle, |_, _, cx| cx.stop_propagation())
-            .on_scroll_wheel(|_, window, cx| {
-                window.prevent_default();
-                cx.stop_propagation();
-            })
+            .on_scroll_wheel(|_, _, cx| cx.stop_propagation())
             .child(header)
             .child(fields)
             .child(footer);
@@ -975,6 +1216,59 @@ pub(super) fn render_add_world_dialog_overlay(
             cx.stop_propagation();
         })
         .child(dialog_panel)
+}
+
+fn setting_f64(settings: Option<&Map<String, Value>>, key: &str, default: f64) -> f64 {
+    settings
+        .and_then(|s| s.get(key))
+        .and_then(Value::as_f64)
+        .filter(|v| v.is_finite())
+        .unwrap_or(default)
+}
+
+fn setting_i64(settings: Option<&Map<String, Value>>, key: &str, default: i64) -> i64 {
+    settings
+        .and_then(|s| s.get(key))
+        .and_then(|v| v.as_i64().or_else(|| v.as_f64().map(|f| f.round() as i64)))
+        .unwrap_or(default)
+}
+
+fn setting_bool(settings: Option<&Map<String, Value>>, key: &str, default: bool) -> bool {
+    settings
+        .and_then(|s| s.get(key))
+        .and_then(Value::as_bool)
+        .unwrap_or(default)
+}
+
+fn setting_vec2(
+    settings: Option<&Map<String, Value>>,
+    key: &str,
+    default: (f64, f64),
+) -> (f64, f64) {
+    settings
+        .and_then(|s| s.get(key))
+        .and_then(Value::as_array)
+        .filter(|arr| arr.len() >= 2)
+        .and_then(|arr| Some((arr[0].as_f64()?, arr[1].as_f64()?)))
+        .filter(|(x, y)| x.is_finite() && y.is_finite())
+        .unwrap_or(default)
+}
+
+fn fmt_num(v: f64) -> String {
+    if (v - v.round()).abs() < 1e-6 {
+        format!("{}", v.round() as i64)
+    } else {
+        let s = format!("{v:.3}");
+        s.trim_end_matches('0').trim_end_matches('.').to_owned()
+    }
+}
+
+fn clean_num_json(v: f64) -> Value {
+    if (v - v.round()).abs() < 1e-9 && v.abs() < 1e12 {
+        json!(v.round() as i64)
+    } else {
+        json!((v * 1000.0).round() / 1000.0)
+    }
 }
 
 fn field_block(label: &'static str, input: Entity<TextField>) -> Div {
