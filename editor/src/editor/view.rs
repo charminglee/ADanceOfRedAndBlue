@@ -749,9 +749,9 @@ impl Editor {
         } else {
             format!("第 {} 砖", menu.target_floor).into()
         };
-        let can_copy_props = can_edit && self.can_copy_tile_properties();
+        let can_copy_events = can_edit && self.can_copy_tile_events();
         let can_paste = can_edit && self.has_tile_clipboard();
-        let can_paste_props = can_edit && self.has_tile_props_clipboard();
+        let can_paste_events = can_edit && self.has_tile_events_clipboard();
         let can_delete = self.can_delete_selected_tiles();
 
         let menu_width = scaled(204.0);
@@ -881,13 +881,13 @@ impl Editor {
                 Box::new(cx.listener(|editor, _, _, cx| editor.copy_selected_tiles(cx))),
             ))
             .child(menu_item(
-                "track-ctx-copy-props",
+                "track-ctx-copy-events",
                 "edit",
-                "复制属性",
+                "复制事件",
                 Some("Ctrl+Shift+C"),
-                can_copy_props,
+                can_copy_events,
                 false,
-                Box::new(cx.listener(|editor, _, _, cx| editor.copy_selected_tile_properties(cx))),
+                Box::new(cx.listener(|editor, _, _, cx| editor.copy_selected_tile_events(cx))),
             ))
             .child(separator())
             .child(menu_item(
@@ -900,13 +900,13 @@ impl Editor {
                 Box::new(cx.listener(|editor, _, _, cx| editor.paste_tiles_after(cx))),
             ))
             .child(menu_item(
-                "track-ctx-paste-props",
+                "track-ctx-paste-events",
                 "chart-tiles",
-                "粘贴属性",
+                "粘贴事件",
                 Some("Ctrl+Shift+V"),
-                can_paste_props,
+                can_paste_events,
                 false,
-                Box::new(cx.listener(|editor, _, _, cx| editor.paste_tile_properties(cx))),
+                Box::new(cx.listener(|editor, _, _, cx| editor.paste_tile_events(cx))),
             ))
             .child(separator())
             .child(menu_item(

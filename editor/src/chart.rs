@@ -260,7 +260,7 @@ impl Chart {
         Some(source)
     }
 
-    pub fn apply_tile_properties(&self, floors: &[usize], props: &TileSnapshot) -> Option<Value> {
+    pub fn apply_tile_events(&self, floors: &[usize], copied_actions: &[Value]) -> Option<Value> {
         let key = angle_key(&self.source);
         let len = self.source.get(key)?.as_array()?.len();
         let mut targets: Vec<usize> = floors.iter().copied().filter(|&f| f < len).collect();
@@ -270,26 +270,8 @@ impl Chart {
             return None;
         }
         let target_set: HashSet<usize> = targets.iter().copied().collect();
-        let angle_val = format_angle_json(props.angle);
 
         let mut source = self.source.clone();
-        {
-            let angles = source.get_mut(key)?.as_array_mut()?;
-            for &floor in &targets {
-                angles[floor] = angle_val.clone();
-            }
-        }
-        if let Some(tiles) = source.get_mut("tiles").and_then(Value::as_array_mut) {
-            for (index, tile) in tiles.iter_mut().enumerate() {
-                let floor = tile["floor"].as_u64().unwrap_or(index as u64) as usize;
-                if target_set.contains(&floor)
-                    && let Some(map) = tile.as_object_mut()
-                    && map.contains_key("angle")
-                {
-                    map.insert("angle".into(), angle_val.clone());
-                }
-            }
-        }
         {
             let root = source.as_object_mut()?;
             let actions = root
@@ -303,7 +285,7 @@ impl Chart {
                     .is_none_or(|f| !target_set.contains(&(f as usize)))
             });
             for &floor in &targets {
-                for action in &props.actions {
+                for action in copied_actions {
                     let mut cloned = action.clone();
                     if let Some(map) = cloned.as_object_mut() {
                         map.insert("floor".into(), json!(floor));

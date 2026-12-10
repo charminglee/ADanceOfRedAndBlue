@@ -282,7 +282,7 @@ pub struct Editor {
     selection_anchor: Option<usize>,
     pending_selection: Option<(usize, BTreeSet<usize>)>,
     tile_clipboard: Option<Vec<TileSnapshot>>,
-    tile_props_clipboard: Option<TileSnapshot>,
+    tile_events_clipboard: Option<Vec<Value>>,
     track_menu: Option<TrackContextMenu>,
     started_at: Instant,
     show_wheel: bool,
@@ -445,7 +445,7 @@ impl Editor {
             selection_anchor: None,
             pending_selection: None,
             tile_clipboard: None,
-            tile_props_clipboard: None,
+            tile_events_clipboard: None,
             track_menu: None,
             started_at: Instant::now(),
             show_wheel: false,
@@ -2344,7 +2344,7 @@ impl Editor {
         Vec::new()
     }
 
-    pub(super) fn can_copy_tile_properties(&self) -> bool {
+    pub(super) fn can_copy_tile_events(&self) -> bool {
         self.chart.is_some() && !self.playtest && self.selected_floors.len() <= 1
     }
 
@@ -2352,8 +2352,8 @@ impl Editor {
         self.tile_clipboard.as_ref().is_some_and(|v| !v.is_empty())
     }
 
-    pub(super) fn has_tile_props_clipboard(&self) -> bool {
-        self.tile_props_clipboard.is_some()
+    pub(super) fn has_tile_events_clipboard(&self) -> bool {
+        self.tile_events_clipboard.is_some()
     }
 
     pub(super) fn can_delete_selected_tiles(&self) -> bool {
@@ -2383,8 +2383,8 @@ impl Editor {
         cx.notify();
     }
 
-    pub(super) fn copy_selected_tile_properties(&mut self, cx: &mut Context<Self>) {
-        if !self.can_copy_tile_properties() {
+    pub(super) fn copy_selected_tile_events(&mut self, cx: &mut Context<Self>) {
+        if !self.can_copy_tile_events() {
             return;
         }
         let Some(chart) = &self.chart else {
@@ -2398,7 +2398,7 @@ impl Editor {
             .or_else(|| self.track_menu.map(|m| m.target_floor))
             .unwrap_or(self.selected);
         if let Some(snapshot) = chart.snapshot_tile(floor) {
-            self.tile_props_clipboard = Some(snapshot);
+            self.tile_events_clipboard = Some(snapshot.actions);
         }
         self.track_menu = None;
         cx.notify();
@@ -2433,18 +2433,18 @@ impl Editor {
         self.apply_chart(source, EditTransition::Edit { jump: None }, cx);
     }
 
-    pub(super) fn paste_tile_properties(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn paste_tile_events(&mut self, cx: &mut Context<Self>) {
         if self.job.is_some() || self.playtest {
             return;
         }
-        let Some(props) = self.tile_props_clipboard.clone() else {
+        let Some(actions) = self.tile_events_clipboard.clone() else {
             return;
         };
         let targets = self.context_targets();
         let Some(source) = self
             .chart
             .as_ref()
-            .and_then(|chart| chart.apply_tile_properties(&targets, &props))
+            .and_then(|chart| chart.apply_tile_events(&targets, &actions))
         else {
             return;
         };
@@ -2815,11 +2815,11 @@ impl Editor {
                 "z" => self.undo(cx),
                 "y" if !modifiers.shift => self.redo(cx),
                 "c" if !event.is_held && modifiers.shift && !self.playtest => {
-                    self.copy_selected_tile_properties(cx)
+                    self.copy_selected_tile_events(cx)
                 }
                 "c" if !event.is_held && !self.playtest => self.copy_selected_tiles(cx),
                 "v" if !event.is_held && modifiers.shift && !self.playtest => {
-                    self.paste_tile_properties(cx)
+                    self.paste_tile_events(cx)
                 }
                 "v" if !event.is_held && !self.playtest => self.paste_tiles_after(cx),
                 "i" if !event.is_held && !modifiers.shift && !self.playtest => {
