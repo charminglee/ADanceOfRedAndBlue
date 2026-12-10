@@ -2251,20 +2251,17 @@ impl Editor {
         }) else {
             return;
         };
-        self.selected = floor;
         self.selected_floors.clear();
         self.selected_floors.insert(floor);
         self.selection_anchor = Some(floor);
         self.track_menu = None;
-        self.sync_tile_inspector(cx);
+        self.jump(floor, cx);
         if !self.playing {
             self.sync_free_camera();
             self.camera.center = center;
             self.show_wheel = true;
-        } else {
-            self.show_wheel = false;
+            cx.notify();
         }
-        cx.notify();
     }
 
     fn select_current_floor(&mut self, cx: &mut Context<Self>) {
