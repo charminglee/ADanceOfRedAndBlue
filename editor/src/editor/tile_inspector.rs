@@ -242,22 +242,24 @@ impl Editor {
             .cloned()
             .unwrap_or_default();
         let selected = self.selected;
-        let valid_indices: HashSet<usize> = actions
+        let param_indices: HashSet<usize> = actions
             .iter()
             .enumerate()
             .filter_map(|(index, action)| {
+                let action = action.as_object()?;
                 let floor = action.get("floor").and_then(Value::as_u64)? as usize;
-                (floor == selected).then_some(index)
+                (floor == selected && !event_param_specs(action_event_type(action)).is_empty())
+                    .then_some(index)
             })
             .collect();
         self.tile_inspector
             .expanded
-            .retain(|idx| valid_indices.contains(idx));
+            .retain(|idx| param_indices.contains(idx));
         self.tile_inspector
             .param_fields
-            .retain(|key, _| valid_indices.contains(&key.action_index));
+            .retain(|key, _| param_indices.contains(&key.action_index));
         if let Some((idx, _)) = self.tile_inspector.open_enum
-            && !valid_indices.contains(&idx)
+            && !param_indices.contains(&idx)
         {
             self.tile_inspector.open_enum = None;
         }
@@ -491,7 +493,9 @@ impl Editor {
         let new_action = default_action(floor, event_type, current_bpm);
         let new_index = actions.len();
         actions.push(new_action);
-        self.tile_inspector.expanded.insert(new_index);
+        if !event_param_specs(event_type).is_empty() {
+            self.tile_inspector.expanded.insert(new_index);
+        }
         self.apply_chart(source, EditTransition::Edit { jump: None }, cx);
         // 展开后字段在下一帧渲染或回调时按需创建；立即聚焦不阻塞。
         let _ = window;
@@ -1258,7 +1262,8 @@ impl Editor {
         cx: &mut Context<Self>,
     ) -> Div {
         let action_index = item.action_index;
-        let expanded = self.tile_inspector.expanded.contains(&action_index);
+        let expandable = !event_param_specs(&item.event_type).is_empty();
+        let expanded = expandable && self.tile_inspector.expanded.contains(&action_index);
         let group_name: SharedString = format!("tile-event-item-{action_index}").into();
         let summary = event_summary(&item.event_type, &item.action);
         let has_summary = !summary.is_empty();
@@ -1271,20 +1276,22 @@ impl Editor {
             .gap(ui(5.0))
             .h(ui(26.0))
             .px(ui(6.0))
-            .cursor_pointer()
-            .hover(|s| s.bg(rgb(theme::HOVER)))
-            .on_click(cx.listener(move |editor, _, window, cx| {
-                editor.toggle_event_expanded(action_index, window, cx);
-            }))
-            .child(icon(
-                if expanded {
-                    "chevron-down"
-                } else {
-                    "chevron-right"
-                },
-                10.5,
-                theme::MUTED,
-            ))
+            .when(expandable, |row| {
+                row.cursor_pointer()
+                    .hover(|s| s.bg(rgb(theme::HOVER)))
+                    .on_click(cx.listener(move |editor, _, window, cx| {
+                        editor.toggle_event_expanded(action_index, window, cx);
+                    }))
+                    .child(icon(
+                        if expanded {
+                            "chevron-down"
+                        } else {
+                            "chevron-right"
+                        },
+                        10.5,
+                        theme::MUTED,
+                    ))
+            })
             .when_some(item.icon, |row, kind| row.child(self.event_icon_view(kind)))
             .child(
                 div()
@@ -1357,17 +1364,8 @@ impl Editor {
                 .py(ui(6.0))
                 .border_t_1()
                 .border_color(rgb(theme::BORDER));
-            if specs.is_empty() {
-                body = body.child(
-                    div()
-                        .text_size(ui(11.0))
-                        .text_color(rgb(theme::MUTED))
-                        .child("此事件无额外可调参数"),
-                );
-            } else {
-                for spec in specs {
-                    body = body.child(self.param_row(action_index, &item.action, spec, can_edit, cx));
-                }
+            for spec in specs {
+                body = body.child(self.param_row(action_index, &item.action, spec, can_edit, cx));
             }
             card = card.child(body);
         }
