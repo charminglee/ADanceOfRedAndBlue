@@ -31,6 +31,7 @@ mod metadata_modal;
 mod reload;
 pub(crate) mod state;
 mod text_field;
+mod tile_inspector;
 mod titlebar;
 mod view;
 
@@ -251,6 +252,7 @@ pub struct Editor {
     available_worlds: Vec<crate::builder::py_literal::WorldInfo>,
     metadata_form: Option<metadata_modal::MetadataForm>,
     build_modal: Option<build_modal::BuildModal>,
+    tile_inspector: tile_inspector::TileInspectorState,
     preview: BoardPreview,
     selected: usize,
     show_wheel: bool,
@@ -360,6 +362,7 @@ impl Editor {
                     }
                 }
             });
+        let tile_inspector = tile_inspector::TileInspectorState::new(window, cx);
         let window_bounds_subscription =
             cx.observe_window_bounds(window, |editor, window, cx| {
                 editor.schedule_window_state_save(window, cx);
@@ -404,6 +407,7 @@ impl Editor {
             available_worlds: crate::builder::load_available_worlds(),
             metadata_form: None,
             build_modal: None,
+            tile_inspector,
             preview: BoardPreview::new(window, cx),
             selected: 0,
             show_wheel: false,
@@ -631,6 +635,7 @@ impl Editor {
                         editor.saved = None;
                         editor.clear_message();
                         editor.replace_preview_chart(None, cx);
+                        editor.sync_tile_inspector(cx);
                         editor.chart_data_dirty = false;
                         editor.chart_data_status = ChartDataStatus::Applied;
                         editor
@@ -1447,6 +1452,7 @@ impl Editor {
         self.sync_dirty();
         self.saved = None;
         self.message = loaded.warning.map(Into::into);
+        self.sync_tile_inspector(cx);
     }
 
     fn open(
@@ -2157,6 +2163,7 @@ impl Editor {
             self.wave_view.ensure_visible(self.time, duration, 0.5);
             self.preview.restart();
             self.sync_audio();
+            self.sync_tile_inspector(cx);
             cx.notify();
         }
     }
@@ -2244,6 +2251,7 @@ impl Editor {
                         editor.saved = None;
                         editor.clear_message();
                         editor.replace_preview_chart(None, cx);
+                        editor.sync_tile_inspector(cx);
                         match transition {
                             EditTransition::Edit { jump: Some(floor) } => {
                                 let chart = editor.chart.as_ref().unwrap();
@@ -2269,6 +2277,7 @@ impl Editor {
                                 }
                             }
                         }
+                        editor.sync_tile_inspector(cx);
                     }
                     Err(error) => editor.set_error(error),
                 }
@@ -2410,7 +2419,12 @@ impl Editor {
             }
             return;
         }
-        if self.is_code_editor_focused(window, cx) {
+        if !modifiers.modified() && key == "escape" && self.close_tile_inspector_popups(cx) {
+            window.prevent_default();
+            cx.stop_propagation();
+            return;
+        }
+        if self.is_code_editor_focused(window, cx) || self.is_tile_inspector_focused(window, cx) {
             if modifiers.control && !modifiers.platform && !modifiers.alt {
                 match key {
                     "n" if !event.is_held && !modifiers.shift => {
@@ -2712,6 +2726,7 @@ impl Editor {
                 });
                 if let Some(floor) = picked {
                     self.selected = floor;
+                    self.sync_tile_inspector(cx);
                     if !self.playing {
                         self.sync_free_camera();
                         self.show_wheel = true;

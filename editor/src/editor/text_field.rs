@@ -6,9 +6,9 @@ use std::{
 
 use gpui::{
     Bounds, ClipboardItem, ContentMask, Context, CursorStyle, DispatchPhase, ElementInputHandler,
-    EntityInputHandler, FocusHandle, KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent,
-    MouseUpEvent, Pixels, Point, ShapedLine, SharedString, TextRun, UTF16Selection, UnderlineStyle,
-    Window, canvas, div, font, point, prelude::*, px, rgb, size,
+    EntityInputHandler, EventEmitter, FocusHandle, KeyDownEvent, MouseButton, MouseDownEvent,
+    MouseMoveEvent, MouseUpEvent, Pixels, Point, ShapedLine, SharedString, TextRun, UTF16Selection,
+    UnderlineStyle, Window, canvas, div, font, point, prelude::*, px, rgb, size,
 };
 
 use crate::theme::{self, rect, tone, ui};
@@ -35,6 +35,12 @@ enum SelectMode {
     Word { anchor: Range<usize> },
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum TextFieldEvent {
+    Submit,
+    Cancel,
+}
+
 pub(super) struct TextField {
     focus: FocusHandle,
     placeholder: SharedString,
@@ -44,7 +50,12 @@ pub(super) struct TextField {
     marked_range: Option<Range<usize>>,
     select_mode: Option<SelectMode>,
     layout: Rc<RefCell<LayoutCache>>,
+    compact: bool,
+    mono: bool,
+    emit_events: bool,
 }
+
+impl EventEmitter<TextFieldEvent> for TextField {}
 
 impl TextField {
     pub fn new(
@@ -63,7 +74,40 @@ impl TextField {
             marked_range: None,
             select_mode: None,
             layout: Rc::new(RefCell::new(LayoutCache::default())),
+            compact: false,
+            mono: false,
+            emit_events: false,
         }
+    }
+
+    pub fn compact(mut self, compact: bool) -> Self {
+        self.compact = compact;
+        self
+    }
+
+    pub fn mono(mut self, mono: bool) -> Self {
+        self.mono = mono;
+        self
+    }
+
+    pub fn emit_events(mut self, emit: bool) -> Self {
+        self.emit_events = emit;
+        self
+    }
+
+    pub fn set_text(&mut self, value: impl Into<String>, cx: &mut Context<Self>) {
+        let next = value.into();
+        if self.value == next {
+            return;
+        }
+        let len = next.len();
+        self.value = next;
+        self.selection = len..len;
+        self.selection_reversed = false;
+        self.marked_range = None;
+        self.select_mode = None;
+        self.layout.borrow_mut().scroll_x = 0.0;
+        cx.notify();
     }
 
     pub fn focus_handle(&self) -> &FocusHandle {
@@ -262,9 +306,19 @@ impl TextField {
                     window.focus_next();
                 }
             }
-            // Esc / Enter 仅在非 IME 组合态时冒泡给外层弹窗。
+            // Esc / Enter 仅在非 IME 组合态时冒泡给外层弹窗，或触发提交/取消事件。
             "escape" | "enter" => {
                 if self.marked_range.is_some() {
+                    window.prevent_default();
+                    cx.stop_propagation();
+                    return;
+                }
+                if self.emit_events {
+                    cx.emit(if key == "enter" {
+                        TextFieldEvent::Submit
+                    } else {
+                        TextFieldEvent::Cancel
+                    });
                     window.prevent_default();
                     cx.stop_propagation();
                 }
@@ -513,15 +567,21 @@ impl Render for TextField {
         let cursor = self.cursor_offset();
         let marked = self.marked_range.clone();
 
+        let compact = self.compact;
+        let mono = self.mono;
+        let field_height = ui(if compact { 22.0 } else { 30.0 });
+        let field_px = ui(if compact { 6.0 } else { 9.0 });
+        let field_radius = if compact { ui(4.0) } else { px(theme::RADIUS) };
+
         div()
             .id("text-field")
             .track_focus(&self.focus)
-            .h(ui(30.0))
+            .h(field_height)
             .w_full()
-            .px(ui(9.0))
+            .px(field_px)
             .flex()
             .items_center()
-            .rounded(px(theme::RADIUS))
+            .rounded(field_radius)
             .border_1()
             .border_color(rgb(if focused {
                 theme::BLUE_TRACK
@@ -564,7 +624,9 @@ impl Render for TextField {
                             }
                         });
 
-                        let font_size = ui(12.5);
+                        let font_size = ui(if compact { 11.5 } else { 12.5 });
+                        let font_name = if mono { theme::MONO } else { theme::FONT };
+                        let text_color = if mono { theme::BLUE_TEXT } else { theme::BRIGHT };
                         let line_height = bounds.size.height;
                         let is_empty = value.is_empty();
                         let display: SharedString = if is_empty {
@@ -576,7 +638,7 @@ impl Render for TextField {
                         let runs = if is_empty {
                             vec![TextRun {
                                 len: display.len(),
-                                font: font(theme::FONT),
+                                font: font(font_name),
                                 color: tone(theme::MUTED, 0.72),
                                 background_color: None,
                                 underline: None,
@@ -590,8 +652,8 @@ impl Render for TextField {
                             if marked.start > 0 {
                                 runs.push(TextRun {
                                     len: marked.start,
-                                    font: font(theme::FONT),
-                                    color: rgb(theme::BRIGHT).into(),
+                                    font: font(font_name),
+                                    color: rgb(text_color).into(),
                                     background_color: None,
                                     underline: None,
                                     strikethrough: None,
@@ -599,8 +661,8 @@ impl Render for TextField {
                             }
                             runs.push(TextRun {
                                 len: marked.end - marked.start,
-                                font: font(theme::FONT),
-                                color: rgb(theme::BRIGHT).into(),
+                                font: font(font_name),
+                                color: rgb(text_color).into(),
                                 background_color: None,
                                 underline: Some(UnderlineStyle {
                                     thickness: px(1.0),
@@ -612,8 +674,8 @@ impl Render for TextField {
                             if marked.end < value.len() {
                                 runs.push(TextRun {
                                     len: value.len() - marked.end,
-                                    font: font(theme::FONT),
-                                    color: rgb(theme::BRIGHT).into(),
+                                    font: font(font_name),
+                                    color: rgb(text_color).into(),
                                     background_color: None,
                                     underline: None,
                                     strikethrough: None,
@@ -623,8 +685,8 @@ impl Render for TextField {
                         } else {
                             vec![TextRun {
                                 len: display.len(),
-                                font: font(theme::FONT),
-                                color: rgb(theme::BRIGHT).into(),
+                                font: font(font_name),
+                                color: rgb(text_color).into(),
                                 background_color: None,
                                 underline: None,
                                 strikethrough: None,

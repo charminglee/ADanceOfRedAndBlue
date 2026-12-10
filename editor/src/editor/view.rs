@@ -58,6 +58,12 @@ impl Render for Editor {
                     window.prevent_default();
                 }
             })
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|editor, _, _, cx| {
+                    editor.close_tile_inspector_popups(cx);
+                }),
+            )
             .on_mouse_move(cx.listener(Self::pointer_move))
             .on_mouse_up(MouseButton::Left, cx.listener(Self::pointer_up))
             .on_mouse_up_out(MouseButton::Left, cx.listener(Self::pointer_up))
@@ -70,7 +76,7 @@ impl Render for Editor {
                     .overflow_hidden()
                     .child(self.viewport(cx))
                     .child(self.v_splitter("split-inspector", Split::Inspector, theme::DIVIDER, cx))
-                    .child(self.inspector(cx, side_width)),
+                    .child(self.inspector(window, cx, side_width)),
             )
             .child(self.h_splitter("split-timeline", Split::Timeline, theme::DIVIDER, cx))
             .child(self.time_panel(cx, time_height, legend_width))
@@ -1449,9 +1455,8 @@ impl Editor {
             })
     }
 
-    fn inspector(&self, cx: &mut Context<Self>, width: f32) -> Div {
+    fn inspector(&mut self, window: &mut Window, cx: &mut Context<Self>, width: f32) -> Div {
         let can_edit = self.chart.is_some() && self.job.is_none() && !self.is_reloading();
-        let append = self.chart.is_some() && !self.playtest && self.job.is_none();
 
         let tabs = div()
             .flex()
@@ -1473,60 +1478,7 @@ impl Editor {
             ));
 
         let active_panel = match self.inspector_tab {
-            InspectorTab::Tile => {
-                let mut card = div()
-                    .flex()
-                    .flex_col()
-                    .gap(ui(7.0))
-                    .px(ui(11.0))
-                    .py(ui(8.0))
-                    .rounded(px(theme::RADIUS))
-                    .border_1()
-                    .border_color(rgb(theme::BORDER))
-                    .bg(rgb(theme::CARD));
-                if let Some(chart) = &self.chart {
-                    let (note, instrument) = chart.details(self.selected);
-                    card = card
-                        .child(meta(
-                            "地砖种类",
-                            chart.steps[self.selected].kind.clone(),
-                            false,
-                        ))
-                        .child(meta("砖号", self.selected.to_string(), true))
-                        .child(meta("采音", note.to_owned(), false))
-                        .child(meta("乐器", instrument.to_owned(), false));
-                } else {
-                    card = card
-                        .child(meta("地砖种类", "—", false))
-                        .child(meta("砖号", "—", true))
-                        .child(meta("采音", "—", false))
-                        .child(meta("乐器", "—", false));
-                }
-                if self.chart.is_some() {
-                    card = card.child(
-                        div()
-                            .mt(ui(2.0))
-                            .pt(ui(7.0))
-                            .border_t_1()
-                            .border_color(rgb(theme::BORDER))
-                            .flex()
-                            .justify_end()
-                            .child(
-                                button(
-                                    "append-tile",
-                                    Some("添加地砖"),
-                                    None,
-                                    ButtonStyle::Outline,
-                                    append,
-                                    cx.listener(|editor, _, _, cx| editor.append_tile(cx)),
-                                )
-                                .h(ui(24.0))
-                                .px(ui(8.0)),
-                            ),
-                    );
-                }
-                card
-            }
+            InspectorTab::Tile => self.tile_inspector_card(window, cx),
             InspectorTab::Project => {
                 let mut project_card = div()
                     .flex()

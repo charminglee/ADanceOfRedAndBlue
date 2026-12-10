@@ -256,6 +256,7 @@ impl Editor {
         self.saved = None;
         self.clear_message();
         self.replace_preview_chart(Some(window), cx);
+        self.sync_tile_inspector(cx);
         cx.notify();
         Ok(())
     }
@@ -310,6 +311,7 @@ impl Editor {
         self.saved = None;
         self.clear_message();
         self.replace_preview_chart(Some(window), cx);
+        self.sync_tile_inspector(cx);
         cx.notify();
         Ok(())
     }

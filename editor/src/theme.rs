@@ -178,6 +178,8 @@ impl AssetSource for Icons {
                 r#"<rect x="2.2" y="2.8" width="11.6" height="10.4" rx="1.4"/><circle cx="5.6" cy="6" r="1"/><path d="m2.8 11.4 3.4-3.2 2.4 2.2 2-1.8 2.8 2.8"/>"#,
             ),
             "chevron-down" => (true, r#"<path d="m4.2 6.2 3.8 3.8 3.8-3.8"/>"#),
+            "chevron-right" => (true, r#"<path d="m6.2 4.2 3.8 3.8-3.8 3.8"/>"#),
+            "event-checkpoint" => (false, r#"<polygon points="8,1.8 14.2,8 8,14.2 1.8,8"/>"#),
             "plus" => (true, r#"<path d="M8 3v10M3 8h10"/>"#),
             "minimize" => (true, r#"<path d="M2 8h12"/>"#),
             "maximize" => (

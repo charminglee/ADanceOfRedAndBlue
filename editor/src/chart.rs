@@ -140,13 +140,30 @@ impl Chart {
             .min(self.steps.len() - 1)
     }
 
-    pub fn redirected(&self, floor: usize, angle: u16) -> Option<Value> {
+    pub fn angle_at(&self, floor: usize) -> Option<f64> {
         let key = angle_key(&self.source);
-        if self.source[key][floor].as_f64() == Some(f64::from(angle)) {
+        self.source.get(key)?.get(floor)?.as_f64()
+    }
+
+    pub fn redirected(&self, floor: usize, angle: u16) -> Option<Value> {
+        self.set_angle(floor, f64::from(angle))
+    }
+
+    pub fn set_angle(&self, floor: usize, angle: f64) -> Option<Value> {
+        if !angle.is_finite() {
+            return None;
+        }
+        let key = angle_key(&self.source);
+        let current = self.source.get(key)?.get(floor)?.as_f64()?;
+        if (current - angle).abs() < 1e-9 {
             return None;
         }
         let mut source = self.source.clone();
-        let next = json!(angle);
+        let next = if (angle - angle.round()).abs() < 1e-9 && angle.abs() < 1e12 {
+            json!(angle.round() as i64)
+        } else {
+            json!(angle)
+        };
         source[key][floor] = next.clone();
         if let Some(tiles) = source.get_mut("tiles").and_then(Value::as_array_mut) {
             for (index, tile) in tiles.iter_mut().enumerate() {
