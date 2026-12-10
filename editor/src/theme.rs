@@ -173,6 +173,10 @@ impl AssetSource for Icons {
                 true,
                 r#"<rect x="3.5" y="3.5" width="9" height="10.5" rx="1.2"/><path d="M6 2.5h4a.8.8 0 0 1 .8.8v1.2H5.2V3.3a.8.8 0 0 1 .8-.8Z"/>"#,
             ),
+            "bookmark" => (
+                false,
+                r#"<path d="M4 2h8a1 1 0 0 1 1 1v11l-5-3-5 3V3a1 1 0 0 1 1-1Z"/>"#,
+            ),
             "trash" => (
                 true,
                 r#"<path d="M2.8 4.4h10.4M6 4.4V3a.8.8 0 0 1 .8-.8h2.4a.8.8 0 0 1 .8.8v1.4M4.4 4.4l.6 8.6a1 1 0 0 0 1 .9h4a1 1 0 0 0 1-.9l.6-8.6"/>"#,

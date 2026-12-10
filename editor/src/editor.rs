@@ -24,6 +24,7 @@ use crate::{
 };
 
 mod board_preview;
+mod bookmarks;
 mod build_modal;
 pub(crate) mod code_editor;
 mod history;
@@ -169,6 +170,7 @@ enum Drag {
         range: bool,
     },
     Scrub(Surface),
+    Bookmark(bookmarks::BookmarkDrag),
     ParamScrub {
         key: tile_inspector::ParamFieldKey,
         origin: Point<Pixels>,
@@ -284,6 +286,7 @@ pub struct Editor {
     tile_clipboard: Option<Vec<TileSnapshot>>,
     tile_events_clipboard: Option<Vec<Value>>,
     track_menu: Option<TrackContextMenu>,
+    bookmark_menu: Option<bookmarks::BookmarkMenu>,
     started_at: Instant,
     show_wheel: bool,
     show_tile_numbers: bool,
@@ -447,6 +450,7 @@ impl Editor {
             tile_clipboard: None,
             tile_events_clipboard: None,
             track_menu: None,
+            bookmark_menu: None,
             started_at: Instant::now(),
             show_wheel: false,
             show_tile_numbers: false,
@@ -1479,6 +1483,8 @@ impl Editor {
         self.selection_anchor = None;
         self.pending_selection = None;
         self.track_menu = None;
+        self.bookmark_menu = None;
+        self.drag = None;
         self.show_wheel = !loaded.saved && loaded.chart.steps.len() <= 1;
         self.preview_camera = loaded.saved || loaded.chart.steps.len() > 1;
         self.metadata_form = None;
@@ -2175,6 +2181,10 @@ impl Editor {
             return;
         }
         self.playtest = enabled;
+        self.bookmark_menu = None;
+        if matches!(self.drag, Some(Drag::Bookmark(_))) {
+            self.drag = None;
+        }
         if enabled {
             self.preview_camera = true;
         } else {
@@ -2840,6 +2850,14 @@ impl Editor {
             }
             return;
         }
+        if self.bookmark_menu.is_some() {
+            if !modifiers.modified() && key == "escape" {
+                self.close_bookmark_menu(cx);
+            }
+            window.prevent_default();
+            cx.stop_propagation();
+            return;
+        }
         if !modifiers.modified() && key == "escape" && self.track_menu.take().is_some() {
             window.prevent_default();
             cx.stop_propagation();
@@ -2942,6 +2960,11 @@ impl Editor {
                     cx.notify();
                 }
                 _ if self.playtest => return,
+                "m" if !modifiers.modified() => {
+                    if !event.is_held {
+                        self.add_timeline_bookmark(cx);
+                    }
+                }
                 "left" if !modifiers.modified() => self.step_beat(-1.0, cx),
                 "right" if !modifiers.modified() => self.step_beat(1.0, cx),
                 "up" if !modifiers.modified() => {
@@ -3126,6 +3149,7 @@ impl Editor {
             Some(
                 Drag::BoxSelect { .. }
                 | Drag::Scrub(_)
+                | Drag::Bookmark(_)
                 | Drag::ParamScrub { .. }
                 | Drag::Resize { .. },
             ) => Some(MouseButton::Left),
@@ -3146,6 +3170,7 @@ impl Editor {
                     Drag::Resize { .. }
                     | Drag::BoxSelect { .. }
                     | Drag::Pan { .. }
+                    | Drag::Bookmark(_)
                     | Drag::ParamScrub { .. },
                 ) => cx.notify(),
                 None => (),
@@ -3187,6 +3212,10 @@ impl Editor {
             Some(Drag::Scrub(surface)) => {
                 let surface = *surface;
                 self.scrub(surface, event.position, cx);
+            }
+            Some(Drag::Bookmark(drag)) => {
+                let drag = *drag;
+                self.move_timeline_bookmark(drag, event.position.x, cx);
             }
             Some(Drag::ParamScrub {
                 key,
@@ -3349,6 +3378,9 @@ impl Editor {
                 self.scrub(surface, event.position, cx);
                 self.sync_audio();
             }
+            Some(Drag::Bookmark(drag)) if event.button == MouseButton::Left => {
+                self.finish_timeline_bookmark(drag, event.position.x);
+            }
             Some(Drag::ParamScrub { key, moved, .. }) if event.button == MouseButton::Left => {
                 if moved {
                     self.finish_param_scrub(key, cx);
@@ -3360,7 +3392,7 @@ impl Editor {
                     (&other, event.button),
                     (Drag::BoxSelect { .. }, MouseButton::Right)
                         | (Drag::Pan { .. }, MouseButton::Left)
-                        | (Drag::Scrub(_), MouseButton::Right)
+                        | (Drag::Scrub(_) | Drag::Bookmark(_), MouseButton::Right)
                         | (Drag::ParamScrub { .. }, MouseButton::Right)
                         | (Drag::Resize { .. }, MouseButton::Right)
                 );

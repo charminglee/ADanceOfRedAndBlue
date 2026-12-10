@@ -36,6 +36,7 @@ impl Render for Editor {
             Some(Drag::Resize { .. } | Drag::ParamScrub { moved: true, .. }) => {
                 Some(CursorStyle::ResizeLeftRight)
             }
+            Some(Drag::Bookmark(drag)) if drag.preview_ms.is_some() => Some(CursorStyle::ClosedHand),
             _ => None,
         };
         div()
@@ -97,6 +98,9 @@ impl Render for Editor {
                 body.child(menu)
             })
             .when_some(self.track_context_menu_overlay(viewport, cx), |body, menu| {
+                body.child(menu)
+            })
+            .when_some(self.bookmark_menu_overlay(viewport, cx), |body, menu| {
                 body.child(menu)
             })
             .when_some(self.metadata_modal_overlay(cx), |body, modal| {
@@ -2219,7 +2223,8 @@ impl Editor {
                     .cursor(CursorStyle::ResizeLeftRight)
                     .on_mouse_down(
                         MouseButton::Left,
-                        cx.listener(|editor, event: &MouseDownEvent, _, cx| {
+                        cx.listener(|editor, event: &MouseDownEvent, window, cx| {
+                            window.focus(&editor.focus);
                             editor.begin_scrub(Surface::Waves, event.position, cx)
                         }),
                     )
@@ -2370,7 +2375,8 @@ impl Editor {
                                     ),
                             ),
                     )
-            });
+            })
+            .children(self.timeline_bookmarks(duration, cx));
 
         div()
             .flex()
@@ -2892,7 +2898,7 @@ pub(super) fn tooltip(
     }
 }
 
-fn dynamic_tooltip(
+pub(super) fn dynamic_tooltip(
     label: SharedString,
     detail: Option<SharedString>,
 ) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {

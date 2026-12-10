@@ -190,6 +190,8 @@ pub struct ProjectMetadata {
     pub tags: Vec<String>,
     #[serde(default)]
     pub beat_sound: BeatSound,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub timeline_bookmarks_ms: Vec<u64>,
     #[serde(default)]
     pub audio: Option<AudioMetadata>,
     #[serde(default)]
@@ -212,6 +214,7 @@ impl ProjectMetadata {
             description: String::new(),
             tags: Vec::new(),
             beat_sound: BeatSound::Default,
+            timeline_bookmarks_ms: Vec::new(),
             audio: None,
             cover: None,
         }
@@ -772,10 +775,11 @@ mod tests {
     };
 
     #[test]
-    fn missing_beat_sound_uses_the_original_playback_default() {
+    fn missing_optional_editor_metadata_uses_defaults() {
         let metadata: ProjectMetadata =
             serde_json::from_value(json!({ "format_version": FORMAT_VERSION })).unwrap();
         assert_eq!(metadata.beat_sound, BeatSound::Default);
+        assert!(metadata.timeline_bookmarks_ms.is_empty());
     }
 
     fn sample_png_bytes(width: u32, height: u32) -> Vec<u8> {
@@ -804,6 +808,7 @@ mod tests {
         metadata.description = "用于测试 .adrb 工程文件读写".into();
         metadata.tags = parse_tags("电子, 高速，测试, 电子");
         metadata.beat_sound = BeatSound::Kick;
+        metadata.timeline_bookmarks_ms = vec![0, 1234];
         metadata.audio = Some(audio.meta.clone());
         metadata.cover = Some(cover.meta.clone());
 
@@ -842,6 +847,11 @@ mod tests {
         let loaded = AdrbProject::read(&file).unwrap();
         assert_eq!(loaded.metadata.title, fast_meta.title);
         assert_eq!(loaded.metadata.beat_sound, BeatSound::Kick);
+        assert_eq!(fast_meta.timeline_bookmarks_ms, vec![0, 1234]);
+        assert_eq!(
+            loaded.metadata.timeline_bookmarks_ms,
+            fast_meta.timeline_bookmarks_ms
+        );
         assert_eq!(loaded.chart, chart);
         let loaded_audio = loaded.audio.expect("audio section should exist");
         assert_eq!(loaded_audio.bytes.as_ref(), audio_bytes.as_slice());
