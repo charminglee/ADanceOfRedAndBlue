@@ -33,7 +33,9 @@ impl Render for Editor {
                 split: Split::Timeline,
                 ..
             }) => Some(CursorStyle::ResizeUpDown),
-            Some(Drag::Resize { .. }) => Some(CursorStyle::ResizeLeftRight),
+            Some(Drag::Resize { .. } | Drag::ParamScrub { moved: true, .. }) => {
+                Some(CursorStyle::ResizeLeftRight)
+            }
             _ => None,
         };
         div()

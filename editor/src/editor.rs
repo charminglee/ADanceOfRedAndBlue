@@ -169,6 +169,15 @@ enum Drag {
         range: bool,
     },
     Scrub(Surface),
+    ParamScrub {
+        key: tile_inspector::ParamFieldKey,
+        origin: Point<Pixels>,
+        initial: f64,
+        step: f64,
+        px_per_step: f32,
+        integer: bool,
+        moved: bool,
+    },
     Resize {
         split: Split,
         origin: Point<Pixels>,
@@ -3034,9 +3043,12 @@ impl Editor {
         }
         let expected_button = match &self.drag {
             Some(Drag::Pan { .. }) => Some(MouseButton::Right),
-            Some(Drag::BoxSelect { .. } | Drag::Scrub(_) | Drag::Resize { .. }) => {
-                Some(MouseButton::Left)
-            }
+            Some(
+                Drag::BoxSelect { .. }
+                | Drag::Scrub(_)
+                | Drag::ParamScrub { .. }
+                | Drag::Resize { .. },
+            ) => Some(MouseButton::Left),
             None => None,
         };
         if expected_button.is_some() && event.pressed_button != expected_button {
@@ -3045,9 +3057,17 @@ impl Editor {
                     self.sync_audio();
                     cx.notify();
                 }
-                Some(Drag::Resize { .. } | Drag::BoxSelect { .. } | Drag::Pan { .. }) => {
-                    cx.notify()
+                Some(Drag::ParamScrub {
+                    key, moved: true, ..
+                }) => {
+                    self.finish_param_scrub(key, cx);
                 }
+                Some(
+                    Drag::Resize { .. }
+                    | Drag::BoxSelect { .. }
+                    | Drag::Pan { .. }
+                    | Drag::ParamScrub { .. },
+                ) => cx.notify(),
                 None => (),
             }
             return;
@@ -3097,6 +3117,36 @@ impl Editor {
             Some(Drag::Scrub(surface)) => {
                 let surface = *surface;
                 self.scrub(surface, event.position, cx);
+            }
+            Some(Drag::ParamScrub {
+                key,
+                origin,
+                initial,
+                step,
+                px_per_step,
+                integer,
+                moved,
+            }) => {
+                let delta_x = f32::from(event.position.x - origin.x);
+                if !*moved && delta_x.abs() > 3.0 {
+                    *moved = true;
+                }
+                if *moved {
+                    let (key, initial, step, px_per_step, integer) =
+                        (*key, *initial, *step, *px_per_step, *integer);
+                    self.update_param_scrub(
+                        key,
+                        initial,
+                        step,
+                        px_per_step,
+                        integer,
+                        delta_x,
+                        event.modifiers.shift,
+                        window,
+                        cx,
+                    );
+                    cx.notify();
+                }
             }
             Some(Drag::Resize {
                 split,
@@ -3231,6 +3281,11 @@ impl Editor {
                 self.scrub(surface, event.position, cx);
                 self.sync_audio();
             }
+            Some(Drag::ParamScrub { key, moved, .. }) if event.button == MouseButton::Left => {
+                if moved {
+                    self.finish_param_scrub(key, cx);
+                }
+            }
             Some(other) => {
                 // 其他按键抬起时，若不是匹配当前拖拽类型的按键，恢复拖拽状态
                 let mismatched = matches!(
@@ -3238,6 +3293,7 @@ impl Editor {
                     (Drag::BoxSelect { .. }, MouseButton::Right)
                         | (Drag::Pan { .. }, MouseButton::Left)
                         | (Drag::Scrub(_), MouseButton::Right)
+                        | (Drag::ParamScrub { .. }, MouseButton::Right)
                         | (Drag::Resize { .. }, MouseButton::Right)
                 );
                 if mismatched {
