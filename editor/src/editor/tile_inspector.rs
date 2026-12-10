@@ -1806,7 +1806,7 @@ fn collect_floor_actions(source: &Value, target_floor: usize) -> Vec<FloorAction
     result
 }
 
-fn effective_bpm_at_floor(source: &Value, target_floor: usize) -> f64 {
+pub(super) fn effective_bpm_at_floor(source: &Value, target_floor: usize) -> f64 {
     let mut bpm = source
         .get("settings")
         .and_then(|s| s.get("bpm"))

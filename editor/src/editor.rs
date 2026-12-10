@@ -2152,6 +2152,22 @@ impl Editor {
         }
     }
 
+    fn step_beat(&mut self, direction: f64, cx: &mut Context<Self>) {
+        let Some(step_seconds) = self.chart.as_ref().map(|chart| {
+            let floor = chart.floor_at(self.time);
+            let bpm = tile_inspector::effective_bpm_at_floor(&chart.source, floor);
+            (60.0 / bpm) / 16.0
+        }) else {
+            return;
+        };
+        self.show_wheel = false;
+        self.seek(self.time + direction * step_seconds);
+        let duration = self.duration();
+        self.wave_view.ensure_visible(self.time, duration, 0.2);
+        self.sync_audio();
+        cx.notify();
+    }
+
     fn jump(&mut self, floor: usize, cx: &mut Context<Self>) {
         if let Some(chart) = &self.chart {
             self.selected = floor.min(chart.steps.len() - 1);
@@ -2539,10 +2555,8 @@ impl Editor {
                     cx.notify();
                 }
                 _ if self.playtest => return,
-                "left" if self.board_focus.is_focused(window) => {
-                    self.jump(self.selected.saturating_sub(1), cx)
-                }
-                "right" if self.board_focus.is_focused(window) => self.jump(self.selected + 1, cx),
+                "left" if !modifiers.modified() => self.step_beat(-1.0, cx),
+                "right" if !modifiers.modified() => self.step_beat(1.0, cx),
                 "up" if !modifiers.modified() => {
                     self.select_floor(self.selected.saturating_sub(1), cx);
                 }
