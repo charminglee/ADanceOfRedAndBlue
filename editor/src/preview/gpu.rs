@@ -12,7 +12,7 @@ use gpui::RenderImage;
 use image::{Frame, ImageReader, RgbaImage};
 
 use super::{
-    Atlas, FrameOutput, ViewCamera, context,
+    Atlas, FrameOutput, TilePose, ViewCamera, context,
     post_process::{FrameEffects, PostProcess, TargetTexture},
     shader,
 };
@@ -95,6 +95,7 @@ struct PendingReadback {
     pbo_index: usize,
     size: [u32; 2],
     camera: ViewCamera,
+    tile_count: usize,
     countdown: (u64, u8),
     started: Instant,
     sync: Option<NativeFence>,
@@ -102,7 +103,7 @@ struct PendingReadback {
 
 struct PboReadback {
     buffers: Option<[NativeBuffer; 2]>,
-    size: [u32; 2],
+    byte_len: i32,
     write_index: usize,
     pending: Option<PendingReadback>,
 }
@@ -111,7 +112,7 @@ impl Default for PboReadback {
     fn default() -> Self {
         Self {
             buffers: None,
-            size: [0, 0],
+            byte_len: 0,
             write_index: 0,
             pending: None,
         }
@@ -119,8 +120,11 @@ impl Default for PboReadback {
 }
 
 impl PboReadback {
-    fn ensure_buffers(&mut self, gl: &glow::Context, size: [u32; 2]) -> Result<[NativeBuffer; 2], String> {
-        let byte_len = size[0] as usize * size[1] as usize * 4;
+    fn ensure_buffers(
+        &mut self,
+        gl: &glow::Context,
+        byte_len: usize,
+    ) -> Result<[NativeBuffer; 2], String> {
         let byte_len_i32 = i32::try_from(byte_len).map_err(|_| "预览帧像素尺寸过大".to_owned())?;
         let buffers = match self.buffers {
             Some(buffers) => buffers,
@@ -137,7 +141,7 @@ impl PboReadback {
                 [first, second]
             },
         };
-        if self.size != size {
+        if self.byte_len != byte_len_i32 {
             unsafe {
                 for buffer in buffers {
                     gl.bind_buffer(glow::PIXEL_PACK_BUFFER, Some(buffer));
@@ -145,7 +149,7 @@ impl PboReadback {
                 }
                 gl.bind_buffer(glow::PIXEL_PACK_BUFFER, None);
             }
-            self.size = size;
+            self.byte_len = byte_len_i32;
             self.write_index = 0;
         }
         Ok(buffers)
@@ -167,9 +171,27 @@ impl PboReadback {
                 }
             }
         }
-        self.size = [0, 0];
+        self.byte_len = 0;
         self.write_index = 0;
     }
+}
+
+const TILE_POSE_WIDTH: usize = 256;
+const TILE_POSE_BYTES: usize = 8 * size_of::<f32>();
+
+fn tile_pose_rows(tile_count: usize) -> usize {
+    if tile_count == 0 {
+        0
+    } else {
+        ((tile_count + 1) * 2).div_ceil(TILE_POSE_WIDTH)
+    }
+}
+
+struct TilePosePass {
+    bindings: ProgramBindings,
+    target: TargetTexture,
+    addresses: NativeTexture,
+    count: Option<NativeUniformLocation>,
 }
 
 pub struct Gpu {
@@ -180,6 +202,8 @@ pub struct Gpu {
     framebuffer: glow::NativeFramebuffer,
     vertex_array: glow::NativeVertexArray,
     color: TargetTexture,
+    tile_poses: TilePosePass,
+    tile_count: usize,
     textures: [NativeTexture; 3],
     atlas_layout: Option<AtlasLayout>,
     shader_directory: PathBuf,
@@ -196,6 +220,7 @@ impl Gpu {
             context::create().map_err(|error| format!("初始化 OpenGL 失败 · {error}"))?;
         let shader_directory = root.join("src/rp/shaders/glsl");
         let program = shader::program(&gl, &shader_directory, cache)?;
+        let pose_program = shader::tile_pose_program(&gl, &shader_directory, cache)?;
         let textures_path = root.join("src/rp/textures/entity/adrb");
         let read_texture = |filename| -> Result<RgbaImage, String> {
             let path = textures_path.join(filename);
@@ -250,6 +275,22 @@ impl Gpu {
             let vertex_array = gl.create_vertex_array()?;
             gl.bind_vertex_array(Some(vertex_array));
             let color = TargetTexture::new(&gl)?;
+            let tile_poses = TilePosePass {
+                bindings: ProgramBindings::new(&gl, pose_program),
+                target: TargetTexture::with_format(&gl, glow::RGBA32F)?,
+                addresses: gl.create_texture()?,
+                count: gl.get_uniform_location(pose_program, "previewTileCount"),
+            };
+            gl.uniform_1_i32(
+                gl.get_uniform_location(pose_program, "previewTileAddresses")
+                    .as_ref(),
+                4,
+            );
+            gl.uniform_1_i32(
+                gl.get_uniform_location(pose_program, "previewPoseWidth")
+                    .as_ref(),
+                TILE_POSE_WIDTH as i32,
+            );
             let framebuffer = gl.create_framebuffer()?;
             let max_size = gl.get_parameter_i32(glow::MAX_TEXTURE_SIZE) as u32;
             gl.bind_framebuffer(glow::FRAMEBUFFER, Some(framebuffer));
@@ -261,6 +302,8 @@ impl Gpu {
                 framebuffer,
                 vertex_array,
                 color,
+                tile_poses,
+                tile_count: 0,
                 textures: textures.try_into().unwrap(),
                 atlas_layout: None,
                 shader_directory,
@@ -336,6 +379,13 @@ impl Gpu {
         };
         let gl = &self.gl;
         let [width, height] = layout.size;
+        let tile_count = atlas.steps.len().min(atlas.tile_addresses.len());
+        let rows = tile_count.div_ceil(TILE_POSE_WIDTH).max(1);
+        let mut address_bytes: Vec<u8> = atlas.tile_addresses[..tile_count]
+            .iter()
+            .flat_map(|address| address.to_ne_bytes())
+            .collect();
+        address_bytes.resize(rows * TILE_POSE_WIDTH * size_of::<u32>(), 0);
         unsafe {
             gl.active_texture(glow::TEXTURE2);
             gl.bind_texture(glow::TEXTURE_2D, Some(self.textures[2]));
@@ -350,7 +400,31 @@ impl Gpu {
                 glow::UNSIGNED_BYTE,
                 PixelUnpackData::Slice(Some(rgb)),
             );
+            gl.active_texture(glow::TEXTURE4);
+            gl.bind_texture(glow::TEXTURE_2D, Some(self.tile_poses.addresses));
+            gl.tex_parameter_i32(
+                glow::TEXTURE_2D,
+                glow::TEXTURE_MIN_FILTER,
+                glow::NEAREST as i32,
+            );
+            gl.tex_parameter_i32(
+                glow::TEXTURE_2D,
+                glow::TEXTURE_MAG_FILTER,
+                glow::NEAREST as i32,
+            );
+            gl.tex_image_2d(
+                glow::TEXTURE_2D,
+                0,
+                glow::R32UI as i32,
+                TILE_POSE_WIDTH as i32,
+                rows as i32,
+                0,
+                glow::RED_INTEGER,
+                glow::UNSIGNED_INT,
+                PixelUnpackData::Slice(Some(&address_bytes)),
+            );
             self.default_program.apply_atlas(gl, layout);
+            self.tile_poses.bindings.apply_atlas(gl, layout);
             if let Some(custom) = &self.custom_program {
                 custom.apply_atlas(gl, layout);
             }
@@ -360,6 +434,7 @@ impl Gpu {
             }
         }
         self.atlas_layout = Some(layout);
+        self.tile_count = tile_count;
         Ok(())
     }
 
@@ -434,7 +509,11 @@ impl Gpu {
         Ok(())
     }
 
-    fn read_pbo_slot(&self, pending: &PendingReadback) -> Result<Vec<u8>, String> {
+    fn read_pbo_slot(
+        &self,
+        pending: PendingReadback,
+        started: Instant,
+    ) -> Result<(u64, FrameOutput), String> {
         let gl = &self.gl;
         let buffers = self
             .pbo
@@ -443,7 +522,13 @@ impl Gpu {
         let buffer = buffers[pending.pbo_index];
         let [width, height] = pending.size;
         let byte_len = width as usize * height as usize * 4;
-        let byte_len_i32 = i32::try_from(byte_len).map_err(|_| "预览帧像素尺寸过大".to_owned())?;
+        let pose_bytes = if pending.tile_count > 0 {
+            (pending.tile_count + 1) * TILE_POSE_BYTES
+        } else {
+            0
+        };
+        let byte_len_i32 =
+            i32::try_from(byte_len + pose_bytes).map_err(|_| "预览帧像素尺寸过大".to_owned())?;
         unsafe {
             if let Some(sync) = pending.sync {
                 let wait = gl.client_wait_sync(sync, glow::SYNC_FLUSH_COMMANDS_BIT, 1_000_000_000);
@@ -466,9 +551,44 @@ impl Gpu {
             }
             let mut pixels = allocate_uninit_rgba_buffer(byte_len);
             std::ptr::copy_nonoverlapping(ptr, pixels.as_mut_ptr(), byte_len);
+            let mut camera = pending.camera;
+            let mut tiles = Vec::with_capacity(pending.tile_count);
+            if pose_bytes > 0 {
+                let poses = std::slice::from_raw_parts(
+                    ptr.add(byte_len).cast::<f32>(),
+                    pose_bytes / size_of::<f32>(),
+                );
+                let mut records = poses.chunks_exact(8);
+                let view = records.next().unwrap();
+                camera = ViewCamera {
+                    focus: [view[0], view[1]],
+                    rotation: view[2],
+                    zoom: view[3],
+                    origin: [view[4], view[5]],
+                    grid_scale: [view[6], view[7]],
+                };
+                tiles.extend(records.map(|pose| TilePose {
+                    center: [pose[0], pose[1]],
+                    scale: [pose[2], pose[3]],
+                    angle: pose[4],
+                    opacity: pose[5],
+                    geometry: pose[6] as u32,
+                    half_width: pose[7],
+                }));
+            }
             gl.unmap_buffer(glow::PIXEL_PACK_BUFFER);
             gl.bind_buffer(glow::PIXEL_PACK_BUFFER, None);
-            Ok(pixels)
+            let frame = Frame::new(RgbaImage::from_raw(width, height, pixels).unwrap());
+            Ok((
+                pending.generation,
+                FrameOutput {
+                    image: Arc::new(RenderImage::new([frame])),
+                    camera,
+                    tiles: tiles.into(),
+                    countdown: pending.countdown,
+                    render_time: started.elapsed(),
+                },
+            ))
         }
     }
 
@@ -482,20 +602,26 @@ impl Gpu {
         words: [[f32; 4]; 4],
         effects: &FrameEffects,
         camera: ViewCamera,
+        sample_tiles: bool,
         countdown: (u64, u8),
         started: Instant,
     ) -> Result<Option<(u64, FrameOutput)>, String> {
-        if self
-            .pbo
-            .pending
-            .as_ref()
-            .is_some_and(|pending| pending.generation != generation || pending.size != size)
-        {
+        let tile_count = if sample_tiles { self.tile_count } else { 0 };
+        if self.pbo.pending.as_ref().is_some_and(|pending| {
+            pending.generation != generation
+                || pending.size != size
+                || pending.tile_count != tile_count
+        }) {
             self.discard_stream_pending();
         }
         self.draw_board_to_target(size, time, song_time, words, effects)?;
         let [width, height] = size;
-        let buffers = self.pbo.ensure_buffers(&self.gl, size)?;
+        let image_bytes = width as usize * height as usize * 4;
+        let pose_rows = tile_pose_rows(tile_count);
+        let buffers = self.pbo.ensure_buffers(
+            &self.gl,
+            image_bytes + pose_rows * TILE_POSE_WIDTH * 4 * size_of::<f32>(),
+        )?;
         let pbo_index = self.pbo.write_index;
         let gl = &self.gl;
         let sync = unsafe {
@@ -509,6 +635,34 @@ impl Gpu {
                 glow::UNSIGNED_BYTE,
                 PixelPackData::BufferOffset(0),
             );
+            if pose_rows > 0 {
+                self.board_state_dirty = true;
+                gl.active_texture(glow::TEXTURE2);
+                gl.bind_texture(glow::TEXTURE_2D, Some(self.textures[2]));
+                let pass = &mut self.tile_poses;
+                if let Err(error) =
+                    pass.target
+                        .attach(gl, [TILE_POSE_WIDTH as u32, pose_rows as u32], true)
+                {
+                    gl.bind_buffer(glow::PIXEL_PACK_BUFFER, None);
+                    return Err(error);
+                }
+                gl.use_program(Some(pass.bindings.program));
+                gl.uniform_1_i32(pass.count.as_ref(), tile_count as i32);
+                for (location, word) in pass.bindings.uniforms.iter().zip(words) {
+                    gl.uniform_4_f32_slice(location.as_ref(), &word);
+                }
+                gl.draw_arrays(glow::TRIANGLES, 0, 3);
+                gl.read_pixels(
+                    0,
+                    0,
+                    TILE_POSE_WIDTH as i32,
+                    pose_rows as i32,
+                    glow::RGBA,
+                    glow::FLOAT,
+                    PixelPackData::BufferOffset(image_bytes as u32),
+                );
+            }
             let sync = gl.fence_sync(glow::SYNC_GPU_COMMANDS_COMPLETE, 0).ok();
             gl.flush();
             gl.bind_buffer(glow::PIXEL_PACK_BUFFER, None);
@@ -530,6 +684,7 @@ impl Gpu {
             pbo_index,
             size,
             camera,
+            tile_count,
             countdown,
             started,
             sync,
@@ -540,36 +695,15 @@ impl Gpu {
         let Some(prev) = prev else {
             return Ok(None);
         };
-        let pixels = self.read_pbo_slot(&prev)?;
-        let [prev_w, prev_h] = prev.size;
-        let frame = Frame::new(RgbaImage::from_raw(prev_w, prev_h, pixels).unwrap());
-        Ok(Some((
-            prev.generation,
-            FrameOutput {
-                image: Arc::new(RenderImage::new([frame])),
-                camera: prev.camera,
-                countdown: prev.countdown,
-                render_time: started.elapsed(),
-            },
-        )))
+        self.read_pbo_slot(prev, started).map(Some)
     }
 
     pub fn flush_stream_pending(&mut self) -> Result<Option<(u64, FrameOutput)>, String> {
         let Some(pending) = self.pbo.pending.take() else {
             return Ok(None);
         };
-        let pixels = self.read_pbo_slot(&pending)?;
-        let [width, height] = pending.size;
-        let frame = Frame::new(RgbaImage::from_raw(width, height, pixels).unwrap());
-        Ok(Some((
-            pending.generation,
-            FrameOutput {
-                image: Arc::new(RenderImage::new([frame])),
-                camera: pending.camera,
-                countdown: pending.countdown,
-                render_time: pending.started.elapsed(),
-            },
-        )))
+        let started = pending.started;
+        self.read_pbo_slot(pending, started).map(Some)
     }
 
     pub fn render(
@@ -641,6 +775,7 @@ impl Drop for Gpu {
             post_process.delete(&self.gl);
         }
         self.color.delete(&self.gl);
+        self.tile_poses.target.delete(&self.gl);
         unsafe {
             for texture in self.textures {
                 self.gl.delete_texture(texture);
@@ -651,6 +786,8 @@ impl Drop for Gpu {
                 self.gl.delete_program(custom.program);
             }
             self.gl.delete_program(self.default_program.program);
+            self.gl.delete_program(self.tile_poses.bindings.program);
+            self.gl.delete_texture(self.tile_poses.addresses);
         }
     }
 }
@@ -853,6 +990,7 @@ mod tests {
                 p0.uniforms,
                 &p0.effects,
                 p0.camera,
+                true,
                 (1, 3),
                 std::time::Instant::now(),
             )
@@ -871,6 +1009,7 @@ mod tests {
                 p1.uniforms,
                 &p1.effects,
                 p1.camera,
+                true,
                 (1, 2),
                 std::time::Instant::now(),
             )
@@ -891,6 +1030,7 @@ mod tests {
                 p2.uniforms,
                 &p2.effects,
                 p2.camera,
+                true,
                 (1, 1),
                 std::time::Instant::now(),
             )
@@ -920,6 +1060,7 @@ mod tests {
                 p0.uniforms,
                 &p0.effects,
                 p0.camera,
+                true,
                 (1, 3),
                 std::time::Instant::now(),
             )
@@ -930,5 +1071,95 @@ mod tests {
             .expect("render_rgba after pending stream");
         assert!(!gpu.has_stream_pending());
         assert_eq!(rgba.dimensions(), (360, 240));
+    }
+
+    #[test]
+    fn picking_uses_the_visible_tile_pose_from_each_streamed_frame() {
+        use gpui::{Bounds, point, px, size};
+        use serde_json::json;
+
+        use crate::board::{pick_in_rect, pick_view, project_view};
+
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        let python = root.join(".venv/Scripts/python.exe");
+        if !python.is_file() {
+            return;
+        }
+        let cache = tempdir().unwrap();
+        let mut host = ChartHost::new(&root, &python).unwrap();
+        let mut gpu = Gpu::new(&root, cache.path()).unwrap();
+        let source = json!({
+            "angle_data": vec![0; 276],
+            "settings": {"bpm": 120, "song_filename": "preview.ogg"},
+            "actions": [
+                {"floor": 272, "event_type": "PositionTrack", "position_offset": [0, 1],
+                 "just_this_tile": true, "stick_to_floors": false},
+                {"floor": 273, "event_type": "PositionTrack", "opacity": 0, "just_this_tile": true},
+                {"floor": 271, "event_type": "MoveTrack", "start_tile": [272, "Start"],
+                 "end_tile": [272, "Start"], "position_offset": [2, 2], "rotation_offset": 90,
+                 "scale": [180, 50], "duration": 1},
+                {"floor": 0, "event_type": "SetFilter", "filter": "Aberration", "intensity": 100}
+            ]
+        });
+        let (atlas, rgb) = host.compile(source, "selection-test".into()).unwrap();
+        gpu.upload(&atlas, &rgb).unwrap();
+        let dimensions = [360, 240];
+        let mut submit = |time| {
+            let frame = host
+                .frame(
+                    FrameRequest {
+                        view: FrameView {
+                            size: dimensions,
+                            time,
+                            camera: Some(([273.0, 1.5], 28.0, 1.5)),
+                            run: 1,
+                            playtest: false,
+                            playtest_opening: None,
+                            shader_revision: 0,
+                        },
+                        inputs: Vec::new(),
+                    },
+                    dimensions,
+                )
+                .unwrap();
+            gpu.submit_stream_frame(
+                1,
+                dimensions,
+                time,
+                frame.song_time,
+                frame.uniforms,
+                &frame.effects,
+                frame.camera,
+                true,
+                (1, 0),
+                std::time::Instant::now(),
+            )
+            .unwrap()
+        };
+        assert!(submit(135.0).is_none());
+        let (_, before) = submit(136.25).unwrap();
+        let (_, after) = gpu.flush_stream_pending().unwrap().unwrap();
+        let bounds = Bounds::new(point(px(0.0), px(0.0)), size(px(360.0), px(240.0)));
+        assert_eq!(before.tiles[272].center, [272.0, -1.0]);
+        assert_eq!(after.tiles[272].center, [274.0, -3.0]);
+        let old = project_view(after.camera, before.tiles[272].center, bounds);
+        assert_eq!(
+            pick_view(before.camera, &before.tiles, bounds, old),
+            Some(272)
+        );
+        assert_eq!(pick_view(after.camera, &after.tiles, bounds, old), None);
+        let hidden = project_view(after.camera, after.tiles[273].center, bounds);
+        assert_eq!(pick_view(after.camera, &after.tiles, bounds, hidden), None);
+        let long_edge = project_view(after.camera, [274.0, -3.75], bounds);
+        assert_eq!(
+            pick_view(after.camera, &after.tiles, bounds, long_edge),
+            Some(272)
+        );
+        let center = project_view(after.camera, after.tiles[272].center, bounds);
+        let selection = Bounds::new(center - point(px(5.0), px(5.0)), size(px(10.0), px(10.0)));
+        assert_eq!(
+            pick_in_rect(&after.tiles, bounds, after.camera, selection),
+            vec![272]
+        );
     }
 }

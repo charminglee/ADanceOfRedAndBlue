@@ -40,6 +40,7 @@ struct Atlas {
     limits: [i32; 4],
     effects: f32,
     menu: f32,
+    tile_addresses: Vec<u32>,
 }
 
 fn format_py_chart(source: &Value) -> Result<String, String> {
@@ -89,8 +90,25 @@ pub struct ViewCamera {
 pub struct FrameOutput {
     pub image: Arc<RenderImage>,
     pub camera: ViewCamera,
+    pub tiles: Arc<[TilePose]>,
     pub render_time: Duration,
     pub countdown: (u64, u8),
+}
+
+#[derive(Clone, Copy)]
+pub struct TilePose {
+    pub center: [f32; 2],
+    pub scale: [f32; 2],
+    pub angle: f32,
+    pub opacity: f32,
+    pub geometry: u32,
+    pub half_width: f32,
+}
+
+impl TilePose {
+    pub fn is_visible(self) -> bool {
+        self.opacity > 0.0 && self.scale[0] != 0.0 && self.scale[1] != 0.0
+    }
 }
 
 #[derive(Serialize)]
@@ -481,6 +499,7 @@ impl Preview {
                             payload.uniforms,
                             &payload.effects,
                             payload.camera,
+                            !view.playtest,
                             (view.run, payload.countdown_stage),
                             started,
                         )
@@ -642,6 +661,7 @@ impl Preview {
                     Ok(FrameOutput {
                         image,
                         camera: payload.camera,
+                        tiles: Arc::default(),
                         countdown: (view.run, payload.countdown_stage),
                         render_time: started.elapsed(),
                     })
@@ -808,6 +828,7 @@ mod tests {
     fn dummy_frame_output(tag: u8, render_ms: u64) -> FrameOutput {
         let image = RgbaImage::from_raw(1, 1, vec![tag, tag, tag, 255]).unwrap();
         FrameOutput {
+            tiles: Arc::default(),
             image: Arc::new(RenderImage::new([Frame::new(image)])),
             camera: ViewCamera {
                 focus: [0.0, 0.0],

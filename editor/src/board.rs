@@ -5,8 +5,7 @@ use gpui::{
     point, px, rgb, size,
 };
 
-use crate::chart::Step;
-use crate::preview::ViewCamera;
+use crate::preview::{TilePose, ViewCamera};
 use crate::theme::{self, path, rect, tone};
 
 pub const DIRECTIONS: [(char, u16); 8] = [
@@ -38,36 +37,51 @@ pub fn project_view(view: ViewCamera, world: [f32; 2], bounds: Bounds<Pixels>) -
 
 pub fn pick_view(
     view: ViewCamera,
-    steps: &[Step],
+    tiles: &[TilePose],
     bounds: Bounds<Pixels>,
     position: Point<Pixels>,
 ) -> Option<usize> {
-    if view.zoom <= 0.0 {
+    if view.zoom <= 0.0 || !bounds.contains(&position) {
         return None;
     }
-    let scale = f32::from(bounds.size.height) * view.grid_scale[1].abs() / view.zoom;
-    let mut nearest = None;
-    let mut distance = scale * 0.72;
-    for (floor, step) in steps.iter().enumerate() {
-        let delta = project_view(view, step.center, bounds) - position;
-        let candidate = f32::from(delta.x).hypot(f32::from(delta.y));
-        if candidate < distance {
-            distance = candidate;
-            nearest = Some(floor);
+    let [x, y] = unproject_view(view, position, bounds);
+    // 轨道按砖号从小到大合成，重叠处先命中最上层的可见砖。
+    for (floor, &tile) in tiles.iter().enumerate() {
+        let dx = x - tile.center[0];
+        let dy = y + tile.center[1];
+        if !tile.is_visible() || dx.hypot(dy) > 0.75 * tile.scale[0].abs().max(tile.scale[1].abs())
+        {
+            continue;
+        }
+        let (sin, cos) = tile.angle.sin_cos();
+        let local = [
+            (cos * dx + sin * dy) / tile.scale[0],
+            (-sin * dx + cos * dy) / tile.scale[1],
+        ];
+        if point_in_polygon(local, &tile_outline_local(tile)) {
+            return Some(floor);
         }
     }
-    nearest
+    None
+}
+
+fn unproject_view(view: ViewCamera, position: Point<Pixels>, bounds: Bounds<Pixels>) -> [f32; 2] {
+    let u = (position.x - bounds.left()) / bounds.size.width;
+    let v = (position.y - bounds.top()) / bounds.size.height;
+    let local_x = (u - view.origin[0]) * view.zoom / view.grid_scale[0];
+    let local_y = (v - view.origin[1]) * view.zoom / view.grid_scale[1];
+    let (sin, cos) = view.rotation.to_radians().sin_cos();
+    [
+        cos * local_x - sin * local_y + view.focus[0],
+        sin * local_x + cos * local_y + view.focus[1],
+    ]
 }
 
 pub fn free_camera_from_view(view: ViewCamera, bounds: Bounds<Pixels>) -> Option<Camera> {
     if view.zoom <= 0.0 || bounds.size.height <= px(0.0) {
         return None;
     }
-    let local_x = (0.5 - view.origin[0]) / view.grid_scale[0] * view.zoom;
-    let local_y = (0.5 - view.origin[1]) / view.grid_scale[1] * view.zoom;
-    let (sin, cos) = view.rotation.to_radians().sin_cos();
-    let grid_x = cos * local_x - sin * local_y + view.focus[0];
-    let grid_y = sin * local_x + cos * local_y + view.focus[1];
+    let [grid_x, grid_y] = unproject_view(view, bounds.center(), bounds);
     let scale = (f32::from(bounds.size.height) * view.grid_scale[1].abs() / view.zoom).clamp(24.0, 130.0);
     Some(Camera {
         center: [grid_x, -grid_y],
@@ -79,35 +93,6 @@ pub fn free_camera_from_view(view: ViewCamera, bounds: Bounds<Pixels>) -> Option
 pub struct Camera {
     pub center: [f32; 2],
     pub scale: f32,
-}
-
-impl Camera {
-    pub fn offset(self, world: [f32; 2]) -> Point<Pixels> {
-        point(
-            px((world[0] - self.center[0]) * self.scale),
-            px((world[1] - self.center[1]) * self.scale),
-        )
-    }
-
-    pub fn pick(
-        self,
-        steps: &[Step],
-        bounds: Bounds<Pixels>,
-        position: Point<Pixels>,
-    ) -> Option<usize> {
-        let position = position - bounds.center();
-        let mut nearest = None;
-        let mut distance = self.scale * 0.72;
-        for (floor, step) in steps.iter().enumerate() {
-            let delta = self.offset(step.center) - position;
-            let candidate = f32::from(delta.x).hypot(f32::from(delta.y));
-            if candidate < distance {
-                distance = candidate;
-                nearest = Some(floor);
-            }
-        }
-        nearest
-    }
 }
 
 fn circle(center: Point<Pixels>, radius: f32) -> Bounds<Pixels> {
@@ -171,9 +156,8 @@ pub fn paint_tile_numbers(
     window: &mut Window,
     cx: &mut App,
     bounds: Bounds<Pixels>,
-    steps: &[Step],
-    camera: Camera,
-    view: Option<ViewCamera>,
+    tiles: &[TilePose],
+    view: ViewCamera,
     selected: usize,
 ) {
     let margin = px(10.0);
@@ -185,18 +169,15 @@ pub fn paint_tile_numbers(
         return;
     }
 
-    let center = bounds.center();
-    let active_view = view.filter(|view| view.zoom > 0.0);
-    let tile_scale = active_view
-        .map(|view| f32::from(bounds.size.height) * view.grid_scale[1].abs() / view.zoom)
-        .unwrap_or(camera.scale);
+    let tile_scale = f32::from(bounds.size.height) * view.grid_scale[1].abs() / view.zoom;
     let mut groups: Vec<(Point<Pixels>, Vec<usize>)> = Vec::new();
     let mut cells: HashMap<(i32, i32), Vec<usize>> = HashMap::new();
-    for (floor, step) in steps.iter().enumerate() {
-        let pos = match active_view {
-            Some(view) => project_view(view, step.center, bounds),
-            None => center + camera.offset(step.center),
-        };
+    for (floor, &tile) in tiles
+        .iter()
+        .enumerate()
+        .filter(|(_, tile)| tile.is_visible())
+    {
+        let pos = project_view(view, tile.center, bounds);
         if pos.x < left || pos.x > right || pos.y < top || pos.y > bottom {
             continue;
         }
@@ -291,21 +272,19 @@ pub fn paint_tile_numbers(
 }
 
 pub fn pick_in_rect(
-    steps: &[Step],
+    tiles: &[TilePose],
     bounds: Bounds<Pixels>,
-    camera: Camera,
-    view: Option<ViewCamera>,
+    view: ViewCamera,
     selection_rect: Bounds<Pixels>,
 ) -> Vec<usize> {
-    let active_view = view.filter(|view| view.zoom > 0.0);
-    let center = bounds.center();
     let mut result = Vec::new();
-    for (floor, step) in steps.iter().enumerate() {
-        let pos = match active_view {
-            Some(view) => project_view(view, step.center, bounds),
-            None => center + camera.offset(step.center),
-        };
-        if selection_rect.contains(&pos) {
+    for (floor, &tile) in tiles
+        .iter()
+        .enumerate()
+        .filter(|(_, tile)| tile.is_visible())
+    {
+        let pos = project_view(view, tile.center, bounds);
+        if bounds.contains(&pos) && selection_rect.contains(&pos) {
             result.push(floor);
         }
     }
@@ -333,54 +312,69 @@ fn track_round_factor(short_angle: f32) -> f32 {
     if t < 0.001 { 0.0 } else { t }
 }
 
-fn dir_vec(deg: f64) -> [f32; 2] {
-    let rad = (deg as f32).to_radians();
+fn direction_vector(code: u32) -> [f32; 2] {
+    let rad = (code as f32 - 1.0) * (std::f32::consts::TAU / 1020.0);
     [rad.cos(), rad.sin()]
 }
 
-fn tile_outline_local(steps: &[Step], floor: usize) -> Vec<[f32; 2]> {
+fn tile_outline_local(tile: TilePose) -> Vec<[f32; 2]> {
     const BASE_HALF_LENGTH: f32 = 0.5;
-    const HALF_LENGTH: f32 = 0.525;
-    const HALF_WIDTH: f32 = 0.285;
-
-    let step = &steps[floor];
-    let midspin = step.midspin;
-    let d1 = dir_vec(step.direction);
-    let d0 = if floor > 0 {
-        let entry = dir_vec(steps[floor - 1].direction);
+    const HALF_LENGTH: f32 = 0.519;
+    let half_width = tile.half_width;
+    let entry_code = tile.geometry & 1023;
+    let exit_code = (tile.geometry >> 10) & 1023;
+    let midspin = tile.geometry >> 23 != 0;
+    let mut d1 = direction_vector(exit_code);
+    let d0 = if entry_code > 0 {
+        let entry = direction_vector(entry_code);
         [-entry[0], -entry[1]]
     } else if midspin {
         d1
     } else {
         [-d1[0], -d1[1]]
     };
+    if exit_code == 0 {
+        d1 = [-d0[0], -d0[1]];
+    }
 
     let cos_theta = (d0[0] * d1[0] + d0[1] * d1[1]).clamp(-1.0, 1.0);
     if cos_theta < -0.99999 {
         let n = [-d0[1], d0[0]];
         return vec![
-            [d0[0] * HALF_LENGTH + n[0] * HALF_WIDTH, d0[1] * HALF_LENGTH + n[1] * HALF_WIDTH],
-            [-d0[0] * HALF_LENGTH + n[0] * HALF_WIDTH, -d0[1] * HALF_LENGTH + n[1] * HALF_WIDTH],
-            [-d0[0] * HALF_LENGTH - n[0] * HALF_WIDTH, -d0[1] * HALF_LENGTH - n[1] * HALF_WIDTH],
-            [d0[0] * HALF_LENGTH - n[0] * HALF_WIDTH, d0[1] * HALF_LENGTH - n[1] * HALF_WIDTH],
+            [
+                d0[0] * HALF_LENGTH + n[0] * half_width,
+                d0[1] * HALF_LENGTH + n[1] * half_width,
+            ],
+            [
+                -d0[0] * HALF_LENGTH + n[0] * half_width,
+                -d0[1] * HALF_LENGTH + n[1] * half_width,
+            ],
+            [
+                -d0[0] * HALF_LENGTH - n[0] * half_width,
+                -d0[1] * HALF_LENGTH - n[1] * half_width,
+            ],
+            [
+                d0[0] * HALF_LENGTH - n[0] * half_width,
+                d0[1] * HALF_LENGTH - n[1] * half_width,
+            ],
         ];
     }
 
     if cos_theta > 0.99999 {
         let n = [-d0[1], d0[0]];
         let shift = BASE_HALF_LENGTH / 12.0;
-        let short_len = BASE_HALF_LENGTH * (2.0 / 3.0) + 0.015;
+        let short_len = BASE_HALF_LENGTH * (2.0 / 3.0);
         let to_local = |x: f32, y: f32| -> [f32; 2] {
             let sx = x - shift;
             [d0[0] * sx + n[0] * y, d0[1] * sx + n[1] * y]
         };
         if midspin {
             return vec![
-                to_local(-HALF_WIDTH, 0.0),
-                to_local(0.0, HALF_WIDTH),
-                to_local(short_len, HALF_WIDTH),
-                to_local(short_len, -HALF_WIDTH),
-                to_local(0.0, -HALF_WIDTH),
+                to_local(-half_width, 0.0),
+                to_local(0.0, half_width),
+                to_local(short_len, half_width),
+                to_local(short_len, -half_width),
+                to_local(0.0, -half_width),
             ];
         }
         let mut pts = Vec::with_capacity(12);
@@ -388,10 +382,10 @@ fn tile_outline_local(steps: &[Step], floor: usize) -> Vec<[f32; 2]> {
         for i in 0..=ARC_SEGS {
             let a = std::f32::consts::FRAC_PI_2
                 + std::f32::consts::PI * (i as f32 / ARC_SEGS as f32);
-            pts.push(to_local(a.cos() * HALF_WIDTH, a.sin() * HALF_WIDTH));
+            pts.push(to_local(a.cos() * half_width, a.sin() * half_width));
         }
-        pts.push(to_local(short_len, -HALF_WIDTH));
-        pts.push(to_local(short_len, HALF_WIDTH));
+        pts.push(to_local(short_len, -half_width));
+        pts.push(to_local(short_len, half_width));
         return pts;
     }
 
@@ -404,8 +398,8 @@ fn tile_outline_local(steps: &[Step], floor: usize) -> Vec<[f32; 2]> {
     let c = (d0[0] * bisector[0] + d0[1] * bisector[1]).clamp(0.0, 1.0);
     let s = (1.0 - c * c).max(0.0).sqrt().max(1e-6);
     let t = track_round_factor(2.0 * s.atan2(c));
-    let dc = (1.0 - t) * HALF_WIDTH / s;
-    let radius = t * HALF_WIDTH;
+    let dc = (1.0 - t) * half_width / s;
+    let radius = t * half_width;
 
     let u1 = [c, s];
     let n1 = [-s, c];
@@ -425,25 +419,25 @@ fn tile_outline_local(steps: &[Step], floor: usize) -> Vec<[f32; 2]> {
         upper.push([-dc, 0.0]);
     }
     upper.push([
-        u1[0] * HALF_LENGTH + n1[0] * HALF_WIDTH,
-        u1[1] * HALF_LENGTH + n1[1] * HALF_WIDTH,
+        u1[0] * HALF_LENGTH + n1[0] * half_width,
+        u1[1] * HALF_LENGTH + n1[1] * half_width,
     ]);
-    if s * HALF_LENGTH >= c * HALF_WIDTH {
+    if s * HALF_LENGTH >= c * half_width {
         upper.push([
-            u1[0] * HALF_LENGTH - n1[0] * HALF_WIDTH,
-            u1[1] * HALF_LENGTH - n1[1] * HALF_WIDTH,
+            u1[0] * HALF_LENGTH - n1[0] * half_width,
+            u1[1] * HALF_LENGTH - n1[1] * half_width,
         ]);
-        upper.push([HALF_WIDTH / s, 0.0]);
+        upper.push([half_width / s, 0.0]);
     } else {
         let denom = (c * c - s * s).max(1e-6);
-        let h = (HALF_WIDTH - 2.0 * s * c * HALF_LENGTH) / denom;
+        let h = (half_width - 2.0 * s * c * HALF_LENGTH) / denom;
         upper.push([
             u1[0] * HALF_LENGTH + n1[0] * h,
             u1[1] * HALF_LENGTH + n1[1] * h,
         ]);
         upper.push([
-            u0[0] * HALF_LENGTH + m0[0] * HALF_WIDTH,
-            u0[1] * HALF_LENGTH + m0[1] * HALF_WIDTH,
+            u0[0] * HALF_LENGTH + m0[0] * half_width,
+            u0[1] * HALF_LENGTH + m0[1] * half_width,
         ]);
         upper.push([HALF_LENGTH / c.max(1e-6), 0.0]);
     }
@@ -713,43 +707,41 @@ fn extract_union_boundary_polylines(polys: &[Vec<[f32; 2]>]) -> Vec<Vec<[f32; 2]
 pub fn paint_selection_outline(
     window: &mut Window,
     bounds: Bounds<Pixels>,
-    steps: &[Step],
-    camera: Camera,
-    view: Option<ViewCamera>,
+    tiles: &[TilePose],
+    view: ViewCamera,
     selected_floors: &BTreeSet<usize>,
-    _primary: usize,
     phase: f32,
 ) {
     if selected_floors.is_empty() {
         return;
     }
-    let center = bounds.center();
-    let active_view = view.filter(|view| view.zoom > 0.0);
-    let tile_scale = active_view
-        .map(|view| f32::from(bounds.size.height) * view.grid_scale[1].abs() / view.zoom)
-        .unwrap_or(camera.scale);
-
-    let pad = px(tile_scale * 2.5);
-    let min_x = bounds.left() - pad;
-    let max_x = bounds.right() + pad;
-    let min_y = bounds.top() - pad;
-    let max_y = bounds.bottom() + pad;
+    let tile_scale = f32::from(bounds.size.height) * view.grid_scale[1].abs() / view.zoom;
 
     let mut world_polys: Vec<Vec<[f32; 2]>> = Vec::new();
     for &floor in selected_floors {
-        let Some(step) = steps.get(floor) else {
+        let Some(&tile) = tiles.get(floor).filter(|tile| tile.is_visible()) else {
             continue;
         };
-        let pos = match active_view {
-            Some(view) => project_view(view, step.center, bounds),
-            None => center + camera.offset(step.center),
-        };
-        if pos.x < min_x || pos.x > max_x || pos.y < min_y || pos.y > max_y {
+        let pos = project_view(view, tile.center, bounds);
+        let pad = px(tile_scale * tile.scale[0].abs().max(tile.scale[1].abs()));
+        if pos.x < bounds.left() - pad
+            || pos.x > bounds.right() + pad
+            || pos.y < bounds.top() - pad
+            || pos.y > bounds.bottom() + pad
+        {
             continue;
         }
-        let mut poly: Vec<[f32; 2]> = tile_outline_local(steps, floor)
+        let (sin, cos) = tile.angle.sin_cos();
+        let mut poly: Vec<[f32; 2]> = tile_outline_local(tile)
             .into_iter()
-            .map(|[lx, ly]| [step.center[0] + lx, -step.center[1] + ly])
+            .map(|[x, y]| {
+                let x = x * tile.scale[0];
+                let y = y * tile.scale[1];
+                [
+                    tile.center[0] + cos * x - sin * y,
+                    -tile.center[1] + sin * x + cos * y,
+                ]
+            })
             .collect();
         ensure_ccw(&mut poly);
         world_polys.push(poly);
@@ -768,13 +760,7 @@ pub fn paint_selection_outline(
         }
         let screen_pts: Vec<Point<Pixels>> = chain
             .into_iter()
-            .map(|[wx, wy]| {
-                let world = [wx, -wy];
-                match active_view {
-                    Some(view) => project_view(view, world, bounds),
-                    None => center + camera.offset(world),
-                }
-            })
+            .map(|[wx, wy]| project_view(view, [wx, -wy], bounds))
             .collect();
 
         let mut backdrop = PathBuilder::stroke(px(2.6));

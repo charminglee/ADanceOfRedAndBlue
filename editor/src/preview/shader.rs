@@ -406,6 +406,90 @@ pub fn post_program(
     link(gl, Some(cache), ("全屏三角形", &vertex), (filename, &fragment))
 }
 
+pub fn tile_pose_program(
+    gl: &glow::Context,
+    directory: &Path,
+    cache: &Path,
+) -> Result<NativeProgram, String> {
+    let vertex = format!(
+        "{PREAMBLE}#define varying out\n{}",
+        expand(directory, "adrb_screen.vertex", &mut Vec::new(), None)?
+    );
+    let board = expand(
+        directory,
+        "adrb_screen.fragment",
+        &mut Vec::new(),
+        Some(EMPTY_BACKGROUND),
+    )?;
+    let fragment =
+        format!("{PREAMBLE}#define varying in\n#define main drawScreen\n{board}\n{TILE_POSES}");
+    link(
+        gl,
+        Some(cache),
+        ("adrb_screen.vertex", &vertex),
+        ("tile_poses.fragment", &fragment),
+    )
+}
+
+const TILE_POSES: &str = r#"
+#undef main
+uniform usampler2D previewTileAddresses;
+uniform int previewTileCount;
+uniform int previewPoseWidth;
+
+void main() {
+    int pixel = int(gl_FragCoord.x) + int(gl_FragCoord.y) * previewPoseWidth;
+    int floorIndex = pixel / 2 - 1;
+    gl_FragColor = vec4(0.0);
+    if (floorIndex >= previewTileCount || EXTRA_ACTOR_UNIFORM1.x >= 0.0) return;
+
+    vec3 screen = decodeRenderWord(EXTRA_ACTOR_UNIFORM1.x);
+    float mode = mod(screen.z, 8.0);
+    if (mode < 3.0 || mode >= 6.0) return;
+    vec4 scene = EXTRA_ACTOR_UNIFORM2;
+    vec4 track = EXTRA_ACTOR_UNIFORM3;
+    vec4 orbit = EXTRA_ACTOR_UNIFORM4;
+    float packedCamera = EXTRA_ACTOR_UNIFORM1.z;
+    vec3 camera = decodeRenderWord(packedCamera);
+    vec4 labels;
+    float lastLabel, backgroundTick;
+    decodeBoardFields(packedCamera, camera, scene, track, orbit, labels, lastLabel, backgroundTick);
+    BoardView view = decodeBoardView(camera, orbit.zw, TRACK_WORLD_REFERENCE_SIZE);
+
+    // 前两个像素保存本帧 GLSL 实际使用的镜头，其后每块砖使用两个像素。
+    if (floorIndex < 0) {
+        vec2 origin = view.origin;
+        if (mode == 5.0) origin -= failureShake(failureAge(screen));
+        vec2 focus = (track.xy + view.focus) / view.tileSize;
+        float rotation = degrees(atan(view.axis.y, view.axis.x));
+        gl_FragColor = pixel == 0 ? vec4(focus, rotation, view.zoom) : vec4(origin, BOARD_GRID_SCALE);
+        return;
+    }
+    float chart = mod(track.z, TRACK_CHART_BASE);
+    if (view.zoom <= 0.0 || chart < 0.5) return;
+    float variant = floor(mod(track.z, TRACK_WORD_BASE) / TRACK_CHART_BASE);
+    float tick = floor(track.z / TRACK_WORD_BASE);
+    ivec2 addressPixel = ivec2(floorIndex % previewPoseWidth, floorIndex / previewPoseWidth);
+    float address = float(texelFetch(previewTileAddresses, addressPixel, 0).r);
+    float pose = address + 1.0;
+    float channels = trackPoseChannels(address, variant);
+    vec2 center = trackCenter(pose, channels, tick);
+    vec2 scale = vec2(trackAnimatedPose(pose, channels, 3.0, tick), trackAnimatedPose(pose, channels, 4.0, tick));
+    float angle = 0.0;
+    float opacity = 1.0;
+    float root = TRACK_EFFECT_INDEX > 0.0 ? trackTexel(TRACK_EFFECT_INDEX + chart - 1.0) : 0.0;
+    if (root > 0.0) {
+        float effect = trackTexel(root + float(floorIndex));
+        vec4 tint, flash;
+        if (effect > 0.0) applyTrackEffect(effect, tick, center, scale, angle, opacity, tint, flash);
+    }
+    angle += radians(trackAnimatedPose(pose, channels, 2.0, tick));
+    opacity *= clamp(trackAnimatedPose(pose, channels, 5.0, tick), 0.0, 1.0);
+    gl_FragColor = pixel % 2 == 0 ? vec4(center.x, -center.y, scale) :
+        vec4(angle, opacity, trackTexel(address), TRACK_LONG_HALF_WIDTH);
+}
+"#;
+
 fn link(
     gl: &glow::Context,
     cache: Option<&Path>,

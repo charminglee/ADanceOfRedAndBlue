@@ -982,9 +982,8 @@ impl Editor {
             ViewportMode::Chart => {
                 if let Some(chart) = &self.chart {
                     let image = self.preview.image.clone();
-                    let steps = chart.steps.clone();
-                    let camera = self.camera;
-                    let preview_view = self.preview_camera.then_some(self.preview.camera).flatten();
+                    let tiles = self.preview.tiles.clone();
+                    let preview_view = self.preview.camera.filter(|view| view.zoom > 0.0);
                     let selected = self.selected;
                     let selected_floors = (!self.playtest)
                         .then(|| self.selected_floors.clone())
@@ -999,7 +998,10 @@ impl Editor {
                     } else {
                         0
                     };
-                    let selection = self.direction_wheel_floor().filter(|_| image.is_some());
+                    let selection = self.direction_wheel_floor().and_then(|floor| {
+                        let tile = *tiles.get(floor).filter(|tile| tile.is_visible())?;
+                        Some((floor, tile, preview_view?))
+                    });
                     let region = self.areas[Surface::Board as usize].clone();
                     let mut interaction = div()
                         .id("board")
@@ -1070,28 +1072,24 @@ impl Editor {
                                             false,
                                         );
                                         paint_countdown(countdown, fitted, window, cx);
-                                        if !selected_floors.is_empty() {
+                                        if let Some(view) = preview_view
+                                            && !selected_floors.is_empty()
+                                        {
                                             board::paint_selection_outline(
                                                 window,
                                                 fitted,
-                                                &steps,
-                                                camera,
-                                                preview_view,
+                                                &tiles,
+                                                view,
                                                 &selected_floors,
-                                                selected,
                                                 ant_phase,
                                             );
                                             window.request_animation_frame();
                                         }
-                                        if show_tile_numbers {
+                                        if let Some(view) = preview_view
+                                            && show_tile_numbers
+                                        {
                                             board::paint_tile_numbers(
-                                                window,
-                                                cx,
-                                                fitted,
-                                                &steps,
-                                                camera,
-                                                preview_view,
-                                                selected,
+                                                window, cx, fitted, &tiles, view, selected,
                                             );
                                         }
                                         if let Some(sel_rect) = selection_box {
@@ -1103,21 +1101,15 @@ impl Editor {
                             .size_full(),
                         );
 
-                    if let Some(floor) = selection {
+                    if let Some((floor, tile, view)) = selection {
                         let step = &chart.steps[floor];
                         let bounds = self.areas[Surface::Board as usize].get();
                         let wheel_radius = scaled(62.0);
                         let half_button = scaled(27.0);
                         let extent = px(wheel_radius + half_button);
                         if bounds.size.width >= extent * 2.0 && bounds.size.height >= extent * 2.0 {
-                            let (offset, rotation) = if let Some(view) = preview_view {
-                                (
-                                    board::project_view(view, step.center, bounds) - bounds.center(),
-                                    view.rotation,
-                                )
-                            } else {
-                                (camera.offset(step.center), 0.0)
-                            };
+                            let offset =
+                                board::project_view(view, tile.center, bounds) - bounds.center();
                             let limit_x = bounds.size.width / 2.0 - extent;
                             let limit_y = bounds.size.height / 2.0 - extent;
                             let offset = point(
@@ -1125,7 +1117,7 @@ impl Editor {
                                 offset.y.clamp(-limit_y, limit_y),
                             );
                             for (letter, angle) in DIRECTIONS {
-                                let screen_angle = f32::from(angle) - rotation;
+                                let screen_angle = f32::from(angle) - view.rotation;
                                 let (sin, cos) = screen_angle.to_radians().sin_cos();
                                 let reverse =
                                     floor > 0 && (step.heading - f64::from(angle)).abs() < 1e-6;

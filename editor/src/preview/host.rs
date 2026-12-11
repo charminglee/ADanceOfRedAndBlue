@@ -147,6 +147,7 @@ impl ChartHost {
             limits: compiled.limits,
             effects: compiled.effects,
             menu: 0.0,
+            tile_addresses: compiled.tile_addresses,
         };
         Ok((atlas, compiled.pixels))
     }

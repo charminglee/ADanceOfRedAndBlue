@@ -564,6 +564,7 @@ pub struct PreviewTrackAtlas {
     pub pixels: Vec<u8>,
     pub limits: [i32; 4],
     pub effects: f32,
+    pub tile_addresses: Vec<u32>,
 }
 
 /// 为编辑器实时预览编译单张谱面的轨道图集，返回原始 RGB 像素与寻址参数。
@@ -653,6 +654,7 @@ pub fn compile_preview_track_atlas(
             effect_tweens.max(1) as i32,
         ],
         effects,
+        tile_addresses: addresses,
     })
 }
 

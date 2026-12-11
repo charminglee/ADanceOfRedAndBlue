@@ -28,12 +28,17 @@ impl FrameEffects {
 
 pub(super) struct TargetTexture {
     texture: NativeTexture,
+    format: u32,
     size: [u32; 2],
     attached: bool,
 }
 
 impl TargetTexture {
     pub fn new(gl: &glow::Context) -> Result<Self, String> {
+        Self::with_format(gl, glow::RGBA8)
+    }
+
+    pub fn with_format(gl: &glow::Context, format: u32) -> Result<Self, String> {
         unsafe {
             let texture = gl.create_texture()?;
             gl.active_texture(glow::TEXTURE3);
@@ -46,6 +51,7 @@ impl TargetTexture {
             }
             Ok(Self {
                 texture,
+                format,
                 size: [0, 0],
                 attached: false,
             })
@@ -69,12 +75,16 @@ impl TargetTexture {
                 gl.tex_image_2d(
                     glow::TEXTURE_2D,
                     0,
-                    glow::RGBA8 as i32,
+                    self.format as i32,
                     width as i32,
                     height as i32,
                     0,
                     glow::RGBA,
-                    glow::UNSIGNED_BYTE,
+                    if self.format == glow::RGBA32F {
+                        glow::FLOAT
+                    } else {
+                        glow::UNSIGNED_BYTE
+                    },
                     PixelUnpackData::Slice(None),
                 );
             }

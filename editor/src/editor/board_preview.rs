@@ -11,7 +11,7 @@ use gpui::{
 
 use super::{Editor, Job, Surface, ViewportMode};
 use crate::{
-    preview::{FrameView, Preview, StreamFrameRequest, StreamPlayback, ViewCamera},
+    preview::{FrameView, Preview, StreamFrameRequest, StreamPlayback, TilePose, ViewCamera},
     theme,
 };
 
@@ -132,6 +132,7 @@ pub(super) struct BoardPreview {
     pub startup: Option<Result<(), SharedString>>,
     pub image: Option<Arc<RenderImage>>,
     pub camera: Option<ViewCamera>,
+    pub tiles: Arc<[TilePose]>,
     pub countdown_stage: u8,
     pub error: Option<SharedString>,
     pub perf: PerfStats,
@@ -186,6 +187,7 @@ impl BoardPreview {
                                                 let _ = window.drop_image(old);
                                             }
                                             preview.camera = Some(output.camera);
+                                            preview.tiles = output.tiles;
                                             let (run, stage) = output.countdown;
                                             if run == preview.run {
                                                 preview.countdown_stage = stage;
@@ -216,6 +218,7 @@ impl BoardPreview {
             startup: None,
             image: None,
             camera: None,
+            tiles: Arc::default(),
             countdown_stage: 0,
             error: None,
             perf: PerfStats::default(),
@@ -268,6 +271,7 @@ impl Editor {
             cx.drop_image(image, window);
         }
         self.preview.camera = None;
+        self.preview.tiles = Arc::default();
         self.preview.error = None;
         self.preview.perf.reset();
         self.preview.last_view = None;

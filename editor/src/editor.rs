@@ -2426,17 +2426,7 @@ impl Editor {
     }
 
     fn pick_tile_at(&self, bounds: Bounds<Pixels>, position: Point<Pixels>) -> Option<usize> {
-        let chart = self.chart.as_ref()?;
-        if !bounds.contains(&position) {
-            return None;
-        }
-        if self.preview_camera
-            && let Some(view) = self.preview.camera
-        {
-            board::pick_view(view, &chart.steps, bounds, position)
-        } else {
-            self.camera.pick(&chart.steps, bounds, position)
-        }
+        board::pick_view(self.preview.camera?, &self.preview.tiles, bounds, position)
     }
 
     fn context_targets(&self) -> Vec<usize> {
@@ -3337,12 +3327,10 @@ impl Editor {
                 if moved {
                     let rect = normalized_rect(origin, current);
                     let picked = self
-                        .chart
-                        .as_ref()
-                        .map(|chart| {
-                            let view = self.preview_camera.then_some(self.preview.camera).flatten();
-                            board::pick_in_rect(&chart.steps, bounds, self.camera, view, rect)
-                        })
+                        .preview
+                        .camera
+                        .filter(|view| view.zoom > 0.0)
+                        .map(|view| board::pick_in_rect(&self.preview.tiles, bounds, view, rect))
                         .unwrap_or_default();
                     if !additive {
                         self.selected_floors.clear();
