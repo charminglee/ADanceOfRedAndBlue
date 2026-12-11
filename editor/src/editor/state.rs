@@ -1,13 +1,55 @@
 use std::{
     env, fs,
     path::{Path, PathBuf},
+    time::Duration,
 };
 
-use gpui::{App, Window, WindowBounds};
+use gpui::{App, Context, Window, WindowBounds};
 use serde::{Deserialize, Serialize};
 use tempfile::NamedTempFile;
 
 const MAX_RECENT_CHARTS: usize = 20;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub(super) struct LayoutState {
+    pub panels: super::PanelSizes,
+    pub show_tile_numbers: bool,
+    pub show_perf: bool,
+}
+
+impl super::Editor {
+    pub(super) fn save_layout_state_now(&mut self) {
+        self.layout_state_seq = self.layout_state_seq.wrapping_add(1);
+        let layout = LayoutState {
+            panels: self.panels,
+            show_tile_numbers: self.show_tile_numbers,
+            show_perf: self.show_perf,
+        };
+        let state_file = state_file_path();
+        let mut state = read_raw_state(&state_file);
+        if state.layout == layout {
+            return;
+        }
+        state.layout = layout;
+        let _ = write_raw_state(&state_file, &state);
+    }
+
+    pub(super) fn schedule_layout_state_save(&mut self, cx: &mut Context<Self>) {
+        self.layout_state_seq = self.layout_state_seq.wrapping_add(1);
+        let seq = self.layout_state_seq;
+        let timer = cx.background_executor().timer(Duration::from_millis(350));
+        cx.spawn(async move |editor, cx| {
+            timer.await;
+            let _ = editor.update(cx, |editor, _| {
+                if editor.layout_state_seq == seq {
+                    editor.save_layout_state_now();
+                }
+            });
+        })
+        .detach();
+    }
+}
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub(crate) struct WindowState {
@@ -46,6 +88,27 @@ struct EditorState {
     recent_charts: Vec<PathBuf>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     window: Option<WindowState>,
+    #[serde(default)]
+    layout: LayoutState,
+}
+
+pub(super) fn layout_state() -> LayoutState {
+    read_layout_state(&state_file_path())
+}
+
+fn read_layout_state(state_file: &Path) -> LayoutState {
+    let mut layout = read_raw_state(state_file).layout;
+    let defaults = super::PanelSizes::default();
+    for (value, default) in [
+        (&mut layout.panels.inspector, defaults.inspector),
+        (&mut layout.panels.timeline, defaults.timeline),
+        (&mut layout.panels.legend, defaults.legend),
+    ] {
+        if !value.is_finite() || *value <= 0.0 {
+            *value = default;
+        }
+    }
+    layout
 }
 
 pub(crate) fn last_chart() -> Option<PathBuf> {
@@ -323,9 +386,97 @@ mod tests {
     use tempfile::tempdir;
 
     use super::{
-        EditorState, WindowState, filter_existing_recent, push_recent, read_raw_state,
-        read_recent_charts, read_window_state, remove_recent, write_raw_state,
+        EditorState, LayoutState, WindowState, filter_existing_recent, push_recent,
+        read_layout_state, read_raw_state, read_recent_charts, read_window_state, remove_recent,
+        write_raw_state,
     };
+    use crate::editor::PanelSizes;
+
+    #[test]
+    fn restores_layout_and_preserves_it_when_updating_window_and_recent_charts() {
+        let dir = tempdir().unwrap();
+        let state_file = dir.path().join("cache/state.json");
+        let chart = dir.path().join("demo.adrb");
+        fs::write(&chart, b"{}").unwrap();
+        let layout = LayoutState {
+            panels: PanelSizes {
+                inspector: 410.0,
+                timeline: 330.0,
+                legend: 190.0,
+            },
+            show_tile_numbers: true,
+            show_perf: true,
+        };
+        let mut state = EditorState {
+            layout,
+            ..Default::default()
+        };
+        write_raw_state(&state_file, &state).unwrap();
+        assert_eq!(read_layout_state(&state_file), layout);
+
+        state = read_raw_state(&state_file);
+        push_recent(&mut state.recent_charts, &chart);
+        state.last_chart = Some(chart.clone());
+        state.window = Some(WindowState {
+            x: None,
+            y: None,
+            width: 1440.0,
+            height: 900.0,
+            maximized: false,
+            display_uuid: None,
+            placement_rect: None,
+        });
+        write_raw_state(&state_file, &state).unwrap();
+        assert_eq!(read_layout_state(&state_file), layout);
+        assert_eq!(read_recent_charts(&state_file), vec![chart.clone()]);
+
+        state = read_raw_state(&state_file);
+        state.layout.show_perf = false;
+        write_raw_state(&state_file, &state).unwrap();
+        assert_eq!(read_window_state(&state_file), state.window);
+        assert_eq!(read_recent_charts(&state_file), vec![chart]);
+        assert!(!read_layout_state(&state_file).show_perf);
+
+        let panels = read_layout_state(&state_file).panels;
+        assert!(panels.inspector_width(888.0) <= 888.0 - crate::theme::scaled(320.0));
+        assert!(
+            panels.timeline_height(648.0)
+                <= 648.0 - super::super::TOP_HEIGHT - crate::theme::scaled(200.0)
+        );
+        assert_eq!(panels.inspector_width(1440.0), layout.panels.inspector);
+        assert_eq!(panels.timeline_height(900.0), layout.panels.timeline);
+    }
+
+    #[test]
+    fn restores_defaults_from_legacy_partial_and_invalid_layouts() {
+        let dir = tempdir().unwrap();
+        let state_file = dir.path().join("state.json");
+        fs::write(&state_file, br#"{"last_chart":null,"recent_charts":[]}"#).unwrap();
+        assert_eq!(read_layout_state(&state_file), LayoutState::default());
+
+        fs::write(
+            &state_file,
+            br#"{"layout":{"panels":{"inspector":400},"viewport_mode":"shader","inspector_tab":"project"}}"#,
+        )
+        .unwrap();
+        let layout = read_layout_state(&state_file);
+        assert_eq!(layout.panels.inspector, 400.0);
+        assert_eq!(layout.panels.timeline, PanelSizes::default().timeline);
+        let saved = serde_json::to_value(layout).unwrap();
+        assert!(saved.get("viewport_mode").is_none());
+        assert!(saved.get("inspector_tab").is_none());
+
+        fs::write(
+            &state_file,
+            br#"{"layout":{"panels":{"inspector":-100,"timeline":0,"legend":200},"viewport_mode":"future","inspector_tab":"future","show_perf":true}}"#,
+        )
+        .unwrap();
+        let layout = read_layout_state(&state_file);
+        assert_eq!(layout.panels.inspector, PanelSizes::default().inspector);
+        assert_eq!(layout.panels.timeline, PanelSizes::default().timeline);
+        assert_eq!(layout.panels.legend, 200.0);
+        assert!(layout.show_perf);
+    }
 
     #[test]
     fn persists_recent_charts_deduplicates_and_ignores_missing_files() {
@@ -344,6 +495,7 @@ mod tests {
             last_chart: recent.first().cloned(),
             recent_charts: recent,
             window: None,
+            ..Default::default()
         };
         write_raw_state(&state_file, &state).unwrap();
         assert_eq!(
@@ -376,6 +528,7 @@ mod tests {
                 last_chart: recent.first().cloned(),
                 recent_charts: recent,
                 window: None,
+                ..Default::default()
             },
         )
         .unwrap();
@@ -392,6 +545,7 @@ mod tests {
                 last_chart: loaded.first().cloned(),
                 recent_charts: loaded,
                 window: None,
+                ..Default::default()
             },
         )
         .unwrap();
@@ -408,6 +562,7 @@ mod tests {
                 last_chart: loaded.first().cloned(),
                 recent_charts: loaded,
                 window: None,
+                ..Default::default()
             },
         )
         .unwrap();
@@ -421,6 +576,7 @@ mod tests {
                 last_chart: loaded.first().cloned(),
                 recent_charts: loaded,
                 window: None,
+                ..Default::default()
             },
         )
         .unwrap();

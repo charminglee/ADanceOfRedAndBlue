@@ -12,6 +12,7 @@ use gpui::{
     MouseButton, MouseMoveEvent, MouseUpEvent, PathPromptOptions, Pixels, Point, PromptButton,
     PromptLevel, SharedString, Size, Subscription, Window, point, px, size,
 };
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::{
@@ -86,7 +87,8 @@ pub(super) enum ShaderCompileStatus {
     Error(SharedString),
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 struct PanelSizes {
     inspector: f32,
     timeline: f32,
@@ -238,6 +240,7 @@ pub struct Editor {
     titlebar: titlebar::NativeTitlebar,
     drag: Option<Drag>,
     panels: PanelSizes,
+    layout_state_seq: u64,
     inspector_tab: InspectorTab,
     viewport_mode: ViewportMode,
     chart_data_editor: Entity<CodeEditor>,
@@ -393,13 +396,15 @@ impl Editor {
             cx.observe_window_bounds(window, |editor, window, cx| {
                 editor.schedule_window_state_save(window, cx);
             });
+        let layout = state::layout_state();
         let mut editor = Self {
             focus,
             board_focus: cx.focus_handle().tab_stop(true),
             areas: std::array::from_fn(|_| Rc::new(Cell::new(Bounds::default()))),
             titlebar: titlebar::NativeTitlebar::new(window),
             drag: None,
-            panels: PanelSizes::default(),
+            panels: layout.panels,
+            layout_state_seq: 0,
             inspector_tab: InspectorTab::Tile,
             viewport_mode: ViewportMode::Chart,
             chart_data_editor,
@@ -445,8 +450,8 @@ impl Editor {
             bookmark_menu: None,
             started_at: Instant::now(),
             show_wheel: false,
-            show_tile_numbers: false,
-            show_perf: false,
+            show_tile_numbers: layout.show_tile_numbers,
+            show_perf: layout.show_perf,
             perf_idle_scheduled: false,
             preview_camera: true,
             history: History::new(),
@@ -1273,6 +1278,7 @@ impl Editor {
     }
 
     pub(super) fn save_window_state_now(&mut self, window: &Window, cx: &App) {
+        self.save_layout_state_now();
         if self.window_restore_pending {
             return;
         }
@@ -2107,11 +2113,13 @@ impl Editor {
             return;
         }
         self.show_tile_numbers = !self.show_tile_numbers;
+        self.save_layout_state_now();
         cx.notify();
     }
 
     fn toggle_perf(&mut self, cx: &mut Context<Self>) {
         self.show_perf = !self.show_perf;
+        self.save_layout_state_now();
         if self.show_perf {
             self.preview
                 .perf
@@ -3257,6 +3265,7 @@ impl Editor {
                 let initial = *initial;
                 self.panels
                     .resize(split, initial, delta, window.viewport_size());
+                self.schedule_layout_state_save(cx);
                 cx.notify();
             }
             None => (),
@@ -3378,6 +3387,9 @@ impl Editor {
             }
             Some(Drag::Bookmark(drag)) if event.button == MouseButton::Left => {
                 self.finish_timeline_bookmark(drag, event.position.x, cx);
+            }
+            Some(Drag::Resize { .. }) if event.button == MouseButton::Left => {
+                self.save_layout_state_now();
             }
             Some(other) => {
                 // 其他按键抬起时，若不是匹配当前拖拽类型的按键，恢复拖拽状态
