@@ -191,7 +191,6 @@ impl AssetSource for Icons {
             ),
             "chevron-down" => (true, r#"<path d="m4.2 6.2 3.8 3.8 3.8-3.8"/>"#),
             "chevron-right" => (true, r#"<path d="m6.2 4.2 3.8 3.8-3.8 3.8"/>"#),
-            "arrow-right" => (true, r#"<path d="M2.5 8h10.8m-4-4 4 4-4 4"/>"#),
             "event-checkpoint" => (false, r#"<polygon points="8,1.8 14.2,8 8,14.2 1.8,8"/>"#),
             "plus" => (true, r#"<path d="M8 3v10M3 8h10"/>"#),
             "minimize" => (true, r#"<path d="M2 8h12"/>"#),

@@ -1296,19 +1296,6 @@ impl Editor {
                         theme::MUTED,
                     ))
             })
-            .when_some(source_floor, |row, floor| {
-                row.child(
-                    div()
-                        .flex_shrink_0()
-                        .px(ui(5.0))
-                        .rounded(ui(4.0))
-                        .bg(tone(theme::BLUE, 0.22))
-                        .font_family(theme::MONO)
-                        .text_size(ui(10.5))
-                        .text_color(rgb(theme::BLUE_TEXT))
-                        .child(floor.to_string()),
-                )
-            })
             .when_some(item.icon, |row, kind| row.child(self.event_icon_view(kind)))
             .child(
                 div()
@@ -1334,28 +1321,30 @@ impl Editor {
             .when(expanded || !has_summary, |row| {
                 row.child(div().flex_1())
             })
-            .when_some(source_floor.filter(|_| can_edit), |row, floor| {
+            .when_some(source_floor, |row, floor| {
                 row.child(
                     div()
                         .id(("tile-event-jump", action_index))
-                        .flex()
                         .flex_shrink_0()
-                        .size(ui(18.0))
-                        .items_center()
-                        .justify_center()
-                        .rounded(ui(3.0))
-                        .cursor_pointer()
-                        .invisible()
-                        .group_hover(group_name.clone(), |s| s.visible())
-                        .hover(|s| s.bg(tone(theme::BLUE, 0.22)))
-                        .active(|s| s.bg(tone(theme::BLUE, 0.36)))
-                        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                        .on_click(cx.listener(move |editor, _, window, cx| {
-                            editor.jump_to_event(floor, action_index, window, cx);
-                            cx.stop_propagation();
-                        }))
-                        .tooltip(tooltip("跳转到事件所在砖", None))
-                        .child(icon("arrow-right", 11.0, theme::BLUE_TEXT)),
+                        .px(ui(5.0))
+                        .rounded(ui(4.0))
+                        .bg(tone(theme::BLUE, 0.22))
+                        .font_family(theme::MONO)
+                        .text_size(ui(10.5))
+                        .text_color(rgb(theme::BLUE_TEXT))
+                        .when(can_edit, |badge| {
+                            badge
+                                .cursor_pointer()
+                                .hover(|s| s.bg(tone(theme::BLUE, 0.36)))
+                                .active(|s| s.bg(tone(theme::BLUE, 0.48)))
+                                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                                .on_click(cx.listener(move |editor, _, window, cx| {
+                                    editor.jump_to_event(floor, action_index, window, cx);
+                                    cx.stop_propagation();
+                                }))
+                                .tooltip(tooltip("跳转到事件所在砖", None))
+                        })
+                        .child(floor.to_string()),
                 )
             })
             .when(can_edit && source_floor.is_none(), |row| {
