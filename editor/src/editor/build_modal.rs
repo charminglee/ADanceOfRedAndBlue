@@ -317,13 +317,7 @@ impl BuildModal {
     fn needs_animation(&self) -> bool {
         match self.phase {
             BuildPhase::Configure => false,
-            BuildPhase::Running => true,
-            BuildPhase::Succeeded(_) => {
-                self.merge_t < 0.999
-                    || (100.0 - self.display_progress).abs() > 0.1
-                    || !self.shockwaves.is_empty()
-                    || self.copied_at.is_some()
-            }
+            BuildPhase::Running | BuildPhase::Succeeded(_) => true,
             BuildPhase::Failed { .. } => {
                 !self.shockwaves.is_empty() || self.copied_at.is_some()
             }
