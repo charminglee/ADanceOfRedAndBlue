@@ -428,8 +428,10 @@ def main():
             request = json.loads(line)
             if request['action'] == "compile":
                 candidate = Preview(request['source'], request['stem'])
+                end_x, end_y = candidate.board.tiles[-1]
                 data = {
                     'steps': candidate.steps,
+                    'end_center': (end_x, -end_y),
                     'chart_number': candidate.chart_number,
                     'path': candidate.path,
                 }

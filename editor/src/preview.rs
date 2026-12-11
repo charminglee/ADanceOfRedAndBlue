@@ -19,7 +19,7 @@ use image::RgbaImage;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::chart::Step;
+use crate::chart::ChartGeometry;
 use gpu::Gpu;
 pub use host::FrameState;
 use host::ChartHost;
@@ -35,7 +35,7 @@ pub struct AtlasStats {
 }
 
 struct Atlas {
-    steps: Vec<Step>,
+    geometry: ChartGeometry,
     size: [u32; 2],
     limits: [i32; 4],
     effects: f32,
@@ -344,7 +344,7 @@ impl StreamMailbox {
 enum Command {
     ReadPy(PathBuf, Sender<Result<Value, String>>),
     FormatPy(Value, Sender<Result<String, String>>),
-    Compile(Value, String, Sender<Result<Vec<Step>, String>>),
+    Compile(Value, String, Sender<Result<ChartGeometry, String>>),
     AtlasStats(Sender<Option<AtlasStats>>),
     SetBackgroundShader(Option<String>, Sender<Result<Option<String>, String>>),
     Frame(FrameRequest, Sender<Result<FrameOutput, String>>),
@@ -624,7 +624,7 @@ impl Preview {
                         if let Ok(gpu) = gpu.as_mut() {
                             *upload_error = gpu.upload(&atlas, &rgb).err();
                         }
-                        atlas.steps
+                        atlas.geometry
                     });
                 let _ = reply.send_blocking(result);
             }
@@ -762,7 +762,11 @@ impl Preview {
         self.send_command(Command::AtlasStats).await
     }
 
-    pub async fn compile(&self, source: &Value, path: Option<&Path>) -> Result<Vec<Step>, String> {
+    pub async fn compile(
+        &self,
+        source: &Value,
+        path: Option<&Path>,
+    ) -> Result<ChartGeometry, String> {
         let stem = path
             .and_then(Path::file_stem)
             .and_then(|stem| stem.to_str())

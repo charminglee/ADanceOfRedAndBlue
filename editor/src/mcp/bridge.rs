@@ -187,9 +187,9 @@ async fn tool_create_project(
     let renderer = cx
         .update(|_, app| editor.read(app).mcp_renderer())
         .map_err(|_| "编辑器窗口已关闭".to_owned())?;
-    let steps = renderer.compile(&source, None).await?;
+    let geometry = renderer.compile(&source, None).await?;
     let shader_result = renderer.set_background_shader(None).await;
-    let mut chart_obj = Chart::from_source(source, None, steps);
+    let mut chart_obj = Chart::from_source(source, None, geometry);
     chart_obj.title = metadata.display_title(&chart_obj.title).to_owned();
     let loaded = build_loaded_project_for_audio(
         chart_obj,
@@ -238,7 +238,7 @@ async fn tool_open_project(
             .spawn(async move { AdrbProject::read(&p) })
             .await?;
         let converted = convert::convert_imported_chart(&project.chart, stem.as_deref())?;
-        let steps = renderer.compile(&converted.data, Some(&path)).await?;
+        let geometry = renderer.compile(&converted.data, Some(&path)).await?;
         let _ = renderer.set_background_shader(None).await;
         let shader_result = match project.shader.clone() {
             Some(code) if !code.trim().is_empty() => {
@@ -246,7 +246,7 @@ async fn tool_open_project(
             }
             _ => Ok(None),
         };
-        let mut chart_obj = Chart::from_source(converted.data, Some(path.clone()), steps);
+        let mut chart_obj = Chart::from_source(converted.data, Some(path.clone()), geometry);
         chart_obj.title = project.metadata.display_title(&chart_obj.title).to_owned();
         let metadata = project.metadata;
         let audio = project.audio;
@@ -274,10 +274,10 @@ async fn tool_open_project(
     } else if chart::is_py_chart(&path) {
         let raw_source = renderer.read_py(&path).await?;
         let converted = convert::convert_imported_chart(&raw_source, stem.as_deref())?;
-        let steps = renderer.compile(&converted.data, Some(&path)).await?;
+        let geometry = renderer.compile(&converted.data, Some(&path)).await?;
         let shader_result = renderer.set_background_shader(None).await;
         let metadata = ProjectMetadata::from_imported_source(&raw_source, Some(&path));
-        let mut chart_obj = Chart::from_source(converted.data, Some(path.clone()), steps);
+        let mut chart_obj = Chart::from_source(converted.data, Some(path.clone()), geometry);
         chart_obj.title = metadata.display_title(&chart_obj.title).to_owned();
         let song_candidate = chart::song_file_from_source(&raw_source, &path);
         let suggested_dir = path.parent().map(Path::to_path_buf);
@@ -305,11 +305,11 @@ async fn tool_open_project(
         let metadata = ProjectMetadata::from_imported_source(&raw_source, Some(&path));
         let song_candidate = chart::song_file_from_source(&raw_source, &path);
         let converted = convert::convert_imported_chart(&raw_source, stem.as_deref())?;
-        let steps = renderer.compile(&converted.data, Some(&path)).await?;
+        let geometry = renderer.compile(&converted.data, Some(&path)).await?;
         let shader_result = renderer.set_background_shader(None).await;
         let was_converted = converted.converted;
         let chart_path = (!was_converted).then(|| path.clone());
-        let mut chart_obj = Chart::from_source(converted.data, chart_path, steps);
+        let mut chart_obj = Chart::from_source(converted.data, chart_path, geometry);
         chart_obj.title = metadata.display_title(&chart_obj.title).to_owned();
         let suggested_dir = path.parent().map(Path::to_path_buf);
         let recent_path = (!was_converted).then(|| path.clone());
@@ -789,8 +789,8 @@ async fn tool_update_settings(
         .ok_or("缺少 JSON 对象参数 patch")?;
     let (next_source, path, renderer) = read_chart_and_renderer(editor, cx)?;
     let updated = ops::apply_settings_patch(&next_source, patch)?;
-    let steps = renderer.compile(&updated, path.as_deref()).await?;
-    let result = commit_edit(editor, cx, updated.clone(), steps, true, None)?;
+    let geometry = renderer.compile(&updated, path.as_deref()).await?;
+    let result = commit_edit(editor, cx, updated.clone(), geometry, true, None)?;
     Ok(ToolOutput::ok_json(json!({
         "settings": updated["settings"],
         "tile_count": result["tile_count"],
@@ -857,8 +857,8 @@ async fn tool_set_tile_angles(
     let last_floor = edits.last().map(|&(f, _)| f);
     let (source, path, renderer) = read_chart_and_renderer(editor, cx)?;
     let updated = ops::set_tile_angles(&source, &edits)?;
-    let steps = renderer.compile(&updated, path.as_deref()).await?;
-    let summary = commit_edit(editor, cx, updated, steps, true, last_floor)?;
+    let geometry = renderer.compile(&updated, path.as_deref()).await?;
+    let summary = commit_edit(editor, cx, updated, geometry, true, last_floor)?;
     Ok(ToolOutput::ok_json(json!({
         "edited": edits.len(),
         "tile_count": summary["tile_count"],
@@ -891,9 +891,9 @@ async fn tool_insert_tiles(
 
     let (source, path, renderer) = read_chart_and_renderer(editor, cx)?;
     let (updated, inserted_at) = ops::insert_tiles(&source, at_floor, &angles, shift_events)?;
-    let steps = renderer.compile(&updated, path.as_deref()).await?;
+    let geometry = renderer.compile(&updated, path.as_deref()).await?;
     let jump = inserted_at + angles.len();
-    let summary = commit_edit(editor, cx, updated, steps, true, Some(jump))?;
+    let summary = commit_edit(editor, cx, updated, geometry, true, Some(jump))?;
     Ok(ToolOutput::ok_json(json!({
         "inserted_at": inserted_at,
         "inserted_count": angles.len(),
@@ -915,8 +915,8 @@ async fn tool_delete_tiles(
         .unwrap_or(true);
     let (source, path, renderer) = read_chart_and_renderer(editor, cx)?;
     let (updated, removed) = ops::delete_tiles(&source, start_floor, end_floor, shift_events)?;
-    let steps = renderer.compile(&updated, path.as_deref()).await?;
-    let summary = commit_edit(editor, cx, updated, steps, true, Some(start_floor))?;
+    let geometry = renderer.compile(&updated, path.as_deref()).await?;
+    let summary = commit_edit(editor, cx, updated, geometry, true, Some(start_floor))?;
     Ok(ToolOutput::ok_json(json!({
         "deleted_count": removed,
         "tile_count": summary["tile_count"],
@@ -945,8 +945,8 @@ async fn tool_manage_sections(
     }
     let (updated, list) = ops::manage_sections(&source, max_floor, op, &entries)?;
     if op != "list" {
-        let steps = renderer.compile(&updated, path.as_deref()).await?;
-        let _ = commit_edit(editor, cx, updated, steps, true, None)?;
+        let geometry = renderer.compile(&updated, path.as_deref()).await?;
+        let _ = commit_edit(editor, cx, updated, geometry, true, None)?;
     }
     Ok(ToolOutput::ok_json(json!({ "sections": list })))
 }
@@ -977,8 +977,8 @@ async fn tool_set_tile_annotations(
     }
     let (source, max_floor, path, renderer) = read_chart_meta_and_renderer(editor, cx)?;
     let updated = ops::set_tile_annotations(&source, max_floor, &annotations)?;
-    let steps = renderer.compile(&updated, path.as_deref()).await?;
-    let _ = commit_edit(editor, cx, updated, steps, true, None)?;
+    let geometry = renderer.compile(&updated, path.as_deref()).await?;
+    let _ = commit_edit(editor, cx, updated, geometry, true, None)?;
     Ok(ToolOutput::ok_json(json!({
         "updated_count": annotations.len(),
     })))
@@ -1033,8 +1033,8 @@ async fn tool_add_actions(
         .ok_or("缺少非空 actions 数组")?;
     let (source, max_floor, path, renderer) = read_chart_meta_and_renderer(editor, cx)?;
     let (updated, ids) = ops::add_actions(&source, max_floor, items)?;
-    let steps = renderer.compile(&updated, path.as_deref()).await?;
-    let summary = commit_edit(editor, cx, updated, steps, true, None)?;
+    let geometry = renderer.compile(&updated, path.as_deref()).await?;
+    let summary = commit_edit(editor, cx, updated, geometry, true, None)?;
     Ok(ToolOutput::ok_json(json!({
         "added_ids": ids,
         "total_actions": summary["action_count"],
@@ -1068,8 +1068,8 @@ async fn tool_update_actions(
     }
     let (source, max_floor, path, renderer) = read_chart_meta_and_renderer(editor, cx)?;
     let updated = ops::update_actions(&source, max_floor, &updates)?;
-    let steps = renderer.compile(&updated, path.as_deref()).await?;
-    let _ = commit_edit(editor, cx, updated, steps, true, None)?;
+    let geometry = renderer.compile(&updated, path.as_deref()).await?;
+    let _ = commit_edit(editor, cx, updated, geometry, true, None)?;
     Ok(ToolOutput::ok_json(json!({ "updated_count": updates.len() })))
 }
 
@@ -1096,8 +1096,8 @@ async fn tool_remove_actions(
         event_types.as_deref(),
         event_tag,
     )?;
-    let steps = renderer.compile(&updated, path.as_deref()).await?;
-    let summary = commit_edit(editor, cx, updated, steps, true, None)?;
+    let geometry = renderer.compile(&updated, path.as_deref()).await?;
+    let summary = commit_edit(editor, cx, updated, geometry, true, None)?;
     Ok(ToolOutput::ok_json(json!({
         "removed_count": removed,
         "remaining_actions": summary["action_count"],
@@ -1164,9 +1164,9 @@ async fn tool_validate_chart(
     cx: &mut AsyncWindowContext,
 ) -> Result<ToolOutput, String> {
     let (source, path, renderer) = read_chart_and_renderer(editor, cx)?;
-    let steps = renderer.compile(&source, path.as_deref()).await?;
+    let geometry = renderer.compile(&source, path.as_deref()).await?;
     let atlas_stats = renderer.atlas_stats().await?;
-    let chart_obj = Chart::from_source(source, path, steps);
+    let chart_obj = Chart::from_source(source, path, geometry);
     let report = ops::audit_chart(&chart_obj, atlas_stats);
     Ok(ToolOutput::ok_json(report))
 }
@@ -1421,7 +1421,7 @@ fn read_chart_meta_and_renderer(
         let chart = ed
             .mcp_chart()
             .ok_or_else(|| "当前尚未打开任何谱面工程".to_owned())?;
-        let max_floor = chart.steps.len().saturating_sub(1);
+        let max_floor = chart.steps.len();
         Ok::<_, String>((
             chart.source.clone(),
             max_floor,
@@ -1436,13 +1436,13 @@ fn commit_edit(
     editor: &Entity<Editor>,
     cx: &mut AsyncWindowContext,
     source: Value,
-    steps: Vec<chart::Step>,
+    geometry: chart::ChartGeometry,
     record_history: bool,
     jump_floor: Option<usize>,
 ) -> Result<Value, String> {
     cx.update(|window, app| {
         editor.update(app, |ed, cx| {
-            ed.mcp_commit_chart_edit(source, steps, record_history, jump_floor, window, cx)?;
+            ed.mcp_commit_chart_edit(source, geometry, record_history, jump_floor, window, cx)?;
             Ok::<_, String>(ed.mcp_summary(cx))
         })
     })
@@ -1457,11 +1457,13 @@ fn resolve_target_time(params: &Map<String, Value>, chart: &Chart) -> Result<f64
         return Ok(time);
     }
     if let Some(floor) = opt_usize(params, "floor") {
-        let step = chart
-            .steps
-            .get(floor)
-            .ok_or_else(|| format!("floor={floor} 超出范围（0..{}）", chart.steps.len()))?;
-        return Ok(step.time.max(0.0));
+        if floor > chart.steps.len() {
+            return Err(format!(
+                "floor={floor} 超出范围（0..={}）",
+                chart.steps.len()
+            ));
+        }
+        return Ok(chart.tile_location(floor).1.max(0.0));
     }
     Err("请提供 time 或 floor 参数".into())
 }

@@ -8,6 +8,8 @@ use std::{
 use serde::Deserialize;
 use serde_json::{Value, json};
 
+use crate::builder::model::supports_terminal_event;
+
 #[derive(Clone, Debug)]
 pub struct TileSnapshot {
     pub angle: f64,
@@ -27,6 +29,12 @@ pub struct Step {
     pub opening_origin: Option<f64>,
 }
 
+#[derive(Deserialize)]
+pub struct ChartGeometry {
+    pub steps: Vec<Step>,
+    pub end_center: [f32; 2],
+}
+
 pub struct Chart {
     pub source: Value,
     pub path: Option<PathBuf>,
@@ -34,11 +42,13 @@ pub struct Chart {
     pub steps: Arc<[Step]>,
     pub sections: Vec<(usize, String)>,
     pub duration: f64,
+    end_center: [f32; 2],
     details: BTreeMap<usize, (String, String)>,
 }
 
 impl Chart {
-    pub fn from_source(source: Value, path: Option<PathBuf>, steps: Vec<Step>) -> Self {
+    pub fn from_source(source: Value, path: Option<PathBuf>, geometry: ChartGeometry) -> Self {
+        let ChartGeometry { steps, end_center } = geometry;
         let duration = (steps.last().unwrap().end + 0.8).max(0.8);
         let title = source["settings"]["song"]
             .as_str()
@@ -89,24 +99,27 @@ impl Chart {
             for marker in markers {
                 if let (Some(floor), Some(name)) =
                     (marker["floor"].as_u64(), marker["name"].as_str())
-                    && floor < steps.len() as u64
+                    && floor <= steps.len() as u64
                     && !name.trim().is_empty()
                 {
+                    let name = if floor as usize + 1 == steps.len() && name == "终点" {
+                        "终点前"
+                    } else {
+                        name
+                    };
                     sections.insert(floor as usize, name.to_owned());
                 }
             }
         }
-        if let Some(last) = steps.len().checked_sub(1)
-            && last > 0
-        {
-            sections.entry(last).or_insert_with(|| "终点".to_owned());
-        }
+        sections
+            .entry(steps.len())
+            .or_insert_with(|| "终点".to_owned());
         if let Some(tiles) = source["tiles"].as_array() {
             for (index, tile) in tiles.iter().enumerate() {
                 let floor = tile["floor"].as_u64().unwrap_or(index as u64);
                 let note = tile["note"].as_str().unwrap_or_default();
                 let instrument = tile["instrument"].as_str().unwrap_or_default();
-                if floor < steps.len() as u64 && !(note.is_empty() && instrument.is_empty()) {
+                if floor <= steps.len() as u64 && !(note.is_empty() && instrument.is_empty()) {
                     details.insert(floor as usize, (note.to_owned(), instrument.to_owned()));
                 }
             }
@@ -119,6 +132,7 @@ impl Chart {
             steps: steps.into(),
             sections: sections.into_iter().collect(),
             duration,
+            end_center,
             details,
         }
     }
@@ -143,9 +157,14 @@ impl Chart {
     }
 
     pub fn floor_at(&self, time: f64) -> usize {
-        self.steps
-            .partition_point(|step| step.end <= time)
-            .min(self.steps.len() - 1)
+        self.steps.partition_point(|step| step.end <= time)
+    }
+
+    pub fn tile_location(&self, floor: usize) -> ([f32; 2], f64) {
+        self.steps.get(floor).map_or_else(
+            || (self.end_center, self.steps.last().unwrap().end),
+            |step| (step.center, step.time),
+        )
     }
 
     pub fn angle_at(&self, floor: usize) -> Option<f64> {
@@ -202,14 +221,21 @@ impl Chart {
             .as_array_mut()
             .unwrap()
             .push(json!(direction));
+        shift_references_for_insert(&mut source, self.steps.len(), 1);
         source.as_object_mut().unwrap().remove("pathData");
         source
     }
 
     pub fn snapshot_tile(&self, floor: usize) -> Option<TileSnapshot> {
         let angle = self.angle_at(floor)?;
-        let actions = self
-            .source
+        Some(TileSnapshot {
+            angle,
+            actions: self.tile_events(floor),
+        })
+    }
+
+    pub fn tile_events(&self, floor: usize) -> Vec<Value> {
+        self.source
             .get("actions")
             .and_then(Value::as_array)
             .map(|items| {
@@ -224,8 +250,7 @@ impl Chart {
                     .cloned()
                     .collect()
             })
-            .unwrap_or_default();
-        Some(TileSnapshot { angle, actions })
+            .unwrap_or_default()
     }
 
     pub fn insert_tiles_at(&self, insert_at: usize, tiles: &[TileSnapshot]) -> Option<Value> {
@@ -241,9 +266,7 @@ impl Chart {
         let inserted: Vec<Value> = tiles.iter().map(|t| format_angle_json(t.angle)).collect();
         angles.splice(insert_at..insert_at, inserted);
 
-        if insert_at < old_len {
-            shift_references_for_insert(&mut source, insert_at, delta);
-        }
+        shift_references_for_insert(&mut source, insert_at, delta);
 
         let has_actions = tiles.iter().any(|t| !t.actions.is_empty());
         if has_actions {
@@ -270,9 +293,25 @@ impl Chart {
     }
 
     pub fn apply_tile_events(&self, floors: &[usize], copied_actions: &[Value]) -> Option<Value> {
-        let key = angle_key(&self.source);
-        let len = self.source.get(key)?.as_array()?.len();
-        let mut targets: Vec<usize> = floors.iter().copied().filter(|&f| f < len).collect();
+        let end = self.steps.len();
+        let terminal_actions: Vec<_> = copied_actions
+            .iter()
+            .filter(|action| {
+                action["event_type"]
+                    .as_str()
+                    .or_else(|| action["eventType"].as_str())
+                    .is_some_and(supports_terminal_event)
+            })
+            .cloned()
+            .collect();
+        let mut targets: Vec<usize> = floors
+            .iter()
+            .copied()
+            .filter(|&floor| {
+                floor < end
+                    || (floor == end && (copied_actions.is_empty() || !terminal_actions.is_empty()))
+            })
+            .collect();
         targets.sort_unstable();
         targets.dedup();
         if targets.is_empty() {
@@ -294,7 +333,12 @@ impl Chart {
                     .is_none_or(|f| !target_set.contains(&(f as usize)))
             });
             for &floor in &targets {
-                for action in copied_actions {
+                let copied = if floor == end {
+                    &terminal_actions
+                } else {
+                    copied_actions
+                };
+                for action in copied {
                     let mut cloned = action.clone();
                     if let Some(map) = cloned.as_object_mut() {
                         map.insert("floor".into(), json!(floor));
@@ -712,10 +756,10 @@ mod tests {
     use serde_json::json;
     use tempfile::tempdir;
 
-    use super::{Chart, Step, accepts_drop, is_py_chart};
+    use super::{Chart, ChartGeometry, Step, accepts_drop, is_py_chart};
 
-    fn sample_steps() -> Vec<Step> {
-        vec![
+    fn sample_steps() -> ChartGeometry {
+        let steps = vec![
             Step {
                 center: [0.0, 0.0],
                 direction: 0.0,
@@ -738,7 +782,11 @@ mod tests {
                 count_in_length: 0.0,
                 opening_origin: None,
             },
-        ]
+        ];
+        ChartGeometry {
+            steps,
+            end_center: [1.0, -1.0],
+        }
     }
 
     #[test]
@@ -771,6 +819,49 @@ mod tests {
         let appended = chart.insert_tile_in_direction(1, 270).unwrap();
         assert_eq!(appended["angle_data"], json!([0, 270, 90]));
         assert_eq!(appended["actions"], chart.source["actions"]);
+    }
+
+    #[test]
+    fn terminal_events_follow_the_end_and_reject_rhythm_events_on_paste() {
+        let chart = Chart::from_source(
+            json!({
+                "angle_data": [0, 90],
+                "sections": [{"floor": 1, "name": "终点"}],
+                "actions": [{"floor": 2, "event_type": "Bloom"}]
+            }),
+            None,
+            sample_steps(),
+        );
+        assert_eq!(chart.sections.last().unwrap(), &(2, "终点".to_owned()));
+        assert_eq!(chart.sections[1], (1, "终点前".to_owned()));
+        assert_eq!(chart.tile_location(2), ([1.0, -1.0], 1.0));
+        assert_eq!(chart.floor_at(1.0), 2);
+        assert!(chart.snapshot_tile(2).is_none());
+        assert_eq!(
+            chart.tile_events(2),
+            vec![json!({"floor": 2, "event_type": "Bloom"})]
+        );
+        assert_eq!(chart.extended()["actions"][0]["floor"], json!(3));
+        assert_eq!(
+            chart.delete_tiles_set(&[0, 2]).unwrap()["actions"][0]["floor"],
+            json!(1)
+        );
+        let twirl = json!({"floor": 0, "event_type": "Twirl"});
+        let flash = json!({"floor": 0, "event_type": "Flash"});
+        assert!(
+            chart
+                .apply_tile_events(&[2], std::slice::from_ref(&twirl))
+                .is_none()
+        );
+        let pasted = chart.apply_tile_events(&[1, 2], &[twirl, flash]).unwrap();
+        assert_eq!(
+            pasted["actions"],
+            json!([
+                {"floor": 1, "event_type": "Twirl"},
+                {"floor": 1, "event_type": "Flash"},
+                {"floor": 2, "event_type": "Flash"}
+            ])
+        );
     }
 
     #[test]

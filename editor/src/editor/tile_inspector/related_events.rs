@@ -41,7 +41,7 @@ pub(super) fn collect_related_actions(chart: &Chart, target: usize) -> Vec<Relat
         let Some(floor) = action["floor"].as_u64().map(|value| value as usize) else {
             continue;
         };
-        if floor >= last || action["active"].as_bool() == Some(false) {
+        if floor > last || action["active"].as_bool() == Some(false) {
             continue;
         }
         let event_type = action_event_type(map);
@@ -133,7 +133,7 @@ mod tests {
     use serde_json::json;
 
     use super::collect_related_actions;
-    use crate::chart::{Chart, Step};
+    use crate::chart::{Chart, ChartGeometry, Step};
 
     fn test_chart(source: serde_json::Value) -> Chart {
         let steps = (0..8)
@@ -149,7 +149,14 @@ mod tests {
                 opening_origin: None,
             })
             .collect();
-        Chart::from_source(source, None, steps)
+        Chart::from_source(
+            source,
+            None,
+            ChartGeometry {
+                steps,
+                end_center: [8.0, 0.0],
+            },
+        )
     }
 
     #[test]

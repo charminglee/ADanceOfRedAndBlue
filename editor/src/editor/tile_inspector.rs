@@ -21,6 +21,7 @@ use super::{
     view::{ButtonStyle, button},
 };
 use crate::{
+    builder::model::supports_terminal_event,
     convert::{SUPPORTED_EVENT_TYPES, SUPPORTED_FILTERS},
     mcp::schema::{
         CAMERA_RELATIVE_TO, FLASH_PLANES, SUPPORTED_EASES, TILE_REF_ANCHORS, TRACK_ANIMATIONS,
@@ -483,6 +484,10 @@ impl Editor {
             return;
         };
         let floor = self.selected;
+        if floor == chart.steps.len() && !supports_terminal_event(event_type) {
+            cx.notify();
+            return;
+        }
         let current_bpm = effective_bpm_at_floor(&chart.source, floor);
         let mut source = chart.source.clone();
         let actions = source
@@ -962,6 +967,7 @@ impl Editor {
         };
 
         let floor = self.selected;
+        let terminal = floor == chart.steps.len();
         let (note, instrument) = chart.details(floor);
         let note = note.to_owned();
         let instrument = instrument.to_owned();
@@ -975,12 +981,15 @@ impl Editor {
         // 基础信息：砖号、角度（可编辑 + 中旋切换）、采音、乐器
         card = card
             .child(static_meta("砖号", floor.to_string(), true))
-            .child(self.angle_editor_row(is_midspin, can_edit, cx))
+            .when(terminal, |card| card.child(static_meta("角度", "—", true)))
+            .when(!terminal, |card| {
+                card.child(self.angle_editor_row(is_midspin, can_edit, cx))
+            })
             .child(static_meta("采音", note, false))
             .child(static_meta("乐器", instrument, false));
 
         // 事件列表区域（可增删、可折叠编辑参数、自带图标事件显示图标）
-        card = card.child(self.events_section(&floor_actions, &related, can_edit, cx));
+        card = card.child(self.events_section(&floor_actions, &related, can_edit, terminal, cx));
 
         // 底部添加地砖按钮
         card = card.child(
@@ -1087,6 +1096,7 @@ impl Editor {
         floor_actions: &[FloorActionItem],
         related: &[RelatedAction<'_>],
         can_edit: bool,
+        terminal: bool,
         cx: &mut Context<Self>,
     ) -> Div {
         let count = floor_actions.len() + related.len();
@@ -1132,7 +1142,7 @@ impl Editor {
         );
 
         if add_open && can_edit {
-            add_trigger = add_trigger.child(self.add_event_dropdown(cx));
+            add_trigger = add_trigger.child(self.add_event_dropdown(terminal, cx));
         }
 
         let header = div()
@@ -1287,7 +1297,7 @@ impl Editor {
         cx.notify();
     }
 
-    fn add_event_dropdown(&self, cx: &mut Context<Self>) -> gpui::Deferred {
+    fn add_event_dropdown(&self, terminal: bool, cx: &mut Context<Self>) -> gpui::Deferred {
         let mut items = div()
             .id("add-event-menu-list")
             .flex()
@@ -1299,6 +1309,7 @@ impl Editor {
 
         for (idx, &event_type) in SUPPORTED_EVENT_TYPES.iter().enumerate() {
             let icon_kind = default_event_icon(event_type);
+            let enabled = !terminal || supports_terminal_event(event_type);
             items = items.child(
                 div()
                     .id(("add-event-opt", idx))
@@ -1308,13 +1319,16 @@ impl Editor {
                     .h(ui(24.0))
                     .px(ui(7.0))
                     .rounded(ui(4.0))
-                    .cursor_pointer()
-                    .hover(|s| s.bg(rgb(theme::HOVER)))
-                    .active(|s| s.bg(rgb(theme::PRESSED)))
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                    .on_click(cx.listener(move |editor, _, window, cx| {
-                        editor.add_event_on_selected(event_type, window, cx);
-                    }))
+                    .when(enabled, |row| {
+                        row.cursor_pointer()
+                            .hover(|s| s.bg(rgb(theme::HOVER)))
+                            .active(|s| s.bg(rgb(theme::PRESSED)))
+                            .on_click(cx.listener(move |editor, _, window, cx| {
+                                editor.add_event_on_selected(event_type, window, cx);
+                            }))
+                    })
+                    .when(!enabled, |row| row.opacity(0.42))
                     .child(self.event_icon_slot(icon_kind))
                     .child(
                         div()

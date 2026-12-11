@@ -1,6 +1,9 @@
 use serde_json::{Map, Value, json};
 
-use crate::convert::{SETTING_FIELDS, SUPPORTED_EVENT_TYPES, SUPPORTED_FILTERS, action_fields};
+use crate::{
+    builder::model::supports_terminal_event,
+    convert::{SETTING_FIELDS, SUPPORTED_EVENT_TYPES, SUPPORTED_FILTERS, action_fields},
+};
 
 pub const SUPPORTED_EASES: &[&str] = &[
     "Linear",
@@ -198,6 +201,9 @@ pub fn normalize_action(raw: &Value, max_floor: usize) -> Result<Map<String, Val
         return Err(format!(
             "{event_type} 的 floor={floor} 超出当前轨道范围（0..={max_floor}）"
         ));
+    }
+    if floor == max_floor && !supports_terminal_event(event_type) {
+        return Err(format!("终点砖不支持 {event_type}"));
     }
 
     let mut out = Map::new();
@@ -757,7 +763,7 @@ pub fn tool_definitions() -> Value {
         ),
         tool(
             "add_actions",
-            "批量添加事件（仅限转换器支持的 16 种事件：SetSpeed/Twirl/Checkpoint/Pause/MoveCamera/ShakeScreen/Flash/SetFilter/Bloom/PositionTrack/MoveTrack/ColorTrack/AnimateTrack/ChangeTrack/LightBridge/CollectTrack），自动校验字段并重编译。",
+            "批量添加转换器支持的 16 种事件并重编译。终点砖允许轨道、镜头和屏幕特效事件。",
             json!({
                 "type": "object",
                 "required": ["actions"],

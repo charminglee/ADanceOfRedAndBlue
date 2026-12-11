@@ -118,6 +118,12 @@ const CAMERA_SETTING_FIELDS: &[&str] = &[
     "follow_speed_changes",
 ];
 
+pub fn supports_terminal_event(kind: &str) -> bool {
+    TRACK_EVENT_TYPES.contains(&kind)
+        || SCREEN_EFFECT_TYPES.contains(&kind)
+        || CAMERA_EVENT_TYPES.contains(&kind)
+}
+
 const REFERENCES: &[&str] = &[
     "Player",
     "Tile",

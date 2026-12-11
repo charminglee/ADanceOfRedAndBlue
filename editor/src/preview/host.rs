@@ -12,13 +12,14 @@ use windows::Win32::System::Threading::CREATE_NO_WINDOW;
 use super::{Atlas, FrameRequest, ViewCamera, post_process::FrameEffects};
 use crate::{
     builder::{model::Chart, tracks::compile_preview_track_atlas},
-    chart::Step,
+    chart::ChartGeometry,
     convert::convert_imported_chart,
 };
 
 #[derive(Deserialize)]
 struct CompileReply {
-    steps: Vec<Step>,
+    #[serde(flatten)]
+    geometry: ChartGeometry,
     chart_number: usize,
     path: String,
 }
@@ -138,11 +139,17 @@ impl ChartHost {
         let chart = Chart::compile(&reply.path, &converted)?;
         let compiled = compile_preview_track_atlas(&chart, reply.chart_number)?;
         let [width, height] = compiled.size;
-        if width == 0 || height == 0 || width > 512 || height > 4096 || reply.steps.is_empty() {
+        if width == 0
+            || height == 0
+            || width > 512
+            || height > 4096
+            || reply.geometry.steps.is_empty()
+            || compiled.tile_addresses.len() != reply.geometry.steps.len() + 1
+        {
             return Err("模组编译器返回了无效的图集或谱面".into());
         }
         let atlas = Atlas {
-            steps: reply.steps,
+            geometry: reply.geometry,
             size: compiled.size,
             limits: compiled.limits,
             effects: compiled.effects,

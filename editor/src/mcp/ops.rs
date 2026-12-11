@@ -97,7 +97,7 @@ pub fn insert_tiles(
     let inserted: Vec<Value> = new_angles.iter().map(|&a| json!(a)).collect();
     angles.splice(insert_at..insert_at, inserted);
 
-    if shift_events && insert_at < old_len {
+    if shift_events {
         shift_floor_references(&mut next, insert_at, delta as isize, None);
     }
     Ok((next, insert_at))
@@ -449,11 +449,11 @@ pub fn query_actions(
             .get("event_type")
             .and_then(Value::as_str)
             .unwrap_or("");
-        let trigger_time = chart
-            .steps
-            .get(floor)
-            .map(|step| step.time)
-            .unwrap_or(0.0);
+        let trigger_time = if floor <= chart.steps.len() {
+            chart.tile_location(floor).1
+        } else {
+            0.0
+        };
 
         if let Some(sf) = start_floor
             && floor < sf

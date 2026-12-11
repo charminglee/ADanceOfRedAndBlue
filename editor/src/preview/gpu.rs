@@ -379,7 +379,7 @@ impl Gpu {
         };
         let gl = &self.gl;
         let [width, height] = layout.size;
-        let tile_count = atlas.steps.len().min(atlas.tile_addresses.len());
+        let tile_count = atlas.tile_addresses.len();
         let rows = tile_count.div_ceil(TILE_POSE_WIDTH).max(1);
         let mut address_bytes: Vec<u8> = atlas.tile_addresses[..tile_count]
             .iter()
@@ -1078,7 +1078,10 @@ mod tests {
         use gpui::{Bounds, point, px, size};
         use serde_json::json;
 
-        use crate::board::{pick_in_rect, pick_view, project_view};
+        use crate::{
+            board::{pick_in_rect, pick_view, project_view},
+            chart::Chart,
+        };
 
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
         let python = root.join(".venv/Scripts/python.exe");
@@ -1098,11 +1101,17 @@ mod tests {
                 {"floor": 271, "event_type": "MoveTrack", "start_tile": [272, "Start"],
                  "end_tile": [272, "Start"], "position_offset": [2, 2], "rotation_offset": 90,
                  "scale": [180, 50], "duration": 1},
+                {"floor": 276, "event_type": "MoveTrack", "position_offset": [0, 1], "duration": 0},
                 {"floor": 0, "event_type": "SetFilter", "filter": "Aberration", "intensity": 100}
             ]
         });
-        let (atlas, rgb) = host.compile(source, "selection-test".into()).unwrap();
+        let (atlas, rgb) = host
+            .compile(source.clone(), "selection-test".into())
+            .unwrap();
         gpu.upload(&atlas, &rgb).unwrap();
+        let chart = Chart::from_source(source, None, atlas.geometry);
+        let terminal = chart.steps.len();
+        let (end_center, end_time) = chart.tile_location(terminal);
         let dimensions = [360, 240];
         let mut submit = |time| {
             let frame = host
@@ -1138,7 +1147,8 @@ mod tests {
         };
         assert!(submit(135.0).is_none());
         let (_, before) = submit(136.25).unwrap();
-        let (_, after) = gpu.flush_stream_pending().unwrap().unwrap();
+        let (_, after) = submit(end_time + 0.05).unwrap();
+        let (_, finished) = gpu.flush_stream_pending().unwrap().unwrap();
         let bounds = Bounds::new(point(px(0.0), px(0.0)), size(px(360.0), px(240.0)));
         assert_eq!(before.tiles[272].center, [272.0, -1.0]);
         assert_eq!(after.tiles[272].center, [274.0, -3.0]);
@@ -1160,6 +1170,16 @@ mod tests {
         assert_eq!(
             pick_in_rect(&after.tiles, bounds, after.camera, selection),
             vec![272]
+        );
+        assert_eq!(after.tiles[terminal].center, end_center);
+        assert_eq!(
+            finished.tiles[terminal].center,
+            [end_center[0], end_center[1] - 1.0]
+        );
+        let visible_end = project_view(finished.camera, finished.tiles[terminal].center, bounds);
+        assert_eq!(
+            pick_view(finished.camera, &finished.tiles, bounds, visible_end),
+            Some(terminal)
         );
     }
 }

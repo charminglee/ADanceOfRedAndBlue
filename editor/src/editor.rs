@@ -682,8 +682,8 @@ impl Editor {
                     return;
                 }
                 match result {
-                    Ok(steps) => {
-                        let mut chart = Chart::from_source(parsed, path, steps);
+                    Ok(geometry) => {
+                        let mut chart = Chart::from_source(parsed, path, geometry);
                         chart.title = editor.project_meta.display_title(&chart.title).to_owned();
                         if let Some(previous) = &editor.chart {
                             editor.history.record(&previous.source, previous_selected);
@@ -692,7 +692,10 @@ impl Editor {
                         let duration = editor.duration();
                         editor.wave_view.clamp(duration);
                         if let Some(chart) = &editor.chart {
-                            editor.selected = editor.selected.min(chart.steps.len() - 1);
+                            editor.selected = editor.selected.min(chart.steps.len());
+                            editor
+                                .selected_floors
+                                .retain(|&floor| floor <= chart.steps.len());
                             editor.time = editor.time.min(duration);
                         }
                         editor.sync_dirty();
@@ -1608,7 +1611,7 @@ impl Editor {
                                 .await?;
                             let converted =
                                 convert::convert_imported_chart(&project.chart, stem.as_deref())?;
-                            let steps = renderer.compile(&converted.data, Some(&path)).await?;
+                            let geometry = renderer.compile(&converted.data, Some(&path)).await?;
                             let _ = renderer.set_background_shader(None).await;
                             let shader_result = match project.shader.clone() {
                                 Some(code) if !code.trim().is_empty() => {
@@ -1617,7 +1620,7 @@ impl Editor {
                                 _ => Ok(None),
                             };
                             let mut chart =
-                                Chart::from_source(converted.data, Some(path.clone()), steps);
+                                Chart::from_source(converted.data, Some(path.clone()), geometry);
                             chart.title = project.metadata.display_title(&chart.title).to_owned();
                             let metadata = project.metadata;
                             let audio = project.audio;
@@ -1660,12 +1663,12 @@ impl Editor {
                             let raw_source = renderer.read_py(&path).await?;
                             let converted =
                                 convert::convert_imported_chart(&raw_source, stem.as_deref())?;
-                            let steps = renderer.compile(&converted.data, Some(&path)).await?;
+                            let geometry = renderer.compile(&converted.data, Some(&path)).await?;
                             let shader_result = renderer.set_background_shader(None).await;
                             let mut metadata =
                                 ProjectMetadata::from_imported_source(&raw_source, Some(&path));
                             let mut chart =
-                                Chart::from_source(converted.data, Some(path.clone()), steps);
+                                Chart::from_source(converted.data, Some(path.clone()), geometry);
                             chart.title = metadata.display_title(&chart.title).to_owned();
                             let song_candidate = chart::song_file_from_source(&raw_source, &path);
                             let loaded = background
@@ -1702,11 +1705,11 @@ impl Editor {
                         let song_candidate = chart::song_file_from_source(&raw_source, &path);
                         let converted =
                             convert::convert_imported_chart(&raw_source, stem.as_deref())?;
-                        let steps = renderer.compile(&converted.data, Some(&path)).await?;
+                        let geometry = renderer.compile(&converted.data, Some(&path)).await?;
                         let shader_result = renderer.set_background_shader(None).await;
                         let was_converted = converted.converted;
                         let chart_path = (!was_converted).then(|| path.clone());
-                        let mut chart = Chart::from_source(converted.data, chart_path, steps);
+                        let mut chart = Chart::from_source(converted.data, chart_path, geometry);
                         chart.title = metadata.display_title(&chart.title).to_owned();
                         let loaded = background
                             .spawn(async move {
@@ -1734,9 +1737,9 @@ impl Editor {
 
                     if new {
                         let source = chart::blank_source();
-                        let steps = renderer.compile(&source, None).await?;
+                        let geometry = renderer.compile(&source, None).await?;
                         let shader_result = renderer.set_background_shader(None).await;
-                        let chart = Chart::from_source(source, None, steps);
+                        let chart = Chart::from_source(source, None, geometry);
                         return Ok(Some(LoadedProject {
                             chart,
                             metadata: ProjectMetadata::new_blank(),
@@ -2265,13 +2268,18 @@ impl Editor {
             && self.time >= self.audio_start_time()
             && !start_audio
             && floor != previous_floor
-            && !chart.steps[floor].midspin
+            && chart.steps.get(floor).is_some_and(|step| !step.midspin)
         {
             self.audio.hit(beat_sound, floor.is_multiple_of(4));
         }
         if !self.preview_camera && !self.playtest && self.drag.is_none() {
             let follow = 1.0 - (-7.7 * dt as f32).exp();
-            for (center, target) in self.camera.center.iter_mut().zip(chart.steps[floor].center) {
+            for (center, target) in self
+                .camera
+                .center
+                .iter_mut()
+                .zip(chart.tile_location(floor).0)
+            {
                 *center += (target - *center) * follow;
             }
         }
@@ -2322,7 +2330,7 @@ impl Editor {
             self.preview.restart();
         }
         if let Some(chart) = &self.chart {
-            self.camera.center = chart.steps[chart.floor_at(self.time)].center;
+            self.camera.center = chart.tile_location(chart.floor_at(self.time)).0;
         }
     }
 
@@ -2344,12 +2352,12 @@ impl Editor {
 
     fn jump(&mut self, floor: usize, cx: &mut Context<Self>) {
         if let Some(chart) = &self.chart {
-            self.selected = floor.min(chart.steps.len() - 1);
+            self.selected = floor.min(chart.steps.len());
             self.show_wheel = false;
-            let step = &chart.steps[self.selected];
+            let (center, time) = chart.tile_location(self.selected);
             self.playtest_opening = None;
-            self.time = step.time.max(0.0);
-            self.camera.center = step.center;
+            self.time = time.max(0.0);
+            self.camera.center = center;
             let duration = self.duration();
             self.wave_view.ensure_visible(self.time, duration, 0.5);
             self.preview.restart();
@@ -2361,8 +2369,8 @@ impl Editor {
 
     fn select_floor(&mut self, floor: usize, cx: &mut Context<Self>) {
         let Some((floor, center)) = self.chart.as_ref().map(|chart| {
-            let floor = floor.min(chart.steps.len() - 1);
-            (floor, chart.steps[floor].center)
+            let floor = floor.min(chart.steps.len());
+            (floor, chart.tile_location(floor).0)
         }) else {
             return;
         };
@@ -2389,7 +2397,7 @@ impl Editor {
         }
         let Some((floor, center)) = self.chart.as_ref().map(|chart| {
             let floor = chart.floor_at(self.time);
-            (floor, chart.steps[floor].center)
+            (floor, chart.tile_location(floor).0)
         }) else {
             return;
         };
@@ -2461,8 +2469,12 @@ impl Editor {
         if self.playtest || self.job.is_some() {
             return false;
         }
-        let targets = self.context_targets();
-        !targets.is_empty() && targets.len() < chart.steps.len()
+        let count = self
+            .context_targets()
+            .into_iter()
+            .filter(|&floor| floor < chart.steps.len())
+            .count();
+        count > 0 && count < chart.steps.len()
     }
 
     pub(super) fn copy_selected_tiles(&mut self, cx: &mut Context<Self>) {
@@ -2495,9 +2507,7 @@ impl Editor {
             .copied()
             .or_else(|| self.track_menu.map(|m| m.target_floor))
             .unwrap_or(self.selected);
-        if let Some(snapshot) = chart.snapshot_tile(floor) {
-            self.tile_events_clipboard = Some(snapshot.actions);
-        }
+        self.tile_events_clipboard = Some(chart.tile_events(floor));
         self.track_menu = None;
         cx.notify();
     }
@@ -2516,13 +2526,10 @@ impl Editor {
             .copied()
             .or_else(|| self.track_menu.map(|m| m.target_floor))
             .unwrap_or(self.selected);
-        let insert_at = anchor + 1;
+        let Some(chart) = &self.chart else { return };
+        let insert_at = (anchor + 1).min(chart.steps.len());
         let count = tiles.len();
-        let Some(source) = self
-            .chart
-            .as_ref()
-            .and_then(|chart| chart.insert_tiles_at(insert_at, &tiles))
-        else {
+        let Some(source) = chart.insert_tiles_at(insert_at, &tiles) else {
             return;
         };
         let new_selection: BTreeSet<usize> = (insert_at..insert_at + count).collect();
@@ -2561,20 +2568,19 @@ impl Editor {
             .copied()
             .or_else(|| self.track_menu.map(|m| m.target_floor))
             .unwrap_or(self.selected);
-        let insert_at = anchor + 1;
-        let Some(source) = self.chart.as_ref().and_then(|chart| {
-            let angle = chart
-                .angle_at(anchor)
-                .filter(|a| (*a - 999.0).abs() > 1e-6)
-                .unwrap_or_else(|| chart.steps[anchor.min(chart.steps.len() - 1)].direction);
-            chart.insert_tiles_at(
-                insert_at,
-                &[TileSnapshot {
-                    angle,
-                    actions: Vec::new(),
-                }],
-            )
-        }) else {
+        let Some(chart) = &self.chart else { return };
+        let insert_at = (anchor + 1).min(chart.steps.len());
+        let angle = chart
+            .angle_at(anchor)
+            .filter(|a| (*a - 999.0).abs() > 1e-6)
+            .unwrap_or_else(|| chart.steps[anchor.min(chart.steps.len() - 1)].direction);
+        let Some(source) = chart.insert_tiles_at(
+            insert_at,
+            &[TileSnapshot {
+                angle,
+                actions: Vec::new(),
+            }],
+        ) else {
             return;
         };
         self.pending_selection = Some((insert_at, BTreeSet::from([insert_at])));
@@ -2601,12 +2607,14 @@ impl Editor {
     }
 
     fn direction_wheel_floor(&self) -> Option<usize> {
+        let end = self.chart.as_ref()?.steps.len();
         (self.show_wheel
             && self.viewport_mode == ViewportMode::Chart
             && !self.playtest
             && !self.playing
             && self.selected_floors.len() <= 1)
             .then(|| self.selected_floors.first().copied().unwrap_or(self.selected))
+            .filter(|&floor| floor < end)
     }
 
     fn insert_tile_in_direction(&mut self, floor: usize, angle: u16, cx: &mut Context<Self>) {
@@ -2674,8 +2682,8 @@ impl Editor {
             let _ = editor.update(cx, |editor, cx| {
                 editor.job = None;
                 match result {
-                    Ok(steps) => {
-                        let mut chart = Chart::from_source(source, path, steps);
+                    Ok(geometry) => {
+                        let mut chart = Chart::from_source(source, path, geometry);
                         chart.title = editor.project_meta.display_title(&chart.title).to_owned();
                         let restored = if let Some(previous) = &editor.chart {
                             match transition {
@@ -2702,7 +2710,7 @@ impl Editor {
                         editor.clear_message();
                         editor.replace_preview_chart(None, cx);
                         editor.sync_tile_inspector(cx);
-                        let max_floor = editor.chart.as_ref().unwrap().steps.len() - 1;
+                        let max_floor = editor.chart.as_ref().unwrap().steps.len();
                         if let Some((primary, floors)) = editor.pending_selection.take() {
                             editor.selected = primary.min(max_floor);
                             editor.selected_floors =
@@ -2721,7 +2729,7 @@ impl Editor {
                                     editor.selected = floor.min(max_floor);
                                     editor.selected_floors = BTreeSet::from([editor.selected]);
                                     editor.selection_anchor = Some(editor.selected);
-                                    editor.camera.center = chart.steps[editor.selected].center;
+                                    editor.camera.center = chart.tile_location(editor.selected).0;
                                     editor.time = editor.time.min(editor.duration());
                                     editor.show_wheel = true;
                                 }
@@ -2737,7 +2745,8 @@ impl Editor {
                                     editor.selected_floors.retain(|&f| f <= max_floor);
                                     editor.time = editor.time.min(editor.duration());
                                     if !editor.playing {
-                                        editor.camera.center = chart.steps[editor.selected].center;
+                                        editor.camera.center =
+                                            chart.tile_location(editor.selected).0;
                                     } else {
                                         editor.sync_audio();
                                     }

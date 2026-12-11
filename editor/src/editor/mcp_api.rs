@@ -12,7 +12,7 @@ use super::{
 };
 use crate::{
     audio::Track,
-    chart::{self, Chart, Step},
+    chart::{self, Chart, ChartGeometry},
     mcp::McpState,
     preview::Preview,
     project::{AdrbProject, EmbeddedAudio, EmbeddedCover, ProjectMetadata},
@@ -220,7 +220,7 @@ impl Editor {
     pub(crate) fn mcp_commit_chart_edit(
         &mut self,
         source: Value,
-        steps: Vec<Step>,
+        geometry: ChartGeometry,
         record_history: bool,
         jump_floor: Option<usize>,
         window: &mut Window,
@@ -233,7 +233,7 @@ impl Editor {
             .path
             .clone();
         let previous_selected = self.selected;
-        let mut chart = Chart::from_source(source, path, steps);
+        let mut chart = Chart::from_source(source, path, geometry);
         chart.title = self.project_meta.display_title(&chart.title).to_owned();
         if record_history && let Some(previous) = &self.chart {
             self.history.record(&previous.source, previous_selected);
@@ -244,12 +244,13 @@ impl Editor {
         self.wave_view.clamp(duration);
         if let Some(chart) = &self.chart {
             if let Some(target) = jump_floor {
-                self.selected = target.min(chart.steps.len() - 1);
-                let step = &chart.steps[self.selected];
-                self.camera.center = step.center;
+                self.selected = target.min(chart.steps.len());
+                self.camera.center = chart.tile_location(self.selected).0;
             } else {
-                self.selected = self.selected.min(chart.steps.len() - 1);
+                self.selected = self.selected.min(chart.steps.len());
             }
+            self.selected_floors
+                .retain(|&floor| floor <= chart.steps.len());
             self.time = self.time.min(duration);
         }
         self.sync_dirty();
@@ -273,7 +274,7 @@ impl Editor {
         &mut self,
         redo: bool,
         source: Value,
-        steps: Vec<Step>,
+        geometry: ChartGeometry,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Result<(), String> {
@@ -284,7 +285,7 @@ impl Editor {
             .path
             .clone();
         let previous_selected = self.selected;
-        let mut chart = Chart::from_source(source, path, steps);
+        let mut chart = Chart::from_source(source, path, geometry);
         chart.title = self.project_meta.display_title(&chart.title).to_owned();
         let restored = if let Some(previous) = &self.chart {
             if redo {
@@ -300,11 +301,13 @@ impl Editor {
         let duration = self.duration();
         self.wave_view.clamp(duration);
         if let Some(chart) = &self.chart {
-            let target = restored.unwrap_or(self.selected).min(chart.steps.len() - 1);
+            let target = restored.unwrap_or(self.selected).min(chart.steps.len());
             self.selected = target;
+            self.selected_floors
+                .retain(|&floor| floor <= chart.steps.len());
             self.time = self.time.min(duration);
             if !self.playing {
-                self.camera.center = chart.steps[target].center;
+                self.camera.center = chart.tile_location(target).0;
             }
         }
         self.sync_dirty();

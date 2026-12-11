@@ -744,7 +744,8 @@ impl Editor {
         cx: &mut Context<Self>,
     ) -> Option<Stateful<Div>> {
         let menu = self.track_menu?;
-        if self.chart.is_none() || self.playtest || self.has_blocking_overlay() {
+        let chart = self.chart.as_ref()?;
+        if self.playtest || self.has_blocking_overlay() {
             return None;
         }
         let can_edit = self.job.is_none();
@@ -755,6 +756,11 @@ impl Editor {
             format!("第 {} 砖", menu.target_floor).into()
         };
         let can_copy_events = can_edit && self.can_copy_tile_events();
+        let can_copy = can_edit
+            && self
+                .context_targets()
+                .iter()
+                .any(|&floor| floor < chart.steps.len());
         let can_paste = can_edit && self.has_tile_clipboard();
         let can_paste_events = can_edit && self.has_tile_events_clipboard();
         let can_delete = self.can_delete_selected_tiles();
@@ -881,7 +887,7 @@ impl Editor {
                 "copy",
                 "复制",
                 Some("Ctrl+C"),
-                can_edit,
+                can_copy,
                 false,
                 Box::new(cx.listener(|editor, _, _, cx| editor.copy_selected_tiles(cx))),
             ))
@@ -1946,6 +1952,7 @@ impl Editor {
                 .saturating_sub(1);
             for (index, (floor, title)) in chart.sections.iter().enumerate() {
                 let floor = *floor;
+                let terminal = floor == chart.steps.len();
                 let active = index == active;
                 sections = sections.child(
                     div()
@@ -1967,7 +1974,13 @@ impl Editor {
                             row.bg(rgb(if active { theme::BLUE } else { theme::HOVER }))
                         })
                         .active(|row| row.bg(rgb(theme::PRESSED)))
-                        .on_click(cx.listener(move |editor, _, _, cx| editor.jump(floor, cx)))
+                        .on_click(cx.listener(move |editor, _, _, cx| {
+                            if terminal {
+                                editor.select_floor(floor, cx);
+                            } else {
+                                editor.jump(floor, cx);
+                            }
+                        }))
                         .child(div().truncate().child(title.clone())),
                 );
             }
