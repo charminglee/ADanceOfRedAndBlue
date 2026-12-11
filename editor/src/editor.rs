@@ -305,6 +305,7 @@ pub struct Editor {
     playing: bool,
     last_frame: Option<Instant>,
     playtest: bool,
+    playtest_opening: Option<(f64, usize)>,
     dirty: bool,
     job: Option<Job>,
     saved: Option<(bool, Instant)>,
@@ -469,6 +470,7 @@ impl Editor {
             playing: false,
             last_frame: None,
             playtest: false,
+            playtest_opening: None,
             dirty: false,
             job: None,
             saved: None,
@@ -1478,6 +1480,7 @@ impl Editor {
         self.speed = 100;
         self.last_frame = None;
         self.playtest = false;
+        self.playtest_opening = None;
         self.selected = 0;
         self.selected_floors.clear();
         self.selection_anchor = None;
@@ -2032,9 +2035,17 @@ impl Editor {
         cx.notify();
     }
 
+    fn audio_start_time(&self) -> f64 {
+        self.playtest_opening.map_or(0.0, |(time, _)| time)
+    }
+
     fn sync_audio(&mut self) {
         self.last_frame = None;
-        if self.playing && self.speed > 0 && !matches!(self.drag, Some(Drag::Scrub(_))) {
+        if self.playing
+            && self.speed > 0
+            && self.time >= self.audio_start_time()
+            && !matches!(self.drag, Some(Drag::Scrub(_)))
+        {
             self.audio.play(
                 &self.tracks,
                 &self.muted_tracks,
@@ -2187,11 +2198,36 @@ impl Editor {
         }
         if enabled {
             self.preview_camera = true;
+            self.start_playtest();
         } else {
+            if let Some((start, _)) = self.playtest_opening.take() {
+                self.time = self.time.max(start);
+            }
+            self.time = self.time.max(0.0);
             self.pause();
         }
         self.show_wheel = false;
         self.preview.restart();
+    }
+
+    fn start_playtest(&mut self) {
+        let Some(chart) = &self.chart else { return };
+        if self.time <= 0.0 || chart.steps.last().is_some_and(|step| self.time >= step.end) {
+            self.time = chart
+                .steps
+                .iter()
+                .find_map(|step| step.opening_origin)
+                .unwrap_or(0.0);
+        } else {
+            let floor = chart.floor_at(self.time);
+            let length = chart.steps[floor].count_in_length;
+            if length > 0.0 {
+                self.playtest_opening = Some((self.time, floor));
+                self.time -= length;
+            }
+        }
+        self.playing = true;
+        self.sync_audio();
     }
 
     fn advance(&mut self, window: &mut Window, cx: &App) {
@@ -2212,6 +2248,7 @@ impl Editor {
         let dt = (now - previous).as_secs_f64();
         let duration = self.duration();
         let next = self.time + dt * f64::from(self.speed) / 100.0;
+        let start_audio = self.time < self.audio_start_time() && next >= self.audio_start_time();
         let ended = next >= duration;
         let Some(chart) = &self.chart else { return };
         let previous_floor = chart.floor_at(self.time);
@@ -2224,7 +2261,12 @@ impl Editor {
             BeatSound::Off => false,
             _ => !self.playtest,
         };
-        if automatic_beat_sound && floor != previous_floor && !chart.steps[floor].midspin {
+        if automatic_beat_sound
+            && self.time >= self.audio_start_time()
+            && !start_audio
+            && floor != previous_floor
+            && !chart.steps[floor].midspin
+        {
             self.audio.hit(beat_sound, floor.is_multiple_of(4));
         }
         if !self.preview_camera && !self.playtest && self.drag.is_none() {
@@ -2236,6 +2278,9 @@ impl Editor {
         if ended {
             self.pause();
         } else {
+            if start_audio {
+                self.sync_audio();
+            }
             window.request_animation_frame();
         }
     }
@@ -2271,6 +2316,7 @@ impl Editor {
     }
 
     fn seek(&mut self, time: f64) {
+        self.playtest_opening = None;
         self.time = time.clamp(0.0, self.duration());
         if self.playtest {
             self.preview.restart();
@@ -2301,6 +2347,7 @@ impl Editor {
             self.selected = floor.min(chart.steps.len() - 1);
             self.show_wheel = false;
             let step = &chart.steps[self.selected];
+            self.playtest_opening = None;
             self.time = step.time.max(0.0);
             self.camera.center = step.center;
             let duration = self.duration();
@@ -2955,9 +3002,14 @@ impl Editor {
                     && self.playing
                     && self.speed > 0 =>
                 {
-                    self.preview.input(key, self.time, "Down");
-                    self.audio.hit(self.project_meta.beat_sound, true);
-                    cx.notify();
+                    if self
+                        .playtest_opening
+                        .is_none_or(|(start, _)| self.time >= start)
+                    {
+                        self.preview.input(key, self.time, "Down");
+                        self.audio.hit(self.project_meta.beat_sound, true);
+                        cx.notify();
+                    }
                 }
                 _ if self.playtest => return,
                 "m" if !modifiers.modified() => {
@@ -3030,6 +3082,9 @@ impl Editor {
         if self.playtest
             && self.playing
             && self.speed > 0
+            && self
+                .playtest_opening
+                .is_none_or(|(start, _)| self.time >= start)
             && !matches!(event.keystroke.key.as_str(), "space" | "home" | "end" | "p")
         {
             self.preview.input(&event.keystroke.key, self.time, "Up");

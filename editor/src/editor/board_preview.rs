@@ -4,10 +4,16 @@ use std::{
     time::{Duration, Instant},
 };
 
-use gpui::{Bounds, Context, Pixels, RenderImage, SharedString, Window, point, px, size};
+use gpui::{
+    App, Bounds, Context, FontWeight, Pixels, RenderImage, SharedString, TextRun, Window, font,
+    point, px, rgb, size,
+};
 
 use super::{Editor, Job, Surface, ViewportMode};
-use crate::preview::{FrameView, Preview, StreamFrameRequest, StreamPlayback, ViewCamera};
+use crate::{
+    preview::{FrameView, Preview, StreamFrameRequest, StreamPlayback, ViewCamera},
+    theme,
+};
 
 const MAX_PREVIEW_HALF_HEIGHT: u32 = 540;
 const PERF_WINDOW: Duration = Duration::from_secs(1);
@@ -126,6 +132,7 @@ pub(super) struct BoardPreview {
     pub startup: Option<Result<(), SharedString>>,
     pub image: Option<Arc<RenderImage>>,
     pub camera: Option<ViewCamera>,
+    pub countdown_stage: u8,
     pub error: Option<SharedString>,
     pub perf: PerfStats,
     last_view: Option<FrameView>,
@@ -179,6 +186,10 @@ impl BoardPreview {
                                                 let _ = window.drop_image(old);
                                             }
                                             preview.camera = Some(output.camera);
+                                            let (run, stage) = output.countdown;
+                                            if run == preview.run {
+                                                preview.countdown_stage = stage;
+                                            }
                                             preview.error = None;
                                         }
                                         Err(error) => {
@@ -205,6 +216,7 @@ impl BoardPreview {
             startup: None,
             image: None,
             camera: None,
+            countdown_stage: 0,
             error: None,
             perf: PerfStats::default(),
             last_view: None,
@@ -226,6 +238,7 @@ impl BoardPreview {
 
     pub fn restart(&mut self) {
         self.run += 1;
+        self.countdown_stage = 0;
         self.inputs.clear();
     }
 
@@ -293,6 +306,7 @@ impl Editor {
             camera,
             run: self.preview.run,
             playtest: self.playtest,
+            playtest_opening: self.playtest_opening,
             shader_revision: self.preview.shader_revision,
         };
         let duration = self.duration();
@@ -332,6 +346,53 @@ impl Editor {
         self.preview.last_view = Some(view);
         self.preview.renderer.submit_stream(request);
     }
+}
+
+pub(super) fn paint_countdown(
+    stage: u8,
+    bounds: Bounds<Pixels>,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    let text: SharedString = match stage {
+        1 => "1",
+        2 => "2",
+        3 => "3",
+        4 => "预备",
+        5 => "开始！",
+        _ => return,
+    }
+    .into();
+    let color = rgb(if stage == 5 {
+        theme::GREEN
+    } else {
+        theme::WHITE
+    });
+    let mut typeface = font(theme::FONT);
+    typeface.weight = FontWeight::BOLD;
+    let font_size = bounds.size.height
+        * if stage == 5 {
+            46.0 / 512.0
+        } else {
+            54.0 / 512.0
+        };
+    let line_height = bounds.size.height * 0.12;
+    let run = TextRun {
+        len: text.len(),
+        font: typeface,
+        color: color.into(),
+        background_color: None,
+        underline: None,
+        strikethrough: None,
+    };
+    let line = window
+        .text_system()
+        .shape_line(text, font_size, &[run], None);
+    let origin = point(
+        bounds.origin.x + bounds.size.width * 0.495 - line.width / 2.0,
+        bounds.origin.y + bounds.size.height * 0.277 - line_height / 2.0,
+    );
+    let _ = line.paint(origin, line_height, window, cx);
 }
 
 pub(super) fn fit_screen(bounds: Bounds<Pixels>) -> Bounds<Pixels> {

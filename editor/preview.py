@@ -32,7 +32,7 @@ from preview_runtime import install_engine_adapters
 install_engine_adapters()
 
 from adrb_scripts.common.constant import BeatGrade, ScreenMode
-from adrb_scripts.lib.chart import Chart, EVENT_TYPES
+from adrb_scripts.lib.chart import Chart, EVENT_TYPES, countdown_stage
 from adrb_scripts.modules.arcade.rhythm import RhythmRun
 from adrb_scripts.modules.renderer.background.background import song_position
 from adrb_scripts.modules.renderer.board.board import BoardChart
@@ -256,6 +256,7 @@ class Preview(object):
             if action['event_type'] in EVENT_TYPES:
                 kinds[action['floor']].add(action['event_type'])
         self.steps = []
+        opening_origin = self.chart.song_origin(self.chart.first_step) if self.chart.count_in else None
         for floor, arc in enumerate(self.chart.arcs):
             x, y = self.board.tiles[floor]
             labels = ["中旋 999"] if arc.auto else []
@@ -264,6 +265,8 @@ class Preview(object):
                 'center': (x, -y), 'direction': self.chart.directions[floor],
                 'heading': arc.heading, 'midspin': arc.auto, 'time': arc.start,
                 'end': arc.target, 'kind': " / ".join(labels) or "普通砖",
+                'count_in_length': self.chart.count_in * arc.initial_beat,
+                'opening_origin': opening_origin if floor == self.chart.first_step else None,
             })
 
     def _reset(self, at, run_id, playtest):
@@ -344,10 +347,19 @@ class Preview(object):
             if parameters
         }
 
-    def frame(self, at, run_id, playtest, camera, inputs, size=(1, 1)):
+    def frame(self, at, run_id, playtest, camera, inputs, size=(1, 1), opening=None):
         """
         返回本帧的棋盘、镜头和后处理参数。
         """
+        opening_stage = None
+        if opening is not None:
+            resume_at, floor = opening
+            if at < resume_at:
+                start = SimpleNamespace(target=resume_at, initial_beat=self.chart.arcs[floor].initial_beat)
+                opening_stage = countdown_stage(at, start, self.chart.count_in, None)
+                at = resume_at
+                inputs = ()
+
         if (
             run_id != self.run_id
             or at < self.last_time
@@ -381,7 +393,15 @@ class Preview(object):
         tile_x, tile_y = self.board.tiles[clamped_step]
         orbit_deg, _ = arc.phase(position)
         orbit_rad = math.radians(orbit_deg)
+        stage = 0
+        if playtest and not self.run.finished:
+            if opening_stage is not None:
+                stage = opening_stage
+            else:
+                first = arc if step == self.run.first_step else None
+                stage = countdown_stage(at, first, self.chart.count_in, arc)
         return {
+            'countdown_stage': stage,
             'uniforms': self.view.uniforms,
             'camera': self.view.view_camera,
             'effects': self._post_process(at, size),
@@ -418,7 +438,7 @@ def main():
             elif request['action'] == "frame" and active:
                 data = active.frame(
                     request['time'], request['run'], request['playtest'], request['camera'], request['inputs'],
-                    request.get('size', (1, 1)),
+                    request.get('size', (1, 1)), request.get('playtest_opening'),
                 )
             else:
                 raise ValueError("预览尚未载入谱面")

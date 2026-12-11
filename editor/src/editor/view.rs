@@ -6,7 +6,8 @@ use gpui::{
 
 use super::{
     ChartDataStatus, Drag, Editor, FileAction, InspectorTab, Job, SLIDER_THUMB,
-    ShaderCompileStatus, Split, Surface, TOP_HEIGHT, ViewportMode, board_preview::fit_screen,
+    ShaderCompileStatus, Split, Surface, TOP_HEIGHT, ViewportMode,
+    board_preview::{fit_screen, paint_countdown},
     metadata_modal::format_bytes, state,
 };
 use crate::{
@@ -993,6 +994,11 @@ impl Editor {
                         .flatten();
                     let ant_phase = self.started_at.elapsed().as_secs_f32() * 24.0;
                     let show_tile_numbers = !self.playtest && self.show_tile_numbers;
+                    let countdown = if self.playtest {
+                        self.preview.countdown_stage
+                    } else {
+                        0
+                    };
                     let selection = self.direction_wheel_floor().filter(|_| image.is_some());
                     let region = self.areas[Surface::Board as usize].clone();
                     let mut interaction = div()
@@ -1063,6 +1069,7 @@ impl Editor {
                                             0,
                                             false,
                                         );
+                                        paint_countdown(countdown, fitted, window, cx);
                                         if !selected_floors.is_empty() {
                                             board::paint_selection_outline(
                                                 window,
@@ -1225,7 +1232,7 @@ impl Editor {
                                     .line_height(ui(26.0))
                                     .font_weight(FontWeight::SEMIBOLD)
                                     .text_color(rgb(theme::BRIGHT))
-                                    .child("按空格开始试玩"),
+                                    .child("按空格继续试玩"),
                             ),
                     );
                 }

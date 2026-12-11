@@ -57,6 +57,8 @@ pub struct FramePayload {
     pub uniforms: [[f32; 4]; 4],
     pub camera: ViewCamera,
     #[serde(default)]
+    pub countdown_stage: u8,
+    #[serde(default)]
     pub effects: FrameEffects,
     #[serde(default)]
     pub song_time: f32,
@@ -153,6 +155,7 @@ impl ChartHost {
         self.request(json!({
             "action": "frame", "time": frame.view.time, "run": frame.view.run, "playtest": frame.view.playtest,
             "camera": frame.view.camera, "inputs": frame.inputs, "size": size,
+            "playtest_opening": frame.view.playtest_opening,
         }))
     }
 }

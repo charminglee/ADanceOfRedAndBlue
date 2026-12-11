@@ -95,6 +95,7 @@ struct PendingReadback {
     pbo_index: usize,
     size: [u32; 2],
     camera: ViewCamera,
+    countdown: (u64, u8),
     started: Instant,
     sync: Option<NativeFence>,
 }
@@ -481,6 +482,7 @@ impl Gpu {
         words: [[f32; 4]; 4],
         effects: &FrameEffects,
         camera: ViewCamera,
+        countdown: (u64, u8),
         started: Instant,
     ) -> Result<Option<(u64, FrameOutput)>, String> {
         if self
@@ -528,6 +530,7 @@ impl Gpu {
             pbo_index,
             size,
             camera,
+            countdown,
             started,
             sync,
         };
@@ -545,6 +548,7 @@ impl Gpu {
             FrameOutput {
                 image: Arc::new(RenderImage::new([frame])),
                 camera: prev.camera,
+                countdown: prev.countdown,
                 render_time: started.elapsed(),
             },
         )))
@@ -562,6 +566,7 @@ impl Gpu {
             FrameOutput {
                 image: Arc::new(RenderImage::new([frame])),
                 camera: pending.camera,
+                countdown: pending.countdown,
                 render_time: pending.started.elapsed(),
             },
         )))
@@ -712,6 +717,7 @@ mod tests {
                         camera: None,
                         run: 1,
                         playtest: false,
+                        playtest_opening: None,
                         shader_revision: 0,
                     },
                     inputs: Vec::new(),
@@ -821,6 +827,7 @@ mod tests {
                             camera: None,
                             run: 1,
                             playtest: false,
+                            playtest_opening: None,
                             shader_revision: 0,
                         },
                         inputs: Vec::new(),
@@ -846,6 +853,7 @@ mod tests {
                 p0.uniforms,
                 &p0.effects,
                 p0.camera,
+                (1, 3),
                 std::time::Instant::now(),
             )
             .expect("submit frame 0");
@@ -863,11 +871,13 @@ mod tests {
                 p1.uniforms,
                 &p1.effects,
                 p1.camera,
+                (1, 2),
                 std::time::Instant::now(),
             )
             .expect("submit frame 1")
             .expect("should return frame 0");
         assert_eq!(gen0, 1);
+        assert_eq!(out0.countdown, (1, 3));
         assert_eq!(out0.image.as_bytes(0), expected_frames[0].as_bytes(0));
 
         // 第 3 帧进入 PBO0，读回第 2 帧
@@ -881,11 +891,13 @@ mod tests {
                 p2.uniforms,
                 &p2.effects,
                 p2.camera,
+                (1, 1),
                 std::time::Instant::now(),
             )
             .expect("submit frame 2")
             .expect("should return frame 1");
         assert_eq!(gen1, 1);
+        assert_eq!(out1.countdown, (1, 2));
         assert_eq!(out1.image.as_bytes(0), expected_frames[1].as_bytes(0));
 
         // flush 读回第 3 帧
@@ -894,6 +906,7 @@ mod tests {
             .expect("flush frame 2")
             .expect("should flush frame 2");
         assert_eq!(gen2, 1);
+        assert_eq!(out2.countdown, (1, 1));
         assert_eq!(out2.image.as_bytes(0), expected_frames[2].as_bytes(0));
         assert!(!gpu.has_stream_pending());
 
@@ -907,6 +920,7 @@ mod tests {
                 p0.uniforms,
                 &p0.effects,
                 p0.camera,
+                (1, 3),
                 std::time::Instant::now(),
             )
             .expect("submit pending before render_rgba");

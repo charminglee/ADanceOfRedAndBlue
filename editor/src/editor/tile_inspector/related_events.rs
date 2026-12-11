@@ -145,6 +145,8 @@ mod tests {
                 time: floor as f64,
                 end: (floor + 1) as f64,
                 kind: String::new(),
+                count_in_length: 0.0,
+                opening_origin: None,
             })
             .collect();
         Chart::from_source(source, None, steps)

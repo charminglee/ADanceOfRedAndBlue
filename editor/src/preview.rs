@@ -90,6 +90,7 @@ pub struct FrameOutput {
     pub image: Arc<RenderImage>,
     pub camera: ViewCamera,
     pub render_time: Duration,
+    pub countdown: (u64, u8),
 }
 
 #[derive(Serialize)]
@@ -113,6 +114,7 @@ pub struct FrameView {
     pub camera: Option<([f32; 2], f32, f32)>,
     pub run: u64,
     pub playtest: bool,
+    pub playtest_opening: Option<(f64, usize)>,
     pub shader_revision: u64,
 }
 
@@ -479,6 +481,7 @@ impl Preview {
                             payload.uniforms,
                             &payload.effects,
                             payload.camera,
+                            (view.run, payload.countdown_stage),
                             started,
                         )
                     })();
@@ -639,6 +642,7 @@ impl Preview {
                     Ok(FrameOutput {
                         image,
                         camera: payload.camera,
+                        countdown: (view.run, payload.countdown_stage),
                         render_time: started.elapsed(),
                     })
                 })();
@@ -796,6 +800,7 @@ mod tests {
             camera: None,
             run: 1,
             playtest: false,
+            playtest_opening: None,
             shader_revision: 0,
         }
     }
@@ -812,6 +817,7 @@ mod tests {
                 grid_scale: [0.1, -0.1],
             },
             render_time: Duration::from_millis(render_ms),
+            countdown: (1, 0),
         }
     }
 

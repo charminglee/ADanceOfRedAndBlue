@@ -23,6 +23,8 @@ pub struct Step {
     pub time: f64,
     pub end: f64,
     pub kind: String,
+    pub count_in_length: f64,
+    pub opening_origin: Option<f64>,
 }
 
 pub struct Chart {
@@ -722,6 +724,8 @@ mod tests {
                 time: 0.0,
                 end: 0.5,
                 kind: "普通砖".into(),
+                count_in_length: 0.0,
+                opening_origin: None,
             },
             Step {
                 center: [1.0, 0.0],
@@ -731,6 +735,8 @@ mod tests {
                 time: 0.5,
                 end: 1.0,
                 kind: "Checkpoint".into(),
+                count_in_length: 0.0,
+                opening_origin: None,
             },
         ]
     }

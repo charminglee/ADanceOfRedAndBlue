@@ -17,6 +17,25 @@ BACKGROUND_NAME = re.compile(r"^[a-z][a-z0-9_]*\Z")
 BACKGROUND_TIME_STEPS = (1 << 14) - 1
 
 
+def countdown_stage(song_time, opening, count_in, arc):
+    """
+    由歌曲时钟计算开场和停顿段的倒数阶段。
+    """
+    stage = 0
+    if opening and count_in and song_time < opening.target:
+        # 进入开场倒数前显示「预备」。
+        left = int(math.ceil((opening.target - song_time) / opening.initial_beat - 1e-8))
+        if left > min(count_in, 4):
+            stage = 4
+        elif left > 0:
+            stage = left - 1 or 5
+    if arc and arc.countdown and arc.start <= song_time < arc.motion_start:
+        left = int(math.ceil((arc.motion_start - song_time) / arc.initial_beat - 1e-8))
+        if 0 < left <= min(arc.countdown, 4):
+            stage = left
+    return stage
+
+
 def song_tick(position, start, end):
     """
     把指定范围内的原曲秒数量化到现有 14 位屏幕时钟。
