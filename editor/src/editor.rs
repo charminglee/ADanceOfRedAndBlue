@@ -2639,21 +2639,6 @@ impl Editor {
         }
     }
 
-    fn append_tile(&mut self, cx: &mut Context<Self>) {
-        if self.job.is_some() || self.playtest {
-            return;
-        }
-        if let Some(chart) = &self.chart {
-            self.apply_chart(
-                chart.extended(),
-                EditTransition::Edit {
-                    jump: Some(chart.steps.len()),
-                },
-                cx,
-            );
-        }
-    }
-
     fn undo(&mut self, cx: &mut Context<Self>) {
         if self.job.is_some() || self.playtest || self.chart.is_none() {
             return;

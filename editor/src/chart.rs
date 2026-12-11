@@ -213,19 +213,6 @@ impl Chart {
         Some(source)
     }
 
-    pub fn extended(&self) -> Value {
-        let key = angle_key(&self.source);
-        let mut source = self.source.clone();
-        let direction = self.steps.last().unwrap().direction;
-        source[key]
-            .as_array_mut()
-            .unwrap()
-            .push(json!(direction));
-        shift_references_for_insert(&mut source, self.steps.len(), 1);
-        source.as_object_mut().unwrap().remove("pathData");
-        source
-    }
-
     pub fn snapshot_tile(&self, floor: usize) -> Option<TileSnapshot> {
         let angle = self.angle_at(floor)?;
         Some(TileSnapshot {
@@ -841,7 +828,8 @@ mod tests {
             chart.tile_events(2),
             vec![json!({"floor": 2, "event_type": "Bloom"})]
         );
-        assert_eq!(chart.extended()["actions"][0]["floor"], json!(3));
+        let extended = chart.insert_tile_in_direction(1, 90).unwrap();
+        assert_eq!(extended["actions"][0]["floor"], json!(3));
         assert_eq!(
             chart.delete_tiles_set(&[0, 2]).unwrap()["actions"][0]["floor"],
             json!(1)
@@ -897,7 +885,7 @@ mod tests {
 
         let redirected = chart.redirected(0, 45).unwrap();
         assert_eq!(redirected["angle_data"][0], json!(45));
-        let extended = chart.extended();
+        let extended = chart.insert_tile_in_direction(1, 90).unwrap();
         assert_eq!(extended["angle_data"].as_array().unwrap().len(), 3);
 
         let formatted = super::format_chart_json(&extended);

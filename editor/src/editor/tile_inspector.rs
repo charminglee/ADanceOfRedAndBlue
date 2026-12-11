@@ -18,7 +18,7 @@ use self::related_events::{RelatedAction, collect_related_actions};
 use super::{
     Drag, EditTransition, Editor, ViewportMode,
     text_field::{TextField, TextFieldEvent},
-    view::{ButtonStyle, button, tooltip},
+    view::tooltip,
 };
 use crate::{
     builder::model::supports_terminal_event,
@@ -996,33 +996,7 @@ impl Editor {
             .child(static_meta("采音", note, false))
             .child(static_meta("乐器", instrument, false));
 
-        // 事件列表区域（可增删、可折叠编辑参数、自带图标事件显示图标）
-        card = card.child(self.events_section(&floor_actions, &related, can_edit, terminal, cx));
-
-        // 底部添加地砖按钮
-        card = card.child(
-            div()
-                .mt(ui(2.0))
-                .pt(ui(7.0))
-                .border_t_1()
-                .border_color(rgb(theme::BORDER))
-                .flex()
-                .justify_end()
-                .child(
-                    button(
-                        "append-tile",
-                        Some("添加地砖"),
-                        None,
-                        ButtonStyle::Outline,
-                        can_edit,
-                        cx.listener(|editor, _, _, cx| editor.append_tile(cx)),
-                    )
-                    .h(ui(24.0))
-                    .px(ui(8.0)),
-                ),
-        );
-
-        card
+        card.child(self.events_section(&floor_actions, &related, can_edit, terminal, cx))
     }
 
     fn angle_editor_row(&self, is_midspin: bool, enabled: bool, cx: &mut Context<Self>) -> Div {
