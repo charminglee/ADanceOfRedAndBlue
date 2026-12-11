@@ -171,15 +171,6 @@ enum Drag {
     },
     Scrub(Surface),
     Bookmark(bookmarks::BookmarkDrag),
-    ParamScrub {
-        key: tile_inspector::ParamFieldKey,
-        origin: Point<Pixels>,
-        initial: f64,
-        step: f64,
-        px_per_step: f32,
-        integer: bool,
-        moved: bool,
-    },
     Resize {
         split: Split,
         origin: Point<Pixels>,
@@ -1525,6 +1516,7 @@ impl Editor {
         if let Some(path) = loaded.recent_path.as_deref() {
             self.recent_charts = state::save_last_chart(path);
         }
+        self.tile_inspector.reset_selection(Some(self.selected), cx);
         self.chart = Some(loaded.chart);
         window.set_window_title(&self.window_title());
         self.replace_preview_chart(Some(window), cx);
@@ -2740,7 +2732,10 @@ impl Editor {
                         }
                         editor.sync_tile_inspector(cx);
                     }
-                    Err(error) => editor.set_error(error),
+                    Err(error) => {
+                        editor.set_error(error);
+                        editor.sync_tile_inspector(cx);
+                    }
                 }
                 cx.notify();
             });
@@ -3186,11 +3181,7 @@ impl Editor {
         let expected_button = match &self.drag {
             Some(Drag::Pan { .. }) => Some(MouseButton::Right),
             Some(
-                Drag::BoxSelect { .. }
-                | Drag::Scrub(_)
-                | Drag::Bookmark(_)
-                | Drag::ParamScrub { .. }
-                | Drag::Resize { .. },
+                Drag::BoxSelect { .. } | Drag::Scrub(_) | Drag::Bookmark(_) | Drag::Resize { .. },
             ) => Some(MouseButton::Left),
             None => None,
         };
@@ -3200,17 +3191,11 @@ impl Editor {
                     self.sync_audio();
                     cx.notify();
                 }
-                Some(Drag::ParamScrub {
-                    key, moved: true, ..
-                }) => {
-                    self.finish_param_scrub(key, cx);
-                }
                 Some(
                     Drag::Resize { .. }
                     | Drag::BoxSelect { .. }
                     | Drag::Pan { .. }
-                    | Drag::Bookmark(_)
-                    | Drag::ParamScrub { .. },
+                    | Drag::Bookmark(_),
                 ) => cx.notify(),
                 None => (),
             }
@@ -3255,36 +3240,6 @@ impl Editor {
             Some(Drag::Bookmark(drag)) => {
                 let drag = *drag;
                 self.move_timeline_bookmark(drag, event.position.x, cx);
-            }
-            Some(Drag::ParamScrub {
-                key,
-                origin,
-                initial,
-                step,
-                px_per_step,
-                integer,
-                moved,
-            }) => {
-                let delta_x = f32::from(event.position.x - origin.x);
-                if !*moved && delta_x.abs() > 3.0 {
-                    *moved = true;
-                }
-                if *moved {
-                    let (key, initial, step, px_per_step, integer) =
-                        (*key, *initial, *step, *px_per_step, *integer);
-                    self.update_param_scrub(
-                        key,
-                        initial,
-                        step,
-                        px_per_step,
-                        integer,
-                        delta_x,
-                        event.modifiers.shift,
-                        window,
-                        cx,
-                    );
-                    cx.notify();
-                }
             }
             Some(Drag::Resize {
                 split,
@@ -3418,11 +3373,6 @@ impl Editor {
             Some(Drag::Bookmark(drag)) if event.button == MouseButton::Left => {
                 self.finish_timeline_bookmark(drag, event.position.x);
             }
-            Some(Drag::ParamScrub { key, moved, .. }) if event.button == MouseButton::Left => {
-                if moved {
-                    self.finish_param_scrub(key, cx);
-                }
-            }
             Some(other) => {
                 // 其他按键抬起时，若不是匹配当前拖拽类型的按键，恢复拖拽状态
                 let mismatched = matches!(
@@ -3430,7 +3380,6 @@ impl Editor {
                     (Drag::BoxSelect { .. }, MouseButton::Right)
                         | (Drag::Pan { .. }, MouseButton::Left)
                         | (Drag::Scrub(_) | Drag::Bookmark(_), MouseButton::Right)
-                        | (Drag::ParamScrub { .. }, MouseButton::Right)
                         | (Drag::Resize { .. }, MouseButton::Right)
                 );
                 if mismatched {

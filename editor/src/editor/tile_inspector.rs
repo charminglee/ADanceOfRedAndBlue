@@ -8,16 +8,16 @@ use std::{
 
 use gpui::{
     App, Context, CursorStyle, Div, Entity, FontWeight, Hsla, MouseButton, MouseDownEvent,
-    PathBuilder, Pixels, Point, RenderImage, ScrollHandle, SharedString, Stateful, Subscription,
-    Window, canvas, deferred, div, point, prelude::*, px, rgb,
+    PathBuilder, RenderImage, ScrollHandle, SharedString, Stateful, Subscription, Window, canvas,
+    deferred, div, point, prelude::*, px, rgb,
 };
 use image::{Frame, RgbaImage};
 use serde_json::{Map, Value, json};
 
 use self::related_events::{RelatedAction, collect_related_actions};
 use super::{
-    Drag, EditTransition, Editor, ViewportMode,
-    text_field::{TextField, TextFieldEvent},
+    EditTransition, Editor, ViewportMode,
+    text_field::{NumberKind, NumberScrub, TextField, TextFieldEvent},
     view::tooltip,
 };
 use crate::{
@@ -45,7 +45,7 @@ pub(super) struct ParamFieldKey {
 struct ParamFieldEntry {
     field: Entity<TextField>,
     _submit_sub: Subscription,
-    _blur_sub: Subscription,
+    _blur_sub: Option<Subscription>,
 }
 
 #[derive(Default)]
@@ -158,7 +158,6 @@ pub(super) struct TileInspectorState {
     icons: TileEventIcons,
     angle_field: Entity<TextField>,
     _angle_submit_sub: Subscription,
-    _angle_blur_sub: Subscription,
     last_floor: Option<usize>,
     expanded: HashSet<usize>,
     event_scroll: ScrollHandle,
@@ -174,23 +173,27 @@ impl TileInspectorState {
                 .compact(true)
                 .mono(true)
                 .emit_events(true)
+                .number_input(
+                    NumberScrub {
+                        kind: NumberKind::Angle,
+                        step: 1.0,
+                        pixels_per_step: 4.0,
+                    },
+                    window,
+                    cx,
+                )
         });
-        let angle_focus = angle_field.read(cx).focus_handle().clone();
-        let angle_submit_sub =
-            cx.subscribe(&angle_field, |editor, _, event: &TextFieldEvent, cx| {
-                match event {
-                    TextFieldEvent::Submit => editor.commit_tile_angle(cx),
-                    TextFieldEvent::Cancel => editor.sync_tile_inspector(cx),
-                }
-            });
-        let angle_blur_sub = cx.on_blur(&angle_focus, window, |editor, _, cx| {
-            editor.commit_tile_angle(cx);
-        });
+        let angle_submit_sub = cx.subscribe(
+            &angle_field,
+            |editor, _, event: &TextFieldEvent, cx| match event {
+                TextFieldEvent::Submit => editor.commit_tile_angle(cx),
+                TextFieldEvent::Cancel => editor.sync_tile_inspector(cx),
+            },
+        );
         Self {
             icons: TileEventIcons::load(),
             angle_field,
             _angle_submit_sub: angle_submit_sub,
-            _angle_blur_sub: angle_blur_sub,
             last_floor: None,
             expanded: HashSet::new(),
             event_scroll: ScrollHandle::new(),
@@ -219,18 +222,23 @@ impl TileInspectorState {
         self.open_enum = None;
         had
     }
+
+    pub fn reset_selection(&mut self, floor: Option<usize>, cx: &mut Context<Editor>) {
+        self.last_floor = floor;
+        self.angle_field
+            .update(cx, |field, _| field.reset_number_input());
+        self.expanded.clear();
+        self.event_scroll = ScrollHandle::new();
+        self.close_popups();
+        self.param_fields.clear();
+    }
 }
 
 impl Editor {
     pub(super) fn sync_tile_inspector(&mut self, cx: &mut Context<Self>) {
         let current_floor = self.chart.as_ref().map(|_| self.selected);
         if self.tile_inspector.last_floor != current_floor {
-            self.tile_inspector.last_floor = current_floor;
-            self.tile_inspector.expanded.clear();
-            self.tile_inspector.event_scroll = ScrollHandle::new();
-            self.tile_inspector.add_menu_open = false;
-            self.tile_inspector.open_enum = None;
-            self.tile_inspector.param_fields.clear();
+            self.tile_inspector.reset_selection(current_floor, cx);
         }
         let angle_text = self
             .chart
@@ -383,7 +391,7 @@ impl Editor {
                         0,
                         &action,
                         placeholder,
-                        !matches!(spec.kind, ParamKind::Text { .. }),
+                        spec.kind,
                         window,
                         cx,
                     );
@@ -398,7 +406,7 @@ impl Editor {
                         0,
                         &action,
                         x_placeholder,
-                        true,
+                        spec.kind,
                         window,
                         cx,
                     );
@@ -408,7 +416,7 @@ impl Editor {
                         1,
                         &action,
                         y_placeholder,
-                        true,
+                        spec.kind,
                         window,
                         cx,
                     );
@@ -420,7 +428,7 @@ impl Editor {
                         0,
                         &action,
                         "0",
-                        true,
+                        spec.kind,
                         window,
                         cx,
                     );
@@ -438,7 +446,7 @@ impl Editor {
         slot: u8,
         action: &Map<String, Value>,
         placeholder: &'static str,
-        mono: bool,
+        kind: ParamKind,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -451,11 +459,22 @@ impl Editor {
             return;
         }
         let initial = format_action_param_slot(action, field_key, slot);
+        let scrub = match kind {
+            ParamKind::Number { integer, .. } => Some(param_scrub(field_key, integer)),
+            ParamKind::Vec2 { .. } => Some(param_scrub(field_key, false)),
+            ParamKind::TileRef => Some(param_scrub(field_key, true)),
+            _ => None,
+        };
         let field = cx.new(|cx| {
-            TextField::new(initial, placeholder, cx)
+            let field = TextField::new(initial, placeholder, cx)
                 .compact(true)
-                .mono(mono)
-                .emit_events(true)
+                .mono(!matches!(kind, ParamKind::Text { .. }))
+                .emit_events(true);
+            if let Some(scrub) = scrub {
+                field.number_input(scrub, window, cx)
+            } else {
+                field
+            }
         });
         let focus = field.read(cx).focus_handle().clone();
         let submit_sub = cx.subscribe(&field, move |editor, _, event: &TextFieldEvent, cx| {
@@ -464,8 +483,10 @@ impl Editor {
                 TextFieldEvent::Cancel => editor.sync_tile_inspector(cx),
             }
         });
-        let blur_sub = cx.on_blur(&focus, window, move |editor, _, cx| {
-            editor.commit_action_param_field(key, cx);
+        let blur_sub = scrub.is_none().then(|| {
+            cx.on_blur(&focus, window, move |editor, _, cx| {
+                editor.commit_action_param_field(key, cx)
+            })
         });
         self.tile_inspector.param_fields.insert(
             key,
@@ -598,88 +619,6 @@ impl Editor {
                 cx.notify();
             }
         }
-    }
-
-    pub(super) fn begin_param_scrub(
-        &mut self,
-        key: ParamFieldKey,
-        integer: bool,
-        origin: Point<Pixels>,
-        from_label: bool,
-        window: &Window,
-        cx: &mut Context<Self>,
-    ) {
-        if self.job.is_some() || self.playtest {
-            return;
-        }
-        let Some(entry) = self.tile_inspector.param_fields.get(&key) else {
-            return;
-        };
-        let field_ref = entry.field.read(cx);
-        if !from_label && field_ref.focus_handle().is_focused(window) {
-            return;
-        }
-        let raw = field_ref.text().trim();
-        let initial = if raw.is_empty() {
-            0.0
-        } else if let Ok(v) = raw.parse::<f64>()
-            && v.is_finite()
-        {
-            v
-        } else {
-            return;
-        };
-        let (step, px_per_step) = param_scrub_step(key.field, integer);
-        self.drag = Some(Drag::ParamScrub {
-            key,
-            origin,
-            initial,
-            step,
-            px_per_step,
-            integer,
-            moved: false,
-        });
-    }
-
-    #[allow(clippy::too_many_arguments)]
-    pub(super) fn update_param_scrub(
-        &mut self,
-        key: ParamFieldKey,
-        initial: f64,
-        step: f64,
-        px_per_step: f32,
-        integer: bool,
-        delta_x: f32,
-        shift: bool,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let Some(entry) = self.tile_inspector.param_fields.get(&key) else {
-            return;
-        };
-        if entry.field.read(cx).focus_handle().is_focused(window) {
-            window.focus(&self.board_focus);
-        }
-        let effective_step = if shift && !integer {
-            step * 0.1
-        } else {
-            step
-        };
-        let raw_steps = (delta_x / px_per_step) as f64;
-        let next = if integer {
-            (initial + raw_steps.round() * effective_step).round()
-        } else {
-            let quantized = (initial + raw_steps * effective_step) / effective_step;
-            quantized.round() * effective_step
-        };
-        let formatted = format_scrub_value(next, integer);
-        entry.field.update(cx, |field, cx| {
-            field.set_text(formatted, cx);
-        });
-    }
-
-    pub(super) fn finish_param_scrub(&mut self, key: ParamFieldKey, cx: &mut Context<Self>) {
-        self.commit_action_param_field(key, cx);
     }
 
     fn commit_action_param_field(&mut self, key: ParamFieldKey, cx: &mut Context<Self>) {
@@ -953,6 +892,14 @@ impl Editor {
         let expanded_indices: Vec<usize> = self.tile_inspector.expanded.iter().copied().collect();
         for idx in expanded_indices {
             self.ensure_action_param_fields(idx, window, cx);
+        }
+        self.tile_inspector
+            .angle_field
+            .update(cx, |field, cx| field.set_number_enabled(can_edit, cx));
+        for entry in self.tile_inspector.param_fields.values() {
+            entry
+                .field
+                .update(cx, |field, cx| field.set_number_enabled(can_edit, cx));
         }
 
         let mut card = div()
@@ -1475,36 +1422,19 @@ impl Editor {
         can_edit: bool,
         cx: &mut Context<Self>,
     ) -> Div {
-        let mut label_scrub: Option<(ParamFieldKey, bool)> = None;
+        let mut label_scrub: Option<ParamFieldKey> = None;
         let control: Div = match spec.kind {
-            ParamKind::Number { integer, .. } => {
+            ParamKind::Number { .. } => {
                 let key = ParamFieldKey {
                     action_index,
                     field: spec.key,
                     slot: 0,
                 };
                 if can_edit {
-                    label_scrub = Some((key, integer));
+                    label_scrub = Some(key);
                 }
                 if let Some(entry) = self.tile_inspector.param_fields.get(&key) {
-                    let mut box_div = div().flex_1().min_w_0().child(entry.field.clone());
-                    if can_edit {
-                        box_div = box_div.capture_any_mouse_down(cx.listener(
-                            move |editor, event: &MouseDownEvent, window, cx| {
-                                if event.button == MouseButton::Left {
-                                    editor.begin_param_scrub(
-                                        key,
-                                        integer,
-                                        event.position,
-                                        false,
-                                        window,
-                                        cx,
-                                    );
-                                }
-                            },
-                        ));
-                    }
-                    box_div
+                    div().flex_1().min_w_0().child(entry.field.clone())
                 } else {
                     div().flex_1()
                 }
@@ -1607,24 +1537,7 @@ impl Editor {
                 let mut row = div().flex().flex_1().min_w_0().items_center().gap(ui(4.0));
                 for key in [kx, ky] {
                     if let Some(entry) = self.tile_inspector.param_fields.get(&key) {
-                        let mut cell = div().flex_1().min_w_0().child(entry.field.clone());
-                        if can_edit {
-                            cell = cell.capture_any_mouse_down(cx.listener(
-                                move |editor, event: &MouseDownEvent, window, cx| {
-                                    if event.button == MouseButton::Left {
-                                        editor.begin_param_scrub(
-                                            key,
-                                            false,
-                                            event.position,
-                                            false,
-                                            window,
-                                            cx,
-                                        );
-                                    }
-                                },
-                            ));
-                        }
-                        row = row.child(cell);
+                        row = row.child(div().flex_1().min_w_0().child(entry.field.clone()));
                     }
                 }
                 row
@@ -1636,30 +1549,13 @@ impl Editor {
                     slot: 0,
                 };
                 if can_edit {
-                    label_scrub = Some((key, true));
+                    label_scrub = Some(key);
                 }
                 let anchor = current_tile_ref_anchor(action, spec.key);
                 let field_key = spec.key;
                 let mut row = div().flex().flex_1().min_w_0().items_center().gap(ui(4.0));
                 if let Some(entry) = self.tile_inspector.param_fields.get(&key) {
-                    let mut cell = div().w(ui(46.0)).flex_shrink_0().child(entry.field.clone());
-                    if can_edit {
-                        cell = cell.capture_any_mouse_down(cx.listener(
-                            move |editor, event: &MouseDownEvent, window, cx| {
-                                if event.button == MouseButton::Left {
-                                    editor.begin_param_scrub(
-                                        key,
-                                        true,
-                                        event.position,
-                                        false,
-                                        window,
-                                        cx,
-                                    );
-                                }
-                            },
-                        ));
-                    }
-                    row = row.child(cell);
+                    row = row.child(div().w(ui(46.0)).flex_shrink_0().child(entry.field.clone()));
                 }
                 row = row.child(self.tile_ref_anchor_control(
                     action_index,
@@ -1679,16 +1575,21 @@ impl Editor {
             .text_size(ui(11.0))
             .text_color(rgb(theme::MUTED))
             .child(spec.label);
-        if let Some((key, integer)) = label_scrub {
+        if let Some(entry) = label_scrub.and_then(|key| self.tile_inspector.param_fields.get(&key))
+        {
+            let field = entry.field.clone();
             label_div = label_div
                 .cursor(CursorStyle::ResizeLeftRight)
                 .hover(|s| s.text_color(rgb(theme::TEXT)))
                 .on_mouse_down(
                     MouseButton::Left,
-                    cx.listener(move |editor, event: &MouseDownEvent, window, cx| {
-                        editor.begin_param_scrub(key, integer, event.position, true, window, cx);
+                    move |event: &MouseDownEvent, window, cx| {
+                        field.update(cx, |field, cx| {
+                            field.begin_number_press(event.position, false, cx)
+                        });
+                        window.prevent_default();
                         cx.stop_propagation();
-                    }),
+                    },
                 );
         }
 
@@ -3187,26 +3088,25 @@ fn static_meta(label: &'static str, value: impl Into<SharedString>, numeric: boo
         )
 }
 
-fn param_scrub_step(field: &str, integer: bool) -> (f64, f32) {
+fn param_scrub(field: &str, integer: bool) -> NumberScrub {
     if integer {
-        return (1.0, 6.0);
+        return NumberScrub {
+            kind: NumberKind::Integer,
+            step: 1.0,
+            pixels_per_step: 6.0,
+        };
     }
-    match field {
+    let step = match field {
         "rotation" | "rotation_offset" | "angle_offset" | "zoom" | "beats_per_minute"
         | "player_roll" | "player_fov_offset" | "opacity" | "start_opacity" | "end_opacity"
-        | "intensity" | "threshold" | "scale" => (1.0, 4.0),
-        _ => (0.1, 4.0),
+        | "intensity" | "threshold" | "scale" => 1.0,
+        _ => 0.1,
+    };
+    NumberScrub {
+        kind: NumberKind::Decimal,
+        step,
+        pixels_per_step: 4.0,
     }
-}
-
-fn format_scrub_value(value: f64, integer: bool) -> String {
-    if integer || (value - value.round()).abs() < 1e-6 {
-        let n = value.round() as i64;
-        return n.to_string();
-    }
-    let rounded = (value * 1000.0).round() / 1000.0;
-    let s = format!("{rounded:.3}");
-    s.trim_end_matches('0').trim_end_matches('.').to_owned()
 }
 
 fn bounce_out(progress: f32) -> f32 {

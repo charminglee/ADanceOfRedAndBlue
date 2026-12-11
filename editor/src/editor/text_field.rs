@@ -7,8 +7,8 @@ use std::{
 use gpui::{
     Bounds, ClipboardItem, ContentMask, Context, CursorStyle, DispatchPhase, ElementInputHandler,
     EntityInputHandler, EventEmitter, FocusHandle, KeyDownEvent, MouseButton, MouseDownEvent,
-    MouseMoveEvent, MouseUpEvent, Pixels, Point, ShapedLine, SharedString, TextRun, UTF16Selection,
-    UnderlineStyle, Window, canvas, div, font, point, prelude::*, px, rgb, size,
+    MouseMoveEvent, MouseUpEvent, Pixels, Point, ShapedLine, SharedString, Subscription, TextRun,
+    UTF16Selection, UnderlineStyle, Window, canvas, div, font, point, prelude::*, px, rgb, size,
 };
 
 use crate::theme::{self, rect, tone, ui};
@@ -35,6 +35,78 @@ enum SelectMode {
     Word { anchor: Range<usize> },
 }
 
+#[derive(Clone, Copy)]
+pub(super) enum NumberKind {
+    Decimal,
+    Integer,
+    Angle,
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct NumberScrub {
+    pub kind: NumberKind,
+    pub step: f64,
+    pub pixels_per_step: f32,
+}
+
+struct NumberPress {
+    origin: Point<Pixels>,
+    original: String,
+    initial: f64,
+    moved: bool,
+    edit_on_click: bool,
+}
+
+impl NumberPress {
+    fn value_at(
+        &mut self,
+        position: Point<Pixels>,
+        shift: bool,
+        scrub: NumberScrub,
+    ) -> Option<String> {
+        let offset = position - self.origin;
+        let dx = f32::from(offset.x);
+        if !self.moved && dx.hypot(f32::from(offset.y)) < 4.0 {
+            return None;
+        }
+        self.moved = true;
+        let steps = f64::from(dx / scrub.pixels_per_step).round();
+        if steps == 0.0 {
+            return Some(self.original.clone());
+        }
+        let step = if shift && !matches!(scrub.kind, NumberKind::Integer) {
+            scrub.step * 0.1
+        } else {
+            scrub.step
+        };
+        let value = self.initial + steps * step;
+        let value = if matches!(scrub.kind, NumberKind::Angle) {
+            (value * 1000.0).round().rem_euclid(360000.0) / 1000.0
+        } else {
+            value
+        };
+        if !value.is_finite() {
+            return Some(self.original.clone());
+        }
+        let text = format!("{value:.3}");
+        Some(text.trim_end_matches('0').trim_end_matches('.').to_owned())
+    }
+}
+
+enum NumberState {
+    Browse,
+    Pressed(NumberPress),
+    Editing(String),
+}
+
+struct NumberInput {
+    scrub: NumberScrub,
+    state: NumberState,
+    enabled: bool,
+    _focus: Subscription,
+    _blur: Subscription,
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum TextFieldEvent {
     Submit,
@@ -53,6 +125,7 @@ pub(super) struct TextField {
     compact: bool,
     mono: bool,
     emit_events: bool,
+    number: Option<NumberInput>,
 }
 
 impl EventEmitter<TextFieldEvent> for TextField {}
@@ -77,6 +150,7 @@ impl TextField {
             compact: false,
             mono: false,
             emit_events: false,
+            number: None,
         }
     }
 
@@ -95,8 +169,64 @@ impl TextField {
         self
     }
 
+    pub fn number_input(
+        mut self,
+        scrub: NumberScrub,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        self.number = Some(NumberInput {
+            scrub,
+            state: NumberState::Browse,
+            enabled: true,
+            _focus: cx.on_focus(&self.focus, window, |field, _, _| field.begin_number_edit()),
+            _blur: cx.on_blur(&self.focus, window, |field, _, cx| {
+                field.end_number_edit(false, cx)
+            }),
+        });
+        self
+    }
+
+    pub fn set_number_enabled(&mut self, enabled: bool, cx: &mut Context<Self>) {
+        if let Some(number) = &mut self.number {
+            number.enabled = enabled;
+            if !enabled && matches!(number.state, NumberState::Pressed(_)) {
+                if let NumberState::Pressed(press) =
+                    std::mem::replace(&mut number.state, NumberState::Browse)
+                {
+                    self.replace_value(press.original, cx);
+                }
+            }
+        }
+    }
+
+    pub fn reset_number_input(&mut self) {
+        if let Some(number) = &mut self.number {
+            number.state = NumberState::Browse;
+        }
+        self.select_mode = None;
+        self.marked_range = None;
+    }
+
     pub fn set_text(&mut self, value: impl Into<String>, cx: &mut Context<Self>) {
         let next = value.into();
+        if let Some(number) = &mut self.number {
+            match &mut number.state {
+                NumberState::Editing(original) => {
+                    if *original == next {
+                        return;
+                    }
+                    *original = next.clone();
+                }
+                NumberState::Pressed(press) if press.original == next => return,
+                NumberState::Pressed(_) => number.state = NumberState::Browse,
+                NumberState::Browse => {}
+            }
+        }
+        self.replace_value(next, cx);
+    }
+
+    fn replace_value(&mut self, next: String, cx: &mut Context<Self>) {
         if self.value == next {
             return;
         }
@@ -201,6 +331,10 @@ impl TextField {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self.number.as_ref().is_some_and(|number| !number.enabled) {
+            return;
+        }
+        self.begin_number_edit();
         let key = event.keystroke.key.as_str();
         let modifiers = event.keystroke.modifiers;
         let ctrl = modifiers.control && !modifiers.platform && !modifiers.alt;
@@ -308,12 +442,17 @@ impl TextField {
             }
             // Esc / Enter 仅在非 IME 组合态时冒泡给外层弹窗，或触发提交/取消事件。
             "escape" | "enter" => {
-                if self.marked_range.is_some() {
+                if self.marked_range.is_some() && (self.number.is_none() || key == "enter") {
                     window.prevent_default();
                     cx.stop_propagation();
                     return;
                 }
-                if self.emit_events {
+                if self.number.is_some() {
+                    self.end_number_edit(key == "escape", cx);
+                    window.blur();
+                    window.prevent_default();
+                    cx.stop_propagation();
+                } else if self.emit_events {
                     cx.emit(if key == "enter" {
                         TextFieldEvent::Submit
                     } else {
@@ -332,6 +471,148 @@ impl TextField {
         window.prevent_default();
         cx.stop_propagation();
         cx.notify();
+    }
+
+    fn begin_number_edit(&mut self) {
+        if let Some(number) = &mut self.number
+            && number.enabled
+            && matches!(number.state, NumberState::Browse)
+        {
+            number.state = NumberState::Editing(self.value.clone());
+        }
+    }
+
+    fn end_number_edit(&mut self, cancel: bool, cx: &mut Context<Self>) {
+        let Some(number) = &mut self.number else {
+            return;
+        };
+        let NumberState::Editing(original) = &number.state else {
+            return;
+        };
+        let changed = *original != self.value;
+        let restored = cancel.then(|| original.clone());
+        number.state = NumberState::Browse;
+        self.select_mode = None;
+        self.marked_range = None;
+        if let Some(original) = restored {
+            self.replace_value(original, cx);
+        } else if changed {
+            cx.emit(TextFieldEvent::Submit);
+        }
+        cx.notify();
+    }
+
+    pub fn begin_number_press(
+        &mut self,
+        origin: Point<Pixels>,
+        edit_on_click: bool,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(number) = &mut self.number else {
+            return;
+        };
+        if !number.enabled || !matches!(number.state, NumberState::Browse) {
+            return;
+        }
+        let initial = self
+            .value
+            .trim()
+            .parse::<f64>()
+            .ok()
+            .filter(|value| value.is_finite())
+            .unwrap_or(0.0);
+        let initial = if matches!(number.scrub.kind, NumberKind::Angle) && initial == 999.0 {
+            0.0
+        } else {
+            initial
+        };
+        self.select_mode = None;
+        number.state = NumberState::Pressed(NumberPress {
+            origin,
+            original: self.value.clone(),
+            initial,
+            moved: false,
+            edit_on_click,
+        });
+        cx.notify();
+    }
+
+    fn capture_number_press(
+        &mut self,
+        event: &MouseDownEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(number) = &self.number else { return };
+        let editing = matches!(number.state, NumberState::Editing(_));
+        if event.button != MouseButton::Left {
+            if !editing {
+                window.prevent_default();
+            }
+            return;
+        }
+        if number.enabled && editing && self.focus.is_focused(window) {
+            return;
+        }
+        if editing && !self.focus.is_focused(window) {
+            self.end_number_edit(false, cx);
+        }
+        self.begin_number_press(event.position, true, cx);
+        window.prevent_default();
+        cx.stop_propagation();
+    }
+
+    fn move_number_press(
+        &mut self,
+        position: Point<Pixels>,
+        shift: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(number) = &mut self.number else {
+            return;
+        };
+        let NumberState::Pressed(press) = &mut number.state else {
+            return;
+        };
+        let was_dragging = press.moved;
+        if let Some(value) = press.value_at(position, shift, number.scrub) {
+            if !was_dragging {
+                window.blur();
+            }
+            self.replace_value(value, cx);
+        }
+    }
+
+    fn finish_number_press(
+        &mut self,
+        position: Option<Point<Pixels>>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(number) = &mut self.number else {
+            return;
+        };
+        let NumberState::Pressed(press) = std::mem::replace(&mut number.state, NumberState::Browse)
+        else {
+            return;
+        };
+        if press.moved {
+            if self.value != press.original {
+                cx.emit(TextFieldEvent::Submit);
+            }
+        } else if let Some(position) = position.filter(|_| press.edit_on_click && number.enabled) {
+            self.begin_number_edit();
+            window.focus(&self.focus);
+            self.move_to(self.index_for_mouse_position(position), false);
+        }
+        cx.notify();
+    }
+
+    fn number_pressed(&self) -> bool {
+        self.number
+            .as_ref()
+            .is_some_and(|number| matches!(number.state, NumberState::Pressed(_)))
     }
 
     fn handle_mouse_down(
@@ -364,9 +645,17 @@ impl TextField {
     fn handle_mouse_move(
         &mut self,
         event: &MouseMoveEvent,
-        _: &mut Window,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self.number_pressed() {
+            if event.pressed_button == Some(MouseButton::Left) {
+                self.move_number_press(event.position, event.modifiers.shift, window, cx);
+            } else {
+                self.finish_number_press(None, window, cx);
+            }
+            return;
+        }
         let Some(mode) = self.select_mode.clone() else {
             return;
         };
@@ -394,7 +683,16 @@ impl TextField {
         cx.notify();
     }
 
-    fn handle_mouse_up(&mut self, _: &MouseUpEvent, _: &mut Window, _: &mut Context<Self>) {
+    fn handle_mouse_up(
+        &mut self,
+        event: &MouseUpEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.number_pressed() {
+            self.move_number_press(event.position, event.modifiers.shift, window, cx);
+            self.finish_number_press(Some(event.position), window, cx);
+        }
         self.select_mode = None;
     }
 
@@ -569,6 +867,7 @@ impl Render for TextField {
 
         let compact = self.compact;
         let mono = self.mono;
+        let accepts_text = self.number.as_ref().is_none_or(|number| number.enabled);
         let field_height = ui(if compact { 22.0 } else { 30.0 });
         let field_px = ui(if compact { 6.0 } else { 9.0 });
         let field_radius = if compact { ui(4.0) } else { px(theme::RADIUS) };
@@ -589,25 +888,37 @@ impl Render for TextField {
                 theme::DIVIDER
             }))
             .bg(rgb(theme::CANVAS))
-            .cursor(CursorStyle::IBeam)
+            .when(accepts_text, |field| {
+                field.cursor(if self.number.is_some() && !focused {
+                    CursorStyle::ResizeLeftRight
+                } else {
+                    CursorStyle::IBeam
+                })
+            })
             .overflow_hidden()
+            .when(self.number.is_some(), |field| {
+                field.capture_any_mouse_down(cx.listener(Self::capture_number_press))
+            })
             .on_mouse_down(MouseButton::Left, cx.listener(Self::handle_mouse_down))
             .on_key_down(cx.listener(Self::handle_key_down))
             .child(
                 canvas(
                     |bounds, _, _| bounds,
                     move |bounds, _, window, cx| {
-                        window.handle_input(
-                            &focus,
-                            ElementInputHandler::new(bounds, entity.clone()),
-                            cx,
-                        );
+                        if accepts_text {
+                            window.handle_input(
+                                &focus,
+                                ElementInputHandler::new(bounds, entity.clone()),
+                                cx,
+                            );
+                        }
 
                         // 窗口级追踪拖拽选中，光标拖出输入框或弹窗边界时依然保持流畅选区。
                         let move_entity = entity.clone();
                         window.on_mouse_event(move |event: &MouseMoveEvent, phase, window, cx| {
                             if phase == DispatchPhase::Bubble
-                                && move_entity.read(cx).select_mode.is_some()
+                                && (move_entity.read(cx).select_mode.is_some()
+                                    || move_entity.read(cx).number_pressed())
                             {
                                 move_entity
                                     .update(cx, |field, cx| field.handle_mouse_move(event, window, cx));
@@ -617,7 +928,8 @@ impl Render for TextField {
                         window.on_mouse_event(move |event: &MouseUpEvent, phase, window, cx| {
                             if phase == DispatchPhase::Bubble
                                 && event.button == MouseButton::Left
-                                && up_entity.read(cx).select_mode.is_some()
+                                && (up_entity.read(cx).select_mode.is_some()
+                                    || up_entity.read(cx).number_pressed())
                             {
                                 up_entity
                                     .update(cx, |field, cx| field.handle_mouse_up(event, window, cx));
@@ -897,4 +1209,68 @@ fn word_range_at(text: &str, offset: usize) -> Range<usize> {
         }
     }
     start..end
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{NumberKind, NumberPress, NumberScrub, point, px};
+
+    #[test]
+    fn number_drag_ignores_a_click_with_jitter_and_stays_a_drag_after_crossing_threshold() {
+        let origin = point(px(10.0), px(10.0));
+        let mut press = NumberPress {
+            origin,
+            original: "1.25".into(),
+            initial: 1.25,
+            moved: false,
+            edit_on_click: true,
+        };
+        let scrub = NumberScrub {
+            kind: NumberKind::Decimal,
+            step: 0.1,
+            pixels_per_step: 4.0,
+        };
+        assert_eq!(
+            press.value_at(point(px(12.0), px(12.0)), false, scrub),
+            None
+        );
+        assert!(!press.moved);
+        assert_eq!(
+            press
+                .value_at(point(px(14.0), px(10.0)), false, scrub)
+                .as_deref(),
+            Some("1.35")
+        );
+        assert_eq!(
+            press.value_at(origin, false, scrub).as_deref(),
+            Some("1.25")
+        );
+        assert!(press.moved);
+    }
+
+    #[test]
+    fn number_drag_wraps_angles_and_uses_fine_steps_for_decimal_values() {
+        let origin = point(px(0.0), px(0.0));
+        let mut press = NumberPress {
+            origin,
+            original: "359".into(),
+            initial: 359.0,
+            moved: false,
+            edit_on_click: true,
+        };
+        let right = point(px(8.0), px(0.0));
+        let angle = NumberScrub {
+            kind: NumberKind::Angle,
+            step: 1.0,
+            pixels_per_step: 4.0,
+        };
+        assert_eq!(press.value_at(right, false, angle).as_deref(), Some("1"));
+        assert_eq!(press.value_at(right, true, angle).as_deref(), Some("359.2"));
+        let integer = NumberScrub {
+            kind: NumberKind::Integer,
+            step: 1.0,
+            pixels_per_step: 6.0,
+        };
+        assert_eq!(press.value_at(right, true, integer).as_deref(), Some("360"));
+    }
 }
