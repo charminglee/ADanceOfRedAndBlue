@@ -10,6 +10,8 @@ use rodio::{Decoder, Source};
 use serde_json::{Map, Value, json};
 use vorbis_enc::{BitrateManagementStrategy, EncoderBuilder};
 
+use crate::audio::BeatSound;
+
 use super::model::{CHART_SOUND_PREFIX, Chart, py_round};
 
 pub const SOUND_DIR_REL: &str = "sounds/adrb";
@@ -33,25 +35,22 @@ pub fn decode_audio_file(path: &Path) -> Result<PcmAudio, String> {
         File::open(path).map_err(|e| format!("打开音频文件失败（{}）：{e}", path.display()))?;
     let decoder = Decoder::try_from(BufReader::new(file))
         .map_err(|e| format!("解码音频失败（{}）：{e}", path.display()))?;
-    collect_decoder(decoder, &path.display().to_string())
+    collect_pcm(decoder, &path.display().to_string())
 }
 
 pub fn decode_audio_bytes(bytes: &[u8], label: &str) -> Result<PcmAudio, String> {
     let cursor = Cursor::new(bytes.to_vec());
     let decoder = Decoder::try_from(cursor).map_err(|e| format!("解码音频失败（{label}）：{e}"))?;
-    collect_decoder(decoder, label)
+    collect_pcm(decoder, label)
 }
 
-fn collect_decoder<R: std::io::Read + std::io::Seek + Send + Sync + 'static>(
-    decoder: Decoder<R>,
-    label: &str,
-) -> Result<PcmAudio, String> {
-    let channels = decoder.channels();
-    let sample_rate = decoder.sample_rate();
+fn collect_pcm(source: impl Source, label: &str) -> Result<PcmAudio, String> {
+    let channels = source.channels();
+    let sample_rate = source.sample_rate();
     if channels == 0 || sample_rate == 0 {
         return Err(format!("音频参数无效（{label}）：{channels}ch @ {sample_rate}Hz"));
     }
-    let samples: Vec<f32> = decoder.collect();
+    let samples: Vec<f32> = source.collect();
     let frames = (samples.len() / usize::from(channels)) as u64;
     if frames == 0 {
         return Err(format!("音频文件没有有效采样（{label}）"));
@@ -280,18 +279,34 @@ pub fn audio_definitions(
     Ok((definitions, outputs))
 }
 
-/// 为开局和每个检查点生成 96 kbps OGG 音轨（等价 `tools/build_resume_audio.py::build_audio`）。
+fn mix_at(planar: &mut [Vec<f32>], clip: &PcmAudio, start: i64, max_frames: usize) {
+    let src_start = start.saturating_neg().max(0) as usize;
+    let dst_start = start.max(0) as usize;
+    let frames = (clip.frames as usize)
+        .min(max_frames)
+        .saturating_sub(src_start)
+        .min(planar[0].len().saturating_sub(dst_start));
+    for frame in 0..frames {
+        let src = (src_start + frame) * usize::from(clip.channels);
+        for (channel, samples) in planar.iter_mut().enumerate() {
+            samples[dst_start + frame] += clip.samples[src + channel];
+        }
+    }
+}
+
+/// 为开局和每个检查点生成混入提示音的 96 kbps OGG 音轨。
 pub fn build_resume_audio_for_chart(
     source_audio: &Path,
     count_audio: &Path,
     chart: &Chart,
     destination: &Path,
+    beat_sound: Option<BeatSound>,
     mut on_clip: impl FnMut(usize, usize, usize),
 ) -> Result<usize, String> {
     struct Entry {
         start_sample: i64,
         entry_sample: i64,
-        delay: i64,
+        origin_sample: i64,
         cues: Vec<i64>,
     }
 
@@ -325,7 +340,7 @@ pub fn build_resume_audio_for_chart(
             Entry {
                 start_sample,
                 entry_sample,
-                delay: start_sample - origin_sample,
+                origin_sample,
                 cues: cue_samples,
             },
         );
@@ -347,6 +362,11 @@ pub fn build_resume_audio_for_chart(
     } else {
         None
     };
+    let beat_clip = beat_sound
+        .and_then(BeatSound::percussion_sample)
+        .map(|sample| collect_pcm(sample, "打拍声"))
+        .transpose()?
+        .map(|pcm| adapt_channels(&resample_pcm(&pcm, SAMPLE_RATE), music.channels));
 
     let ch = usize::from(music.channels);
     let total = entries.len();
@@ -360,6 +380,7 @@ pub fn build_resume_audio_for_chart(
 
     for (idx, (&step, entry)) in entries.iter().enumerate() {
         on_clip(step, idx + 1, total);
+        let delay = entry.start_sample - entry.origin_sample;
         let trim_start = entry.start_sample.max(0) as usize;
         let trimmed_len = (music.frames as usize).saturating_sub(trim_start);
         let fade_samples = if entry.start_sample < entry.entry_sample {
@@ -369,10 +390,10 @@ pub fn build_resume_audio_for_chart(
         };
 
         // 计算输出总帧数：包含延迟后的音乐长度与全部倒数响铃结尾。
-        let music_out_len = if entry.delay >= 0 {
-            entry.delay as usize + trimmed_len
+        let music_out_len = if delay >= 0 {
+            delay as usize + trimmed_len
         } else {
-            trimmed_len.saturating_sub((-entry.delay) as usize)
+            trimmed_len.saturating_sub((-delay) as usize)
         };
         let count_frames = count_clip.as_ref().map_or(0usize, |c| c.frames as usize);
         let mut countdown_len = 0usize;
@@ -386,16 +407,8 @@ pub fn build_resume_audio_for_chart(
         let mut planar = vec![vec![0.0_f32; out_frames]; ch];
 
         // 写入原曲（带可选线性淡入和采样对齐延迟）
-        let src_skip = if entry.delay < 0 {
-            (-entry.delay) as usize
-        } else {
-            0
-        };
-        let dst_offset = if entry.delay > 0 {
-            entry.delay as usize
-        } else {
-            0
-        };
+        let src_skip = if delay < 0 { (-delay) as usize } else { 0 };
+        let dst_offset = if delay > 0 { delay as usize } else { 0 };
         for rel in src_skip..trimmed_len {
             let dst_f = dst_offset + (rel - src_skip);
             if dst_f >= out_frames {
@@ -424,24 +437,43 @@ pub fn build_resume_audio_for_chart(
                     .copied()
                     .unwrap_or(cue_start + count_frames as i64);
                 let max_frames = (cue_end - cue_start).max(0) as usize;
-                let copy_frames = count_frames.min(max_frames);
-                for f in 0..copy_frames {
-                    let dst_f = cue_start + f as i64;
-                    if dst_f < 0 || dst_f >= out_frames as i64 {
-                        continue;
-                    }
-                    let dst_u = dst_f as usize;
-                    let src_base = f * ch;
-                    for c in 0..ch {
-                        planar[c][dst_u] += count.samples[src_base + c];
-                    }
-                }
+                mix_at(&mut planar, count, cue_start, max_frames);
             }
         }
 
+        let mut mixed_beat = false;
+        if let Some(beat) = &beat_clip {
+            // 预览在进入普通砖时发声。续播从当前砖出发，首个打拍对应下一次落砖。
+            for arc in &chart.arcs[step + 1..] {
+                if arc.auto || arc.start <= 0.0 {
+                    continue;
+                }
+                let start = py_round(arc.start * f64::from(SAMPLE_RATE)) - entry.origin_sample;
+                if start >= music_out_len as i64 {
+                    break;
+                }
+                mix_at(
+                    &mut planar,
+                    beat,
+                    start,
+                    music_out_len.saturating_sub(start.max(0) as usize),
+                );
+                mixed_beat = true;
+            }
+        }
+
+        let peak = if mixed_beat {
+            planar
+                .iter()
+                .flatten()
+                .map(|sample| sample.abs())
+                .fold(1.0_f32, f32::max)
+        } else {
+            1.0
+        };
         for ch_buf in &mut planar {
             for sample in ch_buf {
-                *sample = sample.clamp(-1.0, 1.0);
+                *sample = (*sample / peak).clamp(-1.0, 1.0);
             }
         }
 
@@ -463,15 +495,20 @@ pub fn serialize_sound_definitions(data: &Map<String, Value>) -> Result<String, 
 mod tests {
     use std::{fs, path::Path};
 
+    use serde_json::json;
     use tempfile::tempdir;
+    use vorbis_enc::BitrateManagementStrategy;
 
     use super::{
         COUNT_AUDIO_REL, DEFAULT_SCREEN_RANGE, SAMPLE_RATE, audio_definitions,
-        build_resume_audio_for_chart, decode_audio_file,
+        build_resume_audio_for_chart, decode_audio_file, encode_vorbis_ogg,
     };
-    use crate::builder::{
-        model::Chart,
-        py_literal::{extract_top_level_assignment, py_value_to_json},
+    use crate::{
+        audio::BeatSound,
+        builder::{
+            model::Chart,
+            py_literal::{extract_top_level_assignment, py_value_to_json},
+        },
     };
 
     fn repo_root() -> &'static Path {
@@ -502,6 +539,7 @@ mod tests {
             &root.join(COUNT_AUDIO_REL),
             &chart,
             stage.path(),
+            None,
             |_, _, _| {},
         )
         .unwrap();
@@ -513,5 +551,80 @@ mod tests {
         assert_eq!(decoded.sample_rate, SAMPLE_RATE);
         let duration = decoded.frames as f64 / f64::from(decoded.sample_rate);
         assert!(duration > 20.0);
+    }
+
+    #[test]
+    fn bakes_beats_at_the_landing_times_of_opening_and_checkpoint_tracks() {
+        let chart = Chart::compile(
+            "adrb_scripts.lib.charts.bake",
+            &json!({
+                "settings": {"bpm": 120, "song_filename": "bake.ogg", "countdown_ticks": 2},
+                "angle_data": [0, 0, 999, 0, 0, 0],
+                "actions": [
+                    {"floor": 3, "event_type": "Checkpoint"},
+                    {"floor": 4, "event_type": "Pause", "duration": 1}
+                ]
+            }),
+        )
+        .unwrap();
+        let stage = tempdir().unwrap();
+        let music = stage.path().join("bake.ogg");
+        let countdown = stage.path().join("count.ogg");
+        for (path, frames) in [(&music, 4 * SAMPLE_RATE as usize), (&countdown, 2400)] {
+            encode_vorbis_ogg(
+                path,
+                SAMPLE_RATE,
+                1,
+                &[vec![0.0; frames]],
+                BitrateManagementStrategy::QualityVbr {
+                    target_quality: 0.6,
+                },
+            )
+            .unwrap();
+        }
+
+        let baked = stage.path().join("baked");
+        let clean = stage.path().join("clean");
+        for (dir, sound) in [(&baked, BeatSound::Kick), (&clean, BeatSound::Off)] {
+            assert_eq!(
+                build_resume_audio_for_chart(
+                    &music,
+                    &countdown,
+                    &chart,
+                    dir,
+                    Some(sound),
+                    |_, _, _| {}
+                )
+                .unwrap(),
+                2
+            );
+        }
+
+        for (step, first_landing) in [(0, 3), (3, 4)] {
+            let path = format!("{step}.ogg");
+            let output = decode_audio_file(&baked.join(&path)).unwrap();
+            let reference = decode_audio_file(&clean.join(path)).unwrap();
+            assert!(output.frames.abs_diff(reference.frames) <= 2048);
+            assert!(reference.samples.iter().all(|sample| sample.abs() < 0.001));
+            let first_beat = chart.arcs[first_landing].start - chart.song_origin(step);
+            let frame = (first_beat * f64::from(SAMPLE_RATE)).round() as usize;
+            assert!(
+                output.samples[..frame - 2400]
+                    .iter()
+                    .all(|sample| sample.abs() < 0.001)
+            );
+            assert!(
+                output.samples[frame..frame + 2400]
+                    .iter()
+                    .any(|sample| sample.abs() > 0.05)
+            );
+            let post_pause = chart.arcs[5].start - chart.song_origin(step);
+            let frame = (post_pause * f64::from(SAMPLE_RATE)).round() as usize;
+            assert!(
+                output.samples[frame..frame + 2400]
+                    .iter()
+                    .any(|sample| sample.abs() > 0.05)
+            );
+        }
     }
 }

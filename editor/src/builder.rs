@@ -16,7 +16,10 @@ use std::{
 use serde_json::{Map, Value, json};
 use tempfile::Builder as TempDirBuilder;
 
-use crate::project::{EmbeddedAudio, EmbeddedCover};
+use crate::{
+    audio::BeatSound,
+    project::{EmbeddedAudio, EmbeddedCover},
+};
 pub use diff::{ArtifactDetail, ArtifactStatus, BinaryMedia, BuildArtifact, DiffLineKind};
 use model::{
     BACKGROUND_TIME_STEPS, CHART_SOUND_PREFIX, Chart, TRACK_CHART_BASE, parse_start_map_layout,
@@ -179,6 +182,7 @@ pub struct BuildRequest {
     pub world_id: String,
     pub chart_source: Value,
     pub artist: String,
+    pub beat_sound: BeatSound,
     pub embedded_audio: Option<EmbeddedAudio>,
     pub embedded_cover: Option<EmbeddedCover>,
     pub cover_source: Option<PathBuf>,
@@ -186,6 +190,16 @@ pub struct BuildRequest {
     pub include_shader: bool,
     pub shader_bg_name: String,
     pub rebuild_all_audio: bool,
+}
+
+impl BuildRequest {
+    fn baked_beat_sound(&self, chart: &Chart) -> Option<BeatSound> {
+        match self.beat_sound {
+            BeatSound::Default | BeatSound::Off => None,
+            sound if chart.id == self.song_id => Some(sound),
+            _ => None,
+        }
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -900,13 +914,22 @@ pub fn preview_build(request: BuildRequest) -> Result<Vec<BuildArtifact>, String
             if !staged_source.is_file() && !repo_source.is_file() && !has_embedded_source {
                 return Err(format!("找不到曲目原曲音频：{}", repo_source.display()));
             }
+            let audio_note = request.baked_beat_sound(chart).map_or_else(
+                || "构建时编码 48 kHz / 96 kbps Vorbis OGG".to_owned(),
+                |sound| {
+                    format!(
+                        "构建时混入{}打拍声并编码 48 kHz / 96 kbps Vorbis OGG",
+                        sound.label()
+                    )
+                },
+            );
             for rel in &outputs {
                 let full_rel = PathBuf::from("src/rp").join(rel);
                 let old_file = repo_root.join(&full_rel);
                 planned_artifacts.push(diff::inspect_planned_binary_artifact(
                     &full_rel,
                     &old_file,
-                    "构建时编码 48 kHz / 96 kbps Vorbis OGG",
+                    audio_note.clone(),
                 ));
             }
             generated_defs.extend(defs);
@@ -1269,11 +1292,22 @@ pub fn run_build(request: BuildRequest, mut emit: impl FnMut(BuildEvent)) -> Res
             let base_pct = 68.0 + (chart_idx as f32 / total_targets as f32) * 24.0;
             let span_pct = 24.0 / total_targets as f32;
             let chart_id_label = chart.id.clone();
+            let beat_sound = request.baked_beat_sound(chart);
+            if let Some(sound) = beat_sound {
+                emit(BuildEvent::Log {
+                    kind: LogKind::Info,
+                    text: format!(
+                        "[audio] 将{}打拍声混入 {chart_id_label} 的开局和检查点音轨",
+                        sound.label()
+                    ),
+                });
+            }
             let count = match audio::build_resume_audio_for_chart(
                 &source_audio,
                 &count_audio_path,
                 chart,
                 &dest,
+                beat_sound,
                 |step, clip_idx, clip_total| {
                     let p = base_pct + (clip_idx.saturating_sub(1) as f32 / clip_total.max(1) as f32) * span_pct;
                     emit(BuildEvent::StageProgress {
@@ -1562,6 +1596,7 @@ WORLDS = (
                 ]
             }),
             artist: "Test Artist".into(),
+            beat_sound: crate::audio::BeatSound::HiHat,
             embedded_audio: Some(embedded),
             embedded_cover: Some(embedded_cover),
             cover_source: None,
@@ -1599,11 +1634,11 @@ WORLDS = (
         assert!(preview_artifacts.iter().any(|a| {
             a.path == "src/rp/sounds/adrb/demo_build/0.ogg"
                 && matches!(
-                    a.detail,
+                    &a.detail,
                     super::ArtifactDetail::Binary {
-                        planned_note: Some(_),
+                        planned_note: Some(note),
                         ..
-                    }
+                    } if note.contains("高帽镲打拍声")
                 )
         }));
         assert!(

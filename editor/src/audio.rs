@@ -53,6 +53,14 @@ impl BeatSound {
             Self::Cymbal => "镲片",
         }
     }
+
+    pub(crate) fn percussion_sample(self) -> Option<SamplesBuffer> {
+        match self {
+            Self::Default | Self::Off => None,
+            Self::Kick => Some(kick_sample()),
+            Self::HiHat | Self::Shaker | Self::Cymbal => Some(percussion(self)),
+        }
+    }
 }
 
 pub struct Track {
@@ -203,11 +211,12 @@ impl AudioEngine {
             active: None,
             ticks: [tick(590.0), tick(840.0)],
             percussion: [
-                percussion(BeatSound::HiHat),
-                kick_sample(),
-                percussion(BeatSound::Shaker),
-                percussion(BeatSound::Cymbal),
-            ],
+                BeatSound::HiHat,
+                BeatSound::Kick,
+                BeatSound::Shaker,
+                BeatSound::Cymbal,
+            ]
+            .map(|sound| sound.percussion_sample().unwrap()),
             last_activity: Instant::now(),
         }
     }

@@ -526,6 +526,7 @@ impl Editor {
             world_id: validation.world_id,
             chart_source: chart.source.clone(),
             artist: self.project_meta.artist.clone(),
+            beat_sound: self.project_meta.beat_sound,
             embedded_audio: self.project_audio.clone(),
             embedded_cover: self.project_cover.clone(),
             cover_source: None,
