@@ -188,8 +188,8 @@ CHART = {
             'floor': 0,
             'event_type': "AnimateTrack",
             'beats_behind': 2.5,
-            'track_animation': "None",
             'track_disappear_animation': "Fade",
+            'track_animation': "None",
         },
         {
             'floor': 49,
@@ -2132,7 +2132,7 @@ CHART = {
         {
             'floor': 179,
             'event_type': "Pause",
-            'duration': 3.25,
+            'duration': 3,
             'countdown_ticks': 0,
         },
         {
@@ -2142,7 +2142,7 @@ CHART = {
         {
             'floor': 256,
             'event_type': "Pause",
-            'duration': 2.75,
+            'duration': 3,
             'countdown_ticks': 0,
         },
         {
@@ -2521,6 +2521,26 @@ CHART = {
             'floor': 129,
             'event_type': "Checkpoint",
             'tile_offset': 0,
+        },
+        {
+            'floor': 375,
+            'event_type': "SetFilter",
+            'filter': "Rain",
+            'enabled': False,
+            'intensity': 100.0,
+        },
+        {
+            'floor': 375,
+            'event_type': "SetFilter",
+            'filter': "Aberration",
+            'enabled': False,
+            'intensity': 100.0,
+        },
+        {
+            'floor': 286,
+            'event_type': "ColorTrack",
+            'track_color': "ffffff",
+            'track_color_type': "Single",
         },
     ),
 }
