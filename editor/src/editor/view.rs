@@ -1934,63 +1934,6 @@ impl Editor {
             }
         };
 
-        let mut sections = div()
-            .id("sections")
-            .flex()
-            .flex_1()
-            .min_h_0()
-            .flex_col()
-            .gap(ui(2.0))
-            .overflow_y_scroll();
-        if let Some(chart) = &self.chart {
-            let current = chart.floor_at(self.time);
-            let active = chart
-                .sections
-                .partition_point(|&(floor, _)| floor <= current)
-                .saturating_sub(1);
-            for (index, (floor, title)) in chart.sections.iter().enumerate() {
-                let floor = *floor;
-                let terminal = floor == chart.steps.len();
-                let active = index == active;
-                sections = sections.child(
-                    div()
-                        .id(("section", floor))
-                        .tab_index(0)
-                        .flex()
-                        .flex_shrink_0()
-                        .items_center()
-                        .h(ui(30.0))
-                        .px(ui(10.0))
-                        .rounded(px(theme::RADIUS))
-                        .cursor_pointer()
-                        .when(active, |row| {
-                            row.bg(tone(theme::BLUE, 0.82))
-                                .text_color(rgb(theme::WHITE))
-                                .font_weight(FontWeight::MEDIUM)
-                        })
-                        .hover(move |row| {
-                            row.bg(rgb(if active { theme::BLUE } else { theme::HOVER }))
-                        })
-                        .active(|row| row.bg(rgb(theme::PRESSED)))
-                        .on_click(cx.listener(move |editor, _, _, cx| {
-                            if terminal {
-                                editor.select_floor(floor, cx);
-                            } else {
-                                editor.jump(floor, cx);
-                            }
-                        }))
-                        .child(div().truncate().child(title.clone())),
-                );
-            }
-        } else {
-            sections = sections.child(
-                div()
-                    .px(ui(4.0))
-                    .text_color(rgb(theme::MUTED))
-                    .child("尚无乐段"),
-            );
-        }
-
         div()
             .flex()
             .flex_col()
@@ -2016,8 +1959,8 @@ impl Editor {
                     .min_h_0()
                     .flex_col()
                     .gap(ui(8.0))
-                    .child(eyebrow("乐段"))
-                    .child(sections),
+                    .child(eyebrow("书签"))
+                    .child(self.bookmark_list(cx)),
             )
     }
 
@@ -2164,6 +2107,7 @@ impl Editor {
             .child(
                 div()
                     .h(px(timeline::RULER_HEIGHT))
+                    .pt(px(timeline::BOOKMARK_LANE_HEIGHT))
                     .flex_shrink_0()
                     .flex()
                     .items_center()
@@ -2487,6 +2431,7 @@ impl Editor {
         div()
             .id(id)
             .h(ui(20.0))
+            .relative()
             .rounded(px(theme::RADIUS))
             .when(enabled, |slider| {
                 slider
@@ -2595,6 +2540,9 @@ impl Editor {
                 )
                 .size_full(),
             )
+            .when(matches!(surface, Surface::Position), |slider| {
+                slider.child(self.progress_bookmarks(cx))
+            })
     }
 }
 

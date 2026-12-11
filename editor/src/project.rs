@@ -166,6 +166,12 @@ impl EmbeddedCover {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TimelineBookmark {
+    pub time_ms: u64,
+    pub name: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ProjectMetadata {
     pub format_version: u16,
     #[serde(default)]
@@ -192,6 +198,8 @@ pub struct ProjectMetadata {
     pub beat_sound: BeatSound,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub timeline_bookmarks_ms: Vec<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub timeline_bookmarks: Option<Vec<TimelineBookmark>>,
     #[serde(default)]
     pub audio: Option<AudioMetadata>,
     #[serde(default)]
@@ -215,8 +223,23 @@ impl ProjectMetadata {
             tags: Vec::new(),
             beat_sound: BeatSound::Default,
             timeline_bookmarks_ms: Vec::new(),
+            timeline_bookmarks: None,
             audio: None,
             cover: None,
+        }
+    }
+
+    pub fn initialize_bookmarks(&mut self, sections: impl IntoIterator<Item = TimelineBookmark>) {
+        let bookmarks = self
+            .timeline_bookmarks
+            .get_or_insert_with(|| sections.into_iter().collect());
+        for time_ms in std::mem::take(&mut self.timeline_bookmarks_ms) {
+            if !bookmarks.iter().any(|bookmark| bookmark.time_ms == time_ms) {
+                bookmarks.push(TimelineBookmark {
+                    time_ms,
+                    name: "书签".into(),
+                });
+            }
         }
     }
 
@@ -771,7 +794,7 @@ mod tests {
 
     use super::{
         AdrbProject, BeatSound, EmbeddedAudio, EmbeddedCover, FORMAT_VERSION, ProjectMetadata,
-        parse_tags,
+        TimelineBookmark, parse_tags,
     };
 
     #[test]
@@ -780,6 +803,38 @@ mod tests {
             serde_json::from_value(json!({ "format_version": FORMAT_VERSION })).unwrap();
         assert_eq!(metadata.beat_sound, BeatSound::Default);
         assert!(metadata.timeline_bookmarks_ms.is_empty());
+        assert!(metadata.timeline_bookmarks.is_none());
+    }
+
+    #[test]
+    fn imports_legacy_sections_and_time_bookmarks_once() {
+        let mut metadata: ProjectMetadata = serde_json::from_value(json!({
+            "format_version": FORMAT_VERSION,
+            "timeline_bookmarks_ms": [1234, 5678]
+        }))
+        .unwrap();
+        let section = TimelineBookmark {
+            time_ms: 1234,
+            name: "副歌".into(),
+        };
+        metadata.initialize_bookmarks([section.clone()]);
+        assert!(metadata.timeline_bookmarks_ms.is_empty());
+        assert_eq!(
+            metadata.timeline_bookmarks.as_ref().unwrap(),
+            &[
+                section.clone(),
+                TimelineBookmark {
+                    time_ms: 5678,
+                    name: "书签".into()
+                }
+            ]
+        );
+
+        metadata.timeline_bookmarks.as_mut().unwrap().clear();
+        let mut reopened: ProjectMetadata =
+            serde_json::from_value(serde_json::to_value(metadata).unwrap()).unwrap();
+        reopened.initialize_bookmarks([section]);
+        assert_eq!(reopened.timeline_bookmarks, Some(Vec::new()));
     }
 
     fn sample_png_bytes(width: u32, height: u32) -> Vec<u8> {
@@ -808,7 +863,16 @@ mod tests {
         metadata.description = "用于测试 .adrb 工程文件读写".into();
         metadata.tags = parse_tags("电子, 高速，测试, 电子");
         metadata.beat_sound = BeatSound::Kick;
-        metadata.timeline_bookmarks_ms = vec![0, 1234];
+        metadata.timeline_bookmarks = Some(vec![
+            TimelineBookmark {
+                time_ms: 0,
+                name: "开头".into(),
+            },
+            TimelineBookmark {
+                time_ms: 1234,
+                name: "主旋律".into(),
+            },
+        ]);
         metadata.audio = Some(audio.meta.clone());
         metadata.cover = Some(cover.meta.clone());
 
@@ -847,10 +911,10 @@ mod tests {
         let loaded = AdrbProject::read(&file).unwrap();
         assert_eq!(loaded.metadata.title, fast_meta.title);
         assert_eq!(loaded.metadata.beat_sound, BeatSound::Kick);
-        assert_eq!(fast_meta.timeline_bookmarks_ms, vec![0, 1234]);
+        assert_eq!(fast_meta.timeline_bookmarks, metadata.timeline_bookmarks);
         assert_eq!(
-            loaded.metadata.timeline_bookmarks_ms,
-            fast_meta.timeline_bookmarks_ms
+            loaded.metadata.timeline_bookmarks,
+            fast_meta.timeline_bookmarks
         );
         assert_eq!(loaded.chart, chart);
         let loaded_audio = loaded.audio.expect("audio section should exist");

@@ -11,7 +11,8 @@ use crate::{
     theme::{self, path, rect, tone},
 };
 
-pub const RULER_HEIGHT: f32 = theme::scaled(20.0);
+pub const BOOKMARK_LANE_HEIGHT: f32 = theme::scaled(16.0);
+pub const RULER_HEIGHT: f32 = BOOKMARK_LANE_HEIGHT + theme::scaled(20.0);
 pub const TRACK_COLORS: [u32; 6] = [0xff6981, 0x5a81ff, 0xb780ff, 0x00c772, 0xe5b869, 0x38bdf8];
 
 const MIN_VISIBLE_SECONDS: f64 = 1.0;
@@ -439,6 +440,9 @@ pub fn paint(
         visible,
     );
 
+    let bookmark_lane = px(BOOKMARK_LANE_HEIGHT);
+    let tick_origin = origin + point(px(0.0), bookmark_lane);
+    let tick_height = ruler - bookmark_lane;
     let ruler_tick = theme::ui(5.0);
     for tick in &cache.ruler_ticks {
         let x = px(tick.x);
@@ -451,8 +455,8 @@ pub fn paint(
         rect(window, ruler_line, 0.0, rgb(theme::DIVIDER).into());
         if let Some(line) = &tick.label {
             let _ = line.paint(
-                origin + point(x + theme::ui(4.0), px(0.0)),
-                ruler,
+                tick_origin + point(x + theme::ui(4.0), px(0.0)),
+                tick_height,
                 window,
                 cx,
             );
@@ -512,16 +516,16 @@ pub fn paint(
         );
         rect(window, line, 0.0, color);
         let cap = Bounds::new(
-            origin + point(x - theme::ui(4.5), theme::ui(4.0)),
+            tick_origin + point(x - theme::ui(4.5), theme::ui(4.0)),
             size(theme::ui(9.0), theme::ui(10.0)),
         );
         rect(window, cap, theme::scaled(2.5), color);
         let mut tip = PathBuilder::fill();
         tip.add_polygon(
             &[
-                origin + point(x - theme::ui(4.5), theme::ui(13.0)),
-                origin + point(x + theme::ui(4.5), theme::ui(13.0)),
-                origin + point(x, theme::ui(18.5)),
+                tick_origin + point(x - theme::ui(4.5), theme::ui(13.0)),
+                tick_origin + point(x + theme::ui(4.5), theme::ui(13.0)),
+                tick_origin + point(x, theme::ui(18.5)),
             ],
             true,
         );

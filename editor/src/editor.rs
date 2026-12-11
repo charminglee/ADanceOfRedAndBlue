@@ -575,7 +575,9 @@ impl Editor {
         if self.build_modal.is_some() {
             return false;
         }
-        self.is_code_editor_focused(window, cx) || self.is_tile_inspector_focused(window, cx)
+        self.is_bookmark_name_focused(window, cx)
+            || self.is_code_editor_focused(window, cx)
+            || self.is_tile_inspector_focused(window, cx)
     }
 
     pub(super) fn sync_ime(&mut self, window: &Window, cx: &Context<Self>) {
@@ -1488,6 +1490,7 @@ impl Editor {
         self.history.reset(loaded.saved);
         self.project_dirty = !loaded.saved;
         self.project_meta = loaded.metadata;
+        self.initialize_bookmarks(&loaded.chart);
         if self.project_meta.world.trim().is_empty()
             && let Some(stem) = loaded
                 .chart
@@ -2877,6 +2880,9 @@ impl Editor {
             return;
         }
         if self.bookmark_menu.is_some() {
+            if self.is_bookmark_name_focused(window, cx) {
+                return;
+            }
             if !modifiers.modified() && key == "escape" {
                 self.close_bookmark_menu(cx);
             }
@@ -3371,7 +3377,7 @@ impl Editor {
                 self.sync_audio();
             }
             Some(Drag::Bookmark(drag)) if event.button == MouseButton::Left => {
-                self.finish_timeline_bookmark(drag, event.position.x);
+                self.finish_timeline_bookmark(drag, event.position.x, cx);
             }
             Some(other) => {
                 // 其他按键抬起时，若不是匹配当前拖拽类型的按键，恢复拖拽状态
