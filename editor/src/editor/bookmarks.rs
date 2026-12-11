@@ -107,7 +107,7 @@ impl Editor {
             self.show_wheel = false;
             self.seek(original_ms as f64 / 1000.0);
             self.wave_view.ensure_visible(self.time, duration, 0.5);
-            self.sync_audio();
+            self.pause();
         }
     }
 
