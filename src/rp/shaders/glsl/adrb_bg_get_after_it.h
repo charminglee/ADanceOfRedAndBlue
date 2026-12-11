@@ -16,6 +16,7 @@ const highp float GAI_T_BASS1  = 15.3501;  // Bar 9  低音首入
 const highp float GAI_T_DROP1  = 45.8263;  // Bar 25 CP1 Drop 1
 const highp float GAI_T_CUT1   = 59.1596;  // Bar 32 抽空 Break 1
 const highp float GAI_T_DROP1B = 61.0644;  // Bar 33 Drop 1 下半场高频织体
+const highp float GAI_T_WATER_SURFACE_CUT = 75.82; // 285 砖停顿中的黑场切镜
 const highp float GAI_T_VERSE2 = 76.3025;  // Bar 41 CP2 Verse 2 静水回廊
 const highp float GAI_T_DROP2  = 106.7787; // Bar 57 CP3 Drop 2 终极折射
 const highp float GAI_T_CUT2   = 120.1120; // Bar 64 抽空 Break 2
@@ -661,7 +662,7 @@ vec3 drawBackground_get_after_it(vec2 uv, highp vec2 world, highp float songTime
     GaiMusic m = gaiEvalMusic(songTime);
 
     float waterVis = clamp(m.verse2 + m.outro * 0.78, 0.0, 1.0);
-    float waterLine = -0.14;
+    float waterLine = songTime < GAI_T_WATER_SURFACE_CUT ? -0.14 : -0.085;
     vec3 color;
     if (waterVis > 0.02 && p.y < waterLine) {
         float depth = waterLine - p.y;

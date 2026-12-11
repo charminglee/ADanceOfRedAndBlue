@@ -1,148 +1,126 @@
 {
-    "format_version": "1.14.0",
-    "sound_definitions": {
-        "adrb.calibration": {
-            "category": "record",
-            "min_distance": 1,
-            "max_distance": 16,
-            "sounds": [
-                {
-                    "name": "sounds/adrb/calibration",
-                    "stream": false
-                }
-            ]
-        },
-        "adrb.chart.test_chart3.0": {
-            "category": "record",
-            "min_distance": 1,
-            "max_distance": 16,
-            "sounds": [
-                {
-                    "name": "sounds/adrb/test_chart3/0",
-                    "stream": false
-                }
-            ]
-        },
-        "adrb.chart.test_chart3.96": {
-            "category": "record",
-            "min_distance": 1,
-            "max_distance": 16,
-            "sounds": [
-                {
-                    "name": "sounds/adrb/test_chart3/96",
-                    "stream": false
-                }
-            ]
-        },
-        "adrb.chart.test_chart11.0": {
-            "category": "record",
-            "min_distance": 1,
-            "max_distance": 16,
-            "sounds": [
-                {
-                    "name": "sounds/adrb/test_chart11/0",
-                    "stream": false
-                }
-            ]
-        },
-        "adrb.chart.test_chart11.69": {
-            "category": "record",
-            "min_distance": 1,
-            "max_distance": 16,
-            "sounds": [
-                {
-                    "name": "sounds/adrb/test_chart11/69",
-                    "stream": false
-                }
-            ]
-        },
-        "adrb.chart.test_chart11.166": {
-            "category": "record",
-            "min_distance": 1,
-            "max_distance": 16,
-            "sounds": [
-                {
-                    "name": "sounds/adrb/test_chart11/166",
-                    "stream": false
-                }
-            ]
-        },
-        "adrb.chart.test_chart12.0": {
-            "category": "record",
-            "min_distance": 1,
-            "max_distance": 16,
-            "sounds": [
-                {
-                    "name": "sounds/adrb/test_chart12/0",
-                    "stream": false
-                }
-            ]
-        },
-        "adrb.chart.test_chart12.175": {
-            "category": "record",
-            "min_distance": 1,
-            "max_distance": 16,
-            "sounds": [
-                {
-                    "name": "sounds/adrb/test_chart12/175",
-                    "stream": false
-                }
-            ]
-        },
-        "adrb.chart.get_after_it.0": {
-            "category": "record",
-            "min_distance": 1,
-            "max_distance": 16,
-            "sounds": [
-                {
-                    "name": "sounds/adrb/get_after_it/0",
-                    "stream": false
-                }
-            ]
-        },
-        "adrb.chart.get_after_it.147": {
-            "category": "record",
-            "min_distance": 1,
-            "max_distance": 16,
-            "sounds": [
-                {
-                    "name": "sounds/adrb/get_after_it/147",
-                    "stream": false
-                }
-            ]
-        },
-        "adrb.chart.get_after_it.310": {
-            "category": "record",
-            "min_distance": 1,
-            "max_distance": 16,
-            "sounds": [
-                {
-                    "name": "sounds/adrb/get_after_it/310",
-                    "stream": false
-                }
-            ]
-        },
-        "adrb.chart.get_after_it.408": {
-            "category": "record",
-            "min_distance": 1,
-            "max_distance": 16,
-            "sounds": [
-                {
-                    "name": "sounds/adrb/get_after_it/408",
-                    "stream": false
-                }
-            ]
-        },
-        "adrb.chart.get_after_it.569": {
-            "category": "record",
-            "min_distance": 1,
-            "max_distance": 16,
-            "sounds": [
-                {
-                    "name": "sounds/adrb/get_after_it/569",
-                    "stream": false
-                }
-            ]
+  "format_version": "1.14.0",
+  "sound_definitions": {
+    "adrb.calibration": {
+      "category": "record",
+      "min_distance": 1,
+      "max_distance": 16,
+      "sounds": [
+        {
+          "name": "sounds/adrb/calibration",
+          "stream": false
         }
+      ]
+    },
+    "adrb.chart.test_chart3.0": {
+      "category": "record",
+      "min_distance": 1,
+      "max_distance": 16,
+      "sounds": [
+        {
+          "name": "sounds/adrb/test_chart3/0",
+          "stream": false
+        }
+      ]
+    },
+    "adrb.chart.test_chart3.96": {
+      "category": "record",
+      "min_distance": 1,
+      "max_distance": 16,
+      "sounds": [
+        {
+          "name": "sounds/adrb/test_chart3/96",
+          "stream": false
+        }
+      ]
+    },
+    "adrb.chart.test_chart11.0": {
+      "category": "record",
+      "min_distance": 1,
+      "max_distance": 16,
+      "sounds": [
+        {
+          "name": "sounds/adrb/test_chart11/0",
+          "stream": false
+        }
+      ]
+    },
+    "adrb.chart.test_chart11.69": {
+      "category": "record",
+      "min_distance": 1,
+      "max_distance": 16,
+      "sounds": [
+        {
+          "name": "sounds/adrb/test_chart11/69",
+          "stream": false
+        }
+      ]
+    },
+    "adrb.chart.test_chart11.166": {
+      "category": "record",
+      "min_distance": 1,
+      "max_distance": 16,
+      "sounds": [
+        {
+          "name": "sounds/adrb/test_chart11/166",
+          "stream": false
+        }
+      ]
+    },
+    "adrb.chart.test_chart12.0": {
+      "category": "record",
+      "min_distance": 1,
+      "max_distance": 16,
+      "sounds": [
+        {
+          "name": "sounds/adrb/test_chart12/0",
+          "stream": false
+        }
+      ]
+    },
+    "adrb.chart.test_chart12.175": {
+      "category": "record",
+      "min_distance": 1,
+      "max_distance": 16,
+      "sounds": [
+        {
+          "name": "sounds/adrb/test_chart12/175",
+          "stream": false
+        }
+      ]
+    },
+    "adrb.chart.get_after_it.0": {
+      "category": "record",
+      "min_distance": 1,
+      "max_distance": 16,
+      "sounds": [
+        {
+          "name": "sounds/adrb/get_after_it/0",
+          "stream": false
+        }
+      ]
+    },
+    "adrb.chart.get_after_it.129": {
+      "category": "record",
+      "min_distance": 1,
+      "max_distance": 16,
+      "sounds": [
+        {
+          "name": "sounds/adrb/get_after_it/129",
+          "stream": false
+        }
+      ]
+    },
+    "adrb.chart.get_after_it.286": {
+      "category": "record",
+      "min_distance": 1,
+      "max_distance": 16,
+      "sounds": [
+        {
+          "name": "sounds/adrb/get_after_it/286",
+          "stream": false
+        }
+      ]
     }
+  }
 }
