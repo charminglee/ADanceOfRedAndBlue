@@ -1,6 +1,6 @@
 use std::collections::{BTreeSet, HashMap};
 
-use serde_json::Value;
+use serde_json::{Map, Value};
 
 use super::action_event_type;
 use crate::{
@@ -12,6 +12,7 @@ pub(super) struct RelatedAction<'a> {
     pub index: usize,
     pub floor: usize,
     pub event_type: &'a str,
+    pub action: &'a Map<String, Value>,
 }
 
 pub(super) fn collect_related_actions(chart: &Chart, target: usize) -> Vec<RelatedAction<'_>> {
@@ -119,10 +120,12 @@ pub(super) fn collect_related_actions(chart: &Chart, target: usize) -> Vec<Relat
     related
         .into_iter()
         .filter_map(|(floor, index)| {
+            let action = actions[index].as_object()?;
             Some(RelatedAction {
                 index,
                 floor,
-                event_type: action_event_type(actions[index].as_object()?),
+                event_type: action_event_type(action),
+                action,
             })
         })
         .collect()

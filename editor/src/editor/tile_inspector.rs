@@ -18,7 +18,7 @@ use self::related_events::{RelatedAction, collect_related_actions};
 use super::{
     Drag, EditTransition, Editor, ViewportMode,
     text_field::{TextField, TextFieldEvent},
-    view::{ButtonStyle, button},
+    view::{ButtonStyle, button, tooltip},
 };
 use crate::{
     builder::model::supports_terminal_event,
@@ -247,10 +247,10 @@ impl Editor {
             .as_ref()
             .and_then(|chart| chart.source.get("actions"))
             .and_then(Value::as_array)
-            .cloned()
+            .map(Vec::as_slice)
             .unwrap_or_default();
         let selected = self.selected;
-        let param_indices: HashSet<usize> = actions
+        let mut param_indices: HashSet<usize> = actions
             .iter()
             .enumerate()
             .filter_map(|(index, action)| {
@@ -260,6 +260,14 @@ impl Editor {
                     .then_some(index)
             })
             .collect();
+        if let Some(chart) = &self.chart {
+            param_indices.extend(
+                collect_related_actions(chart, selected)
+                    .into_iter()
+                    .filter(|item| !event_param_specs(item.event_type).is_empty())
+                    .map(|item| item.index),
+            );
+        }
         self.tile_inspector
             .expanded
             .retain(|idx| param_indices.contains(idx));
@@ -1093,7 +1101,7 @@ impl Editor {
 
     fn events_section(
         &self,
-        floor_actions: &[FloorActionItem],
+        floor_actions: &[EventCardItem<'_>],
         related: &[RelatedAction<'_>],
         can_edit: bool,
         terminal: bool,
@@ -1198,7 +1206,7 @@ impl Editor {
                 .overflow_y_scroll()
                 .track_scroll(&self.tile_inspector.event_scroll);
             for item in floor_actions {
-                list = list.child(self.event_fold_card(item, can_edit, cx));
+                list = list.child(self.event_fold_card(item, None, can_edit, cx));
             }
             if !related.is_empty() {
                 list = list.child(
@@ -1209,60 +1217,23 @@ impl Editor {
                         .child("关联事件"),
                 );
                 for item in related {
-                    list = list.child(self.related_event_row(item, can_edit, cx));
+                    list = list.child(self.event_fold_card(
+                        &EventCardItem {
+                            action_index: item.index,
+                            event_type: item.event_type,
+                            icon: default_event_icon(item.event_type),
+                            action: item.action,
+                        },
+                        Some(item.floor),
+                        can_edit,
+                        cx,
+                    ));
                 }
             }
             section = section.child(list);
         }
 
         section
-    }
-
-    fn related_event_row(
-        &self,
-        item: &RelatedAction<'_>,
-        can_jump: bool,
-        cx: &mut Context<Self>,
-    ) -> Stateful<Div> {
-        let RelatedAction { floor, index, event_type } = *item;
-        div()
-            .id(("related-event", index))
-            .flex()
-            .flex_shrink_0()
-            .items_center()
-            .gap(ui(5.0))
-            .h(ui(26.0))
-            .px(ui(6.0))
-            .rounded(ui(4.0))
-            .border_1()
-            .border_color(rgb(theme::BORDER))
-            .bg(rgb(theme::WINDOW))
-            .when(can_jump, |row| {
-                row.tab_index(0)
-                    .cursor_pointer()
-                    .hover(|style| style.bg(rgb(theme::HOVER)))
-                    .on_click(cx.listener(move |editor, _, window, cx| {
-                        editor.jump_to_event(floor, index, window, cx);
-                    }))
-            })
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .truncate()
-                    .text_size(ui(11.5))
-                    .font_weight(FontWeight::MEDIUM)
-                    .text_color(rgb(theme::BRIGHT))
-                    .child(event_type.to_owned()),
-            )
-            .child(
-                div()
-                    .flex_shrink_0()
-                    .text_size(ui(10.5))
-                    .text_color(rgb(theme::BLUE_TEXT))
-                    .child(format!("第 {floor} 砖")),
-            )
-            .child(icon("chevron-right", 10.5, theme::MUTED))
     }
 
     fn jump_to_event(
@@ -1286,7 +1257,7 @@ impl Editor {
         else {
             return;
         };
-        let expandable = !event_param_specs(&action.event_type).is_empty();
+        let expandable = !event_param_specs(action.event_type).is_empty();
         self.set_viewport_mode(ViewportMode::Chart, window, cx);
         self.select_floor(floor, cx);
         window.focus(&self.board_focus);
@@ -1368,15 +1339,16 @@ impl Editor {
 
     fn event_fold_card(
         &self,
-        item: &FloorActionItem,
+        item: &EventCardItem<'_>,
+        source_floor: Option<usize>,
         can_edit: bool,
         cx: &mut Context<Self>,
     ) -> Div {
         let action_index = item.action_index;
-        let expandable = !event_param_specs(&item.event_type).is_empty();
+        let expandable = !event_param_specs(item.event_type).is_empty();
         let expanded = expandable && self.tile_inspector.expanded.contains(&action_index);
         let group_name: SharedString = format!("tile-event-item-{action_index}").into();
-        let summary = event_summary(&item.event_type, &item.action);
+        let summary = event_summary(item.event_type, item.action);
         let has_summary = !summary.is_empty();
 
         let header = div()
@@ -1403,6 +1375,19 @@ impl Editor {
                         theme::MUTED,
                     ))
             })
+            .when_some(source_floor, |row, floor| {
+                row.child(
+                    div()
+                        .flex_shrink_0()
+                        .px(ui(5.0))
+                        .rounded(ui(4.0))
+                        .bg(tone(theme::BLUE, 0.22))
+                        .font_family(theme::MONO)
+                        .text_size(ui(10.5))
+                        .text_color(rgb(theme::BLUE_TEXT))
+                        .child(floor.to_string()),
+                )
+            })
             .when_some(item.icon, |row, kind| row.child(self.event_icon_view(kind)))
             .child(
                 div()
@@ -1410,7 +1395,7 @@ impl Editor {
                     .text_size(ui(11.5))
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(rgb(theme::BRIGHT))
-                    .child(item.event_type.clone()),
+                    .child(item.event_type.to_owned()),
             )
             .when(!expanded && has_summary, |row| {
                 row.child(
@@ -1428,7 +1413,31 @@ impl Editor {
             .when(expanded || !has_summary, |row| {
                 row.child(div().flex_1())
             })
-            .when(can_edit, |row| {
+            .when_some(source_floor.filter(|_| can_edit), |row, floor| {
+                row.child(
+                    div()
+                        .id(("tile-event-jump", action_index))
+                        .flex()
+                        .flex_shrink_0()
+                        .size(ui(18.0))
+                        .items_center()
+                        .justify_center()
+                        .rounded(ui(3.0))
+                        .cursor_pointer()
+                        .invisible()
+                        .group_hover(group_name.clone(), |s| s.visible())
+                        .hover(|s| s.bg(tone(theme::BLUE, 0.22)))
+                        .active(|s| s.bg(tone(theme::BLUE, 0.36)))
+                        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                        .on_click(cx.listener(move |editor, _, window, cx| {
+                            editor.jump_to_event(floor, action_index, window, cx);
+                            cx.stop_propagation();
+                        }))
+                        .tooltip(tooltip("跳转到事件所在砖", None))
+                        .child(icon("arrow-right", 11.0, theme::BLUE_TEXT)),
+                )
+            })
+            .when(can_edit && source_floor.is_none(), |row| {
                 row.child(
                     div()
                         .id(("tile-event-delete", action_index))
@@ -1466,7 +1475,7 @@ impl Editor {
             .child(header);
 
         if expanded {
-            let specs = visible_param_specs(&item.event_type, &item.action);
+            let specs = visible_param_specs(item.event_type, item.action);
             let mut body = div()
                 .flex()
                 .flex_col()
@@ -1476,7 +1485,7 @@ impl Editor {
                 .border_t_1()
                 .border_color(rgb(theme::BORDER));
             for spec in specs {
-                body = body.child(self.param_row(action_index, &item.action, spec, can_edit, cx));
+                body = body.child(self.param_row(action_index, item.action, spec, can_edit, cx));
             }
             card = card.child(body);
         }
@@ -2009,14 +2018,14 @@ impl Editor {
     }
 }
 
-struct FloorActionItem {
+struct EventCardItem<'a> {
     action_index: usize,
-    event_type: String,
+    event_type: &'a str,
     icon: Option<EventIconKind>,
-    action: Map<String, Value>,
+    action: &'a Map<String, Value>,
 }
 
-fn collect_floor_actions(source: &Value, target_floor: usize) -> Vec<FloorActionItem> {
+fn collect_floor_actions(source: &Value, target_floor: usize) -> Vec<EventCardItem<'_>> {
     let mut bpm = source
         .get("settings")
         .and_then(|s| s.get("bpm"))
@@ -2063,11 +2072,11 @@ fn collect_floor_actions(source: &Value, target_floor: usize) -> Vec<FloorAction
             _ => {}
         }
         if floor as usize == target_floor {
-            result.push(FloorActionItem {
+            result.push(EventCardItem {
                 action_index: index,
-                event_type: event_type.to_owned(),
+                event_type,
                 icon: computed_icon,
-                action: map.clone(),
+                action: map,
             });
         }
     }
