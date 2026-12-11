@@ -26,6 +26,8 @@ pub const ERROR: u32 = 0xff8289;
 pub const CLOSE: u32 = 0xc42b1c;
 pub const ORB_RED: u32 = 0xff3b4d;
 pub const ORB_BLUE: u32 = 0x3dadff;
+pub const TRACK_EVENT: u32 = 0x47d4b4;
+pub const SCREEN_EVENT: u32 = 0xf2c278;
 pub const UI_SCALE: f32 = 1.2;
 pub const RADIUS: f32 = scaled(6.0);
 
@@ -192,6 +194,86 @@ impl AssetSource for Icons {
             "chevron-down" => (true, r#"<path d="m4.2 6.2 3.8 3.8 3.8-3.8"/>"#),
             "chevron-right" => (true, r#"<path d="m6.2 4.2 3.8 3.8-3.8 3.8"/>"#),
             "event-checkpoint" => (false, r#"<polygon points="8,1.8 14.2,8 8,14.2 1.8,8"/>"#),
+            "event-move-camera" => (
+                true,
+                r#"<rect x="2" y="2.5" width="8" height="6.3" rx="1.2"/><path d="m10 4.5 3.6-1.8v5.9L10 6.8M3 12.5h10m-2.5-2.2 2.5 2.2-2.5 2.2"/>"#,
+            ),
+            "event-shake-screen" => (
+                true,
+                r#"<rect x="2.8" y="3.6" width="10.4" height="8.8" rx="1.2"/><path d="m4.8 8.3 1.6-1.8 1.7 3 1.6-3 1.5 1.8M1 7l.5-1.6m13 5.3.5-1.6"/>"#,
+            ),
+            "event-flash" => (
+                false,
+                r#"<path d="M8.8 1.4 3.5 9h3.7l-.6 5.6L12.5 7H8.8l.6-5.6Z"/>"#,
+            ),
+            "event-set-filter" => (
+                true,
+                r#"<path d="M2 4.5h2.7m3.3 0h6M2 8h6.4m3.3 0H14M2 11.5h2.7m3.3 0h6"/><circle cx="6.3" cy="4.5" r="1.4"/><circle cx="10" cy="8" r="1.4"/><circle cx="6.3" cy="11.5" r="1.4"/>"#,
+            ),
+            "event-bloom" => (
+                true,
+                r#"<circle cx="8" cy="8" r="2.7"/><path d="M8 1.5v1.7m0 9.6v1.7M1.5 8h1.7m9.6 0h1.7M3.4 3.4l1.2 1.2m6.8 6.8 1.2 1.2m0-9.2-1.2 1.2m-6.8 6.8-1.2 1.2"/>"#,
+            ),
+            "event-position-track" => (
+                true,
+                r#"<path d="M8 3.3 12.7 8 8 12.7 3.3 8Z M8 1.5v1.8m6.5 4.7h-1.8m-4.7 6.5v-1.8M1.5 8h1.8"/><circle cx="8" cy="8" r="1" fill="white" stroke="none"/>"#,
+            ),
+            "event-move-track" => (
+                true,
+                r#"<path d="M5.3 4 9.3 8l-4 4-4-4Z M10.8 8h3.7m-1.9-2 2 2-2 2"/>"#,
+            ),
+            "event-color-track" => (
+                true,
+                r#"<path d="M13.8 7.6c-.1-3-2.8-5.1-5.8-5.1a5.6 5.6 0 0 0 0 11.2h1c.8 0 1.2-.9.7-1.5l-.5-.6c-.5-.7 0-1.5.9-1.5h1.2c1.5 0 2.5-1 2.5-2.5Z"/><path d="M5 6.7h.1m2.6-1.8h.1m2.6 1.1h.1m-6 3.6h.1"/>"#,
+            ),
+            "event-animate-track" => (
+                true,
+                r#"<path d="M4 8.5 6.8 11.3 4 14.1l-2.8-2.8Zm8-6.6 2.8 2.8L12 7.5 9.2 4.7ZM3.2 5.6c.6-1.5 1.7-2.4 3.5-2.4m2.6 9.5c1.8 0 2.9-.9 3.5-2.4"/>"#,
+            ),
+            "event-change-track" => (
+                true,
+                r#"<path d="M2 7.3h4.5v4.5H2Zm8.6-.8L13.9 9.8l-3.3 3.3-3.3-3.3ZM3.3 4h9.1m-2.1-1.8L12.4 4l-2.1 1.8"/>"#,
+            ),
+            "event-light-bridge" => (
+                true,
+                r#"<path d="M1.7 9.5h3.2v3.2H1.7Zm9.4 0h3.2v3.2h-3.2ZM4.9 11.1c1.3-3.4 4.9-3.4 6.2 0M8 2.5v3.8M6.1 4.4h3.8"/>"#,
+            ),
+            "event-collect-track" => (
+                true,
+                r#"<path d="M8 8.5 11 11.5l-3 3-3-3ZM2 3l3.3 3.3m-2.5-.2 2.7.4-.4-2.7M14 3l-3.3 3.3m.2-2.5-.4 2.7 2.7-.4"/>"#,
+            ),
+            "event-repeat" => (
+                true,
+                r#"<path d="M2.5 7V5.5c0-1 .7-1.7 1.7-1.7h8.9m-2.3-2.2 2.3 2.2-2.3 2.2M13.5 9v1.5c0 1-.7 1.7-1.7 1.7H2.9m2.3-2.2-2.3 2.2 2.3 2.2"/>"#,
+            ),
+            "event-conditional" => (
+                true,
+                r#"<path d="M3 3.1v2.6M3 8.3v3.8m0-3.8h4.4a2 2 0 0 0 2-2V4.5h2.3"/><circle cx="3" cy="2" r="1.2"/><circle cx="3" cy="13.3" r="1.2"/><circle cx="13" cy="4.5" r="1.2"/>"#,
+            ),
+            "event-input" => (
+                true,
+                r#"<rect x="2.1" y="2.1" width="11.8" height="11.8" rx="2.4"/><path d="M8 4.7v6m-2.5-2.5L8 10.7l2.5-2.5"/>"#,
+            ),
+            "event-jerk-camera" => (
+                true,
+                r#"<rect x="5.3" y="4.7" width="5.5" height="5.6" rx="1"/><path d="m10.8 6.3 3.5-1.7v5.8l-3.5-1.7M1.6 6.2h1.9m-1.9 3h2.2m-2 3.2h5"/>"#,
+            ),
+            "event-restore-camera" => (
+                true,
+                r#"<path d="M1.8 5.2V2h3.4m5.6 0h3.4v3.2M1.8 10.8V14h3.4m5.6 0h3.4v-3.2M5 8h4.1a1.6 1.6 0 0 0 1.6-1.6V5.6M5 8l2.3-2.2M5 8l2.3 2.2"/>"#,
+            ),
+            "event-camera-pulse" => (
+                true,
+                r#"<path d="M2 5.3V2.5h3.2m5.6 0H14v2.8M2 10.7v2.8h3.2m5.6 0H14v-2.8M2 8h3.1l1.5-2.6 2.3 5.2 1.5-2.6H14"/>"#,
+            ),
+            "event-rotate-camera" => (
+                true,
+                r#"<path d="M3.2 5A5.6 5.6 0 0 1 13 8.3m-2.9-1.5L13 8.7l1.7-2.9M12.8 11A5.6 5.6 0 0 1 3 7.7m2.9 1.5L3 7.3l-1.7 2.9"/><rect x="6.4" y="6.5" width="3.2" height="3" rx=".5"/>"#,
+            ),
+            "event-generic" => (
+                true,
+                r#"<path d="M8 2.2 13.8 8 8 13.8 2.2 8Z"/><circle cx="8" cy="8" r="1.25" fill="white" stroke="none"/>"#,
+            ),
             "plus" => (true, r#"<path d="M8 3v10M3 8h10"/>"#),
             "minimize" => (true, r#"<path d="M2 8h12"/>"#),
             "maximize" => (

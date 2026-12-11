@@ -31,7 +31,6 @@ use crate::{
     theme::{self, icon, path, tone, ui},
 };
 
-const CHECKPOINT_TEAL: u32 = 0x47d4b4;
 const SPEED_TYPES: &[&str] = &["bpm", "multiplier"];
 const TRACK_COLOR_TYPES: &[&str] = &["Single"];
 
@@ -119,6 +118,7 @@ enum EventIconKind {
     TwirlCcw,
     Checkpoint,
     Pause,
+    Glyph(&'static str, u32),
 }
 
 #[derive(Clone, Copy)]
@@ -1221,7 +1221,7 @@ impl Editor {
                             }))
                     })
                     .when(!enabled, |row| row.opacity(0.42))
-                    .child(self.event_icon_slot(icon_kind))
+                    .child(self.event_icon_view(icon_kind))
                     .child(
                         div()
                             .flex_1()
@@ -1296,7 +1296,7 @@ impl Editor {
                         theme::MUTED,
                     ))
             })
-            .when_some(item.icon, |row, kind| row.child(self.event_icon_view(kind)))
+            .child(self.event_icon_view(item.icon))
             .child(
                 div()
                     .truncate()
@@ -1822,46 +1822,30 @@ impl Editor {
         wrap
     }
 
-    fn event_icon_slot(&self, kind: Option<EventIconKind>) -> Div {
-        let mut slot = div()
+    fn event_icon_view(&self, kind: EventIconKind) -> Div {
+        let slot = div()
             .flex()
             .flex_shrink_0()
-            .size(ui(15.0))
+            .size(ui(14.0))
             .items_center()
             .justify_center();
-        if let Some(kind) = kind {
-            slot = slot.child(self.event_icon_view(kind));
-        }
-        slot
-    }
-
-    fn event_icon_view(&self, kind: EventIconKind) -> Div {
         let image = match kind {
             EventIconKind::SpeedUp => self.tile_inspector.icons.rabbit.clone(),
             EventIconKind::SlowDown => self.tile_inspector.icons.snail.clone(),
             EventIconKind::TwirlCw => self.tile_inspector.icons.twirl_cw.clone(),
             EventIconKind::TwirlCcw => self.tile_inspector.icons.twirl_ccw.clone(),
             EventIconKind::Checkpoint => {
-                return div()
-                    .flex()
-                    .flex_shrink_0()
-                    .size(ui(14.0))
-                    .items_center()
-                    .justify_center()
-                    .child(icon("event-checkpoint", 11.5, CHECKPOINT_TEAL));
+                return slot.child(icon("event-checkpoint", 11.5, theme::TRACK_EVENT));
             }
             EventIconKind::Pause => {
-                return div()
-                    .flex()
-                    .flex_shrink_0()
-                    .size(ui(14.0))
-                    .items_center()
-                    .justify_center()
-                    .child(icon("pause", 11.0, theme::ORB_BLUE));
+                return slot.child(icon("pause", 11.0, theme::ORB_BLUE));
+            }
+            EventIconKind::Glyph(name, color) => {
+                return slot.child(icon(name, 13.0, color));
             }
         };
         if let Some(image) = image {
-            div().flex_shrink_0().size(ui(14.0)).child(
+            slot.child(
                 canvas(
                     |_, _, _| (),
                     move |bounds, (), window, _| {
@@ -1877,7 +1861,7 @@ impl Editor {
                 .size_full(),
             )
         } else {
-            div().flex_shrink_0().size(ui(14.0))
+            slot
         }
     }
 }
@@ -1885,7 +1869,7 @@ impl Editor {
 struct EventCardItem<'a> {
     action_index: usize,
     event_type: &'a str,
-    icon: Option<EventIconKind>,
+    icon: EventIconKind,
     action: &'a Map<String, Value>,
 }
 
@@ -1912,34 +1896,32 @@ fn collect_floor_actions(source: &Value, target_floor: usize) -> Vec<EventCardIt
             continue;
         };
         let event_type = action_event_type(map);
-        let mut computed_icon = None;
-        match event_type {
+        let icon = match event_type {
             "SetSpeed" => {
                 let next_bpm = apply_speed_event(bpm, map);
-                computed_icon = Some(if next_bpm < bpm - 1e-6 {
+                let icon = if next_bpm < bpm - 1e-6 {
                     EventIconKind::SlowDown
                 } else {
                     EventIconKind::SpeedUp
-                });
+                };
                 bpm = next_bpm;
+                icon
             }
             "Twirl" => {
                 clockwise = !clockwise;
-                computed_icon = Some(if clockwise {
+                if clockwise {
                     EventIconKind::TwirlCw
                 } else {
                     EventIconKind::TwirlCcw
-                });
+                }
             }
-            "Checkpoint" => computed_icon = Some(EventIconKind::Checkpoint),
-            "Pause" => computed_icon = Some(EventIconKind::Pause),
-            _ => {}
-        }
+            _ => default_event_icon(event_type),
+        };
         if floor as usize == target_floor {
             result.push(EventCardItem {
                 action_index: index,
                 event_type,
-                icon: computed_icon,
+                icon,
                 action: map,
             });
         }
@@ -2008,14 +1990,52 @@ fn action_event_type(map: &Map<String, Value>) -> &str {
         .unwrap_or("Unknown")
 }
 
-fn default_event_icon(event_type: &str) -> Option<EventIconKind> {
+fn default_event_icon(event_type: &str) -> EventIconKind {
+    use EventIconKind::{Checkpoint, Glyph, Pause, SpeedUp, TwirlCcw};
+    use theme::{BLUE_TEXT, SCREEN_EVENT, TEXT, TRACK_EVENT};
+
     match event_type {
-        "SetSpeed" => Some(EventIconKind::SpeedUp),
-        "Twirl" => Some(EventIconKind::TwirlCcw),
-        "Checkpoint" => Some(EventIconKind::Checkpoint),
-        "Pause" => Some(EventIconKind::Pause),
-        _ => None,
+        "SetSpeed" => SpeedUp,
+        "Twirl" => TwirlCcw,
+        "Checkpoint" => Checkpoint,
+        "Pause" => Pause,
+        "MoveCamera" => Glyph("event-move-camera", BLUE_TEXT),
+        "ShakeScreen" => Glyph("event-shake-screen", BLUE_TEXT),
+        "Flash" => Glyph("event-flash", SCREEN_EVENT),
+        "SetFilter" => Glyph("event-set-filter", SCREEN_EVENT),
+        "Bloom" => Glyph("event-bloom", SCREEN_EVENT),
+        "PositionTrack" => Glyph("event-position-track", TRACK_EVENT),
+        "MoveTrack" => Glyph("event-move-track", TRACK_EVENT),
+        "ColorTrack" => Glyph("event-color-track", TRACK_EVENT),
+        "AnimateTrack" => Glyph("event-animate-track", TRACK_EVENT),
+        "ChangeTrack" => Glyph("event-change-track", TRACK_EVENT),
+        "LightBridge" => Glyph("event-light-bridge", TRACK_EVENT),
+        "CollectTrack" => Glyph("event-collect-track", TRACK_EVENT),
+        "RepeatEvents" => Glyph("event-repeat", TEXT),
+        "SetConditionalEvents" => Glyph("event-conditional", TEXT),
+        "SetInputEvent" => Glyph("event-input", TEXT),
+        "JerkCamera" => Glyph("event-jerk-camera", BLUE_TEXT),
+        "RestoreCamera" => Glyph("event-restore-camera", BLUE_TEXT),
+        "SetCameraPulse" => Glyph("event-camera-pulse", BLUE_TEXT),
+        "RotateCamera" => Glyph("event-rotate-camera", BLUE_TEXT),
+        _ => Glyph("event-generic", TEXT),
     }
+}
+
+#[cfg(test)]
+#[test]
+fn supported_event_types_have_registered_icons() {
+    use gpui::AssetSource;
+
+    let mut glyphs = HashSet::new();
+    for &event_type in SUPPORTED_EVENT_TYPES {
+        if let EventIconKind::Glyph(name, _) = default_event_icon(event_type) {
+            assert_ne!(name, "event-generic", "{event_type} needs a dedicated icon");
+            assert!(glyphs.insert(name), "{event_type} reuses {name}");
+            assert!(theme::Icons.load(name).unwrap().is_some(), "missing {name}");
+        }
+    }
+    assert_eq!(glyphs.len(), SUPPORTED_EVENT_TYPES.len() - 4);
 }
 
 fn event_summary(event_type: &str, action: &Map<String, Value>) -> String {
